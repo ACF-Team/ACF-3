@@ -332,18 +332,21 @@ local function StructureLoad(Wings)
 	return Worst
 end
 
--- The biggest flat lying wing, the one the instructor keeps from stalling, and every wing about as big as it
+-- The flat lying wing that lifts the most, the one the instructor keeps from stalling, and every wing about as good as it
+-- A wide flat fuselage can have more area than the wing and still lift far less
 local function MainWings(State)
-	local Best, Area = nil, 0
+	local Best, Lift = nil, 0
 
 	for _, W in ipairs(State.Aero.Wings) do
-		if W.Area > Area and abs(W.Nz) > 0.7 then Best, Area = W, W.Area end
+		local L = W.Area * (W.Slope or 1)
+
+		if L > Lift and abs(W.Nz) > 0.7 then Best, Lift = W, L end
 	end
 
 	local All = {}
 
 	for _, W in ipairs(State.Aero.Wings) do
-		if W.Area > Area * 0.3 and abs(W.Nz) > 0.7 then All[#All + 1] = W end
+		if W.Area * (W.Slope or 1) > Lift * 0.5 and abs(W.Nz) > 0.7 then All[#All + 1] = W end
 	end
 
 	return Best, All
