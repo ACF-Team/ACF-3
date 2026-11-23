@@ -2,7 +2,7 @@ local ACF           = ACF
 local Flight        = ACF.Flight
 local GetBindState  = ENT.GetBindState
 
-local abs, max, rad, deg, Clamp = math.abs, math.max, math.rad, math.deg, math.Clamp
+local abs, min, max, rad, deg, Clamp = math.abs, math.min, math.max, math.rad, math.deg, math.Clamp
 
 local InchToMeter = 0.0254
 local Gravity     = 9.81
@@ -50,7 +50,7 @@ local function RotorEffect(Base, COM, Rotor, Omega, Collective, CycX, CycY)
 	local Force = Dir * Thrust
 	local Turn  = P:Cross(Force) + F * Mx + L * My - U * (Torque * R.Spin)
 
-	return { Turn.x, Turn.y, Turn.z, Force.z }
+	return { Turn.x, Turn.y, Turn.z, Force.z }, S.Inflow
 end
 
 -- Every rotor control and what a degree of it does to roll, pitch, yaw and lift, at rated RPM in a hover
@@ -63,7 +63,9 @@ local function MeasureRotors(Base, State, Rotors)
 		if IsValid(Rotor) and Rotor.Rotor then
 			local Omega = Rotor:ACF_GetUserVar("RatedRPM") * math.pi / 30
 			local Mid   = Clamp(6, Rotor.CollectiveLow, Rotor.CollectiveHigh)
-			local Zero  = RotorEffect(Base, COM, Rotor, Omega, Mid, 0, 0)
+			local Zero, Inflow = RotorEffect(Base, COM, Rotor, Omega, Mid, 0, 0)
+
+			Rotor.Rotor.HoverInflow = Inflow
 
 			local function Channel(Kind, Collective, CycX, CycY)
 				local Moved = RotorEffect(Base, COM, Rotor, Omega, Collective, CycX, CycY)
@@ -143,6 +145,29 @@ local function Solve(Channels, Want)
 		local D = C.D
 		C.Out = C.Scale * (D[1] * X[1] + D[2] * X[2] + D[3] * X[3] + D[4] * X[4])
 	end
+end
+
+-- How much harder a degree of collective lifts now than in the hover it was measured in: dCT/dtheta grows with speed,
+-- while in a hover the extra inflow eats most of it (Johnson, thrust slope with uniform inflow)
+local function CollectiveSlope(Rotor, Phys)
+	local R = Rotor.Rotor
+	local Omega = Rotor.Omega or 0
+	if Omega < 1 then return 1 end
+
+	local Tip  = Omega * R.Radius
+	local Vel  = Phys:GetVelocityAtPoint(Rotor:GetPos()) * InchToMeter
+	local Axis = Rotor:GetUp()
+	local Vz   = Vel:Dot(Axis)
+	local Mu   = (Vel - Axis * Vz):Length() / Tip
+	local Lam  = abs(Vz / Tip + (Rotor.RotorState and Rotor.RotorState.Inflow or 0))
+	local Hover = R.HoverInflow
+	if not Hover then return 1 end
+
+	local K = R.Solidity * 5.73 * 0.25
+
+	local function Slope(M, L) return (1 / 3 + 0.5 * M * M) / (1 + K / max(math.sqrt(M * M + L * L), 0.01)) end
+
+	return Slope(Mu, Lam) / Slope(0, Hover)
 end
 
 local function Current(C)
@@ -254,7 +279,7 @@ function ENT:ProcessHeli(SelfTbl, Base, State, Phys)
 	end
 
 	if Ready then
-		SelfTbl.HeliClimbI = Clamp((SelfTbl.HeliClimbI or 0) + 0.5 * (WantClimb - Climb) * Dt, -4, 4)
+		SelfTbl.HeliClimbI = Clamp((SelfTbl.HeliClimbI or 0) + 0.3 * (WantClimb - Climb) * Dt, -2, 2)
 	else
 		SelfTbl.HeliClimbI, SelfTbl.HeliHold = 0, nil
 	end
@@ -262,6 +287,11 @@ function ENT:ProcessHeli(SelfTbl, Base, State, Phys)
 	local Accel = Clamp(2 * (WantClimb - Climb) + SelfTbl.HeliClimbI, -5, 5)
 	local Upward = max(Base:GetUp().z, 0.5)
 	local WantLift = Real.Mass * (Gravity + Accel) / Upward
+
+	-- Asking more of the rotor than the engine has: give up height before the rotor slows down and the blades stall
+	if Ready and Powered and Spin < 0.95 then
+		WantLift = min(WantLift, (State.ForceZ or 0) * (1 + 3 * (Spin - 0.95)))
+	end
 
 	-- Engine out: the collective keeps the rotor turning, all the way down to a flare and a cushion off the ground
 	if Ready and not Powered then
@@ -293,7 +323,7 @@ function ENT:ProcessHeli(SelfTbl, Base, State, Phys)
 		-- Leaning into turns once it moves
 		local Forward = Velocity:Dot(Base:GetForward())
 		local Turn    = Phys:LocalToWorldVector(Phys:GetAngleVelocity()).z * (math.pi / 180)
-		local Lean    = Forward > 10 and deg(math.atan(Forward * Turn / Gravity)) or 0
+		local Lean    = Forward > 10 and Clamp(deg(math.atan(Forward * Turn / Gravity)), -30, 30) or 0
 
 		-- Hands off it leans against sliding sideways, the tail rotor pushes it that way in a hover
 		local Slide = Strafe == 0 and Clamp(-DriftLean * Velocity:Dot(Base:GetRight()), -15, 15) or 0
@@ -309,6 +339,14 @@ function ENT:ProcessHeli(SelfTbl, Base, State, Phys)
 			-- Camera about level and slow: it hovers on the spot
 			Pitch = Clamp(-HoverHold * Forward, -10, 10)
 		end
+
+		-- The retreating blades starting to stall: ease the nose up before it rolls over
+		local Stall = Main.RotorState and Main.RotorState.Stall or 0
+
+		if Stall > 0.1 then Pitch = min(Pitch, Angles.p - 20 * Stall) end
+
+		-- Out of collective: no more nose down than it already has
+		if (Main.Collective or 0) > Main.CollectiveHigh - 1 then Pitch = min(Pitch, Angles.p) end
 
 		Errors[1] = rad(math.AngleDifference(Roll, Angles.r))
 		Errors[2] = rad(math.AngleDifference(Pitch, Angles.p))
@@ -356,6 +394,8 @@ function ENT:ProcessHeli(SelfTbl, Base, State, Phys)
 			local Speed = (Rotor.Omega or 0) / C.Omega
 
 			C.Scale = max(Speed * Speed, 0.05)
+
+			if C.Kind == "Collective" then C.Scale = C.Scale * Clamp(CollectiveSlope(Rotor, Phys), 0.5, 4) end
 
 			local Now, D, S = Current(C), C.D, C.Scale
 
