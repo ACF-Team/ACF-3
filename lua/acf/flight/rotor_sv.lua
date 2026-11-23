@@ -96,9 +96,11 @@ function Flight.RotorForces(R, S, Vx, Vy, Vz, Wx, Wy, Omega, Collective, CycX, C
 	local CT    = Sigma * LiftSlope * 0.5 * (Theta * (1 / 3 + 0.5 * Mu * Mu) - 0.5 * Lam + R.Twist * Mu * Mu * 0.125)
 
 	-- The air through the disc catches up over a moment, near the ground there's less of it
-	local Wanted, Ring = Inflow(CT, Mu, Lc, Li)
+	-- Pushing the other way the air goes the other way, mirrored
+	local Sign = CT < 0 and -1 or 1
+	local Wanted, Ring = Inflow(CT * Sign, Mu, Lc * Sign, Li * Sign)
 
-	Wanted = Wanted * Ground
+	Wanted = Wanted * Sign * Ground
 	Li = Li + (Wanted - Li) * min(Dt / InflowLag, 1)
 	Lam = Lc + Li
 	CT  = Sigma * LiftSlope * 0.5 * (Theta * (1 / 3 + 0.5 * Mu * Mu) - 0.5 * Lam + R.Twist * Mu * Mu * 0.125)
