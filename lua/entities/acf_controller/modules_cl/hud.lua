@@ -230,6 +230,27 @@ return function(State)
         return IsValid(Base) and Base or nil
     end
 
+    -- Where it's really going, from how far it moved since last frame. The client has no physics for it to ask
+    -- Smoothed over about a tenth of a second, or it shakes with the frame times
+    local function FlightPath(Aircraft)
+        local Pos, Now = Aircraft:GetPos(), RealTime()
+        local Last = State.FlightPathLast
+
+        State.FlightPathLast = { Aircraft, Pos, Now }
+
+        if not Last or Last[1] ~= Aircraft then State.FlightPathVel = nil return end
+
+        local Dt = Now - Last[3]
+        if Dt <= 0 then return State.FlightPathVel end
+
+        local Vel = (Pos - Last[2]) / Dt
+        local Old = State.FlightPathVel
+
+        State.FlightPathVel = Old and LerpVector(math.min(Dt * 10, 1), Old, Vel) or Vel
+
+        return State.FlightPathVel
+    end
+
     -- HUD RELATED
     local white = Color(255, 255, 255, 255)
     local dimmed = Color(150, 150, 150, 255)
@@ -279,10 +300,20 @@ return function(State)
         -- Flying, the crosshair sits where the nose and its guns point. The middle of the screen is where the instructor flies to
         local Aircraft = Flying(State.MyController)
         local cx, cy = x, y
+        local PathVel, AoA
 
         if Aircraft then
             local Nose = (Aircraft:GetPos() + Aircraft:GetForward() * 50000):ToScreen()
             cx, cy = Nose.visible and Nose.x or nil, Nose.y
+
+            -- Below walking pace there's no path worth showing
+            PathVel = FlightPath(Aircraft)
+            if PathVel and PathVel:LengthSqr() < 200 * 200 then PathVel = nil end
+
+            if PathVel then
+                local Local = Aircraft:WorldToLocal(Aircraft:GetPos() + PathVel)
+                AoA = math.deg(math.atan2(-Local.z, Local.x))
+            end
         end
 
         -- HUD 1
@@ -360,8 +391,9 @@ return function(State)
             DrawRect( x + 340 * Scale, y - 200 * Scale, 60 * Scale, thick )
             DrawRect( x + 340 * Scale, y + 200 * Scale, 60 * Scale, thick )
 
-            -- Aircraft have two more readouts
-            local Rows = Aircraft and 6 or 4
+            -- Aircraft have more readouts, the gear one only with gear
+            local HasGear = Aircraft and GearStates[State.MyController:GetNWInt("AHS_LandingGear", -1)] ~= nil
+            local Rows = Aircraft and (HasGear and 8 or 7) or 4
 
             surface.SetDrawColor(0, 0, 0, 200)
             surface.DrawRect(x - 400 * Scale, y + 205 * Scale, 125 * Scale, 70 * Scale)
@@ -393,12 +425,13 @@ return function(State)
                 DrawText(("VS: %+.1f m/s"):format(State.MyController:GetNWFloat("AHS_VS")), Font, x + 310 * Scale, y + 250 * Scale, Col, TEXT_ALIGN_LEFT)
                 DrawText("THR: " .. State.MyController:GetNWInt("AHS_Throttle") .. "%", Font, x + 310 * Scale, y + 270 * Scale, Col, TEXT_ALIGN_LEFT)
                 DrawText(("G: %.1f"):format(State.MyController:GetNWFloat("AHS_G")), Font, x + 310 * Scale, y + 290 * Scale, Col, TEXT_ALIGN_LEFT)
-                FuelRow = 310
+                DrawText(AoA and ("AOA: %.1f°"):format(AoA) or "AOA: -", Font, x + 310 * Scale, y + 310 * Scale, Col, TEXT_ALIGN_LEFT)
+                FuelRow = 330
 
                 local Gear = GearStates[State.MyController:GetNWInt("AHS_LandingGear", -1)]
                 if Gear then
-                    DrawText("GEAR: " .. Gear, Font, x + 310 * Scale, y + 310 * Scale, Col, TEXT_ALIGN_LEFT)
-                    FuelRow = 330
+                    DrawText("GEAR: " .. Gear, Font, x + 310 * Scale, y + 330 * Scale, Col, TEXT_ALIGN_LEFT)
+                    FuelRow = 350
                 end
             else
                 DrawText("SPD: " .. State.MyController:GetNWFloat("AHS_Speed") .. unit, Font, x + 310 * Scale, y + 210 * Scale, Col, TEXT_ALIGN_LEFT)
@@ -461,7 +494,20 @@ return function(State)
             if HudType == 0 then
                 local unit = State.MyController:GetSpeedUnit() == 0 and " KPH" or " MPH"
                 DrawText(State.MyController:GetNWInt("AHS_IAS") .. unit .. " | " .. State.MyController:GetNWInt("AHS_Alt") .. " m", Font, x - 10 * Scale, y + 110 * Scale, Col, TEXT_ALIGN_RIGHT)
-                DrawText(State.MyController:GetNWInt("AHS_Throttle") .. "% | " .. ("%.1f G"):format(State.MyController:GetNWFloat("AHS_G")), Font, x + 10 * Scale, y + 110 * Scale, Col, TEXT_ALIGN_LEFT)
+                DrawText(State.MyController:GetNWInt("AHS_Throttle") .. "% | " .. ("%.1f G"):format(State.MyController:GetNWFloat("AHS_G")) .. (AoA and (" | %.0f° AOA"):format(AoA) or ""), Font, x + 10 * Scale, y + 110 * Scale, Col, TEXT_ALIGN_LEFT)
+            end
+
+            -- Velocity vector: a ring with wings and a tail where it's really heading
+            if PathVel then
+                local Path = (Aircraft:GetPos() + PathVel:GetNormalized() * 50000):ToScreen()
+
+                if Path.visible then
+                    local r = 7 * Scale
+                    DrawCircle(Path.x, Path.y, r, Col)
+                    DrawRect(Path.x - r - 10 * Scale, Path.y - thick / 2, 10 * Scale, thick)
+                    DrawRect(Path.x + r, Path.y - thick / 2, 10 * Scale, thick)
+                    DrawRect(Path.x - thick / 2, Path.y - r - 7 * Scale, thick, 7 * Scale)
+                end
             end
 
             -- Where the instructor flies to
