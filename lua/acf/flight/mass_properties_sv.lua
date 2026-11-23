@@ -89,7 +89,8 @@ end
 
 -- Cheaper than a full refresh, only reads where the body is now
 local function UpdatePose(State, Ent, Entry)
-	if not IsValid(Ent) or Ent:GetPhysicsObject() ~= Entry.Phys then
+	-- A rebuilt physics object leaves the old one NULL, and comparing against that throws
+	if not IsValid(Ent) or not IsValid(Entry.Phys) or Ent:GetPhysicsObject() ~= Entry.Phys then
 		State.Queue[Ent] = true
 		return
 	end
