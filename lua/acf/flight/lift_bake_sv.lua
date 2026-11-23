@@ -133,19 +133,62 @@ local function MakePanel(C)
 
 	local Convex = C.Source
 
-	-- Camber and incidence from the section: where the leading and trailing edges are against the middle
-	-- Symmetric shapes and plain plates come out at zero
-	local LE, LECount, TE, TECount = 0, 0, 0, 0
+	-- Camber and incidence from the sections at both span ends: where the leading and trailing edges are against the middle
+	-- Symmetric shapes and plain plates come out at zero. A tapered panel's normal leans along the span, so both edges come from the same end
+	local EndTol = 0.5 + 0.1 * Thick
+	local Ends = {
+		{ Lo = math.huge, Hi = -math.huge, NLo = math.huge, NHi = -math.huge },
+		{ Lo = math.huge, Hi = -math.huge, NLo = math.huge, NHi = -math.huge },
+	}
 
 	for I = 1, NT, 3 do
-		local CP = T[I] * Cx + T[I + 1] * Cy + T[I + 2] * Cz
-		local NP = T[I] * Nx + T[I + 1] * Ny + T[I + 2] * Nz
+		local SP = T[I] * Sx + T[I + 1] * Sy + T[I + 2] * Sz
+		local E  = SP < S0 + EndTol and Ends[1] or SP > S1 - EndTol and Ends[2]
 
-		if CP > C1 - 0.5 then LE, LECount = LE + NP, LECount + 1 end
-		if CP < C0 + 0.5 then TE, TECount = TE + NP, TECount + 1 end
+		if E then
+			local CP = T[I] * Cx + T[I + 1] * Cy + T[I + 2] * Cz
+			local NP = T[I] * Nx + T[I + 1] * Ny + T[I + 2] * Nz
+
+			if CP < E.Lo then E.Lo = CP end
+			if CP > E.Hi then E.Hi = CP end
+			if NP < E.NLo then E.NLo = NP end
+			if NP > E.NHi then E.NHi = NP end
+		end
 	end
 
-	LE, TE = LE / max(LECount, 1), TE / max(TECount, 1)
+	-- Middle of each edge from its extent, triangles share corners unevenly
+	for _, E in ipairs(Ends) do
+		E.LeLo, E.LeHi, E.TeLo, E.TeHi = math.huge, -math.huge, math.huge, -math.huge
+	end
+
+	for I = 1, NT, 3 do
+		local SP = T[I] * Sx + T[I + 1] * Sy + T[I + 2] * Sz
+		local E  = SP < S0 + EndTol and Ends[1] or SP > S1 - EndTol and Ends[2]
+
+		if E then
+			local CP = T[I] * Cx + T[I + 1] * Cy + T[I + 2] * Cz
+			local NP = T[I] * Nx + T[I + 1] * Ny + T[I + 2] * Nz
+
+			if CP > E.Hi - 0.5 then E.LeLo, E.LeHi = min(E.LeLo, NP), max(E.LeHi, NP) end
+			if CP < E.Lo + 0.5 then E.TeLo, E.TeHi = min(E.TeLo, NP), max(E.TeHi, NP) end
+		end
+	end
+
+	local Camber, Tilt, Weight = 0, 0, 0
+
+	for _, E in ipairs(Ends) do
+		local Section = E.Hi - E.Lo
+
+		if Section > 0.5 then
+			local LE, TE = (E.LeLo + E.LeHi) * 0.5, (E.TeLo + E.TeHi) * 0.5
+
+			Camber = Camber + (E.NLo + E.NHi) * 0.5 - (LE + TE) * 0.5
+			Tilt   = Tilt + Section * math.atan2(LE - TE, Section)
+			Weight = Weight + Section
+		end
+	end
+
+	if Weight > 0 then Camber, Tilt = Camber / Weight, Tilt / Weight end
 
 	-- Trailing edge at the root end and the tip end, a tapered or swept panel's is somewhere else along the span than its box says
 	local TE0, TE1 = math.huge, math.huge
@@ -157,9 +200,6 @@ local function MakePanel(C)
 		if SP < S0 + 0.5 and CP < TE0 then TE0 = CP end
 		if SP > S1 - 0.5 and CP < TE1 then TE1 = CP end
 	end
-
-	local Camber = ((N0 + N1) * 0.5 - (LE + TE) * 0.5) / Chord
-	local Tilt   = math.atan2(LE - TE, Chord)
 
 	return {
 		C = C, Convex = Convex, Ent = C.Ent, Broad = Broad,
