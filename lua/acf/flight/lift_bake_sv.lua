@@ -119,6 +119,9 @@ local function MakePanel(C)
 			EndLo, EndLoExp = EndLo + A, EndLoExp + Exp[J]
 		elseif DS > 0.9 then
 			EndHi, EndHiExp = EndHi + A, EndHiExp + Exp[J]
+		elseif abs(Dot(TNx[J], TNy[J], TNz[J], Cx, Cy, Cz)) > 0.7 then
+			-- A wing's leading and trailing edges are faired like an airfoil's, even on a plate
+			Broad[J] = true
 		end
 	end
 
