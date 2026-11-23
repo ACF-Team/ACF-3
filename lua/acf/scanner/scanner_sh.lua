@@ -159,6 +159,7 @@ DefineScannerType("acf_intake",                "ACF Intake",                Colo
 DefineScannerType("acf_rocket_engine",         "ACF Rocket Engine",         Color(255, 110, 80), "RE",  {drawModelOverlay = true})
 DefineScannerType("acf_puffer",                "ACF Puffer",                Color(200, 220, 255), "PF",  {drawModelOverlay = true})
 DefineScannerType("acf_burner",                "ACF Burner",                Color(255, 140, 60), "BU",  {drawModelOverlay = true})
+DefineScannerType("acf_landing_gear",          "ACF Landing Gear",          Color(200, 200, 200), "LG",  {drawModelOverlay = true})
 DefineScannerType("acf_autoloader",            "ACF Autoloader",            Color(168, 39, 27),   "AL",  {drawModelOverlay = true})
 DefineScannerType("acf_receiver",              "ACF Warning Receiver",      Color(241, 255, 164), "WR",  {drawModelOverlay = true})
 DefineScannerType("acf_groundloader",          "ACF Ground Loader",         Color(255, 166, 0),   "GL",  {})
