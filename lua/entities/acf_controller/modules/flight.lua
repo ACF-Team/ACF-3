@@ -41,7 +41,7 @@ end
 -- Every control surface on the aircraft and what it does to roll, pitch and yaw per radian, measured straight ahead at RefSpeed
 -- Then the least effort mix of all of them for any wanted moment: deflections = D^T (D D^T)^-1 M
 -- Elevons, ruddervators, canards and stabilators all come out of it on their own
-local function MeasureSurfaces(State)
+local function MeasureSurfaces(State, Extra)
 	local Aero, MP = State.Aero, State.MassProperties
 	local Wings, Real = Aero.Wings, MP.Real
 	local Surfaces, Seen = {}, {}
@@ -95,6 +95,9 @@ local function MeasureSurfaces(State)
 	end
 
 	Flight.DeflectionOverride = nil
+
+	-- Autogyro rotor heads tilt like any other control
+	for _, C in ipairs(Extra or {}) do Surfaces[#Surfaces + 1] = C end
 
 	if not Surfaces[1] then return Surfaces, Own end
 
@@ -266,7 +269,12 @@ function ENT:ProcessFlight(SelfTbl)
 	UpdateThrottle(SelfTbl)
 
 	if SelfTbl.MixerAero ~= State.Aero then
-		SelfTbl.Mixer, SelfTbl.MixerNatural = MeasureSurfaces(State)
+		local Heads = self:AutogyroChannels(Base, State)
+
+		SelfTbl.Mixer, SelfTbl.MixerNatural = MeasureSurfaces(State, Heads)
+
+		-- A rotor head answers through its flapping, a good deal slower than a control surface
+		SelfTbl.FlightPace = Heads[1] and 0.35 or 1
 		SelfTbl.MixerAero = State.Aero
 		SelfTbl.MainWing, SelfTbl.MainWings = MainWings(State)
 	end
@@ -342,6 +350,7 @@ function ENT:ProcessFlight(SelfTbl)
 
 	Errors[3] = Errors[3] + Beta * Coordinate
 
+	local Agility = SelfTbl.FlightPace or 1
 	local Wanted = { 0, 0, 0 }
 	local Manual = {
 		ManualAxis(SelfTbl, "RollLeft", "RollRight", "Roll", 1),
@@ -350,7 +359,7 @@ function ENT:ProcessFlight(SelfTbl)
 	}
 
 	for I = 1, 3 do
-		local N = Natural[I]
+		local N = Natural[I] * Agility
 
 		if Manual[I] then
 			-- Keys and Wire ask for a turn rate, nothing holds them back
@@ -373,7 +382,7 @@ function ENT:ProcessFlight(SelfTbl)
 			Hold = Alpha * (sqrt(1 - Climb * Climb) - Climb * LevelOff) / math.cos(Bank) / G
 		end
 
-		local N = Natural[2]
+		local N = Natural[2] * Agility
 
 		Wanted[2] = N * N * (Alpha - Clamp(Hold, -Limit, Limit)) + 2 * Damping * N * AlphaRate
 	end
@@ -381,7 +390,8 @@ function ENT:ProcessFlight(SelfTbl)
 	-- The instructor won't pull the wings off or stall them, the keys and Wire can.
 	-- Lift goes with the wing's angle, so it flies the angle up to the limit and no further. Nose up is negative
 	if not Manual[2] and Wing then
-		local N, Lead = Natural[2], 2 * Damping * Natural[2] * AlphaRate
+		local N = Natural[2] * Agility
+		local Lead = 2 * Damping * N * AlphaRate
 
 		Wanted[2] = Clamp(Wanted[2], N * N * (Alpha - Limit) + Lead, N * N * (Alpha + Limit) + Lead)
 	end
@@ -415,7 +425,7 @@ function ENT:ProcessFlight(SelfTbl)
 			local Ent = S.Ent
 
 			if IsValid(Ent) then
-				local Delta = rad(Ent:GetDeflection()) * Q
+				local Delta = S.Kind and rad(S.Kind == "CyclicX" and Ent.CyclicX or Ent.CyclicY) * (Ent.Thrust or 0) / (Real.Mass * 9.81) or rad(Ent:GetDeflection()) * Q
 				Bx, By, Bz = Bx - S.D[1] * Delta, By - S.D[2] * Delta, Bz - S.D[3] * Delta
 			end
 		end
@@ -432,18 +442,34 @@ function ENT:ProcessFlight(SelfTbl)
 	-- Ailerons only dig a stalled wing in deeper, leave them be until it flies again
 	if Stalled and not Manual[1] then Mx = 0 end
 
+	local Heads = {}
+
 	for _, S in ipairs(Mixer) do
 		local Ent = S.Ent
 
 		if IsValid(Ent) then
-			local Target = math.Round(deg(Clamp((S.Gx * Mx + S.Gy * My + S.Gz * Mz) * Scale, -1, 1)), 1)
+			-- A rotor head tilts its thrust, which was measured as the aircraft's weight. A surface's bite grows with the speed
+			local Gain = Scale
 
-			if Target ~= S.Sent then
+			if S.Kind then
+				local Weight = Real.Mass * 9.81
+
+				Gain = Weight / max(Ent.Thrust or Weight, 0.2 * Weight)
+			end
+
+			local Target = math.Round(deg(Clamp((S.Gx * Mx + S.Gy * My + S.Gz * Mz) * Gain, -1, 1)), 1)
+
+			if S.Kind then
+				Heads[Ent] = Heads[Ent] or { 0, 0 }
+				Heads[Ent][S.Kind == "CyclicX" and 1 or 2] = Target
+			elseif Target ~= S.Sent then
 				S.Sent = Target
 				Ent:SetTargetDeflection(Target)
 			end
 		end
 	end
+
+	for Rotor, Tilt in pairs(Heads) do Rotor:SetTargetCyclic(Tilt[1], Tilt[2]) end
 
 	SelfTbl.FlightSpeed = Speed
 	SelfTbl.FlightAlpha = atan2(-V.z, V.x)
