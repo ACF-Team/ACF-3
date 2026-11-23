@@ -10,6 +10,7 @@ Classes.DefineClass("ACF.ArmorTypes.BaseArmorType", function() end)
 -- KineticMul : RHA equivalent multiplier vs kinetic (AP) threats
 -- ChemicalMul: RHA equivalent multiplier vs chemical energy (HEAT/shaped charge) threats
 -- SpallMul   : multiplier on spall fragment mass produced when this material is penetrated
+-- YieldStrength: stress in MPa a solid piece fails at in bending (yield for metals, flexural strength otherwise)
 
 -- Explosive Reactive Armor (optional, only set on reactive types):
 -- IsExplosive       : marks the material as reactive; convexes detonate when penetrated with enough kinetic energy
@@ -30,6 +31,7 @@ Classes.DefineClass("ACF.ArmorTypes.Default", "ACF.ArmorTypes.BaseArmorType", fu
     CLASS.KineticMul  = 1e-4
     CLASS.ChemicalMul = 1e-4
     CLASS.SpallMul    = 1e-4
+    CLASS.YieldStrength = 0.5 -- not a structural material
 end)
 
 -- Flesh
@@ -44,6 +46,7 @@ Classes.DefineClass("ACF.ArmorTypes.Flesh", "ACF.ArmorTypes.BaseArmorType", func
     CLASS.KineticMul  = 0.03
     CLASS.ChemicalMul = 0.03
     CLASS.SpallMul    = 0.2
+    CLASS.YieldStrength = 1 -- not a structural material
 end)
 
 -- Diesel
@@ -59,6 +62,7 @@ Classes.DefineClass("ACF.ArmorTypes.Diesel", "ACF.ArmorTypes.BaseArmorType", fun
     CLASS.KineticMul  = 0.1
     CLASS.ChemicalMul = 0.3
     CLASS.SpallMul    = 0.1
+    CLASS.YieldStrength = 0.1 -- liquid
 end)
 
 -- Petrol
@@ -74,6 +78,7 @@ Classes.DefineClass("ACF.ArmorTypes.Petrol", "ACF.ArmorTypes.BaseArmorType", fun
     CLASS.KineticMul  = 0.1
     CLASS.ChemicalMul = 0.1
     CLASS.SpallMul    = 0.1
+    CLASS.YieldStrength = 0.1 -- liquid
 end)
 
 -- Li-Ion
@@ -89,6 +94,7 @@ Classes.DefineClass("ACF.ArmorTypes.LiIon", "ACF.ArmorTypes.BaseArmorType", func
     CLASS.KineticMul  = 0.3
     CLASS.ChemicalMul = 0.3
     CLASS.SpallMul    = 0.5
+    CLASS.YieldStrength = 5 -- not a structural material
 end)
 
 Classes.DefineClass("ACF.ArmorTypes.Wing", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
@@ -102,6 +108,7 @@ Classes.DefineClass("ACF.ArmorTypes.Wing", "ACF.ArmorTypes.BaseArmorType", funct
     CLASS.KineticMul  = 0.2
     CLASS.ChemicalMul = 0.24
     CLASS.SpallMul    = 0.2
+    CLASS.YieldStrength = 415 -- 2024-T3 (345 MPa) as a hollow wing box, about 1.2x a solid plate of the same size at this density
     CLASS.Color       = Color(127, 0, 95)
 end)
 
@@ -117,6 +124,7 @@ Classes.DefineClass("ACF.ArmorTypes.Aluminum", "ACF.ArmorTypes.BaseArmorType", f
     CLASS.KineticMul  = 0.5
     CLASS.ChemicalMul = 0.3
     CLASS.SpallMul    = 0.5
+    CLASS.YieldStrength = 276 -- 6061-T6 https://www.aluminum.org/sites/default/files/2022-12/Table_12.1.pdf
     CLASS.Color       = Color(255, 255, 255)
 end)
 
@@ -132,6 +140,7 @@ Classes.DefineClass("ACF.ArmorTypes.RHA", "ACF.ArmorTypes.BaseArmorType", functi
     CLASS.KineticMul  = 1.0
     CLASS.ChemicalMul = 1.0
     CLASS.SpallMul    = 1.0
+    CLASS.YieldStrength = 1090 -- MIL-A-12560 https://www.kloecknermetals.com/products/steel-plate/grades/mil-a-12560/
     CLASS.Color       = Color(145, 145, 145)
 end)
 
@@ -147,6 +156,7 @@ Classes.DefineClass("ACF.ArmorTypes.HHRHA", "ACF.ArmorTypes.BaseArmorType", func
     CLASS.KineticMul  = 1.25
     CLASS.ChemicalMul = 1.15
     CLASS.SpallMul    = 1.3
+    CLASS.YieldStrength = 1700 -- aged 18Ni grade 250 https://en.wikipedia.org/wiki/Maraging_steel
     CLASS.Color       = Color(255, 137, 137)
 end)
 
@@ -163,6 +173,7 @@ Classes.DefineClass("ACF.ArmorTypes.GunSteel", "ACF.ArmorTypes.BaseArmorType", f
     CLASS.KineticMul  = 0.7
     CLASS.ChemicalMul = 0.7
     CLASS.SpallMul    = 1.0
+    CLASS.YieldStrength = 1100 -- Ni-Cr-Mo cannon tube steel https://apps.dtic.mil/sti/pdfs/ADA056009.pdf
 end)
 
 -- Component Material
@@ -178,6 +189,7 @@ Classes.DefineClass("ACF.ArmorTypes.Component", "ACF.ArmorTypes.BaseArmorType", 
     CLASS.KineticMul  = 0.1
     CLASS.ChemicalMul = 0.1
     CLASS.SpallMul    = 1
+    CLASS.YieldStrength = 100 -- not a structural material
 end)
 
 -- Rubber
@@ -192,6 +204,7 @@ Classes.DefineClass("ACF.ArmorTypes.Rubber", "ACF.ArmorTypes.BaseArmorType", fun
     CLASS.KineticMul  = 0.15
     CLASS.ChemicalMul = 0.35
     CLASS.SpallMul    = 0.8
+    CLASS.YieldStrength = 20 -- vulcanized natural rubber, tensile
     CLASS.Color       = Color(36, 36, 36)
 end)
 
@@ -207,6 +220,7 @@ Classes.DefineClass("ACF.ArmorTypes.Textolite", "ACF.ArmorTypes.BaseArmorType", 
     CLASS.KineticMul  = 0.5
     CLASS.ChemicalMul = 0.7
     CLASS.SpallMul    = 0.3
+    CLASS.YieldStrength = 117 -- cotton phenolic laminate, flexural https://matmatch.com/materials/nomi0050-phenolic-np310-sheet
     CLASS.Color       = Color(255, 191, 0)
 end)
 
@@ -222,6 +236,7 @@ Classes.DefineClass("ACF.ArmorTypes.Aramid", "ACF.ArmorTypes.BaseArmorType", fun
     CLASS.KineticMul  = 0.32
     CLASS.ChemicalMul = 0.4
     CLASS.SpallMul    = 0.05 -- Fibres tear instead of shattering
+    CLASS.YieldStrength = 370 -- aramid/epoxy, flexural https://ntrs.nasa.gov/api/citations/19800018928/downloads/19800018928.pdf
     CLASS.Color       = Color(200, 170, 60)
 end)
 
@@ -237,6 +252,7 @@ Classes.DefineClass("ACF.ArmorTypes.NERA", "ACF.ArmorTypes.BaseArmorType", funct
     CLASS.KineticMul  = 0.42
     CLASS.ChemicalMul = 1.0
     CLASS.SpallMul    = 0.7
+    CLASS.YieldStrength = 200 -- steel/rubber sandwich
     CLASS.Color       = Color(110, 125, 140)
 end)
 
@@ -252,6 +268,7 @@ Classes.DefineClass("ACF.ArmorTypes.DU", "ACF.ArmorTypes.BaseArmorType", functio
     CLASS.KineticMul  = 1.8
     CLASS.ChemicalMul = 1.3
     CLASS.SpallMul    = 1.3
+    CLASS.YieldStrength = 900 -- U-0.75Ti https://www.osti.gov/servlets/purl/5154531
     CLASS.Color       = Color(140, 255, 168)
 end)
 
@@ -267,6 +284,7 @@ Classes.DefineClass("ACF.ArmorTypes.SiliconCarbide", "ACF.ArmorTypes.BaseArmorTy
     CLASS.KineticMul  = 2.2
     CLASS.ChemicalMul = 1.6
     CLASS.SpallMul    = 1.5
+    CLASS.YieldStrength = 380 -- sintered, flexural https://srdata.nist.gov/CeramicDataPortal/Scd/Z00021
     CLASS.Color       = Color(0, 44, 70)
 end)
 
@@ -283,6 +301,7 @@ Classes.DefineClass("ACF.ArmorTypes.LightERA", "ACF.ArmorTypes.BaseArmorType", f
     CLASS.ChemicalMul = 2.0
     CLASS.PassiveMul  = 0.2
     CLASS.SpallMul    = 0.1
+    CLASS.YieldStrength = 200 -- steel/explosive sandwich
     CLASS.Color       = Color(255, 219, 112)
 
     CLASS.IsExplosive        = true
@@ -305,6 +324,7 @@ Classes.DefineClass("ACF.ArmorTypes.HeavyERA", "ACF.ArmorTypes.BaseArmorType", f
     CLASS.ChemicalMul = 2.0
     CLASS.PassiveMul  = 0.5
     CLASS.SpallMul    = 0.2
+    CLASS.YieldStrength = 200 -- steel/explosive sandwich
     CLASS.Color       = Color(127, 111, 63)
 
     CLASS.IsExplosive        = true
@@ -326,6 +346,7 @@ Classes.DefineClass("ACF.ArmorTypes.ReinforcedConcrete", "ACF.ArmorTypes.BaseArm
     CLASS.KineticMul  = 0.22
     CLASS.ChemicalMul = 0.3
     CLASS.SpallMul    = 1.6
+    CLASS.YieldStrength = 4 -- modulus of rupture https://ia.iowadot.gov/erl/current/IM/content/316.htm
     CLASS.Color       = Color(70, 70, 70)
 end)
 
@@ -341,5 +362,6 @@ Classes.DefineClass("ACF.ArmorTypes.Wood", "ACF.ArmorTypes.BaseArmorType", funct
     CLASS.KineticMul  = 0.06
     CLASS.ChemicalMul = 0.07
     CLASS.SpallMul    = 0.75
+    CLASS.YieldStrength = 70 -- 12% moisture modulus of rupture https://extension.okstate.edu/fact-sheets/strength-properties-of-wood-for-practical-applications.html
     CLASS.Color       = Color(133, 94, 66)
 end)
