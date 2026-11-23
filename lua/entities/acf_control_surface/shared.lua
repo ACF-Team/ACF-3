@@ -8,7 +8,7 @@ ENT.ConvexMaterial      = "Wing"
 ACF.Entities.AutoRegister(2026112201, function()
 	MENU_FIELD("Number", "Chord",     {Title = "#acf.menu.fields.acf_control_surface.chord", Min = 2, Max = 120, Default = 12, Decimals = 2})
 	MENU_FIELD("Number", "Span",      {Title = "#acf.menu.fields.acf_control_surface.span", Min = 4, Max = 240, Default = 48, Decimals = 2})
-	MENU_FIELD("Number", "Thickness", {Title = "#acf.menu.fields.acf_control_surface.thickness", Min = 0.25, Max = 4, Default = 0.5, Decimals = 2})
+	MENU_FIELD("Number", "Thickness", {Title = "#acf.menu.fields.acf_control_surface.thickness", Min = 0.25, Max = 12, Default = 0.5, Decimals = 2})
 	MENU_FIELD("Number", "Hinge",     {Title = "#acf.menu.fields.acf_control_surface.hinge", Min = 0, Max = 0.5, Default = 0, Decimals = 2})
 	MENU_FIELD("Number", "MaxDown",   {Title = "#acf.menu.fields.acf_control_surface.max_down", Min = 0, Max = 60, Default = 25, Decimals = 1})
 	MENU_FIELD("Number", "MaxUp",     {Title = "#acf.menu.fields.acf_control_surface.max_up", Min = 0, Max = 60, Default = 25, Decimals = 1})
