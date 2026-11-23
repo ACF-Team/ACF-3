@@ -148,7 +148,7 @@ end
 -- Engines and gearboxes of the whole aircraft, its propellers can be on any of them
 local function FindPowerplant(Controller, Base)
 	local Con = Base:CFW_GetContraption()
-	local Engines, Gearboxes, Rockets = {}, {}, {}
+	local Engines, Gearboxes, Rockets, Burners = {}, {}, {}, {}
 
 	for Ent in pairs(Con and Con.ents or {}) do
 		if IsValid(Ent) then
@@ -156,11 +156,13 @@ local function FindPowerplant(Controller, Base)
 
 			if Class == "acf_engine" or Class == "acf_jet" then Engines[Ent] = true
 			elseif Class == "acf_gearbox" then Gearboxes[Ent] = true
-			elseif Class == "acf_rocket_engine" then Rockets[Ent] = true end
+			elseif Class == "acf_rocket_engine" then Rockets[Ent] = true
+			elseif Class == "acf_burner" then Burners[Ent] = true end
 		end
 	end
 
 	Controller.FlightEngines, Controller.FlightGearboxes, Controller.FlightRockets = Engines, Gearboxes, Rockets
+	Controller.FlightBurners = Burners
 	Controller:FindRotors(Base)
 end
 
@@ -224,6 +226,66 @@ local function UpdateThrottle(SelfTbl)
 	end
 end
 
+-- Hot air balloons: the burners hold the height, W and S or Wire Collective climb and sink when there are no engines on the keys
+local function UpdateBurners(SelfTbl, Base, State, Phys)
+	if not next(SelfTbl.FlightBurners or {}) then return end
+
+	local Dt     = engine.TickInterval()
+	local Climb  = Phys:GetVelocity().z * InchToMeter
+	local Height = Base:GetPos().z * InchToMeter
+	local Mass   = State.MassProperties.Real.Mass
+	local Asked  = SelfTbl.FlightWire.Collective
+
+	if (not Asked or Asked == 0) and not next(SelfTbl.FlightEngines) then
+		Asked = (GetBindState(SelfTbl, "ThrottleUp") and 1 or 0) - (GetBindState(SelfTbl, "ThrottleDown") and 1 or 0)
+	end
+
+	local Want
+
+	if Asked and Asked ~= 0 then
+		Want = Clamp(Asked, -1, 1) * 3
+		SelfTbl.BurnerHold = nil
+	else
+		SelfTbl.BurnerHold = SelfTbl.BurnerHold or Height + Climb * 3
+		Want = Clamp((SelfTbl.BurnerHold - Height) * 0.06, -2, 2)
+	end
+
+	-- Hot air takes minutes to cool on its own, so aim for the temperature that gives the lift instead of chasing the height
+	local Error = Want - Climb
+	local Moved = Mass + (State.AddedMass or 0) -- the envelope drags a lot of air along with it
+
+	-- Stops adding up while the burner or the vent is already all the way, sat on the ground for one
+	local Stuck = SelfTbl.BurnerStuck or 0
+
+	if not (Error > 0 and Stuck > 0 or Error < 0 and Stuck < 0) then
+		SelfTbl.BurnerI = Clamp((SelfTbl.BurnerI or 0) + Moved * 0.02 * Error * Dt, -Mass * 2, Mass * 2)
+	end
+
+	local Lift   = Mass * 9.81 + Moved * Clamp(Error * 0.2, -0.4, 0.4) + SelfTbl.BurnerI - ((State.Buoyancy or 0) - (State.HotLift or 0))
+	local Target = Flight.HotAirFor(State, Lift)
+	local Heat   = Flight.HotAirHeatFor(State, Target, 3)
+
+	SelfTbl.BurnerTarget = Target
+
+	local Power = 0
+
+	for Burner in pairs(SelfTbl.FlightBurners) do
+		if IsValid(Burner) then Power = Power + (Burner.Power or 0) end
+	end
+
+	local Burn = Power > 0 and Clamp(Heat / Power, 0, 1) or 0
+	local Vent = Heat < 0 and Flight.HotAirVentFor(State, -Heat) or 0
+
+	SelfTbl.BurnerStuck = (Burn >= 1 or Target >= Flight.HotAirFor(State, math.huge)) and 1 or Vent >= 1 and -1 or 0
+
+	for Burner in pairs(SelfTbl.FlightBurners) do
+		if IsValid(Burner) then
+			Burner:SetBurn(Burn)
+			Burner:SetVent(Vent)
+		end
+	end
+end
+
 -- How close the most loaded main wing joint is to tearing, 0 to 1 and over. The tail's load follows the elevator, not the angle
 local function StructureLoad(Wings)
 	local Worst = 0
@@ -280,6 +342,7 @@ function ENT:ProcessFlight(SelfTbl)
 	end
 
 	UpdateThrottle(SelfTbl)
+	UpdateBurners(SelfTbl, Base, State, Phys)
 
 	if SelfTbl.MixerAero ~= State.Aero then
 		local Heads = self:AutogyroChannels(Base, State)
