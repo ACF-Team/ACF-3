@@ -390,21 +390,35 @@ local function BuildWing(Panels, Real, Base, Index)
 		J.S = Coord
 		J.Strength = {}
 
-		-- Bending strength: the material at the joint spread over its whole depth
-		-- One solid panel is chord * t^2 / 6. Skins of a box get no bonus over solid, Aircraft Aluminum's density is already a built up structure
+		-- Bending strength of the panels at the joint as one beam: yield * I / distance to the outermost fibre
+		-- One solid panel is chord * t^2 / 6, the skins of a box are much stiffer for their weight like a real wing box
 		-- Health is applied per tick
-		local Low, High = math.huge, -math.huge
+		local Sum, Mid = 0, 0
 
 		for _, PI in ipairs(J.Members) do
 			local P = Panels[PI]
-			Low, High = min(Low, P.WN - P.Thick * 0.5), max(High, P.WN + P.Thick * 0.5)
+			local A = P.Chord * P.Thick
+
+			Sum, Mid = Sum + A, Mid + A * P.WN
 		end
 
-		local Depth = max((High - Low) * InchToMeter, 1e-4)
+		Mid = Mid / max(Sum, 1e-9)
+
+		local Fibre = 0
 
 		for _, PI in ipairs(J.Members) do
 			local P = Panels[PI]
-			J.Strength[#J.Strength + 1] = { PI, P.Yield * P.Chord * InchToMeter * P.Thick * InchToMeter * Depth / 6 }
+			Fibre = max(Fibre, abs(P.WN - Mid) + P.Thick * 0.5)
+		end
+
+		Fibre = max(Fibre * InchToMeter, 1e-4)
+
+		for _, PI in ipairs(J.Members) do
+			local P = Panels[PI]
+			local T, Offset = P.Thick * InchToMeter, (P.WN - Mid) * InchToMeter
+			local I = P.Chord * InchToMeter * T * (T * T / 12 + Offset * Offset)
+
+			J.Strength[#J.Strength + 1] = { PI, P.Yield * I / Fibre }
 		end
 
 		-- Everything on this side from here out comes off with it
