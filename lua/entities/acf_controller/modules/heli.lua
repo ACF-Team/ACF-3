@@ -1,0 +1,435 @@
+local ACF           = ACF
+local Flight        = ACF.Flight
+local GetBindState  = ENT.GetBindState
+
+local abs, max, rad, deg, Clamp = math.abs, math.max, math.rad, math.deg, math.Clamp
+
+local InchToMeter = 0.0254
+local Gravity     = 9.81
+local TestStep    = 2   -- degrees of collective or cyclic when measuring
+local ClimbRate   = 6   -- m/s the keys and Wire ask for
+local MaxStrafe   = 20  -- degrees of bank for sideways
+local MaxNose     = 30  -- degrees the nose follows the camera up or down
+local Spun        = 0.9 -- share of rated RPM before it tries to fly
+local LiftRate    = 0.6 -- how fast the lift it asks for may change, in weights per second
+local DriftLean   = 3   -- degrees of bank per m/s it slides sideways, hands off
+local HoverHold   = 2   -- degrees of pitch per m/s it drifts forward or back, camera level
+local FlareHeight = 15  -- meters, an engine off landing starts slowing down here
+local CushionTime = 1.1 -- seconds of sink left when it pulls the collective for an engine off landing
+local GlideSpeed  = 25  -- m/s, flown engine off, where a rotor comes down slowest
+local GroundMask  = bit.bor(MASK_SOLID_BRUSHONLY, MASK_WATER)
+
+-- How hard each axis is pulled onto its target (rad/s) and how damped, roll pitch yaw
+local Natural = { 3.5, 3, 2.5 }
+local Damping = 0.9
+
+-- Fastest rate the keys and Wire ask for in manual, rad/s
+local MaxRate = { rad(60), rad(40), rad(60) }
+
+local function Init(Entity)
+	Entity.FlightRotors = {}
+end
+
+-- One rotor's push and turn on the aircraft, real N and N m in the baseplate frame about the COM, at a collective and cyclic in degrees
+local function RotorEffect(Base, COM, Rotor, Omega, Collective, CycX, CycY)
+	local R = Rotor.Rotor
+	local S = {}
+	local Tx, Ty, Tz, Thrust, Torque, Mx, My
+
+	for _ = 1, 40 do
+		Tx, Ty, Tz, Thrust, _, Torque, Mx, My = Flight.RotorForces(R, S, 0, 0, 0, 0, 0, Omega, rad(Collective), rad(CycX), rad(-CycY), 1, Flight.AirDensity, 0.05)
+	end
+
+	local Origin = Base:GetPos()
+	local F = Base:WorldToLocal(Origin + Rotor:GetForward())
+	local L = Base:WorldToLocal(Origin - Rotor:GetRight())
+	local U = Base:WorldToLocal(Origin + Rotor:GetUp())
+	local P = (Base:WorldToLocal(Rotor:GetPos()) - COM) * InchToMeter
+
+	local Dir   = F * Tx + L * Ty + U * Tz
+	local Force = Dir * Thrust
+	local Turn  = P:Cross(Force) + F * Mx + L * My - U * (Torque * R.Spin)
+
+	return { Turn.x, Turn.y, Turn.z, Force.z }
+end
+
+-- Every rotor control and what a degree of it does to roll, pitch, yaw and lift, at rated RPM in a hover
+local function MeasureRotors(Base, State, Rotors)
+	local Real     = State.MassProperties.Real
+	local COM      = Vector(Real.Cx, Real.Cy, Real.Cz) / InchToMeter
+	local Channels = {}
+
+	for Rotor in pairs(Rotors) do
+		if IsValid(Rotor) and Rotor.Rotor then
+			local Omega = Rotor:ACF_GetUserVar("RatedRPM") * math.pi / 30
+			local Mid   = Clamp(6, Rotor.CollectiveLow, Rotor.CollectiveHigh)
+			local Zero  = RotorEffect(Base, COM, Rotor, Omega, Mid, 0, 0)
+
+			local function Channel(Kind, Collective, CycX, CycY)
+				local Moved = RotorEffect(Base, COM, Rotor, Omega, Collective, CycX, CycY)
+				local D = {}
+
+				for I = 1, 4 do D[I] = (Moved[I] - Zero[I]) / TestStep end
+
+				Channels[#Channels + 1] = { Rotor = Rotor, Kind = Kind, D = D, Omega = Omega }
+			end
+
+			if Rotor.CollectiveHigh > Rotor.CollectiveLow then Channel("Collective", Mid + TestStep, 0, 0) end
+
+			if Rotor.CyclicLimit > 0 then
+				Channel("CyclicX", Mid, TestStep, 0)
+				Channel("CyclicY", Mid, 0, TestStep)
+			end
+		end
+	end
+
+	return Channels
+end
+
+-- Least effort mix of every channel for a wanted roll, pitch, yaw and lift: d = S D^T (D S^2 D^T)^-1 W
+-- Rotors bite with the square of their speed, so the mix is worked out every tick
+local function Solve(Channels, Want)
+	local A = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+
+	for _, C in ipairs(Channels) do
+		local D, S = C.D, C.Scale
+
+		for I = 1, 4 do
+			for J = 1, 4 do A[(I - 1) * 4 + J] = A[(I - 1) * 4 + J] + D[I] * D[J] * S * S end
+		end
+	end
+
+	local Ridge = (A[1] + A[6] + A[11] + A[16]) * 1e-5 + 1e-6
+
+	for I = 1, 4 do A[(I - 1) * 4 + I] = A[(I - 1) * 4 + I] + Ridge end
+
+	-- Gauss-Jordan on A x = Want
+	local X = { Want[1], Want[2], Want[3], Want[4] }
+
+	for Col = 1, 4 do
+		local Pivot = Col
+
+		for Row = Col + 1, 4 do
+			if abs(A[(Row - 1) * 4 + Col]) > abs(A[(Pivot - 1) * 4 + Col]) then Pivot = Row end
+		end
+
+		if Pivot ~= Col then
+			for K = 1, 4 do
+				A[(Col - 1) * 4 + K], A[(Pivot - 1) * 4 + K] = A[(Pivot - 1) * 4 + K], A[(Col - 1) * 4 + K]
+			end
+
+			X[Col], X[Pivot] = X[Pivot], X[Col]
+		end
+
+		local P = A[(Col - 1) * 4 + Col]
+		if abs(P) < 1e-12 then return end
+
+		for Row = 1, 4 do
+			if Row ~= Col then
+				local F = A[(Row - 1) * 4 + Col] / P
+
+				if F ~= 0 then
+					for K = Col, 4 do A[(Row - 1) * 4 + K] = A[(Row - 1) * 4 + K] - F * A[(Col - 1) * 4 + K] end
+
+					X[Row] = X[Row] - F * X[Col]
+				end
+			end
+		end
+	end
+
+	for I = 1, 4 do X[I] = X[I] / A[(I - 1) * 4 + I] end
+
+	for _, C in ipairs(Channels) do
+		local D = C.D
+		C.Out = C.Scale * (D[1] * X[1] + D[2] * X[2] + D[3] * X[3] + D[4] * X[4])
+	end
+end
+
+local function Current(C)
+	local Rotor = C.Rotor
+
+	if C.Kind == "Collective" then return Rotor.Collective or 0 end
+	if C.Kind == "CyclicX" then return Rotor.CyclicX or 0 end
+
+	return Rotor.CyclicY or 0
+end
+
+-- Throttle holds the main rotor at its rated speed, like a helicopter's governor
+local function Governor(SelfTbl, Main, Dt)
+	local Wired = SelfTbl.FlightWire.Throttle
+	local Throttle
+
+	if Wired then
+		Throttle = Clamp(Wired, 0, 100)
+	else
+		local Rated = Main:ACF_GetUserVar("RatedRPM")
+		local Error = (Rated - (Main.SpinRPM or 0)) / Rated
+
+		SelfTbl.HeliGovernor = Clamp((SelfTbl.HeliGovernor or 50) + 150 * Error * Dt, 0, 100)
+		Throttle = Clamp(SelfTbl.HeliGovernor + 300 * Error, 0, 100)
+	end
+
+	SelfTbl.FlightThrottle = Throttle
+
+	local Rounded = math.Round(Throttle)
+	if Rounded == SelfTbl.FlightSentThrottle then return end
+
+	SelfTbl.FlightSentThrottle = Rounded
+
+	for Engine in pairs(SelfTbl.FlightEngines) do
+		if IsValid(Engine) then Engine:TriggerInput("Throttle", Rounded) end
+	end
+end
+
+local function KeyAxis(SelfTbl, Neg, Pos)
+	return (GetBindState(SelfTbl, Pos) and 1 or 0) - (GetBindState(SelfTbl, Neg) and 1 or 0)
+end
+
+--- Flies a helicopter: mouse aim points the nose, W and S climb and sink, A and D slide sideways. Wire and manual mode as for aircraft
+function ENT:ProcessHeli(SelfTbl, Base, State, Phys)
+	local Rotors = SelfTbl.FlightRotors
+	local Main   = SelfTbl.HeliMain
+	if not IsValid(Main) then return end
+
+	local Dt = engine.TickInterval()
+
+	Governor(SelfTbl, Main, Dt)
+
+	if SelfTbl.HeliAero ~= State.MassProperties then
+		SelfTbl.HeliChannels = MeasureRotors(Base, State, Rotors)
+		SelfTbl.HeliAero = State.MassProperties
+	end
+
+	local Channels = SelfTbl.HeliChannels
+	local Real     = State.MassProperties.Real
+	local Angles   = Base:GetAngles()
+	local W        = Phys:GetAngleVelocity() * (math.pi / 180)
+	local Rates    = { W.x, W.y, W.z }
+	local Velocity = Phys:GetVelocity() * InchToMeter
+	local Climb    = Velocity.z
+	local Rated    = Main:ACF_GetUserVar("RatedRPM")
+	local Spin     = (Main.SpinRPM or 0) / Rated
+	local Powered  = Main.DrivenTime and CurTime() - Main.DrivenTime < 0.2
+
+	-- Flying once the rotor first gets up to speed, until it winds right down on the ground again
+	if Spin > Spun then SelfTbl.HeliFlying = true elseif Spin < 0.3 then SelfTbl.HeliFlying = nil end
+
+	local Ready = SelfTbl.HeliFlying
+
+	-- Height over the ground, now and then
+	if (SelfTbl.HeliGroundTime or 0) < CurTime() then
+		SelfTbl.HeliGroundTime = CurTime() + 0.2
+
+		local Pos = Base:GetPos()
+		local Ray = util.TraceLine({ start = Pos, endpos = Pos - Vector(0, 0, 4000), mask = GroundMask })
+
+		SelfTbl.HeliHeight = Ray.Hit and Ray.Fraction * 4000 * InchToMeter or 100
+	end
+
+	local Above = SelfTbl.HeliHeight or 100
+
+	SelfTbl.HeliLastSpin = SelfTbl.HeliSpin or Spin
+	SelfTbl.HeliSpin = Spin
+
+	SelfTbl.FlightSpeed = Velocity:Length()
+	SelfTbl.FlightAlpha = 0
+
+	-- Up and down: keys and Wire ask for a climb rate, hands off holds the height
+	local Asked = SelfTbl.FlightWire.Collective
+
+	if not Asked or Asked == 0 then
+		local Key = KeyAxis(SelfTbl, "ThrottleDown", "ThrottleUp")
+		Asked = Key ~= 0 and Key or nil
+	end
+
+	local Height = Base:GetPos().z * InchToMeter
+	local WantClimb
+
+	if Asked then
+		WantClimb = Clamp(Asked, -1, 1) * ClimbRate
+		SelfTbl.HeliHold = nil
+	else
+		SelfTbl.HeliHold = SelfTbl.HeliHold or Height
+		WantClimb = Clamp((SelfTbl.HeliHold - Height) * 0.8, -3, 3)
+	end
+
+	if Ready then
+		SelfTbl.HeliClimbI = Clamp((SelfTbl.HeliClimbI or 0) + 0.5 * (WantClimb - Climb) * Dt, -4, 4)
+	else
+		SelfTbl.HeliClimbI, SelfTbl.HeliHold = 0, nil
+	end
+
+	local Accel = Clamp(2 * (WantClimb - Climb) + SelfTbl.HeliClimbI, -5, 5)
+	local Upward = max(Base:GetUp().z, 0.5)
+	local WantLift = Real.Mass * (Gravity + Accel) / Upward
+
+	-- Engine out: the collective keeps the rotor turning, all the way down to a flare and a cushion off the ground
+	if Ready and not Powered then
+		local Lift = State.ForceZ or 0
+
+		local Change = (Spin - (SelfTbl.HeliLastSpin or Spin)) / Dt
+
+		WantLift = max(Lift * (1 + 3 * (Spin - 1) + 10 * Change), 0)
+
+		if Climb < -0.5 and Above < 1.5 - Climb * CushionTime then WantLift = Real.Mass * Gravity * 1.4 end
+
+		SelfTbl.HeliClimbI, SelfTbl.HeliHold = 0, nil
+	end
+
+	-- Lift comes on as a pilot would raise the lever, so the tail rotor keeps up with the torque
+	local Step = LiftRate * Real.Mass * Gravity * Dt
+
+	SelfTbl.HeliLift = Clamp(WantLift, (SelfTbl.HeliLift or 0) - Step, (SelfTbl.HeliLift or 0) + Step)
+	WantLift = SelfTbl.HeliLift
+
+	-- Attitude: where to point the nose and how to lean
+	local Errors = { 0, 0, 0 }
+	local Manual = { nil, nil, nil }
+
+	if SelfTbl.FlightMouseAim then
+		local Aim = SelfTbl.FlightWire.AimPos and (SelfTbl.FlightWire.AimPos - Base:GetPos()):Angle() or SelfTbl.CamAng or Angles
+		local Strafe = KeyAxis(SelfTbl, "YawLeft", "YawRight")
+
+		-- Leaning into turns once it moves
+		local Forward = Velocity:Dot(Base:GetForward())
+		local Turn    = Phys:LocalToWorldVector(Phys:GetAngleVelocity()).z * (math.pi / 180)
+		local Lean    = Forward > 10 and deg(math.atan(Forward * Turn / Gravity)) or 0
+
+		-- Hands off it leans against sliding sideways, the tail rotor pushes it that way in a hover
+		local Slide = Strafe == 0 and Clamp(-DriftLean * Velocity:Dot(Base:GetRight()), -15, 15) or 0
+		local Roll  = Clamp(Strafe * MaxStrafe - Lean + Slide, -45, 45)
+		local Pitch = Clamp(math.NormalizeAngle(Aim.p), -MaxNose, MaxNose)
+
+		if Ready and not Powered then
+			-- Engine out: keep the speed up where the rotor sinks slowest, then nose up close to the ground to slow down
+			Pitch = Clamp(1.5 * (GlideSpeed - Forward), -10, 12)
+
+			if Above < FlareHeight and Forward > 5 then Pitch = -15 end
+		elseif abs(Pitch) < 4 and abs(Forward) < 10 then
+			-- Camera about level and slow: it hovers on the spot
+			Pitch = Clamp(-HoverHold * Forward, -10, 10)
+		end
+
+		Errors[1] = rad(math.AngleDifference(Roll, Angles.r))
+		Errors[2] = rad(math.AngleDifference(Pitch, Angles.p))
+		Errors[3] = rad(math.AngleDifference(Aim.y, Angles.y))
+	else
+		local function Axis(Neg, Pos, WireName, WireSign)
+			local Value = SelfTbl.FlightWire[WireName]
+			if Value and Value ~= 0 then return Clamp(Value * WireSign, -1, 1) end
+
+			local Key = KeyAxis(SelfTbl, Neg, Pos)
+			if Key ~= 0 then return Key end
+		end
+
+		Manual[1] = Axis("RollLeft", "RollRight", "Roll", 1)
+		Manual[2] = Axis("PitchUp", "PitchDown", "Pitch", -1)
+		Manual[3] = Axis("YawRight", "YawLeft", "Yaw", -1)
+	end
+
+	local Wanted = {}
+
+	for I = 1, 3 do
+		local N = Natural[I]
+
+		if Manual[I] then
+			Wanted[I] = (Manual[I] * MaxRate[I] - Rates[I]) * 2 * N
+		elseif SelfTbl.FlightMouseAim then
+			Wanted[I] = N * N * Errors[I] - 2 * Damping * N * Rates[I]
+		else
+			Wanted[I] = -2 * Damping * N * Rates[I]
+		end
+	end
+
+	local K  = Flight.GetGravityScale()
+	local Mx = (Real.XX * Wanted[1] + Real.XY * Wanted[2] + Real.XZ * Wanted[3]) / K
+	local My = (Real.XY * Wanted[1] + Real.YY * Wanted[2] + Real.YZ * Wanted[3]) / K
+	local Mz = (Real.XZ * Wanted[1] + Real.YZ * Wanted[2] + Real.ZZ * Wanted[3]) / K
+
+	-- Whatever else pushes and turns it, last tick's total minus what the rotor controls were adding
+	local Bx, By, Bz, Bf = State.MomentX or 0, State.MomentY or 0, State.MomentZ or 0, State.ForceZ or 0
+
+	for _, C in ipairs(Channels) do
+		local Rotor = C.Rotor
+
+		if IsValid(Rotor) then
+			local Speed = (Rotor.Omega or 0) / C.Omega
+
+			C.Scale = max(Speed * Speed, 0.05)
+
+			local Now, D, S = Current(C), C.D, C.Scale
+
+			Bx, By, Bz, Bf = Bx - D[1] * S * Now, By - D[2] * S * Now, Bz - D[3] * S * Now, Bf - D[4] * S * Now
+		else
+			C.Scale = 0.05
+		end
+	end
+
+	if not State.MomentX then return end
+
+	-- Until the rotor is up to speed it sits with the blades low, the tail rotor already holding the torque
+	if not Ready then
+		SelfTbl.HeliLift = State.ForceZ or 0
+		WantLift = State.ForceZ or 0
+	end
+
+	Solve(Channels, { Mx - Bx, My - By, Mz - Bz, WantLift - Bf })
+
+	if not Ready then
+		for _, C in ipairs(Channels) do
+			if C.Rotor == Main then C.Out = C.Kind == "Collective" and Main.CollectiveLow or 0 end
+		end
+	end
+
+	-- Gather each rotor's three channels before sending them
+	local Collective, CycX, CycY = {}, {}, {}
+
+	for _, C in ipairs(Channels) do
+		local Rotor = C.Rotor
+
+		if IsValid(Rotor) and C.Out then
+			if C.Kind == "Collective" then Collective[Rotor] = C.Out
+			elseif C.Kind == "CyclicX" then CycX[Rotor] = C.Out
+			else CycY[Rotor] = C.Out end
+		end
+	end
+
+	for Rotor in pairs(Rotors) do
+		if IsValid(Rotor) then
+			if Collective[Rotor] then Rotor:SetTargetCollective(Collective[Rotor]) end
+			if CycX[Rotor] or CycY[Rotor] then Rotor:SetTargetCyclic(CycX[Rotor] or 0, CycY[Rotor] or 0) end
+		end
+	end
+end
+
+--- Finds the aircraft's rotors and whether it flies on them: a driven rotor turning the lift upwards makes a helicopter
+function ENT:FindRotors(Base)
+	local Con    = Base:CFW_GetContraption()
+	local Rotors = {}
+	local Main, Size = nil, 0
+	local Up     = Base:GetUp()
+
+	for Ent in pairs(Con and Con.ents or {}) do
+		if IsValid(Ent) and Ent:GetClass() == "acf_rotor" and Ent.Rotor then
+			Rotors[Ent] = true
+
+			if next(Ent.Gearboxes or {}) and Ent:GetUp():Dot(Up) > 0.6 and Ent.Rotor.Radius > Size then
+				Main, Size = Ent, Ent.Rotor.Radius
+			end
+		end
+	end
+
+	if Main ~= self.HeliMain then self.HeliAero = nil end
+
+	self.FlightRotors = Rotors
+	self.HeliMain     = Main
+	self.FlightHeli   = Main ~= nil
+end
+
+do -- Wire
+	ACF.AddInputAction("acf_controller", "Collective", function(Controller, Value)
+		Controller.FlightWire.Collective = isnumber(Value) and Value or nil
+	end)
+end
+
+return Init

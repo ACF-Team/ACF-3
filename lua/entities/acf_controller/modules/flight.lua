@@ -157,6 +157,7 @@ local function FindPowerplant(Controller, Base)
 	end
 
 	Controller.FlightEngines, Controller.FlightGearboxes = Engines, Gearboxes
+	Controller:FindRotors(Base)
 end
 
 --- Starts or stops the aircraft's engines with the driver getting in or out
@@ -253,6 +254,13 @@ function ENT:ProcessFlight(SelfTbl)
 	if not SelfTbl.FlightPowerplantTime or SelfTbl.FlightPowerplantTime < CurTime() then
 		SelfTbl.FlightPowerplantTime = CurTime() + 2
 		FindPowerplant(self, Base)
+	end
+
+	-- Helicopters fly on their rotors with a governor on the throttle
+	if SelfTbl.FlightHeli then
+		SelfTbl.FlightWarn = 0
+
+		return self:ProcessHeli(SelfTbl, Base, State, Phys)
 	end
 
 	UpdateThrottle(SelfTbl)
@@ -452,7 +460,7 @@ function ENT:ProcessFlightReadouts(SelfTbl)
 	local Phys  = State.Phys
 	local Speed = SelfTbl.FlightSpeed or 0
 	local Climb = IsValid(Phys) and Phys:GetVelocity().z * InchToMeter or 0
-	local G     = (State.LiftZ or 0) / (State.MassProperties.Real.Mass * 9.81)
+	local G     = (SelfTbl.FlightHeli and State.ForceZ or State.LiftZ or 0) / (State.MassProperties.Real.Mass * 9.81)
 
 	local Ray = util.TraceLine({ start = Base:GetPos(), endpos = Base:GetPos() - Vector(0, 0, 100000), mask = GroundMask })
 	local Altitude = (Base:GetPos().z - Ray.HitPos.z) * InchToMeter
