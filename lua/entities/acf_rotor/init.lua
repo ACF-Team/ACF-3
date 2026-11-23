@@ -476,6 +476,10 @@ function ENT:OnRemove(IsFullUpdate)
 	end
 end
 
+function ENT:GetCost()
+	return 2 + (self.PropDiameter or 0) * 0.5
+end
+
 function ENT:ACF_UpdateOverlayState(State)
 	local Rotor = self.Rotor or {}
 

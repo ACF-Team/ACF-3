@@ -63,6 +63,14 @@ function ACF.JetSpecs(Type, Bypass, Thrust, Era, Afterburner, Compressor)
 	}
 end
 
+-- Priced like a piston engine that gives the same thrust through a propeller at about 100 m/s
+ACF.JetKwPerKN = 80
+
+--- Points for a jet, from its thrust. The afterburner adds a quarter
+function ACF.JetCost(Specs)
+	return 5 + Specs.Static / 1000 * (Specs.Afterburner and 1.25 or 1) * ACF.JetKwPerKN / ACF.EngineKwPerPoint
+end
+
 --- Thrust share at Mach M against standing still, more ram for jets, less for big fans
 function ACF.JetLapse(Specs, M)
 	local Type = Specs.Type

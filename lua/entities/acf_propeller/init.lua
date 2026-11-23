@@ -452,6 +452,10 @@ function ENT:OnRemove(IsFullUpdate)
 	end
 end
 
+function ENT:GetCost()
+	return 1 + (self.PropDiameter or 0) * 0.5
+end
+
 function ENT:ACF_UpdateOverlayState(State)
 	local D     = self:ACF_GetUserVar("Diameter")
 	local Pitch = 0.75 * math.pi * D * math.tan(math.rad(self.BladeAngle or 0))

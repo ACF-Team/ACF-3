@@ -19,7 +19,14 @@ function ACF.RocketSpecs(Type, Thrust, Seconds)
 	local Volume = Propellant / R.Density / 1000 + Dry / 3000
 	local Diameter = (4 * Volume / (math.pi * 5)) ^ (1 / 3)
 
-	return { Type = Type, Force = Force, Propellant = Propellant, Dry = Dry, Diameter = Diameter, Length = Diameter * 5, Isp = R.Isp, Throttle = R.Throttle, Boom = R.Boom }
+	return { Type = Type, Force = Force, Seconds = Seconds, Propellant = Propellant, Dry = Dry, Diameter = Diameter, Length = Diameter * 5, Isp = R.Isp, Throttle = R.Throttle, Boom = R.Boom }
+end
+
+--- Points for a rocket motor. Priced off its thrust like a jet, a short boost costs about a third of that
+function ACF.RocketCost(Specs)
+	local Endurance = 0.3 + 0.7 * math.min(Specs.Seconds / 120, 1)
+
+	return 2 + Specs.Force / 1000 * Endurance * ACF.JetKwPerKN / ACF.EngineKwPerPoint
 end
 
 ACF.Entities.AutoRegister(2026112206, function()

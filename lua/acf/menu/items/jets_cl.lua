@@ -39,7 +39,7 @@ ACF.Menu.RegisterPage({
 
 			Stats:SetText(language.GetPhrase("acf.menu.jets.stats"):format(
 				S.Static / 1000, Cruise / 1000, Burn, S.Mass, S.Diameter * 39.37, S.Length * 39.37,
-				S.Afterburner and language.GetPhrase("acf.menu.jets.with_burner") or ""))
+				S.Afterburner and language.GetPhrase("acf.menu.jets.with_burner") or "", ACF.FormatCost(ACF.JetCost(S))))
 		end
 
 		-- Picking a type puts the bypass where engines of that kind have it
@@ -115,7 +115,7 @@ ACF.Menu.RegisterPage({
 
 			local S = ACF.RocketSpecs(Rocket:Get("Type"), Rocket:Get("Thrust"), Rocket:Get("BurnTime"))
 
-			Stats:SetText(language.GetPhrase("acf.menu.rocket_engines.stats"):format(S.Propellant, S.Dry, S.Isp, S.Diameter * 39.37, S.Length * 39.37))
+			Stats:SetText(language.GetPhrase("acf.menu.rocket_engines.stats"):format(S.Propellant, S.Dry, S.Isp, S.Diameter * 39.37, S.Length * 39.37, ACF.FormatCost(ACF.RocketCost(S))))
 		end
 
 		Rocket:OnChange("RocketStats", nil, Update)
