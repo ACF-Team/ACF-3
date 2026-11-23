@@ -111,6 +111,13 @@ Hooks.Add("ACF_Base_Server", function(Gamemode)
 	function Gamemode:ACF_OnWingTorn()
 	end
 
+	--- Called when a spinning propeller's blades hit something that isn't part of its own aircraft.
+	--- @param Propeller entity The propeller.
+	--- @param Trace table The trace that found what it hit.
+	--- @param BladeHealth number What's left of the blades, from 0 to 1. At 0 they're gone.
+	function Gamemode:ACF_OnPropellerStrike()
+	end
+
 	--- Called whenever the data table needs to be verified prior attempting to spawn an entity.
 	--- @param Class string The entity class that's being verified.
 	--- @param Data table The table of entity information that's being verified.
