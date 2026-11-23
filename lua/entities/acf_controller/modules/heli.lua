@@ -27,6 +27,9 @@ local GroundMask  = bit.bor(MASK_SOLID_BRUSHONLY, MASK_WATER)
 local Natural = { 3.5, 3, 2.5 }
 local Damping = 0.9
 
+-- How readily the mix gives up roll, pitch, yaw and lift
+local RowGive = { 1, 1, 100, 1 }
+
 -- Fastest rate the keys and Wire ask for in manual, rad/s
 local MaxRate = { rad(60), rad(40), rad(60) }
 
@@ -107,7 +110,8 @@ local function Solve(Channels, Want)
 
 	local Ridge = (A[1] + A[6] + A[11] + A[16]) * 1e-5 + 1e-6
 
-	for I = 1, 4 do A[(I - 1) * 4 + I] = A[(I - 1) * 4 + I] + Ridge end
+	-- When it can't have everything, yaw goes first. Without a tail rotor only the collective turns it, and the lift went with it
+	for I = 1, 4 do A[(I - 1) * 4 + I] = A[(I - 1) * 4 + I] + Ridge * RowGive[I] end
 
 	-- Gauss-Jordan on A x = Want
 	local X = { Want[1], Want[2], Want[3], Want[4] }
