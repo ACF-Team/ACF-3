@@ -343,3 +343,74 @@ for _, Data in ipairs(Straight) do
 		}
 	})
 end
+
+Classes.DefineClass("ACF.Engines.TS", "ACF.Engines.BaseEngine", function(CLASS)
+	CLASS.Name        = "Turboshaft"
+	CLASS.Description = "#acf.descs.engines.ts"
+	CLASS.CostMult    = 2.5 -- a quarter of the weight of a tank turbine for the power
+end)
+
+do -- Turboshafts, sized after real helicopter engines
+	Classes.DefineClass("ACF.Engines.Turboshaft-Small", "ACF.Engines.TS", function(CLASS)
+		CLASS.Name		 = "Small Turboshaft"
+		CLASS.Description	 = "#acf.descs.engines.ts.small"
+		CLASS.Model		 = "models/engines/gasturbine_s.mdl"
+		CLASS.Sound		 = "acf_base/engines/turbine_small.wav"
+		CLASS.Fuel		 = { ["ACF.FuelTypes.JetFuel"] = true, ["ACF.FuelTypes.Diesel"] = true, ["ACF.FuelTypes.Petrol"] = true }
+		CLASS.Type		 = "ACF.EngineTypes.Turbine"
+		CLASS.Mass		 = 75 -- Allison 250, 313 kW
+		CLASS.Torque		 = 898
+		CLASS.FlywheelMass = 1.2
+		CLASS.IsElectric	 = true
+		CLASS.RPM = {
+			Idle	 = 1100,
+			Limit	 = 11000,
+			Override = 4400,
+		}
+		CLASS.Preview = {
+			FOV = 100,
+		}
+	end)
+
+	Classes.DefineClass("ACF.Engines.Turboshaft-Medium", "ACF.Engines.TS", function(CLASS)
+		CLASS.Name		 = "Medium Turboshaft"
+		CLASS.Description	 = "#acf.descs.engines.ts.medium"
+		CLASS.Model		 = "models/engines/gasturbine_s.mdl"
+		CLASS.Sound		 = "acf_base/engines/turbine_medium.wav"
+		CLASS.Fuel		 = { ["ACF.FuelTypes.JetFuel"] = true, ["ACF.FuelTypes.Diesel"] = true, ["ACF.FuelTypes.Petrol"] = true }
+		CLASS.Type		 = "ACF.EngineTypes.Turbine"
+		CLASS.Mass		 = 220 -- T700, WZ-9, 1,000 to 1,300 kW
+		CLASS.Torque		 = 1736
+		CLASS.FlywheelMass = 3
+		CLASS.IsElectric	 = true
+		CLASS.RPM = {
+			Idle	 = 2000,
+			Limit	 = 20000,
+			Override = 8000,
+		}
+		CLASS.Preview = {
+			FOV = 100,
+		}
+	end)
+
+	Classes.DefineClass("ACF.Engines.Turboshaft-Large", "ACF.Engines.TS", function(CLASS)
+		CLASS.Name		 = "Large Turboshaft"
+		CLASS.Description	 = "#acf.descs.engines.ts.large"
+		CLASS.Model		 = "models/engines/gasturbine_m.mdl"
+		CLASS.Sound		 = "acf_base/engines/turbine_large.wav"
+		CLASS.Fuel		 = { ["ACF.FuelTypes.JetFuel"] = true, ["ACF.FuelTypes.Diesel"] = true, ["ACF.FuelTypes.Petrol"] = true }
+		CLASS.Type		 = "ACF.EngineTypes.Turbine"
+		CLASS.Mass		 = 350 -- T55, T64, about 3,400 kW
+		CLASS.Torque		 = 6708
+		CLASS.FlywheelMass = 8
+		CLASS.IsElectric	 = true
+		CLASS.RPM = {
+			Idle	 = 1600,
+			Limit	 = 16000,
+			Override = 6400,
+		}
+		CLASS.Preview = {
+			FOV = 100,
+		}
+	end)
+end
