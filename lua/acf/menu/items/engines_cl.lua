@@ -37,7 +37,7 @@ local function UpdateEngineStats(Label, Data)
 	local PeakkW     = Data.PeakPower * GetTorqueMult()
 	local PeakkWRPM  = Data.PeakPowerRPM
 	local Mass       = ACF.FormatMass(Data.Mass or 0)
-	local Cost       = ACF.FormatCost(5 + Data.PeakPower / ACF.EngineKwPerPoint)
+	local Cost       = ACF.FormatCost(5 + Data.PeakPower / ACF.EngineKwPerPoint * (Data.CostMult or 1))
 	local Torque     = math.Round(Data.Torque * GetTorqueMult())
 	local TorqueFeet = math.Round(Data.Torque * GetTorqueMult() * ACF.NmToFtLb)
 	local Type       = GetEngineType(Data.Type)

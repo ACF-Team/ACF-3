@@ -263,6 +263,7 @@ do -- Spawn and Update functions
 			Entity.Out = ACF.LocalPlane(vector_origin, Vector(0, 1, 0))
 		end
 		Entity.IsSpecial        = Engine.IsSpecial
+		Entity.CostMult         = Engine.CostMult or 1
 		Entity.SoundPath        = Entity.SoundPath or Engine.Sound
 
 		Entity:ACF_SetEntityName("ACF " .. Entity.Name)
@@ -685,7 +686,7 @@ end
 function ENT:GetCost()
 	local selftbl = self:GetTable()
 
-	return 5 + selftbl.PeakPower / ACF.EngineKwPerPoint
+	return 5 + selftbl.PeakPower / ACF.EngineKwPerPoint * (selftbl.CostMult or 1)
 end
 
 -- Remove-only teardown. Captured by AutoRegisterV2 as OrigOnRemove; the generated OnRemove still runs
