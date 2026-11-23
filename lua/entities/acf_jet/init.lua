@@ -230,6 +230,12 @@ function ENT:ACF_FlightTick(State)
 		SelfTbl.FuelUse = 0
 	end
 
+	-- Air bled off to the puffers last tick doesn't come out the back
+	local Bled = min(SelfTbl.BleedNext or 0, Thrust)
+
+	SelfTbl.BleedNext, SelfTbl.Bled = 0, Bled
+	Thrust = Thrust - Bled
+
 	SelfTbl.Thrust   = Thrust
 	SelfTbl.Lit      = Lit
 	SelfTbl.Burning  = Burner
