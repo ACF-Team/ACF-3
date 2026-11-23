@@ -73,18 +73,22 @@ function Flight.EvaluateDrag(Aero, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 				local Gy = Friction * (Uy - C * Ny)
 				local Gz = Friction * (Uz - C * Nz)
 
-				local Cp = 0
+				local Cp   = 0
+				local Kind = Bins[I + 7]
 
-				if Bins[I + 7] == 1 then
+				-- Kind 2 is the top or bottom of a wing, the lift code owns its pressure
+				if Kind == 1 then
 					if C > 0 then
 						Cp = CdFront * C * C
 					elseif -C > SharpBaseCos0 then
 						Cp = -CdBase * min((-C - SharpBaseCos0) / (SharpBaseCos1 - SharpBaseCos0), 1)
 					end
-				elseif C > FrontCos then
-					Cp = CdFront * (C - FrontCos) / (1 - FrontCos)
-				elseif -C > BaseCos0 then
-					Cp = -CdBase * min((-C - BaseCos0) / (BaseCos1 - BaseCos0), 1)
+				elseif Kind == 0 then
+					if C > FrontCos then
+						Cp = CdFront * (C - FrontCos) / (1 - FrontCos)
+					elseif -C > BaseCos0 then
+						Cp = -CdBase * min((-C - BaseCos0) / (BaseCos1 - BaseCos0), 1)
+					end
 				end
 
 				if Cp ~= 0 then

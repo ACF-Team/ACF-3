@@ -181,6 +181,20 @@ local function Flush(State, Base, Phys, MP, Dt)
 		end
 
 		State.DragX, State.DragY, State.DragZ = DFx, DFy, DFz
+
+		local Wings = Aero.Wings
+
+		if Wings and Wings[1] then
+			local LFx, LFy, LFz, LTx, LTy, LTz = Flight.EvaluateLift(State, Wings, Real.Cx, Real.Cy, Real.Cz, Vx, Vy, Vz, Wx, Wy, Wz, Flight.AirDensity)
+
+			if LFx ~= 0 or LFy ~= 0 or LFz ~= 0 or LTx ~= 0 or LTy ~= 0 or LTz ~= 0 then
+				Fx, Fy, Fz = Fx + LFx, Fy + LFy, Fz + LFz
+				Tx, Ty, Tz = Tx + LTx, Ty + LTy, Tz + LTz
+				Pushed = true
+			end
+
+			State.LiftX, State.LiftY, State.LiftZ = LFx, LFy, LFz
+		end
 	end
 
 	if not Pushed and Wx * Wx + Wy * Wy + Wz * Wz < 1e-8 then return end
