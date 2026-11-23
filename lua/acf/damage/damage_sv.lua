@@ -66,6 +66,8 @@ end
 function Damage.NetworkConvex(Entity, ConvexID)
 	UpdateFin(Entity)
 
+	hook.Run("ACF_OnConvexHealthChanged", Entity, ConvexID)
+
 	local MeshData = Entity.ACF_Volumetric_Mesh
 	local Convex    = MeshData and MeshData.Convexes[ConvexID]
 
