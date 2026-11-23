@@ -310,7 +310,22 @@ end, "Ensure all ground loaders are linked to racks and ammo crates")
 
 RegisterTest("Links", "Engines, Fuel and Gearboxes", "Links/Drivetrain", Severity.Functional, function(Env)
     local Faults = {}
-    for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_fueltank, {"Engines"})) do table.insert(Faults, {Ent = e, Msg = "Fuel Tank shares no parent with a compatible engine"}) end
+    -- Jets and burners take fuel from any tank on their parent without a link
+    local Unlinked = {}
+    for _, Class in ipairs({"acf_jet", "acf_burner"}) do
+        for e in pairs(Env.Contraption.entsbyclass[Class] or {}) do
+            if IsValid(e) and e.CanBurn then table.insert(Unlinked, e) end
+        end
+    end
+
+    for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_fueltank, {"Engines"})) do
+        local Fed = false
+        for _, Burner in ipairs(Unlinked) do
+            if Burner:GetParent() == e:GetParent() and Burner:CanBurn(e.FuelType) then Fed = true break end
+        end
+
+        if not Fed then table.insert(Faults, {Ent = e, Msg = "Fuel Tank shares no parent with a compatible engine"}) end
+    end
     for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_engine, {"FuelTanks"})) do table.insert(Faults, {Ent = e, Msg = "Engine shares no parent with a compatible fuel tank"}) end
     for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_engine, {"Gearboxes"})) do table.insert(Faults, {Ent = e, Msg = "Engine needs link to Gearbox"}) end
     for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_gearbox, {"GearboxIn", "Engines"})) do table.insert(Faults, {Ent = e, Msg = "Gearbox missing Input link"}) end
