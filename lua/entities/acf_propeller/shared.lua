@@ -16,6 +16,8 @@ ACF.Entities.AutoRegister(2026112202, function()
 	MENU_FIELD("Number",  "PitchRate",   {Title = "#acf.menu.fields.acf_propeller.pitch_rate", Min = 1, Max = 30, Default = 8, Decimals = 1})
 	MENU_FIELD("Number",  "GovernorRPM", {Title = "#acf.menu.fields.acf_propeller.governor_rpm", Min = 500, Max = 4000, Default = 2400, Decimals = 0})
 	MENU_FIELD("Boolean", "Reverse",     {Title = "#acf.menu.fields.acf_propeller.reverse", Default = false})
+	MENU_FIELD("Boolean", "Pusher",      {Title = "#acf.menu.fields.acf_propeller.pusher", Default = false})
+	MENU_FIELD("Boolean", "Ducted",      {Title = "#acf.menu.fields.acf_propeller.ducted", Default = false})
 end, "Propeller")
 
 ENT.ACF_StaticWireInputs = {
