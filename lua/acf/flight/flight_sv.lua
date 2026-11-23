@@ -92,15 +92,19 @@ end
 --- Adds a force in newtons (world frame) at a world position, for the next flush.
 --- Use real values, the flush scales them to game gravity.
 function Flight.AddForce(Base, Force, Pos)
+	Flight.AddForceRaw(Base, Force.x, Force.y, Force.z, Pos.x, Pos.y, Pos.z)
+end
+
+--- Same as Flight.AddForce, from plain numbers. Parts that push every tick use this to skip making vectors
+function Flight.AddForceRaw(Base, Fx, Fy, Fz, PosX, PosY, PosZ)
 	local State = Aircraft[Base]
 	if not State then return end
 
 	StartAccumulating(State)
 
-	local Fx, Fy, Fz = Force.x, Force.y, Force.z
-	local Rx = (Pos.x - State.Ox) * InchToMeter
-	local Ry = (Pos.y - State.Oy) * InchToMeter
-	local Rz = (Pos.z - State.Oz) * InchToMeter
+	local Rx = (PosX - State.Ox) * InchToMeter
+	local Ry = (PosY - State.Oy) * InchToMeter
+	local Rz = (PosZ - State.Oz) * InchToMeter
 
 	State.Fx = State.Fx + Fx
 	State.Fy = State.Fy + Fy
@@ -112,14 +116,18 @@ end
 
 --- Adds a torque in newton meters (world frame), for the next flush.
 function Flight.AddTorque(Base, Torque)
+	Flight.AddTorqueRaw(Base, Torque.x, Torque.y, Torque.z)
+end
+
+function Flight.AddTorqueRaw(Base, Tx, Ty, Tz)
 	local State = Aircraft[Base]
 	if not State then return end
 
 	StartAccumulating(State)
 
-	State.Tx = State.Tx + Torque.x
-	State.Ty = State.Ty + Torque.y
-	State.Tz = State.Tz + Torque.z
+	State.Tx = State.Tx + Tx
+	State.Ty = State.Ty + Ty
+	State.Tz = State.Tz + Tz
 end
 
 local TempVec = Vector()

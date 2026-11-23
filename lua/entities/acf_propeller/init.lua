@@ -11,8 +11,10 @@ local MobilityObj = Mobility.Objects
 local InchToMeter = 0.0254
 local DrivenFor   = 0.15 -- seconds without the engine asking before it counts as unpowered
 local SpinDown    = 0.5  -- share of RPM lost per second once unpowered
+local GroundMask  = bit.bor(MASK_SOLID_BRUSHONLY, MASK_WATER)
 local StrikeMask  = bit.bor(MASK_SOLID, MASK_WATER)
-local StrikeRays  = 3
+local StrikeRays  = 2
+local EntityEvery = 0.5 -- seconds between checks against other entities, the ground is checked every few ticks
 local GoldenAngle = 137.508
 
 local abs, min, max, sqrt, Clamp = math.abs, math.min, math.max, math.sqrt, math.Clamp
@@ -51,6 +53,23 @@ function ENT:ACF_PostUpdateEntityData()
 	self.PropSpin     = self:ACF_GetUserVar("Reverse") and -1 or 1
 	self.Gearboxes    = self.Gearboxes or {}
 	self.BladeHealth  = 1 -- what's left of the blades after striking things, a fresh one from the menu is straight again
+
+	if not self.StrikeTrace then
+		local Prop = self
+
+		-- World and water only, no filter to run
+		self.GroundTrace = { mask = GroundMask, output = {} }
+
+		self.StrikeTrace = {
+			mask   = StrikeMask,
+			output = {},
+			filter = function(Ent)
+				local Own = Prop.StrikeOwn
+
+				return Ent ~= Prop and not (Own and Own[Ent])
+			end,
+		}
+	end
 
 	local Low, High = self:ACF_GetUserVar("PitchMin"), self:ACF_GetUserVar("PitchMax")
 	self.PitchLow, self.PitchHigh = min(Low, High), max(Low, High)
@@ -225,10 +244,14 @@ function ENT:ACF_FlightTick(State)
 
 	SelfTbl.SpinRPM = RPM
 
+	-- Plain numbers from here on, this runs every tick
 	local Axis = self:GetUp()
 	local Pos  = self:GetPos()
-	local Vel  = Phys:GetVelocityAtPoint(Pos) * InchToMeter
-	local VA   = Vel:Dot(Axis)
+	local Vel  = Phys:GetVelocityAtPoint(Pos)
+	local Ax, Ay, Az = Axis:Unpack()
+	local Px, Py, Pz = Pos:Unpack()
+	local Vx, Vy, Vz = Vel.x * InchToMeter, Vel.y * InchToMeter, Vel.z * InchToMeter
+	local VA = Vx * Ax + Vy * Ay + Vz * Az
 
 	SelfTbl.AxialSpeed = VA
 
@@ -251,25 +274,31 @@ function ENT:ACF_FlightTick(State)
 	local Omega = abs(RPM) * math.pi / 30
 
 	if Thrust ~= 0 then
-		local Point = Pos
+		local Fx, Fy, Fz = Px, Py, Pz
 
 		-- P-factor: with the air coming in from the side, the blade going against it bites harder
-		local Cross = Vel - Axis * VA
-		local Side  = Cross:Length()
+		local Cx, Cy, Cz = Vx - Ax * VA, Vy - Ay * VA, Vz - Az * VA
+		local Side = sqrt(Cx * Cx + Cy * Cy + Cz * Cz)
 
 		if Side > 0.1 and Omega > 0 then
 			local Radius = 0.5 * SelfTbl.PropDiameter
-			local Offset = Radius * min(Side / (Omega * 0.75 * Radius), 0.25)
-			local Dir    = Axis:Cross(-Cross / Side) * Spin
+			local Offset = Radius * min(Side / (Omega * 0.75 * Radius), 0.25) / InchToMeter * Spin / Side
 
-			Point = Pos + Dir * (Offset / InchToMeter)
+			-- Axis x (-Cross), the side the air comes from turned a quarter round
+			Fx = Px + (Ay * -Cz - Az * -Cy) * Offset
+			Fy = Py + (Az * -Cx - Ax * -Cz) * Offset
+			Fz = Pz + (Ax * -Cy - Ay * -Cx) * Offset
 		end
 
-		Flight.AddForce(Base, Axis * Thrust, Point)
+		Flight.AddForceRaw(Base, Ax * Thrust, Ay * Thrust, Az * Thrust, Fx, Fy, Fz)
 	end
 
 	-- The engine twists the propeller one way, the airframe gets twisted back
-	if Torque ~= 0 then Flight.AddTorque(Base, Axis * (-Torque * Spin)) end
+	if Torque ~= 0 then
+		local Back = -Torque * Spin
+
+		Flight.AddTorqueRaw(Base, Ax * Back, Ay * Back, Az * Back)
+	end
 
 	if Omega > 0 then self:CheckStrike(SelfTbl, Pos, Axis, Omega) end
 
@@ -280,12 +309,13 @@ function ENT:ACF_FlightTick(State)
 		Flight.AddTorque(Base, Shake)
 	end
 
-	-- Turning a spinning propeller takes a torque at right angles to the turn
+	-- Turning a spinning propeller takes a torque at right angles to the turn, H x W
 	if Omega > 0 then
-		local W = Phys:LocalToWorldVector(Phys:GetAngleVelocity()) * (math.pi / 180)
-		local H = Axis * (SelfTbl.PropInertia * Omega * Spin)
+		local W  = Phys:LocalToWorldVector(Phys:GetAngleVelocity())
+		local H  = SelfTbl.PropInertia * Omega * Spin * math.pi / 180
+		local Wx, Wy, Wz = W:Unpack()
 
-		Flight.AddTorque(Base, H:Cross(W))
+		Flight.AddTorqueRaw(Base, H * (Ay * Wz - Az * Wy), H * (Az * Wx - Ax * Wz), H * (Ax * Wy - Ay * Wx))
 	end
 
 	-- Slipstream speed far behind the disc, for the wings and tail it blows over
@@ -300,15 +330,22 @@ function ENT:ACF_FlightTick(State)
 	SelfTbl.Thrust    = Thrust
 
 	if (SelfTbl.NextOutput or 0) < Now then
-		SelfTbl.NextOutput = Now + 0.1
+		SelfTbl.NextOutput = Now + 0.25
 
-		WireLib.TriggerOutput(self, "RPM", math.Round(abs(RPM)))
-		WireLib.TriggerOutput(self, "Thrust", math.Round(Thrust))
-		WireLib.TriggerOutput(self, "Pitch", math.Round(SelfTbl.BladeAngle, 1))
+		local Shown = SelfTbl.ShownRPM or 0
 
-		self:SetNW2Float("ACF_PropRPM", RPM)
-		self:SetNW2Float("ACF_PropPitch", SelfTbl.BladeAngle)
-		self:UpdateOverlay()
+		-- Only what changed enough to see
+		if abs(RPM - Shown) > 10 or abs(Thrust - (SelfTbl.ShownThrust or 0)) > 10 or SelfTbl.BladeAngle ~= SelfTbl.ShownPitch then
+			SelfTbl.ShownRPM, SelfTbl.ShownThrust, SelfTbl.ShownPitch = RPM, Thrust, SelfTbl.BladeAngle
+
+			WireLib.TriggerOutput(self, "RPM", math.Round(abs(RPM)))
+			WireLib.TriggerOutput(self, "Thrust", math.Round(Thrust))
+			WireLib.TriggerOutput(self, "Pitch", math.Round(SelfTbl.BladeAngle, 1))
+
+			self:SetNW2Float("ACF_PropRPM", RPM)
+			self:SetNW2Float("ACF_PropPitch", SelfTbl.BladeAngle)
+			self:UpdateOverlay()
+		end
 	end
 end
 
@@ -319,10 +356,10 @@ function ENT:CheckStrike(SelfTbl, Pos, Axis, Omega)
 	SelfTbl.StrikeWait = Wait
 	if Wait > 0 or SelfTbl.BladeHealth <= 0 then return end
 
-	SelfTbl.StrikeWait = math.random(3, 5)
+	SelfTbl.StrikeWait = math.random(4, 7)
 
-	local Con    = self:CFW_GetContraption()
-	local Own    = Con and Con.ents
+	local Now    = CurTime()
+	local Ray    = SelfTbl.GroundTrace
 	local Radius = 0.5 * SelfTbl.PropDiameter / InchToMeter
 	local Root   = max(self:ACF_GetUserVar("Diameter") * 0.12, 3) * 0.5
 	local Phase  = (SelfTbl.StrikePhase or 0) + GoldenAngle
@@ -330,8 +367,12 @@ function ENT:CheckStrike(SelfTbl, Pos, Axis, Omega)
 
 	SelfTbl.StrikePhase = Phase % 360
 
-	local function Filter(Ent)
-		return Ent ~= self and not (Own and Own[Ent])
+	if (SelfTbl.NextEntityStrike or 0) < Now then
+		local Con = self:CFW_GetContraption()
+
+		SelfTbl.NextEntityStrike = Now + EntityEvery
+		SelfTbl.StrikeOwn        = Con and Con.ents
+		Ray = SelfTbl.StrikeTrace
 	end
 
 	for I = 1, StrikeRays do
@@ -339,13 +380,12 @@ function ENT:CheckStrike(SelfTbl, Pos, Axis, Omega)
 
 		Dir:RotateAroundAxis(Axis, Phase + I * 360 / StrikeRays)
 
-		local Out   = Dir:Forward()
-		local Trace = util.TraceLine({
-			start  = Pos + Out * Root,
-			endpos = Pos + Out * Radius * 0.97,
-			mask   = StrikeMask,
-			filter = Filter,
-		})
+		local Out = Dir:Forward()
+
+		Ray.start  = Pos + Out * Root
+		Ray.endpos = Pos + Out * Radius * 0.97
+
+		local Trace = util.TraceLine(Ray)
 
 		if Trace.Hit and not Trace.StartSolid then
 			self:Strike(SelfTbl, Trace, Omega, Radius)
