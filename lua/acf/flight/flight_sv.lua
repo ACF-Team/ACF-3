@@ -26,6 +26,8 @@ local function ClearForces(State)
 	State.Count = 0
 	State.Fx, State.Fy, State.Fz = 0, 0, 0
 	State.Tx, State.Ty, State.Tz = 0, 0, 0
+	State.GFx, State.GFy, State.GFz = 0, 0, 0
+	State.GTx, State.GTy, State.GTz = 0, 0, 0
 end
 
 -- We do our own drag and damping
@@ -95,23 +97,38 @@ function Flight.AddForce(Base, Force, Pos)
 	Flight.AddForceRaw(Base, Force.x, Force.y, Force.z, Pos.x, Pos.y, Pos.z)
 end
 
---- Same as Flight.AddForce, from plain numbers. Parts that push every tick use this to skip making vectors
-function Flight.AddForceRaw(Base, Fx, Fy, Fz, PosX, PosY, PosZ)
-	local State = Aircraft[Base]
-	if not State then return end
-
+local function Accumulate(State, Fx, Fy, Fz, PosX, PosY, PosZ)
 	StartAccumulating(State)
 
 	local Rx = (PosX - State.Ox) * InchToMeter
 	local Ry = (PosY - State.Oy) * InchToMeter
 	local Rz = (PosZ - State.Oz) * InchToMeter
+	local Tx, Ty, Tz = Ry * Fz - Rz * Fy, Rz * Fx - Rx * Fz, Rx * Fy - Ry * Fx
 
-	State.Fx = State.Fx + Fx
-	State.Fy = State.Fy + Fy
-	State.Fz = State.Fz + Fz
-	State.Tx = State.Tx + Ry * Fz - Rz * Fy
-	State.Ty = State.Ty + Rz * Fx - Rx * Fz
-	State.Tz = State.Tz + Rx * Fy - Ry * Fx
+	State.Fx, State.Fy, State.Fz = State.Fx + Fx, State.Fy + Fy, State.Fz + Fz
+	State.Tx, State.Ty, State.Tz = State.Tx + Tx, State.Ty + Ty, State.Tz + Tz
+
+	return Tx, Ty, Tz
+end
+
+--- Same as Flight.AddForce, from plain numbers. Parts that push every tick use this to skip making vectors
+function Flight.AddForceRaw(Base, Fx, Fy, Fz, PosX, PosY, PosZ)
+	local State = Aircraft[Base]
+	if not State then return end
+
+	Accumulate(State, Fx, Fy, Fz, PosX, PosY, PosZ)
+end
+
+--- Same as Flight.AddForceRaw, for the ground pushing back: wheels, skids, floats.
+--- Moves the aircraft all the same, but the AIO doesn't count it as the aircraft's own, or it trims against the runway
+function Flight.AddGroundForceRaw(Base, Fx, Fy, Fz, PosX, PosY, PosZ)
+	local State = Aircraft[Base]
+	if not State then return end
+
+	local Tx, Ty, Tz = Accumulate(State, Fx, Fy, Fz, PosX, PosY, PosZ)
+
+	State.GFx, State.GFy, State.GFz = State.GFx + Fx, State.GFy + Fy, State.GFz + Fz
+	State.GTx, State.GTy, State.GTz = State.GTx + Tx, State.GTy + Ty, State.GTz + Tz
 end
 
 --- Adds a torque in newton meters (world frame), for the next flush.
@@ -151,6 +168,7 @@ local function Flush(State, Base, Phys, MP, Dt)
 	local Wx, Wy, Wz = W.x * DegToRad, W.y * DegToRad, W.z * DegToRad
 
 	local Fx, Fy, Fz, Tx, Ty, Tz = 0, 0, 0, 0, 0, 0
+	local GFx, GFy, GFz, GTx, GTy, GTz = 0, 0, 0, 0, 0, 0
 	local Pushed = false
 
 	if State.Count > 0 then
@@ -168,6 +186,14 @@ local function Flush(State, Base, Phys, MP, Dt)
 		Fx, Fy, Fz = ToLocal(Phys, SFx, SFy, SFz)
 		Tx, Ty, Tz = ToLocal(Phys, STx, STy, STz)
 		Pushed = true
+
+		-- The ground's share, left out of what the AIO sees
+		local Gx, Gy, Gz = State.GFx, State.GFy, State.GFz
+
+		if Gx ~= 0 or Gy ~= 0 or Gz ~= 0 then
+			GFx, GFy, GFz = ToLocal(Phys, Gx, Gy, Gz)
+			GTx, GTy, GTz = ToLocal(Phys, State.GTx - (Ry * Gz - Rz * Gy), State.GTy - (Rz * Gx - Rx * Gz), State.GTz - (Rx * Gy - Ry * Gx))
+		end
 	end
 
 	local Aero = State.Aero
@@ -207,9 +233,9 @@ local function Flush(State, Base, Phys, MP, Dt)
 		end
 	end
 
-	-- Everything that pushed and turned the aircraft this tick, real N and N m about the COM in the baseplate frame. The AIO trims against it
-	State.ForceX, State.ForceY, State.ForceZ = Fx, Fy, Fz
-	State.MomentX, State.MomentY, State.MomentZ = Tx, Ty, Tz
+	-- Everything that pushed and turned the aircraft this tick but the ground, real N and N m about the COM in the baseplate frame. The AIO trims against it
+	State.ForceX, State.ForceY, State.ForceZ = Fx - GFx, Fy - GFy, Fz - GFz
+	State.MomentX, State.MomentY, State.MomentZ = Tx - GTx, Ty - GTy, Tz - GTz
 
 	-- Gas cells drag the air around them along: added mass. Forces move it as if it were heavier,
 	-- and gravity, which only pulls the real mass, gets offset to match: F' = s F + (1 - s) m g up
