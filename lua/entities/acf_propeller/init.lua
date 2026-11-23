@@ -33,15 +33,20 @@ function ENT:ACF_PostUpdateEntityData()
 
 	if Mode ~= "Variable" and Mode ~= "ConstantSpeed" then Mode = "Fixed" end
 
-	-- Thrust along Up, the shaft comes in from below
+	-- Thrust along Up, the shaft comes in from below, or from above on a pusher
+	local Pusher = self:ACF_GetUserVar("Pusher")
+
 	self:SetSize(Vector(Hub, Hub, Length))
-	self.In = ACF.LocalPlane(Vector(0, 0, -Length * 0.5), Vector(0, 0, 1))
+	self.In = Pusher and ACF.LocalPlane(Vector(0, 0, Length * 0.5), Vector(0, 0, -1)) or ACF.LocalPlane(Vector(0, 0, -Length * 0.5), Vector(0, 0, 1))
 
 	-- Wooden fixed pitch props are light, metal ones with a pitch change hub are not
 	-- Piper Cub 72 in wood about 11 kg, Spitfire's 4 blade Rotol about 180 kg
 	local Dm    = D * InchToMeter
 	local Fixed = Mode == "Fixed"
-	local Mass  = (Fixed and 1.2 or 2.2) * Blades * Dm ^ 2.5 + (Fixed and 1 or 15)
+	local Ducted = self:ACF_GetUserVar("Ducted")
+	local Mass  = (Fixed and 1.2 or 2.2) * Blades * Dm ^ 2.5 + (Fixed and 1 or 15) + (Ducted and 6 * Dm * Dm or 0)
+
+	self.PropDucted = Ducted
 
 	ACF.Contraption.SetMass(self, Mass)
 
@@ -87,6 +92,7 @@ function ENT:ACF_PostUpdateEntityData()
 	self:SetNW2Float("ACF_PropDiameter", D)
 	self:SetNW2Float("ACF_PropPitch", self.BladeAngle)
 	self:SetNW2Int("ACF_PropSpin", self.PropSpin)
+	self:SetNW2Bool("ACF_PropDucted", Ducted)
 
 	Flight.GetPropTable(Blades)
 end
@@ -265,6 +271,13 @@ function ENT:ACF_FlightTick(State)
 
 		Thrust, Torque = Flight.PropellerForces(Tab, SelfTbl.PropDiameter, SelfTbl.BladeAngle, abs(RPM), VA, Flight.AirDensity)
 		Thrust, Torque = Thrust * Health * SelfTbl.BladeHealth, Torque * Health * SelfTbl.BladeHealth
+
+		-- A shroud stops the tips spilling air: a third more standing still, a little less going fast
+		if SelfTbl.PropDucted and RPM ~= 0 then
+			local J = math.abs(VA) / (math.abs(RPM) / 60 * SelfTbl.PropDiameter)
+
+			Thrust = Thrust * (1.3 - 0.4 * math.min(J / 1.2, 1))
+		end
 
 		-- Running backwards it pushes the other way, and badly
 		if RPM < 0 then Thrust = -0.5 * Thrust end
