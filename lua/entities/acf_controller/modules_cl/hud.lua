@@ -217,6 +217,18 @@ return function(State)
         if subtext then SimpleText(subtext, font, x + 36 * scale, y + 38 * scale, col_bg, TEXT_ALIGN_RIGHT, TEXT_ALIGN_BOTTOM) end
     end
 
+    local FlightWarnings = { "STALL", "OVERLOAD" }
+
+    -- The aircraft we're flying, nil when not
+    local function Flying(Controller)
+        if not Controller:GetNWBool("AHS_Flight", false) then return end
+
+        local Pod  = LocalPlayer():GetVehicle()
+        local Base = IsValid(Pod) and Pod:GetParent()
+
+        return IsValid(Base) and Base or nil
+    end
+
     -- HUD RELATED
     local white = Color(255, 255, 255, 255)
     local dimmed = Color(150, 150, 150, 255)
@@ -268,11 +280,22 @@ return function(State)
 
         local Font = GetFont(Scale)
 
+        -- Flying, the crosshair sits where the nose and its guns point. The middle of the screen is where the instructor flies to
+        local Aircraft = Flying(State.MyController)
+        local cx, cy = x, y
+
+        if Aircraft then
+            local Nose = (Aircraft:GetPos() + Aircraft:GetForward() * 50000):ToScreen()
+            cx, cy = Nose.visible and Nose.x or nil, Nose.y
+        end
+
         -- HUD 1
         local HudType = State.MyController:GetHUDType()
         if HudType == 0 then
-            DrawRect( x - 20 * Scale, y - thick / 2, 40 * Scale, thick )
-            DrawRect( x - thick / 2, y - 20 * Scale, thick, 40 * Scale )
+            if cx then
+                DrawRect( cx - 20 * Scale, cy - thick / 2, 40 * Scale, thick )
+                DrawRect( cx - thick / 2, cy - 20 * Scale, thick, 40 * Scale )
+            end
 
             local AmmoType, AmmoCount = State.MyController:GetNWString("AHS_Primary_AT", ""), State.MyController:GetNWInt("AHS_Primary_SL", 0)
             DrawText(AmmoType .. " | " .. AmmoCount, Font, x - 10 * Scale, y + 50 * Scale, Col, TEXT_ALIGN_RIGHT)
@@ -299,46 +322,46 @@ return function(State)
                 DrawReload(State.MyController:GetNWEntity( Prefix, nil ), Ready, 10 * Scale / Index, Progress)
             end
         elseif HudType == 1 or HudType == 2 then
-            -- Crosshair
-            if HudType == 1 then
-                DrawRect( x - 120 * Scale, y - thick / 2, 240 * Scale, thick )
-                DrawRect( x - thick / 2, y - 60 * Scale, thick, 120 * Scale )
+            -- Crosshair, none while the nose is off screen
+            if cx and HudType == 1 then
+                DrawRect( cx - 120 * Scale, cy - thick / 2, 240 * Scale, thick )
+                DrawRect( cx - thick / 2, cy - 60 * Scale, thick, 120 * Scale )
 
-                DrawRect( x - 170 * Scale, y - thick / 2, 40 * Scale, thick )
-                DrawRect( x + 130 * Scale, y - thick / 2, 40 * Scale, thick )
+                DrawRect( cx - 170 * Scale, cy - thick / 2, 40 * Scale, thick )
+                DrawRect( cx + 130 * Scale, cy - thick / 2, 40 * Scale, thick )
 
-                DrawRect( x - thick / 2, y - 110 * Scale, thick, 40 * Scale )
-                DrawRect( x - thick / 2, y + 70 * Scale, thick, 40 * Scale )
-            elseif HudType == 2 then
+                DrawRect( cx - thick / 2, cy - 110 * Scale, thick, 40 * Scale )
+                DrawRect( cx - thick / 2, cy + 70 * Scale, thick, 40 * Scale )
+            elseif cx and HudType == 2 then
                 -- length 10, plus, offset 2 from center
-                DrawCenterRect(x + 7, y, 10, thick, Scale)
-                DrawCenterRect(x - 7, y, 10, thick, Scale)
-                DrawCenterRect(x, y + 7, thick, 10, Scale)
-                DrawCenterRect(x, y - 7, thick, 10, Scale)
+                DrawCenterRect(cx + 7, cy, 10, thick, Scale)
+                DrawCenterRect(cx - 7, cy, 10, thick, Scale)
+                DrawCenterRect(cx, cy + 7, thick, 10, Scale)
+                DrawCenterRect(cx, cy - 7, thick, 10, Scale)
 
                 -- length 40, plus, offset 52 from center
-                DrawCenterRect(x + 52, y, 40, thick, Scale)
-                DrawCenterRect(x - 52, y, 40, thick, Scale)
-                DrawCenterRect(x, y + 52, thick, 40, Scale)
-                DrawCenterRect(x, y - 52, thick, 40, Scale)
+                DrawCenterRect(cx + 52, cy, 40, thick, Scale)
+                DrawCenterRect(cx - 52, cy, 40, thick, Scale)
+                DrawCenterRect(cx, cy + 52, thick, 40, Scale)
+                DrawCenterRect(cx, cy - 52, thick, 40, Scale)
 
                 -- length 80, horizontal bars, vertical 32 horizontal 72
-                DrawCenterRect(x + 72, y + 32, 80, thick, Scale)
-                DrawCenterRect(x + 72, y - 32, 80, thick, Scale)
-                DrawCenterRect(x - 72, y + 32, 80, thick, Scale)
-                DrawCenterRect(x - 72, y - 32, 80, thick, Scale)
+                DrawCenterRect(cx + 72, cy + 32, 80, thick, Scale)
+                DrawCenterRect(cx + 72, cy - 32, 80, thick, Scale)
+                DrawCenterRect(cx - 72, cy + 32, 80, thick, Scale)
+                DrawCenterRect(cx - 72, cy - 32, 80, thick, Scale)
 
                 -- length 40, vertical bars, horizontal 112
-                DrawCenterRect(x, y + 112, thick, 40, Scale)
-                DrawCenterRect(x, y - 112, thick, 40, Scale)
+                DrawCenterRect(cx, cy + 112, thick, 40, Scale)
+                DrawCenterRect(cx, cy - 112, thick, 40, Scale)
 
                 -- length 80, horizontal bars, horizontal 192
-                DrawCenterRect(x + 192, y, 80, thick, Scale)
-                DrawCenterRect(x - 192, y, 80, thick, Scale)
+                DrawCenterRect(cx + 192, cy, 80, thick, Scale)
+                DrawCenterRect(cx - 192, cy, 80, thick, Scale)
 
                 -- length thick, square, horizontal 112
-                DrawCenterRect(x + 112, y, 2, 2, Scale)
-                DrawCenterRect(x - 112, y, 2, 2, Scale)
+                DrawCenterRect(cx + 112, cy, 2, 2, Scale)
+                DrawCenterRect(cx - 112, cy, 2, 2, Scale)
             end
 
             -- View border
@@ -352,12 +375,15 @@ return function(State)
             DrawRect( x + 340 * Scale, y - 200 * Scale, 60 * Scale, thick * 2)
             DrawRect( x + 340 * Scale, y + 200 * Scale, 60 * Scale, thick * 2)
 
+            -- Aircraft have two more readouts
+            local Rows = Aircraft and 6 or 4
+
             surface.SetDrawColor(0, 0, 0, 200)
             surface.DrawRect(x - 400 * Scale, y + 205 * Scale, 90 * Scale, 90 * Scale)
-            surface.DrawRect(x + 300 * Scale, y + 205 * Scale, 100 * Scale, 90 * Scale)
+            surface.DrawRect(x + 300 * Scale, y + 205 * Scale, 100 * Scale, (10 + Rows * 20) * Scale)
             surface.SetDrawColor(Col)
             surface.DrawOutlinedRect(x - 399 * Scale, y + 206 * Scale, 88 * Scale, 88 * Scale)
-            surface.DrawOutlinedRect(x + 301 * Scale, y + 206 * Scale, 98 * Scale, 88 * Scale)
+            surface.DrawOutlinedRect(x + 301 * Scale, y + 206 * Scale, 98 * Scale, (8 + Rows * 20) * Scale)
 
             -- Ammo type | Ammo count | Time left
             SetDrawColor( Col )
@@ -409,14 +435,25 @@ return function(State)
 
             -- Speed, Gear, Fuel, Crew
             local unit = State.MyController:GetSpeedUnit() == 0 and " KPH" or " MPH"
-            DrawText("SPD: " .. State.MyController:GetNWFloat("AHS_Speed") .. unit, Font, x + 310 * Scale, y + 210 * Scale, Col, TEXT_ALIGN_LEFT)
-            DrawText("Gear: " .. State.MyController:GetNWFloat("AHS_Gear"), Font, x + 310 * Scale, y + 230 * Scale, Col, TEXT_ALIGN_LEFT)
-            DrawText("RPM: " .. State.MyController:GetNWFloat("AHS_RPM"), Font, x + 310 * Scale, y + 250 * Scale, Col, TEXT_ALIGN_LEFT)
+            local FuelRow = 270
+
+            if Aircraft then
+                DrawText("SPD: " .. State.MyController:GetNWInt("AHS_IAS") .. unit, Font, x + 310 * Scale, y + 210 * Scale, Col, TEXT_ALIGN_LEFT)
+                DrawText("ALT: " .. State.MyController:GetNWInt("AHS_Alt") .. " m", Font, x + 310 * Scale, y + 230 * Scale, Col, TEXT_ALIGN_LEFT)
+                DrawText(("VS: %+.1f m/s"):format(State.MyController:GetNWFloat("AHS_VS")), Font, x + 310 * Scale, y + 250 * Scale, Col, TEXT_ALIGN_LEFT)
+                DrawText("THR: " .. State.MyController:GetNWInt("AHS_Throttle") .. "%", Font, x + 310 * Scale, y + 270 * Scale, Col, TEXT_ALIGN_LEFT)
+                DrawText(("G: %.1f"):format(State.MyController:GetNWFloat("AHS_G")), Font, x + 310 * Scale, y + 290 * Scale, Col, TEXT_ALIGN_LEFT)
+                FuelRow = 310
+            else
+                DrawText("SPD: " .. State.MyController:GetNWFloat("AHS_Speed") .. unit, Font, x + 310 * Scale, y + 210 * Scale, Col, TEXT_ALIGN_LEFT)
+                DrawText("Gear: " .. State.MyController:GetNWFloat("AHS_Gear"), Font, x + 310 * Scale, y + 230 * Scale, Col, TEXT_ALIGN_LEFT)
+                DrawText("RPM: " .. State.MyController:GetNWFloat("AHS_RPM"), Font, x + 310 * Scale, y + 250 * Scale, Col, TEXT_ALIGN_LEFT)
+            end
 
             local unit = State.MyController:GetFuelUnit() == 0 and " L" or " G"
             local Fuel = State.MyController:GetNWFloat("AHS_Fuel")
             local FuelCap = State.MyController:GetNWFloat("AHS_FuelCap")
-            DrawText("Fuel: " .. Fuel .. " / " .. FuelCap .. unit, Font, x + 310 * Scale, y + 270 * Scale, Col, TEXT_ALIGN_LEFT)
+            DrawText("Fuel: " .. Fuel .. " / " .. FuelCap .. unit, Font, x + 310 * Scale, y + FuelRow * Scale, Col, TEXT_ALIGN_LEFT)
 
             -- Ballistic Computer, Smoke Launchers, Crew
             local ax, ay = x + 268 * Scale, y - 246 * Scale
@@ -462,6 +499,24 @@ return function(State)
                     end
                 end
             end
+        end
+
+        if Aircraft then
+            if HudType == 0 then
+                local unit = State.MyController:GetSpeedUnit() == 0 and " KPH" or " MPH"
+                DrawText(State.MyController:GetNWInt("AHS_IAS") .. unit .. " | " .. State.MyController:GetNWInt("AHS_Alt") .. " m", Font, x - 10 * Scale, y + 110 * Scale, Col, TEXT_ALIGN_RIGHT)
+                DrawText(State.MyController:GetNWInt("AHS_Throttle") .. "% | " .. ("%.1f G"):format(State.MyController:GetNWFloat("AHS_G")), Font, x + 10 * Scale, y + 110 * Scale, Col, TEXT_ALIGN_LEFT)
+            end
+
+            -- Where the instructor flies to
+            if State.MyController:GetNWBool("AHS_MouseAim", true) then
+                DrawCircle(x, y, 8 * Scale, Col)
+            else
+                DrawText("MANUAL", Font, x, y + 130 * Scale, Col, TEXT_ALIGN_CENTER)
+            end
+
+            local Warn = FlightWarnings[State.MyController:GetNWInt("AHS_Warn", 0)]
+            if Warn and CurTime() % 0.6 < 0.4 then DrawText(Warn, Font, x, y + 150 * Scale, ColorNotReady, TEXT_ALIGN_CENTER) end
         end
 
         local ColData2 = State.MyController:GetHUDColor2()
