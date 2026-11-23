@@ -160,14 +160,9 @@ local function IfPhysObjManipulationOnACFContraption_ThenDisableContraption(Play
     return IfEntManipulationOnACFContraption_ThenDisableContraption(Player, Ent, Type, PostContraptionCheck)
 end
 
--- Marks the contraption as having used applyforce-family methods, so the aircraft armor volume
--- limit only enforces against aircraft that actually rely on them for thrust/lift, not fin aircraft
-local function PostContraptionCheck_IsNotGroundVehicle(Contraption)
+-- Aircraft fly on ACF's own flight model now, only recreational contraptions may push themselves around
+local function PostContraptionCheck_IsRecreational(Contraption)
     if Contraption:ACF_IsRecreational() then return true end
-    if Contraption:ACF_IsAircraft() then
-        Contraption.ACF_UsedApplyForce = true
-        return true
-    end
 end
 
 -- The following blocks are the actual detour implementations. They should have TARGET, METHODS, ON CALL comments for
@@ -476,13 +471,13 @@ end
 local function AddAngleVelocityDetours()
     do
         local Func Func = Detours.Starfall("instance.Types.Entity.Methods.addAngleVelocity", function(Instance, Ent, ...)
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.Entity.Unwrap(Ent), "e:addAngleVelocity(a)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.Entity.Unwrap(Ent), "e:addAngleVelocity(a)", PostContraptionCheck_IsRecreational) then return end
             return Func(Instance, Ent, ...)
         end)
     end
     do
         local Func Func = Detours.Starfall("instance.Types.PhysObj.Methods.addAngleVelocity", function(Instance, PhysObj, ...)
-            if not IfPhysObjManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.PhysObj.Unwrap(PhysObj), "physobj:addAngleVelocity(a)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfPhysObjManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.PhysObj.Unwrap(PhysObj), "physobj:addAngleVelocity(a)", PostContraptionCheck_IsRecreational) then return end
             return Func(Instance, PhysObj, ...)
         end)
     end
@@ -607,46 +602,46 @@ end
 
 -- TARGET  : ApplyForceCenter, ApplyForceOffset
 -- METHODS : Expression 2, Starfall (Entity & Physobj bindings)
--- ON CALL : If target's contraption is an ACF contraption, and is a ground vehicle, disable the contraption and block the call.
--- We will eventually block it outright, but it is still justifiable on aircraft.
+-- ON CALL : If target's contraption is an ACF contraption that isn't recreational, disable the contraption and block the call.
+-- Aircraft too, they get their lift and thrust from ACF's flight model.
 local function ApplyForceDetours()
     -- Expression 2
     do
         local Func Func = Detours.Expression2("applyForce(v)", function(Scope, Args, ...)
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Args[1], "applyForce(v)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Args[1], "applyForce(v)", PostContraptionCheck_IsRecreational) then return end
             return Func(Scope, Args, ...)
         end)
     end
     do
         local Func Func = Detours.Expression2("e:applyForce(v)", function(Scope, Args, ...)
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Args[1], "e:applyForce(v)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Args[1], "e:applyForce(v)", PostContraptionCheck_IsRecreational) then return end
             return Func(Scope, Args, ...)
         end)
     end
     do
         local Func Func = Detours.Expression2("b:applyForce(v)", function(Scope, Args, ...)
             local Ent = E2Lib.isValidBone(Args[1])
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Ent, "b:applyForce(v)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Ent, "b:applyForce(v)", PostContraptionCheck_IsRecreational) then return end
             return Func(Scope, Args, ...)
         end)
     end
 
     do
         local Func Func = Detours.Expression2("applyOffsetForce(vv)", function(Scope, Args, ...)
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Args[1], "applyOffsetForce(vv)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Args[1], "applyOffsetForce(vv)", PostContraptionCheck_IsRecreational) then return end
             return Func(Scope, Args, ...)
         end)
     end
     do
         local Func Func = Detours.Expression2("e:applyOffsetForce(vv)", function(Scope, Args, ...)
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Args[1], "e:applyOffsetForce(vv)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Args[1], "e:applyOffsetForce(vv)", PostContraptionCheck_IsRecreational) then return end
             return Func(Scope, Args, ...)
         end)
     end
     do
         local Func Func = Detours.Expression2("b:applyOffsetForce(vv)", function(Scope, Args, ...)
             local Ent = E2Lib.isValidBone(Args[1])
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Ent, "b:applyOffsetForce(vv)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Ent, "b:applyOffsetForce(vv)", PostContraptionCheck_IsRecreational) then return end
             return Func(Scope, Args, ...)
         end)
     end
@@ -654,26 +649,26 @@ local function ApplyForceDetours()
     -- Starfall
     do
         local Func Func = Detours.Starfall("instance.Types.Entity.Methods.applyForceCenter", function(Instance, Ent, ...)
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.Entity.Unwrap(Ent), "e:applyForceCenter(v)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.Entity.Unwrap(Ent), "e:applyForceCenter(v)", PostContraptionCheck_IsRecreational) then return end
             return Func(Instance, Ent, ...)
         end)
     end
     do
         local Func Func = Detours.Starfall("instance.Types.PhysObj.Methods.applyForceCenter", function(Instance, PhysObj, ...)
-            if not IfPhysObjManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.PhysObj.Unwrap(PhysObj), "physobj:applyForceCenter(v)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfPhysObjManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.PhysObj.Unwrap(PhysObj), "physobj:applyForceCenter(v)", PostContraptionCheck_IsRecreational) then return end
             return Func(Instance, PhysObj, ...)
         end)
     end
 
     do
         local Func Func = Detours.Starfall("instance.Types.Entity.Methods.applyForceOffset", function(Instance, Ent, ...)
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.Entity.Unwrap(Ent), "e:applyForceOffset(v, v)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.Entity.Unwrap(Ent), "e:applyForceOffset(v, v)", PostContraptionCheck_IsRecreational) then return end
             return Func(Instance, Ent, ...)
         end)
     end
     do
         local Func Func = Detours.Starfall("instance.Types.PhysObj.Methods.applyForceOffset", function(Instance, PhysObj, ...)
-            if not IfPhysObjManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.PhysObj.Unwrap(PhysObj), "physobj:applyForceOffset(v, v)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfPhysObjManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.PhysObj.Unwrap(PhysObj), "physobj:applyForceOffset(v, v)", PostContraptionCheck_IsRecreational) then return end
             return Func(Instance, PhysObj, ...)
         end)
     end
@@ -681,13 +676,13 @@ local function ApplyForceDetours()
     -- Gates
     do
         local Func Func = Detours.WireGate("entity_applyf", function(Gate, Ent, Vec, ...)
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Gate:CPPIGetOwner(), Ent, "Gate 'Apply Force'", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Gate:CPPIGetOwner(), Ent, "Gate 'Apply Force'", PostContraptionCheck_IsRecreational) then return end
             return Func(Gate, Ent, Vec, ...)
         end)
     end
     do
         local Func Func = Detours.WireGate("entity_applyof", function(Gate, Ent, Vec, Offset, ...)
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Gate:CPPIGetOwner(), Ent, "Gate 'Apply Offset Force'", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Gate:CPPIGetOwner(), Ent, "Gate 'Apply Offset Force'", PostContraptionCheck_IsRecreational) then return end
             return Func(Gate, Ent, Vec, Offset, ...)
         end)
     end
@@ -696,46 +691,46 @@ end
 -- TARGET  : ApplyTorque, ApplyAngForce
 -- METHODS : Expression 2, Starfall (Entity & Physobj bindings)
 -- ON CALL : If target is an ACF entity, allow the call to go through, but disable the entire family.
--- ON CALL : If target's contraption is an ACF contraption, and is a ground vehicle, disable the contraption and block the call.
--- We will eventually block it outright, but it is still justifiable on aircraft.
+-- ON CALL : If target's contraption is an ACF contraption that isn't recreational, disable the contraption and block the call.
+-- Aircraft too, they get their lift and thrust from ACF's flight model.
 local function ApplyTorqueDetours()
     -- Expression 2
     do
         local Func Func = Detours.Expression2("applyAngForce(a)", function(Scope, Args, ...)
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Args[1], "applyAngForce(a)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Args[1], "applyAngForce(a)", PostContraptionCheck_IsRecreational) then return end
             return Func(Scope, Args, ...)
         end)
     end
     do
         local Func Func = Detours.Expression2("e:applyAngForce(a)", function(Scope, Args, ...)
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Args[1], "e:applyAngForce(a)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Args[1], "e:applyAngForce(a)", PostContraptionCheck_IsRecreational) then return end
             return Func(Scope, Args, ...)
         end)
     end
     do
         local Func Func = Detours.Expression2("b:applyAngForce(a)", function(Scope, Args, ...)
             local Ent = E2Lib.isValidBone(Args[1])
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Ent, "b:applyAngForce(a)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Ent, "b:applyAngForce(a)", PostContraptionCheck_IsRecreational) then return end
             return Func(Scope, Args, ...)
         end)
     end
 
     do
         local Func Func = Detours.Expression2("applyTorque(v)", function(Scope, Args, ...)
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Args[1], "applyTorque(v)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Args[1], "applyTorque(v)", PostContraptionCheck_IsRecreational) then return end
             return Func(Scope, Args, ...)
         end)
     end
     do
         local Func Func = Detours.Expression2("e:applyTorque(v)", function(Scope, Args, ...)
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Args[1], "e:applyTorque(v)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Args[1], "e:applyTorque(v)", PostContraptionCheck_IsRecreational) then return end
             return Func(Scope, Args, ...)
         end)
     end
     do
         local Func Func = Detours.Expression2("b:applyTorque(v)", function(Scope, Args, ...)
             local Ent = E2Lib.isValidBone(Args[1])
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Ent, "b:applyTorque(v)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Ent, "b:applyTorque(v)", PostContraptionCheck_IsRecreational) then return end
             return Func(Scope, Args, ...)
         end)
     end
@@ -743,26 +738,26 @@ local function ApplyTorqueDetours()
     -- Starfall
     do
         local Func Func = Detours.Starfall("instance.Types.Entity.Methods.applyAngForce", function(Instance, Ent, ...)
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.Entity.Unwrap(Ent), "e:applyAngForce(a)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.Entity.Unwrap(Ent), "e:applyAngForce(a)", PostContraptionCheck_IsRecreational) then return end
             return Func(Instance, Ent, ...)
         end)
     end
     do
         local Func Func = Detours.Starfall("instance.Types.PhysObj.Methods.applyAngForce", function(Instance, PhysObj, ...)
-            if not IfPhysObjManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.PhysObj.Unwrap(PhysObj), "physobj:applyAngForce(a)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfPhysObjManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.PhysObj.Unwrap(PhysObj), "physobj:applyAngForce(a)", PostContraptionCheck_IsRecreational) then return end
             return Func(Instance, PhysObj, ...)
         end)
     end
 
     do
         local Func Func = Detours.Starfall("instance.Types.Entity.Methods.applyTorque", function(Instance, Ent, ...)
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.Entity.Unwrap(Ent), "e:applyTorque(v)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.Entity.Unwrap(Ent), "e:applyTorque(v)", PostContraptionCheck_IsRecreational) then return end
             return Func(Instance, Ent, ...)
         end)
     end
     do
         local Func Func = Detours.Starfall("instance.Types.PhysObj.Methods.applyTorque", function(Instance, PhysObj, ...)
-            if not IfPhysObjManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.PhysObj.Unwrap(PhysObj), "physobj:applyTorque(v)", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfPhysObjManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.PhysObj.Unwrap(PhysObj), "physobj:applyTorque(v)", PostContraptionCheck_IsRecreational) then return end
             return Func(Instance, PhysObj, ...)
         end)
     end
@@ -770,13 +765,13 @@ local function ApplyTorqueDetours()
     -- Gates
     do
         local Func Func = Detours.WireGate("entity_applyaf", function(Gate, Ent, Ang, ...)
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Gate:CPPIGetOwner(), Ent, "Gate 'Apply Angular Force'", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Gate:CPPIGetOwner(), Ent, "Gate 'Apply Angular Force'", PostContraptionCheck_IsRecreational) then return end
             return Func(Gate, Ent, Ang, ...)
         end)
     end
     do
         local Func Func = Detours.WireGate("entity_applytorq", function(Gate, Ent, Vec, ...)
-            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Gate:CPPIGetOwner(), Ent, "Gate 'Apply Torque'", PostContraptionCheck_IsNotGroundVehicle) then return end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Gate:CPPIGetOwner(), Ent, "Gate 'Apply Torque'", PostContraptionCheck_IsRecreational) then return end
             return Func(Gate, Ent, Vec, ...)
         end)
     end
