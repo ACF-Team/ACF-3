@@ -66,7 +66,7 @@ local function Rebuild(State)
 	State.Gas = Cells
 	State.GasCount = Count
 	State.HotVolume = HotVolume
-	State.AddedMass = 0.5 * Flight.AirDensity * Volume
+	State.AddedMass = 0.5 * (State.AirDensity or Flight.AirDensity) * Volume
 	State.HotAir = State.HotAir or Ambient
 	State.GasRebuild = CurTime() + RebuildEvery
 end
@@ -128,7 +128,7 @@ function Flight.ApplyBuoyancy(State, Dt)
 		end
 
 		-- Hot air: burners heat it, the envelope and the vent lose it to the air outside
-		local Mass  = Flight.AirDensity * HotVolume
+		local Mass  = (State.AirDensity or Flight.AirDensity) * HotVolume
 		local Loss  = Flight.HotAirLoss(State, State.HotAir) + Vent * Mass * AirHeat * (State.HotAir - Ambient) / VentTime
 		local Heat  = State.HotHeat or 0
 
@@ -138,7 +138,7 @@ function Flight.ApplyBuoyancy(State, Dt)
 	State.HotHeat = 0
 	State.HotVent = 0
 
-	local Rho = Flight.AirDensity
+	local Rho = State.AirDensity or Flight.AirDensity
 	local Hot = HotVolume > 0 and Rho * (1 - Ambient / State.HotAir) or 0
 	local Base = State.Base
 	local Total = 0
@@ -212,7 +212,7 @@ end
 
 --- Temperature the hot air needs to lift this many newtons, capped at what the fabric takes
 function Flight.HotAirFor(State, Newtons)
-	local Most = Flight.AirDensity * (State.HotVolume or 0) * Gravity
+	local Most = (State.AirDensity or Flight.AirDensity) * (State.HotVolume or 0) * Gravity
 	if Most <= 0 then return Ambient end
 
 	local Share = Newtons / Most
@@ -223,7 +223,7 @@ end
 
 --- Heat to bring the hot air to a temperature in some seconds and keep it there, W. Negative when it has to cool
 function Flight.HotAirHeatFor(State, Temperature, Seconds)
-	local Mass = Flight.AirDensity * (State.HotVolume or 0)
+	local Mass = (State.AirDensity or Flight.AirDensity) * (State.HotVolume or 0)
 
 	local Now  = State.HotAir or Ambient
 
@@ -232,7 +232,7 @@ end
 
 --- Share of the vent to open to let out this much heat, W
 function Flight.HotAirVentFor(State, Watts)
-	local Mass = Flight.AirDensity * (State.HotVolume or 0)
+	local Mass = (State.AirDensity or Flight.AirDensity) * (State.HotVolume or 0)
 	local Spare = Mass * AirHeat * ((State.HotAir or Ambient) - Ambient) / VentTime
 
 	return Spare > 0 and math.Clamp(Watts / Spare, 0, 1) or 0

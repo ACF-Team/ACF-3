@@ -285,7 +285,7 @@ function ENT:ACF_FlightTick(State)
 	local Spin = Rotor.Spin
 	local Turn = Phys:LocalToWorldVector(Phys:GetAngleVelocity()) * (math.pi / 180)
 	local Tx, Ty, Tz, Thrust, H, Torque, Mx, My = Flight.RotorForces(Rotor, SelfTbl.RotorState, Vx, Vy, Vz, Turn:Dot(Forward), Turn:Dot(Left), Omega,
-		rad(SelfTbl.Collective), rad(SelfTbl.CyclicX), rad(-SelfTbl.CyclicY), Ground, Flight.AirDensity, Dt)
+		rad(SelfTbl.Collective), rad(SelfTbl.CyclicX), rad(-SelfTbl.CyclicY), Ground, State.AirDensity or Flight.AirDensity, Dt)
 
 	Thrust, H, Mx, My = Thrust * Health, H * Health, Mx * Health, My * Health
 
@@ -360,7 +360,7 @@ function ENT:ACF_FlightTick(State)
 	-- Downwash speed far below the disc, for the tail and anything else under it
 	local Area = math.pi * Rotor.Radius * Rotor.Radius
 
-	SelfTbl.WashSpeed = Thrust > 0 and sqrt(Vz * Vz + 2 * Thrust / (Flight.AirDensity * Area)) - Vz or 0
+	SelfTbl.WashSpeed = Thrust > 0 and sqrt(Vz * Vz + 2 * Thrust / ((State.AirDensity or Flight.AirDensity) * Area)) - Vz or 0
 	SelfTbl.Thrust    = Thrust
 
 	if (SelfTbl.NextOutput or 0) < Now then
