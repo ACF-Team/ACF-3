@@ -464,6 +464,8 @@ local function Bake(State)
 	local MP    = State.MassProperties
 	local Wings = Flight.BakeLifting(Convexes, MP and MP.Real, Base, OverBudget, Yield)
 
+	Flight.BakeWash(State, Wings)
+
 	-- Bin it, remembering what each convex put where
 	local Aero = { Sums = {}, Bins = {}, ByConvex = {}, Wetted = 0, Wings = Wings }
 	local Index, NBins = {}, 0
