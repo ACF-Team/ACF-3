@@ -1,0 +1,214 @@
+local ACF    = ACF
+local Flight = ACF.Flight
+
+-- Lift on every spanwise strip of every wing, and the bending it puts on each structural joint
+-- Below the stall it's a finite wing lift slope, past it the wing turns into a flat plate
+-- A joint bent past what its panels can take for a few ticks in a row (or way past it once) tears off
+
+local SpeedOfSound = 343  -- m/s
+local Oswald       = 0.8
+local StallDrop    = math.rad(4)
+local BreakTicks   = 3
+local BreakAtOnce  = 1.5
+local DebrisLife   = 20   -- seconds
+
+local sqrt, abs, min, sin, pi = math.sqrt, math.abs, math.min, math.sin, math.pi
+local atan2 = math.atan2
+
+--- Lift and drag coefficients of a wing at an angle of attack (radians, any range) and Mach number.
+--- Straight up to 80% of the max lift, rounds over into it, then drops into a flat plate within a few degrees.
+function Flight.WingCoefficients(Wing, Alpha, Mach)
+	local Slope = Wing.Slope / sqrt(1 - min(Mach, 0.7) ^ 2)
+	local MaxCL = Wing.MaxCL
+	local Angle = abs(Alpha)
+	local Bend  = 0.8 * MaxCL / Slope
+	local Peak  = 1.2 * MaxCL / Slope
+
+	local Attached
+	if Angle <= Bend then
+		Attached = Slope * Angle
+	elseif Angle < Peak then
+		local T = (Peak - Angle) / (Peak - Bend)
+		Attached = MaxCL - 0.2 * MaxCL * T * T
+	else
+		Attached = MaxCL
+	end
+
+	local Stalled = 0
+	if Angle >= Peak + StallDrop then
+		Stalled = 1
+	elseif Angle > Peak then
+		local T = (Angle - Peak) / StallDrop
+		Stalled = T * T * (3 - 2 * T)
+	end
+
+	if Alpha < 0 then Attached = -Attached end
+
+	local CL = (1 - Stalled) * Attached + Stalled * 0.6 * sin(2 * Alpha)
+	local CD = (1 - Stalled) * Attached * Attached / (pi * Oswald * Wing.AspectRatio) + Stalled * 1.2 * sin(Alpha) ^ 2
+
+	return CL, CD
+end
+
+local Coefficients = Flight.WingCoefficients
+
+local function Detach(Ent, Base)
+	if not IsValid(Ent) or Ent == Base or not IsValid(Ent:GetParent()) then return end
+
+	local BasePhys = Base:GetPhysicsObject()
+	local Pos, Ang = Ent:GetPos(), Ent:GetAngles()
+	local Vel      = IsValid(BasePhys) and BasePhys:GetVelocityAtPoint(Pos) or vector_origin
+
+	Ent:SetParent(nil)
+	Ent:SetPos(Pos)
+	Ent:SetAngles(Ang)
+
+	local Phys = Ent:GetPhysicsObject()
+
+	if IsValid(Phys) then
+		Phys:EnableMotion(true)
+		Phys:Wake()
+		Phys:SetVelocity(Vel)
+	end
+
+	timer.Simple(DebrisLife, function()
+		if IsValid(Ent) then Ent:Remove() end
+	end)
+end
+
+--- Tears everything outboard of a joint off the aircraft. Its lift stops now, the props come off next tick.
+function Flight.BreakJoint(State, Wing, Joint)
+	local Base = State.Base
+	local Ents = {}
+
+	for _, PI in ipairs(Joint.Outboard) do
+		local P = Wing.Panels[PI]
+		P.Broken = true
+		Ents[P.Ent] = true
+	end
+
+	Joint.Broken = true
+
+	timer.Simple(0, function()
+		if not IsValid(Base) then return end
+
+		for Ent in pairs(Ents) do Detach(Ent, Base) end
+	end)
+
+	hook.Run("ACF_OnWingTorn", Base, Joint.Bending, Joint.Limit)
+end
+
+--- Lift force and torque about C on an aircraft moving at V and spinning at W, all in the baseplate frame.
+--- C in meters, V in m/s, W in rad/s. Returns newtons and newton meters. Also checks every joint's bending.
+function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
+	local Fx, Fy, Fz, Tx, Ty, Tz = 0, 0, 0, 0, 0, 0
+	local HalfRho = 0.5 * Rho
+
+	for _, W in ipairs(Wings) do
+		local Panels = W.Panels
+		local Health = W.Health
+		local Lifting = W.Lifting
+
+		if not Health then
+			Health, Lifting = {}, {}
+			W.Health, W.Lifting = Health, Lifting
+		end
+
+		-- Holes cost some lift, a shot up spar costs a lot more strength
+		for PI, P in ipairs(Panels) do
+			local Convex = P.Convex
+			local H = 1
+
+			if P.Broken then
+				H = 0
+			elseif Convex.MaxHealth > 0 then
+				H = Convex.Health > 0 and Convex.Health / Convex.MaxHealth or 0
+			end
+
+			Health[PI], Lifting[PI] = H, sqrt(H)
+		end
+
+		-- Wings ahead push the air down onto this one
+		local Eps = 0
+		for _, U in ipairs(W.Upstream) do
+			local Up = Wings[U[1]]
+			Eps = Eps + U[2] * 2 * (Up.CL or 0) / (pi * Up.AspectRatio)
+		end
+
+		local Nx, Ny, Nz, Ux, Uy, Uz = W.Nx, W.Ny, W.Nz, W.Cx, W.Cy, W.Cz
+		local CLSum, AreaSum = 0, 0
+
+		for _, S in ipairs(W.Strips) do
+			local Area = 0
+			for _, Share in ipairs(S.Shares) do Area = Area + Share[2] * Lifting[Share[1]] end
+
+			S.Load = 0
+
+			if Area > 0 then
+				local Rx, Ry, Rz = S.X - Cx, S.Y - Cy, S.Z - Cz
+				local Px = Vx + Wy * Rz - Wz * Ry
+				local Py = Vy + Wz * Rx - Wx * Rz
+				local Pz = Vz + Wx * Ry - Wy * Rx
+				local VN = Px * Nx + Py * Ny + Pz * Nz
+				local VC = Px * Ux + Py * Uy + Pz * Uz
+				local V2 = VN * VN + VC * VC
+
+				if V2 > 0.01 then
+					local V     = sqrt(V2)
+					local Alpha = atan2(-VN, VC) - Eps
+					local Mach  = sqrt(Px * Px + Py * Py + Pz * Pz) / SpeedOfSound
+					local CL, CD = Coefficients(W, Alpha, Mach)
+					local Q = HalfRho * V2 * Area
+
+					-- Lift across the airflow, drag along it, both in the chord/normal plane
+					local FC = Q * (CL * -VN - CD * VC) / V
+					local FN = Q * (CL * VC - CD * VN) / V
+
+					local Gx = FC * Ux + FN * Nx
+					local Gy = FC * Uy + FN * Ny
+					local Gz = FC * Uz + FN * Nz
+
+					Fx, Fy, Fz = Fx + Gx, Fy + Gy, Fz + Gz
+					Tx = Tx + Ry * Gz - Rz * Gy
+					Ty = Ty + Rz * Gx - Rx * Gz
+					Tz = Tz + Rx * Gy - Ry * Gx
+
+					S.Load = FN
+					CLSum, AreaSum = CLSum + CL * Area, AreaSum + Area
+				end
+			end
+		end
+
+		W.CL = AreaSum > 0 and CLSum / AreaSum or 0
+
+		-- Bending at each joint from everything outboard of it
+		for _, J in ipairs(W.Joints) do
+			if not J.Broken then
+				local Moment = 0
+
+				for _, S in ipairs(W.Strips) do
+					local Arm = (S.S - J.S) * J.Side
+					if Arm > 0 then Moment = Moment + S.Load * Arm end
+				end
+
+				local Limit = 0
+				for _, Strength in ipairs(J.Strength) do Limit = Limit + Strength[2] * Health[Strength[1]] end
+
+				Moment = abs(Moment)
+				J.Bending, J.Limit = Moment, Limit
+
+				if Moment > Limit and J.Breakable then
+					J.Over = (J.Over or 0) + 1
+
+					if J.Over >= BreakTicks or Moment > Limit * BreakAtOnce then
+						Flight.BreakJoint(State, W, J)
+					end
+				else
+					J.Over = 0
+				end
+			end
+		end
+	end
+
+	return Fx, Fy, Fz, Tx, Ty, Tz
+end
