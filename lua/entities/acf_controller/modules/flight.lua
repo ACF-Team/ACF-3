@@ -224,11 +224,11 @@ local function UpdateThrottle(SelfTbl)
 	end
 end
 
--- How close the most loaded wing joint is to tearing, 0 to 1 and over
-local function StructureLoad(State)
+-- How close the most loaded main wing joint is to tearing, 0 to 1 and over. The tail's load follows the elevator, not the angle
+local function StructureLoad(Wings)
 	local Worst = 0
 
-	for _, W in ipairs(State.Aero.Wings) do
+	for _, W in ipairs(Wings) do
 		for _, J in ipairs(W.Joints) do
 			if not J.Broken and J.Limit and J.Limit > 0 and J.Bending then Worst = max(Worst, J.Bending / J.Limit) end
 		end
@@ -332,12 +332,15 @@ function ENT:ProcessFlight(SelfTbl)
 	local Wing  = SelfTbl.MainWing
 	local Alpha = Wing and Wing.Alpha or 0
 	local Limit = Wing and Wing.StallAngle * StallMargin or 0
-	local Load  = Wing and StructureLoad(State) or 0
+	local Load  = Wing and StructureLoad(SelfTbl.MainWings or State.Aero.Wings) or 0
 
 	if Load > 0.25 then Limit = min(Limit, abs(Alpha) * LoadMargin / Load) end
 
-	local AlphaRate = (Alpha - (SelfTbl.FlightLastAlpha or Alpha)) / engine.TickInterval()
-	SelfTbl.FlightLastAlpha = Alpha
+	-- How fast the wing's angle changes, smoothed: tick to tick it's mostly noise
+	local RawRate   = (Alpha - (SelfTbl.FlightLastAlpha or Alpha)) / engine.TickInterval()
+	local AlphaRate = (SelfTbl.FlightAlphaRate or 0) + (RawRate - (SelfTbl.FlightAlphaRate or 0)) * 0.15
+
+	SelfTbl.FlightLastAlpha, SelfTbl.FlightAlphaRate = Alpha, AlphaRate
 
 	-- A stall on either side spins it
 	local Stalled = false
