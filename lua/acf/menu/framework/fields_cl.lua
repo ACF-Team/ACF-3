@@ -196,11 +196,30 @@ local function AddString(Menu, Context, Field, Options, Title, Overrides)
 			Context:Set(Field, Data)
 		end
 
+		-- Shows the choice's label, not its value
+		local function Show(Value)
+			Combo._Suppress = true
+
+			local Found = false
+
+			for I, Choice in ipairs(Choices) do
+				if (istable(Choice) and Choice.Value or Choice) == Value then
+					Combo:ChooseOptionID(I)
+					Found = true
+					break
+				end
+			end
+
+			if not Found then Combo:SetValue(tostring(Value)) end
+
+			Combo._Suppress = false
+		end
+
+		Show(Context:Get(Field))
+
 		Context:OnChange(Combo, Field, function(_, _, Value)
 			if not IsValid(Combo) then return end
-			Combo._Suppress = true
-			Combo:SetValue(tostring(Value))
-			Combo._Suppress = false
+			Show(Value)
 		end)
 
 		BindCleanup(Combo, Context, Field)
