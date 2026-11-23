@@ -180,7 +180,7 @@ local function Flush(State, Base, Phys, MP, Dt)
 		local Vy = V.y * InchToMeter + Wz * Rx - Wx * Rz
 		local Vz = V.z * InchToMeter + Wx * Ry - Wy * Rx
 
-		local DFx, DFy, DFz, DTx, DTy, DTz = Flight.GetDrag(State, Aero, Real, Vx, Vy, Vz, Wx, Wy, Wz, Flight.AirDensity)
+		local DFx, DFy, DFz, DTx, DTy, DTz = Flight.GetDrag(State, Aero, Real, Vx, Vy, Vz, Wx, Wy, Wz, State.AirDensity or Flight.AirDensity)
 
 		if DFx ~= 0 or DFy ~= 0 or DFz ~= 0 or DTx ~= 0 or DTy ~= 0 or DTz ~= 0 then
 			Fx, Fy, Fz = Fx + DFx, Fy + DFy, Fz + DFz
@@ -195,7 +195,7 @@ local function Flush(State, Base, Phys, MP, Dt)
 		if Wings and Wings[1] then
 			Flight.UpdateGround(State, Wings)
 
-			local LFx, LFy, LFz, LTx, LTy, LTz = Flight.EvaluateLift(State, Wings, Real.Cx, Real.Cy, Real.Cz, Vx, Vy, Vz, Wx, Wy, Wz, Flight.AirDensity)
+			local LFx, LFy, LFz, LTx, LTy, LTz = Flight.EvaluateLift(State, Wings, Real.Cx, Real.Cy, Real.Cz, Vx, Vy, Vz, Wx, Wy, Wz, State.AirDensity or Flight.AirDensity)
 
 			if LFx ~= 0 or LFy ~= 0 or LFz ~= 0 or LTx ~= 0 or LTy ~= 0 or LTz ~= 0 then
 				Fx, Fy, Fz = Fx + LFx, Fy + LFy, Fz + LFz
@@ -325,6 +325,8 @@ hook.Add("Tick", "ACF_Flight", function()
 			if not State.Aero and not State.AeroJob and not next(State.Queue) then Flight.StartAeroBake(State) end
 
 			if State.MassProperties then
+				State.AirDensity = Flight.GetAirDensity(Base:GetPos())
+
 				for Ent in pairs(State.Providers or {}) do
 					if IsValid(Ent) then Ent:ACF_FlightTick(State) else State.Providers[Ent] = nil end
 				end
