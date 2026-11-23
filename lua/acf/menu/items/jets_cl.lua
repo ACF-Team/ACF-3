@@ -122,3 +122,29 @@ ACF.Menu.RegisterPage({
 		Update()
 	end,
 })
+
+ACF.Menu.RegisterPage({
+	ID       = "acf_puffer",
+	Category = "#acf.menu.aviation",
+	Name     = "#acf.menu.puffers",
+	Icon     = "weather_rain",
+	Order    = 7,
+
+	Contexts = { Puffer = "acf_puffer" },
+
+	Actions = {
+		{ Bind = "left",  Context = "Puffer", Preview = true, Desc = "Spawn a new puffer, or update the one you're aiming at." },
+		{ Bind = "right", Commit = "link", Desc = "Select a puffer, then a jet engine, to link them (hold R to unlink)." },
+	},
+
+	Build = function(Menu, Contexts)
+		local Puffer = Contexts.Puffer
+
+		Menu:AddTitle("#acf.menu.puffers.settings")
+		Menu:AddLabel("#acf.menu.puffers.desc")
+		Menu:AddPresets(Puffer)
+
+		Menu:AddField(Puffer, "Share")
+		Menu:AddField(Puffer, "TwoWay")
+	end,
+})
