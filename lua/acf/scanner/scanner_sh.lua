@@ -153,6 +153,7 @@ DefineScannerType("acf_supply",                "ACF Supply Crate",          Colo
 DefineScannerType("acf_waterjet",              "ACF Waterjet",              Color(160, 236, 255), "WJ",  {drawModelOverlay = true})
 DefineScannerType("acf_control_surface",       "ACF Control Surface",       Color(200, 220, 255), "CS",  {drawModelOverlay = true})
 DefineScannerType("acf_propeller",             "ACF Propeller",             Color(220, 200, 160), "PR",  {drawModelOverlay = true})
+DefineScannerType("acf_rotor",                 "ACF Rotor",                 Color(200, 220, 160), "RO",  {drawModelOverlay = true})
 DefineScannerType("acf_autoloader",            "ACF Autoloader",            Color(168, 39, 27),   "AL",  {drawModelOverlay = true})
 DefineScannerType("acf_receiver",              "ACF Warning Receiver",      Color(241, 255, 164), "WR",  {drawModelOverlay = true})
 DefineScannerType("acf_groundloader",          "ACF Ground Loader",         Color(255, 166, 0),   "GL",  {})
