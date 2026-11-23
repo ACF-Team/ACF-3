@@ -11,16 +11,23 @@ local StallDrop    = math.rad(4)
 local BreakTicks   = 3
 local BreakAtOnce  = 1.5
 local DebrisLife   = 20   -- seconds
+local FlapMaxCL    = 0.55 -- share of a flap's lift that also raises the max lift
+local FlapFull     = math.rad(10)
+local FlapFade     = math.rad(40)
 
-local sqrt, abs, min, sin, pi = math.sqrt, math.abs, math.min, math.sin, math.pi
+local sqrt, abs, min, max, sin, pi, rad = math.sqrt, math.abs, math.min, math.max, math.sin, math.pi, math.rad
 local atan2 = math.atan2
 
 --- Lift and drag coefficients of a wing at an angle of attack (radians, any range) and Mach number.
 --- Straight up to 80% of the max lift, rounds over into it, then drops into a flat plate within a few degrees.
-function Flight.WingCoefficients(Wing, Alpha, Mach)
+--- Boost raises the max lift on its side, flaps do that.
+function Flight.WingCoefficients(Wing, Alpha, Mach, Boost)
 	local Slope = Wing.Slope / sqrt(1 - min(Mach, 0.7) ^ 2)
 	local MaxCL = Wing.MaxCL
 	local Angle = abs(Alpha)
+
+	if Boost and Boost * Alpha > 0 then MaxCL = MaxCL + abs(Boost) end
+
 	local Bend  = 0.8 * MaxCL / Slope
 	local Peak  = 1.2 * MaxCL / Slope
 
@@ -51,6 +58,41 @@ function Flight.WingCoefficients(Wing, Alpha, Mach)
 end
 
 local Coefficients = Flight.WingCoefficients
+
+-- Plain flaps lose a good part of their bite past 10 degrees or so, the flow comes off them
+local function FlapEfficiency(Angle)
+	Angle = abs(Angle)
+	if Angle <= FlapFull then return 1 end
+
+	return max(0.45, 1 - 0.55 * (Angle - FlapFull) / FlapFade)
+end
+
+-- What a strip's control surfaces add: angle of attack, max lift, drag and pitching moment
+local function Deflect(Wing, Flaps, Lifting)
+	local Shift, Boost, CD, Cm = 0, 0, 0, 0
+
+	for _, F in ipairs(Flaps) do
+		local Ent = F.Ent
+		local L   = Lifting[F.PI]
+
+		if L > 0 and IsValid(Ent) then
+			local D = rad(Ent:GetDeflection()) * F.Sign
+
+			if D ~= 0 then
+				local Eff  = F.Frac * L * (F.Moving and 1 or FlapEfficiency(D))
+				local Turn = F.Tau * Eff * D
+
+				Shift = Shift + Turn
+				Cm    = Cm + F.CmK * Eff * D
+				CD    = CD + F.CDK * F.Frac * L * sin(D) ^ 2
+
+				if not F.Moving then Boost = Boost + FlapMaxCL * Wing.Slope * Turn end
+			end
+		end
+	end
+
+	return Shift, Boost, CD, Cm
+end
 
 local function Detach(Ent, Base)
 	if not IsValid(Ent) or Ent == Base or not IsValid(Ent:GetParent()) then return end
@@ -154,11 +196,16 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 				local V2 = VN * VN + VC * VC
 
 				if V2 > 0.01 then
+					local Shift, Boost, FlapCD, FlapCm = 0, 0, 0, 0
+					if S.Flaps then Shift, Boost, FlapCD, FlapCm = Deflect(W, S.Flaps, Lifting) end
+
 					local V     = sqrt(V2)
-					local Alpha = atan2(-VN, VC) - Eps
+					local Alpha = atan2(-VN, VC) - Eps + Shift
 					local Mach  = sqrt(Px * Px + Py * Py + Pz * Pz) / SpeedOfSound
-					local CL, CD = Coefficients(W, Alpha, Mach)
+					local CL, CD = Coefficients(W, Alpha, Mach, Boost)
 					local Q = HalfRho * V2 * Area
+
+					CD = CD + FlapCD
 
 					-- Lift across the airflow, drag along it, both in the chord/normal plane
 					local FC = Q * (CL * -VN - CD * VC) / V
@@ -172,6 +219,12 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 					Tx = Tx + Ry * Gz - Rz * Gy
 					Ty = Ty + Rz * Gx - Rx * Gz
 					Tz = Tz + Rx * Gy - Ry * Gx
+
+					-- A flap's extra lift sits behind the quarter chord, trailing edge down pitches the nose down
+					if FlapCm ~= 0 then
+						local M = Q * S.Chord * FlapCm
+						Tx, Ty, Tz = Tx + M * W.Sx, Ty + M * W.Sy, Tz + M * W.Sz
+					end
 
 					S.Load = FN
 					CLSum, AreaSum = CLSum + CL * Area, AreaSum + Area

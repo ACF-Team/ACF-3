@@ -98,6 +98,7 @@ do -- Menu population functions
 	ACF.AddMenuGroup(201, "#acf.menu.entities", "#acf.menu.mobility", "lorry")
 	ACF.AddMenuGroup(401, "#acf.menu.entities", "#acf.menu.sensors", "transmit")
 	ACF.AddMenuGroup(501, "#acf.menu.entities", "#acf.menu.support", "box")
+	ACF.AddMenuGroup(601, "#acf.menu.entities", "#acf.menu.aviation", "weather_clouds")
 	ACF.AddMenuGroup(201, "#acf.menu.settings", "#acf.menu.permissions", "gun")
 end
 
