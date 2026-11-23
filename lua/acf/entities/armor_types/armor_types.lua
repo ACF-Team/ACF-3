@@ -102,13 +102,14 @@ Classes.DefineClass("ACF.ArmorTypes.Wing", "ACF.ArmorTypes.BaseArmorType", funct
     CLASS.Name        = "Aircraft Aluminum"
     CLASS.ShortName   = "Aircraft Aluminum"
     CLASS.Description = "For aircraft wings and similar hollow structures. Very light."
-    CLASS.Density     = 1.08 -- https://en.wikipedia.org/wiki/Aluminium
-    CLASS.CostMul     = 10.8
-    CLASS.HealthMul   = 0.055102
-    CLASS.KineticMul  = 0.2
-    CLASS.ChemicalMul = 0.24
+    CLASS.Density     = 0.25 -- wing structure over its outer volume, light aircraft ~0.1 to WWII fighters ~0.35 (Raymer's weight buildup)
+    -- Protection, health and cost per kg stay what they were at the old 1.08 density
+    CLASS.CostMul     = 2.5
+    CLASS.HealthMul   = 0.01276
+    CLASS.KineticMul  = 0.046
+    CLASS.ChemicalMul = 0.056
     CLASS.SpallMul    = 0.2
-    CLASS.YieldStrength = 415 -- 2024-T3 (345 MPa) as a hollow wing box, about 1.2x a solid plate of the same size at this density
+    CLASS.YieldStrength = 10 -- real wing roots at their ultimate load, sized as a solid section of the same outer shape
     CLASS.Color       = Color(127, 0, 95)
 end)
 
