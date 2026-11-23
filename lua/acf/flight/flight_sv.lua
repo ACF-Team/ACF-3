@@ -185,6 +185,8 @@ local function Flush(State, Base, Phys, MP, Dt)
 		local Wings = Aero.Wings
 
 		if Wings and Wings[1] then
+			Flight.UpdateGround(State, Wings)
+
 			local LFx, LFy, LFz, LTx, LTy, LTz = Flight.EvaluateLift(State, Wings, Real.Cx, Real.Cy, Real.Cz, Vx, Vy, Vz, Wx, Wy, Wz, Flight.AirDensity)
 
 			if LFx ~= 0 or LFy ~= 0 or LFz ~= 0 or LTx ~= 0 or LTy ~= 0 or LTz ~= 0 then
