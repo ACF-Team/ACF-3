@@ -74,7 +74,14 @@ do
 		local Conv = self:GetFuelUnit() == 0 and 1 or 0.264172 -- Liters / Gallons
 		for Engine in pairs(Engines) do
 			if IsValid(Engine) then
-				for Fuel in pairs(Engine.FuelTanks) do
+				-- Jets draw straight from the tanks on their parent
+				local Tanks = Engine.FuelTanks
+				if not Tanks then
+					local Group = ACF.Mobility.Fuel.Groups[Engine:GetParent()]
+					Tanks = Group and Group.Tanks or {}
+				end
+
+				for Fuel in pairs(Tanks) do
 					if not CountedFuels[Fuel] then
 						CountedFuels[Fuel] = true
 						FuelLevel    = FuelLevel + Fuel.Amount
@@ -91,7 +98,7 @@ do
 		local EngineCount = 0
 		for Engine in pairs(Engines) do
 			if IsValid(Engine) then
-				RPM = RPM + Engine.FlyRPM
+				RPM = RPM + (Engine.FlyRPM or 0)
 				EngineCount = EngineCount + 1
 			end
 		end
