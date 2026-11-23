@@ -224,9 +224,10 @@ local function MakePanel(C)
 
 	if Weight > 0 then Camber, Tilt = Camber / Weight, Tilt / Weight end
 
-	-- Real chord at each end, a swept panel's box is longer than either
-	local Chord0 = Ends[1].Hi > Ends[1].Lo and Ends[1].Hi - Ends[1].Lo or Chord
-	local Chord1 = Ends[2].Hi > Ends[2].Lo and Ends[2].Hi - Ends[2].Lo or Chord
+	-- Real edges and chord at each end, a swept panel's box is longer than either
+	local LE0, LE1 = Ends[1].Hi > Ends[1].Lo and Ends[1].Hi or C1, Ends[2].Hi > Ends[2].Lo and Ends[2].Hi or C1
+	local Back0, Back1 = Ends[1].Hi > Ends[1].Lo and Ends[1].Lo or C0, Ends[2].Hi > Ends[2].Lo and Ends[2].Lo or C0
+	local Chord0, Chord1 = LE0 - Back0, LE1 - Back1
 
 	-- Trailing edge at the root end and the tip end, a tapered or swept panel's is somewhere else along the span than its box says
 	local TE0, TE1 = math.huge, math.huge
@@ -243,6 +244,7 @@ local function MakePanel(C)
 		C = C, Convex = Convex, Ent = C.Ent, Broad = Broad,
 		Nx = Nx, Ny = Ny, Nz = Nz, Cx = Cx, Cy = Cy, Cz = Cz, Sx = Sx, Sy = Sy, Sz = Sz,
 		C0 = C0, C1 = C1, S0 = S0, S1 = S1, N0 = N0, N1 = N1, TE0 = TE0, TE1 = TE1, Chord0 = Chord0, Chord1 = Chord1,
+		LE0 = LE0, LE1 = LE1, Back0 = Back0, Back1 = Back1,
 		-- Middle of its box
 		Mx = (Cx * (C0 + C1) + Sx * (S0 + S1) + Nx * (N0 + N1)) * 0.5,
 		My = (Cy * (C0 + C1) + Sy * (S0 + S1) + Ny * (N0 + N1)) * 0.5,
@@ -379,10 +381,11 @@ local function BuildWing(Panels, Real, Base, Index)
 			AllControls = false
 		end
 
-		local Mid  = Dot(P.C.Cx, P.C.Cy, P.C.Cz, Sx, Sy, Sz)
+		-- The middle of its box, a tapered panel's centroid sits off toward the root and the leading edge
+		local Mid  = Dot(P.Mx, P.My, P.Mz, Sx, Sy, Sz)
 		P.WS0, P.WS1 = Mid - P.Span * 0.5, Mid + P.Span * 0.5
-		P.WC  = Dot(P.C.Cx, P.C.Cy, P.C.Cz, Cx, Cy, Cz)
-		P.WN  = Dot(P.C.Cx, P.C.Cy, P.C.Cz, Nx, Ny, Nz)
+		P.WC  = Dot(P.Mx, P.My, P.Mz, Cx, Cy, Cz)
+		P.WN  = Dot(P.Mx, P.My, P.Mz, Nx, Ny, Nz)
 
 		if P.WS0 < S0 then S0, Lo = P.WS0, P end
 		if P.WS1 > S1 then S1, Hi = P.WS1, P end
@@ -424,7 +427,11 @@ local function BuildWing(Panels, Real, Base, Index)
 			local Overlap = min(B, P.WS1) - max(A, P.WS0)
 
 			if Overlap > 0 then
-				local Share = P.Area * Overlap / P.Span
+				-- A tapered panel has more of its area where it's wider
+				local Along = math.Clamp(((A + B) * 0.5 - P.WS0) / max(P.WS1 - P.WS0, 1e-6), 0, 1)
+				local Mean  = (P.Chord0 + P.Chord1) * 0.5
+				local Here  = P.Chord0 + (P.Chord1 - P.Chord0) * Along
+				local Share = P.Area * Overlap / P.Span * (Mean > 0 and Here / Mean or 1)
 
 				SArea = SArea + Share
 				SN    = SN + Share * P.WN
@@ -432,7 +439,12 @@ local function BuildWing(Panels, Real, Base, Index)
 				Shares[#Shares + 1] = { PI, Share * InchToMeter * InchToMeter }
 
 				-- Chord points forward. Panels one behind the other add up to one longer chord
-				Front, Rear = max(Front, P.WC + P.Chord * 0.5), min(Rear, P.WC - P.Chord * 0.5)
+				-- A swept or tapered panel's edges where this strip crosses it, not its box's
+				local Box   = P.WC - (P.C0 + P.C1) * 0.5
+				local PF    = Box + P.LE0 + (P.LE1 - P.LE0) * Along
+				local PR    = Box + P.Back0 + (P.Back1 - P.Back0) * Along
+
+				Front, Rear = max(Front, PF), min(Rear, PR)
 				Low, High   = min(Low, P.WN - P.Thick * 0.5), max(High, P.WN + P.Thick * 0.5)
 
 				if P.Control then Controls[#Controls + 1] = { PI, Overlap / (B - A) } end
