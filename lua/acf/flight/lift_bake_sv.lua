@@ -130,6 +130,23 @@ local function MakePanel(C)
 
 	local Convex = C.Source
 
+	-- Camber and incidence from the section: where the leading and trailing edges are against the middle
+	-- Symmetric shapes and plain plates come out at zero
+	local LE, LECount, TE, TECount = 0, 0, 0, 0
+
+	for I = 1, NT, 3 do
+		local CP = T[I] * Cx + T[I + 1] * Cy + T[I + 2] * Cz
+		local NP = T[I] * Nx + T[I + 1] * Ny + T[I + 2] * Nz
+
+		if CP > C1 - 0.5 then LE, LECount = LE + NP, LECount + 1 end
+		if CP < C0 + 0.5 then TE, TECount = TE + NP, TECount + 1 end
+	end
+
+	LE, TE = LE / max(LECount, 1), TE / max(TECount, 1)
+
+	local Camber = ((N0 + N1) * 0.5 - (LE + TE) * 0.5) / Chord
+	local Tilt   = math.atan2(LE - TE, Chord)
+
 	return {
 		C = C, Convex = Convex, Ent = C.Ent, Broad = Broad,
 		Nx = Nx, Ny = Ny, Nz = Nz, Cx = Cx, Cy = Cy, Cz = Cz, Sx = Sx, Sy = Sy, Sz = Sz,
@@ -143,6 +160,9 @@ local function MakePanel(C)
 		BuriedLo = EndLo > 0 and EndLoExp / EndLo < 0.5,
 		BuriedHi = EndHi > 0 and EndHiExp / EndHi < 0.5,
 		Yield = GetYieldStrength(Convex.Material) * 1e6,
+		Camber = Camber,
+		-- Thin airfoil theory, a NACA 4412 comes out near its real -4 degrees
+		ZeroLift = Tilt + 2 * Camber,
 	}
 end
 
@@ -270,7 +290,7 @@ local function BuildWing(Panels, Real, Base, Index)
 
 	for K = 1, Count do
 		local A, B = S0 + (K - 1) * Width, S0 + K * Width
-		local SArea, SN = 0, 0
+		local SArea, SN, SZero = 0, 0, 0
 		local Low, High = math.huge, -math.huge
 		local Front, Rear = -math.huge, math.huge
 		local Shares, Controls = {}, {}
@@ -283,6 +303,7 @@ local function BuildWing(Panels, Real, Base, Index)
 
 				SArea = SArea + Share
 				SN    = SN + Share * P.WN
+				SZero = SZero + Share * P.ZeroLift
 				Shares[#Shares + 1] = { PI, Share * InchToMeter * InchToMeter }
 
 				-- Chord points forward. Panels one behind the other add up to one longer chord
@@ -323,6 +344,7 @@ local function BuildWing(Panels, Real, Base, Index)
 				Chord  = Chord * InchToMeter,
 				Shares = Shares,
 				Flaps  = Flaps,
+				Zero   = SZero / SArea, -- added to the angle of attack, cambered and pitched up sections lift at zero
 			}
 		end
 	end
@@ -398,8 +420,13 @@ local function BuildWing(Panels, Real, Base, Index)
 
 	-- Thin plates stall early and low, thicker sections hold on longer
 	local ThickRatio = RatioArea > 0 and RatioSum / RatioArea or 0.05
+	local Camber     = 0
+
+	for _, P in ipairs(Panels) do Camber = Camber + P.Camber * P.Area end
+	Camber = Camber / Area
 	local Slope = LiftSlope(AspectRatio)
-	local MaxCL = math.Clamp(0.8 + 3 * ThickRatio, 0.8, 1.5)
+	-- NACA 0012 wings top out near 1.3, a 4412 near 1.5
+	local MaxCL = math.Clamp(0.8 + 4 * ThickRatio, 0.8, 1.5) + math.Clamp(5 * Camber, 0, 0.4)
 
 	return {
 		Index = Index, Panels = Panels, Strips = Strips, Joints = Joints,
