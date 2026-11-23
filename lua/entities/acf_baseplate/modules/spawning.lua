@@ -40,7 +40,10 @@ function ENT:ACF_PostSpawn(Owner, _, _, ClientData)
 		end
 	end
 
+	-- A parented part held by the physgun doesn't move the contraption
 	hook.Add("PhysgunPickup", "ACFBaseplatePickup" .. self:EntIndex(), function( _, ent )
+		if IsValid(ent:GetParent()) then return end
+
 		local Contraption = ent:CFW_GetContraption()
 		if Contraption ~= nil then
 			Contraption.IsPickedUp = true
@@ -48,6 +51,8 @@ function ENT:ACF_PostSpawn(Owner, _, _, ClientData)
 	end)
 
 	hook.Add("PhysgunDrop", "ACFBaseplateDrop" .. self:EntIndex(), function( _, ent )
+		if IsValid(ent:GetParent()) then return end
+
 		local Contraption = ent:CFW_GetContraption()
 		if Contraption ~= nil then
 			Contraption.IsPickedUp = false
