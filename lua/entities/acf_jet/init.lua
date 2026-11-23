@@ -280,6 +280,10 @@ function ENT:IngestDamage(Share)
 	self:UpdateOverlay()
 end
 
+function ENT:GetCost()
+	return self.Specs and ACF.JetCost(self.Specs) or 0
+end
+
 function ENT:ACF_UpdateOverlayState(State)
 	local Specs = self.Specs
 	if not Specs then return end

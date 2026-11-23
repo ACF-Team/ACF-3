@@ -89,6 +89,10 @@ function ENT:OnRemove(IsFullUpdate)
 	end
 end
 
+function ENT:GetCost()
+	return 1
+end
+
 function ENT:ACF_UpdateOverlayState(State)
 	local Feeds = table.Count(self.Engines or {})
 

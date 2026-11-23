@@ -102,6 +102,10 @@ function ENT:OnRemove(IsFullUpdate)
 	end
 end
 
+function ENT:GetCost()
+	return 2
+end
+
 function ENT:ACF_UpdateOverlayState(State)
 	State:AddNumber("Bleed", math.Round((self.Share or 0) * 100, 1), "% of its engines")
 	State:AddNumber("Thrust", math.Round(self.Thrust or 0), " N")
