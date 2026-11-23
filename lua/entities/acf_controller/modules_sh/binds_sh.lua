@@ -27,6 +27,7 @@ ACF.ControllerBinds = {
 	{ ID = "PitchDown",        Label = "Pitch Down (aircraft)",    Default = { KEY_UP } },
 	{ ID = "FreeLook",         Label = "Free Look (aircraft)",     Default = { KEY_C } },
 	{ ID = "FlightMode",       Label = "Toggle Mouse Aim (aircraft)", Default = { KEY_V } },
+	{ ID = "LandingGear",      Label = "Raise / Lower Gear (aircraft)", Default = { KEY_G } },
 }
 
 -- Bits used to network an action as its index into ACF.ControllerBinds instead of its ID string
