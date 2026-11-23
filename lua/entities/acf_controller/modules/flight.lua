@@ -148,18 +148,19 @@ end
 -- Engines and gearboxes of the whole aircraft, its propellers can be on any of them
 local function FindPowerplant(Controller, Base)
 	local Con = Base:CFW_GetContraption()
-	local Engines, Gearboxes = {}, {}
+	local Engines, Gearboxes, Rockets = {}, {}, {}
 
 	for Ent in pairs(Con and Con.ents or {}) do
 		if IsValid(Ent) then
 			local Class = Ent:GetClass()
 
-			if Class == "acf_engine" then Engines[Ent] = true
-			elseif Class == "acf_gearbox" then Gearboxes[Ent] = true end
+			if Class == "acf_engine" or Class == "acf_jet" then Engines[Ent] = true
+			elseif Class == "acf_gearbox" then Gearboxes[Ent] = true
+			elseif Class == "acf_rocket_engine" then Rockets[Ent] = true end
 		end
 	end
 
-	Controller.FlightEngines, Controller.FlightGearboxes = Engines, Gearboxes
+	Controller.FlightEngines, Controller.FlightGearboxes, Controller.FlightRockets = Engines, Gearboxes, Rockets
 	Controller:FindRotors(Base)
 end
 
@@ -188,15 +189,16 @@ local function UpdateThrottle(SelfTbl)
 	local Wired = SelfTbl.FlightWire.Throttle
 	local Throttle = SelfTbl.FlightThrottle
 
+	-- Past 100 lights the afterburners, if there are any
 	if Wired then
-		Throttle = Clamp(Wired, 0, 100)
+		Throttle = Clamp(Wired, 0, 110)
 	else
 		local Dt = engine.TickInterval()
 
 		if GetBindState(SelfTbl, "ThrottleUp") then Throttle = Throttle + ThrottleRate * Dt end
 		if GetBindState(SelfTbl, "ThrottleDown") then Throttle = Throttle - ThrottleRate * Dt end
 
-		Throttle = Clamp(Throttle, 0, 100)
+		Throttle = Clamp(Throttle, 0, 110)
 	end
 
 	SelfTbl.FlightThrottle = Throttle
@@ -206,8 +208,19 @@ local function UpdateThrottle(SelfTbl)
 
 	SelfTbl.FlightSentThrottle = Rounded
 
+	local Power, Burner = min(Rounded, 100), Rounded > 100 and 1 or 0
+
 	for Engine in pairs(SelfTbl.FlightEngines) do
-		if IsValid(Engine) then Engine:TriggerInput("Throttle", Rounded) end
+		if IsValid(Engine) then
+			Engine:TriggerInput("Throttle", Power)
+
+			if Engine.Specs then Engine:TriggerInput("Afterburner", Burner) end
+		end
+	end
+
+	-- Rockets follow the throttle once something lights them
+	for Rocket in pairs(SelfTbl.FlightRockets or {}) do
+		if IsValid(Rocket) then Rocket:TriggerInput("Throttle", Power) end
 	end
 end
 
