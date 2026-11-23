@@ -28,17 +28,19 @@ ACF.ControllerBinds = {
 	{ ID = "FreeLook",         Label = "Free Look (aircraft)",     Default = { KEY_C } },
 	{ ID = "FlightMode",       Label = "Toggle Mouse Aim (aircraft)", Default = { KEY_V } },
 	{ ID = "LandingGear",      Label = "Raise / Lower Gear (aircraft)", Default = { KEY_G } },
+	{ ID = "Climb",            Label = "Climb (helicopter)",       Default = { KEY_SPACE } },
+	{ ID = "Descend",          Label = "Descend (helicopter)",     Default = { KEY_LSHIFT } },
 }
 
 -- Bits used to network an action as its index into ACF.ControllerBinds instead of its ID string
 ACF.CONTROLLER_BIND_INDEX_BITS = 5
 assert(#ACF.ControllerBinds <= 2 ^ ACF.CONTROLLER_BIND_INDEX_BITS - 1, "ACF.ControllerBinds has outgrown its networked index bit width")
 
--- Held actions ride in the usercmd's MouseX, then MouseY once those 12 bits are full, tagged to tell them apart from real mouse movement
-local CMD_TAG         = 0x5000
-local CMD_TAG_MASK    = 0xF000
-local CMD_ACTION_MASK = 0x0FFF
-local CMD_CHANNEL_BITS = 12
+-- Held actions ride in the usercmd's MouseX, then MouseY once those 13 bits are full, tagged to tell them apart from real mouse movement
+local CMD_TAG         = 0x4000
+local CMD_TAG_MASK    = 0xE000
+local CMD_ACTION_MASK = 0x1FFF
+local CMD_CHANNEL_BITS = 13
 
 local CmdBinds = {}
 
