@@ -11,6 +11,9 @@ local MobilityObj = Mobility.Objects
 local InchToMeter = 0.0254
 local DrivenFor   = 0.15 -- seconds without the engine asking before it counts as unpowered
 local SpinDown    = 0.5  -- share of RPM lost per second once unpowered
+local StrikeMask  = bit.bor(MASK_SOLID, MASK_WATER)
+local StrikeRays  = 3
+local GoldenAngle = 137.508
 
 local abs, min, max, sqrt, Clamp = math.abs, math.min, math.max, math.sqrt, math.Clamp
 
@@ -47,6 +50,7 @@ function ENT:ACF_PostUpdateEntityData()
 	self.PropInertia  = 0.8 * Mass * (0.5 * Dm) ^ 2 / 3 -- blades as rods
 	self.PropSpin     = self:ACF_GetUserVar("Reverse") and -1 or 1
 	self.Gearboxes    = self.Gearboxes or {}
+	self.BladeHealth  = 1 -- what's left of the blades after striking things, a fresh one from the menu is straight again
 
 	local Low, High = self:ACF_GetUserVar("PitchMin"), self:ACF_GetUserVar("PitchMax")
 	self.PitchLow, self.PitchHigh = min(Low, High), max(Low, High)
@@ -160,7 +164,7 @@ function ENT:Calc(InputRPM)
 	local Tab = Flight.GetPropTable(SelfTbl.PropBlades)
 	local _, Torque = Flight.PropellerForces(Tab, SelfTbl.PropDiameter, SelfTbl.BladeAngle, abs(InputRPM), SelfTbl.AxialSpeed or 0, Flight.AirDensity)
 
-	return Torque * sqrt(HealthScale(SelfTbl))
+	return Torque * sqrt(HealthScale(SelfTbl)) * SelfTbl.BladeHealth
 end
 
 -- Thrust comes from how fast it turns and the air, not from the torque the engine passes on
@@ -237,7 +241,7 @@ function ENT:ACF_FlightTick(State)
 		local Health = sqrt(HealthScale(SelfTbl))
 
 		Thrust, Torque = Flight.PropellerForces(Tab, SelfTbl.PropDiameter, SelfTbl.BladeAngle, abs(RPM), VA, Flight.AirDensity)
-		Thrust, Torque = Thrust * Health, Torque * Health
+		Thrust, Torque = Thrust * Health * SelfTbl.BladeHealth, Torque * Health * SelfTbl.BladeHealth
 
 		-- Running backwards it pushes the other way, and badly
 		if RPM < 0 then Thrust = -0.5 * Thrust end
@@ -266,6 +270,15 @@ function ENT:ACF_FlightTick(State)
 
 	-- The engine twists the propeller one way, the airframe gets twisted back
 	if Torque ~= 0 then Flight.AddTorque(Base, Axis * (-Torque * Spin)) end
+
+	if Omega > 0 then self:CheckStrike(SelfTbl, Pos, Axis, Omega) end
+
+	-- Bent blades shake the whole aircraft
+	if Torque ~= 0 and SelfTbl.BladeHealth < 1 then
+		local Shake = VectorRand():Cross(Axis) * (Torque * (1 - SelfTbl.BladeHealth))
+
+		Flight.AddTorque(Base, Shake)
+	end
 
 	-- Turning a spinning propeller takes a torque at right angles to the turn
 	if Omega > 0 then
@@ -299,6 +312,85 @@ function ENT:ACF_FlightTick(State)
 	end
 end
 
+-- A few rays across the disc every few ticks, anything in the way that isn't part of this aircraft gets hit by the blades
+function ENT:CheckStrike(SelfTbl, Pos, Axis, Omega)
+	local Wait = (SelfTbl.StrikeWait or 0) - 1
+
+	SelfTbl.StrikeWait = Wait
+	if Wait > 0 or SelfTbl.BladeHealth <= 0 then return end
+
+	SelfTbl.StrikeWait = math.random(3, 5)
+
+	local Con    = self:CFW_GetContraption()
+	local Own    = Con and Con.ents
+	local Radius = 0.5 * SelfTbl.PropDiameter / InchToMeter
+	local Root   = max(self:ACF_GetUserVar("Diameter") * 0.12, 3) * 0.5
+	local Phase  = (SelfTbl.StrikePhase or 0) + GoldenAngle
+	local Ang    = self:GetAngles()
+
+	SelfTbl.StrikePhase = Phase % 360
+
+	local function Filter(Ent)
+		return Ent ~= self and not (Own and Own[Ent])
+	end
+
+	for I = 1, StrikeRays do
+		local Dir = Angle(Ang)
+
+		Dir:RotateAroundAxis(Axis, Phase + I * 360 / StrikeRays)
+
+		local Out   = Dir:Forward()
+		local Trace = util.TraceLine({
+			start  = Pos + Out * Root,
+			endpos = Pos + Out * Radius * 0.97,
+			mask   = StrikeMask,
+			filter = Filter,
+		})
+
+		if Trace.Hit and not Trace.StartSolid then
+			self:Strike(SelfTbl, Trace, Omega, Radius)
+			return
+		end
+	end
+end
+
+function ENT:Strike(SelfTbl, Trace, Omega, Radius)
+	local TipSpeed = Omega * Radius * InchToMeter
+
+	-- Wood shatters and metal bends, faster tips do more of it
+	local Loss = Clamp(TipSpeed / 400, 0.15, 0.8)
+
+	SelfTbl.BladeHealth = max(SelfTbl.BladeHealth - Loss, 0)
+
+	local Hit = Trace.Entity
+
+	if IsValid(Hit) and (Hit:IsPlayer() or Hit:IsNPC()) then
+		local Info = DamageInfo()
+
+		Info:SetDamage(TipSpeed)
+		Info:SetDamageType(DMG_SLASH)
+		Info:SetAttacker(self.CPPIGetOwner and self:CPPIGetOwner() or self)
+		Info:SetInflictor(self)
+		Info:SetDamagePosition(Trace.HitPos)
+		Hit:TakeDamageInfo(Info)
+	end
+
+	local Effect = EffectData()
+
+	Effect:SetOrigin(Trace.HitPos)
+	Effect:SetNormal(Trace.HitNormal)
+	Effect:SetMagnitude(2)
+	Effect:SetScale(1)
+	util.Effect("MetalSpark", Effect)
+
+	self:EmitSound(SelfTbl.BladeHealth > 0 and "physics/metal/metal_box_impact_hard2.wav" or "physics/wood/wood_crate_break4.wav", 90, math.random(90, 110))
+
+	if SelfTbl.BladeHealth <= 0 then self:SetNW2Int("ACF_PropBlades", 0) end
+
+	hook.Run("ACF_OnPropellerStrike", self, Trace, SelfTbl.BladeHealth)
+	self:UpdateOverlay()
+end
+
 function ENT:OnRemove(IsFullUpdate)
 	if IsFullUpdate then return end
 
@@ -316,4 +408,8 @@ function ENT:ACF_UpdateOverlayState(State)
 	State:AddNumber("Thrust", math.Round(self.Thrust or 0), " N")
 	State:AddNumber("Blade Angle", math.Round(self.BladeAngle or 0, 1), " deg")
 	State:AddNumber("Mass", math.Round(self.PropMass or 0, 1), " kg")
+
+	if (self.BladeHealth or 1) < 1 then
+		State:AddError(self.BladeHealth > 0 and ("Bent blades, %d%% left"):format(self.BladeHealth * 100) or "Blades shattered")
+	end
 end
