@@ -358,6 +358,7 @@ do -- ACF global vars
 		acf_supply = true,
 		acf_waterjet = true,
 		acf_autoloader = true,
+		acf_control_surface = true,
 		prop_physics = true,
 		prop_vehicle_prisoner_pod = true
 	}

@@ -15,6 +15,7 @@ local StripLength = 0.5  -- meters
 local MaxStrips   = 8
 
 local sqrt, abs, min, max, floor = math.sqrt, math.abs, math.min, math.max, math.floor
+local acos, sin, cos, pi = math.acos, math.sin, math.cos, math.pi
 
 local function GetYieldStrength(Material)
 	local Type = ACF.Classes.GetSubtypeByName("ACF.ArmorTypes.BaseArmorType", "ACF.ArmorTypes." .. tostring(Material))
@@ -182,6 +183,29 @@ local function LiftSlope(AspectRatio)
 	return 2 * math.pi * AspectRatio / (2 + sqrt(AspectRatio * AspectRatio + 4))
 end
 
+-- How a control surface works on a strip from thin airfoil theory, with E its share of the local chord
+-- Tau is the angle of attack it adds per radian, CmK the pitching moment, CDK the extra drag (Raymer, plain flap)
+local function FlapFactors(E)
+	local Theta = acos(math.Clamp(2 * E - 1, -1, 1))
+	local Tau   = 1 - (Theta - sin(Theta)) / pi
+	local CmK   = 0.5 * sin(Theta) * (1 - cos(Theta))
+
+	-- All moving surfaces are just turning the whole wing
+	local CDK = 0.9 * E ^ 1.38 * math.Clamp((1 - E) / 0.4, 0, 1)
+
+	return Tau, CmK, CDK
+end
+
+-- +1 when the surface's own trailing edge down pushes the wing's lift up
+local function ControlSign(Ent, Base, Nx, Ny, Nz, Cx, Cy, Cz)
+	local Ang = Base:WorldToLocalAngles(Ent:GetAngles())
+	local Up, Forward = Ang:Up(), Ang:Forward()
+	local SignN = Dot(Up.x, Up.y, Up.z, Nx, Ny, Nz) >= 0 and 1 or -1
+	local SignC = Dot(Forward.x, Forward.y, Forward.z, Cx, Cy, Cz) >= 0 and 1 or -1
+
+	return SignN * SignC
+end
+
 local function BuildWing(Panels, Real, Base, Index)
 	-- Area weighted normal, then axes from it
 	local Nx, Ny, Nz, Area = 0, 0, 0, 0
@@ -197,8 +221,17 @@ local function BuildWing(Panels, Real, Base, Index)
 
 	local S0, S1 = math.huge, -math.huge
 	local Lo, Hi = nil, nil
+	local AllControls = true
 
 	for _, P in ipairs(Panels) do
+		local Ent = P.Ent
+
+		if IsValid(Ent) and Ent.ACF_ControlSurface then
+			P.Control = ControlSign(Ent, Base, Nx, Ny, Nz, Cx, Cy, Cz)
+		else
+			AllControls = false
+		end
+
 		local Mid  = Dot(P.C.Cx, P.C.Cy, P.C.Cz, Sx, Sy, Sz)
 		P.WS0, P.WS1 = Mid - P.Span * 0.5, Mid + P.Span * 0.5
 		P.WC  = Dot(P.C.Cx, P.C.Cy, P.C.Cz, Cx, Cy, Cz)
@@ -235,41 +268,59 @@ local function BuildWing(Panels, Real, Base, Index)
 
 	for K = 1, Count do
 		local A, B = S0 + (K - 1) * Width, S0 + K * Width
-		local SArea, SC, SN, SChord = 0, 0, 0, 0
+		local SArea, SN = 0, 0
 		local Low, High = math.huge, -math.huge
-		local Shares = {}
+		local Front, Rear = -math.huge, math.huge
+		local Shares, Controls = {}, {}
 
 		for PI, P in ipairs(Panels) do
 			local Overlap = min(B, P.WS1) - max(A, P.WS0)
 
 			if Overlap > 0 then
 				local Share = P.Area * Overlap / P.Span
-				local QuarterChord = P.WC + P.Chord * 0.25 -- leading edge is ahead, chord points forward
 
-				SArea  = SArea + Share
-				SC     = SC + Share * QuarterChord
-				SN     = SN + Share * P.WN
-				SChord = SChord + Share * P.Chord
+				SArea = SArea + Share
+				SN    = SN + Share * P.WN
 				Shares[#Shares + 1] = { PI, Share * InchToMeter * InchToMeter }
 
-				Low, High = min(Low, P.WN - P.Thick * 0.5), max(High, P.WN + P.Thick * 0.5)
+				-- Chord points forward. Panels one behind the other add up to one longer chord
+				Front, Rear = max(Front, P.WC + P.Chord * 0.5), min(Rear, P.WC - P.Chord * 0.5)
+				Low, High   = min(Low, P.WN - P.Thick * 0.5), max(High, P.WN + P.Thick * 0.5)
+
+				if P.Control then Controls[#Controls + 1] = { PI, Overlap / (B - A) } end
 			end
 		end
 
 		if SArea > 0 then
-			local CC, SS, NN = SC / SArea, (A + B) * 0.5, SN / SArea
+			local Chord = Front - Rear
+			local CC, SS, NN = Front - 0.25 * Chord, (A + B) * 0.5, SN / SArea
 
 			-- A wing box's skins make it as thick as the gap between them
-			RatioSum  = RatioSum + SArea * (High - Low) / (SChord / SArea)
+			RatioSum  = RatioSum + SArea * (High - Low) / Chord
 			RatioArea = RatioArea + SArea
+
+			local Flaps
+
+			for _, Control in ipairs(Controls) do
+				local P = Panels[Control[1]]
+				local E = min(P.Chord / Chord, 1)
+				local Tau, CmK, CDK = FlapFactors(E)
+
+				Flaps = Flaps or {}
+				Flaps[#Flaps + 1] = {
+					PI = Control[1], Ent = P.Ent, Sign = P.Control, Frac = Control[2],
+					Tau = Tau, CmK = CmK, CDK = CDK, Moving = E > 0.9,
+				}
+			end
 
 			Strips[#Strips + 1] = {
 				X = (Cx * CC + Sx * SS + Nx * NN) * InchToMeter,
 				Y = (Cy * CC + Sy * SS + Ny * NN) * InchToMeter,
 				Z = (Cz * CC + Sz * SS + Nz * NN) * InchToMeter,
 				S = (SS - Root) * InchToMeter, -- signed distance from the root along the span
-				Chord  = SChord / SArea * InchToMeter,
+				Chord  = Chord * InchToMeter,
 				Shares = Shares,
+				Flaps  = Flaps,
 			}
 		end
 	end
@@ -290,6 +341,9 @@ local function BuildWing(Panels, Real, Base, Index)
 	end
 
 	for PI, P in ipairs(Panels) do
+		-- Control surfaces hang off the wing in front of them, only an all moving one has a root of its own
+		if P.Control and not AllControls then continue end
+
 		if P.WS0 < Root - Touching and P.WS1 > Root + Touching then
 			table.insert(JointAt(Root, 1).Members, PI)
 			table.insert(JointAt(Root, -1).Members, PI)
