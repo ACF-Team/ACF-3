@@ -207,7 +207,8 @@ local function Flush(State, Base, Phys, MP, Dt)
 		end
 	end
 
-	-- Everything that turned the aircraft this tick, real N m about the COM in the baseplate frame. The AIO trims against it
+	-- Everything that pushed and turned the aircraft this tick, real N and N m about the COM in the baseplate frame. The AIO trims against it
+	State.ForceX, State.ForceY, State.ForceZ = Fx, Fy, Fz
 	State.MomentX, State.MomentY, State.MomentZ = Tx, Ty, Tz
 
 	if not Pushed and Wx * Wx + Wy * Wy + Wz * Wz < 1e-8 then return end
