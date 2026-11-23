@@ -42,15 +42,30 @@ net.Receive("ACF_Controller_Links", function()
 end)
 
 -- Keep a record of the controller we are currently in, from the server
-net.Receive("ACF_Controller_Active", function()
-	local EntIndex = net.ReadUInt(MAX_EDICT_BITS)
-	local Activated = net.ReadBool()
-
+local function SetActive(EntIndex, Activated, Tries)
 	local Ent = Entity(EntIndex)
-	if not IsValid(Ent) then return end
+
+	-- The controller can reach us a moment after we're put in its seat
+	if not IsValid(Ent) then
+		if not Activated then
+			State.MyController = nil
+		elseif Tries > 0 then
+			timer.Create("ACF_Controller_Activate", 0.1, 1, function() SetActive(EntIndex, Activated, Tries - 1) end)
+		end
+
+		return
+	end
 
 	State.MyController = Activated and Ent or nil
 	if Activated then
 		for _, OnActivated in ipairs(ActivationCallbacks) do OnActivated(LocalPlayer()) end
 	end
+end
+
+net.Receive("ACF_Controller_Active", function()
+	local EntIndex = net.ReadUInt(MAX_EDICT_BITS)
+	local Activated = net.ReadBool()
+
+	timer.Remove("ACF_Controller_Activate")
+	SetActive(EntIndex, Activated, 30)
 end)
