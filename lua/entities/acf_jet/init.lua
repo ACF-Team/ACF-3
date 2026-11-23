@@ -91,6 +91,11 @@ local function HealthScale(SelfTbl)
 	return max(EntACF.Health / EntACF.MaxHealth, 0)
 end
 
+--- Whether it runs on what's in a tank of this fuel type. It takes fuel from tanks on its parent, no links
+function ENT:CanBurn(FuelType)
+	return self.Fuels and self.Fuels[FuelType] or false
+end
+
 -- A tank on the same parent holding something this engine burns
 local function FindFuel(SelfTbl, Parent)
 	local Group = ACF.Mobility.Fuel.Groups[Parent]
