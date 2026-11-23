@@ -142,6 +142,10 @@ function ENT:ACF_OnDamage(DmgResult, DmgInfo)
 	return HitRes
 end
 
+function ENT:GetCost()
+	return self.Specs and ACF.RocketCost(self.Specs) or 0
+end
+
 function ENT:ACF_UpdateOverlayState(State)
 	local Specs = self.Specs
 	if not Specs then return end

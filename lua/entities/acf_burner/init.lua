@@ -88,6 +88,10 @@ function ENT:ACF_FlightTick(State)
 	end
 end
 
+function ENT:GetCost()
+	return 1 + (self.Power or 0) / 1e6
+end
+
 function ENT:ACF_UpdateOverlayState(State)
 	State:AddNumber("Power", math.Round((self.Power or 0) / 1e6, 2), " MW")
 	State:AddNumber("Burning", math.Round((self.Burn or 0) * 100), "%")
