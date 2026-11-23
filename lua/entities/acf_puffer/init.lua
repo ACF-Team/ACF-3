@@ -17,8 +17,11 @@ function ENT:ACF_PostUpdateEntityData()
 
 	self.Share   = self:ACF_GetUserVar("Share") / 100
 	self.TwoWay  = self:ACF_GetUserVar("TwoWay")
-	self.Engines = self.Engines or {}
 	self.Command = self.Command or 0
+
+	-- The jets it bleeds live in the user data, so a dupe links them again
+	if not self:ACF_GetUserVar("Engines") then self:ACF_SetUserVar("Engines", {}) end
+	self.Engines = self:ACF_GetUserVar("Engines")
 end
 
 --- How hard to blow, -1 to 1. Without a second port it only blows one way
