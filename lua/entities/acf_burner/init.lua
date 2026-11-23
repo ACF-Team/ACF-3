@@ -44,6 +44,11 @@ ACF.AddInputAction("acf_burner", "Vent", function(Entity, Value)
 	Entity:SetVent(Value)
 end)
 
+--- Whether it runs on what's in a tank of this fuel type. It takes fuel from tanks on its parent, no links
+function ENT:CanBurn(FuelType)
+	return Fuels[FuelType] or false
+end
+
 local function FindFuel(Parent)
 	local Group = ACF.Mobility.Fuel.Groups[Parent]
 	if not Group then return end
