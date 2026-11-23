@@ -84,6 +84,22 @@ local function ThinnestAxis(C)
 		end
 	end
 
+	-- A tapered panel's top and bottom lean toward each other, and a mirrored copy picks the other one
+	-- All the broad faces on both sides, by area, point through the middle of the panel either way
+	local Area = C.TArea
+	local Sx, Sy, Sz = 0, 0, 0
+
+	for J = 1, #TNx do
+		local D = TNx[J] * Bx + TNy[J] * By + TNz[J] * Bz
+
+		if abs(D) > 0.9 then
+			local W = (D > 0 and 1 or -1) * Area[J]
+			Sx, Sy, Sz = Sx + TNx[J] * W, Sy + TNy[J] * W, Sz + TNz[J] * W
+		end
+	end
+
+	if Sx * Sx + Sy * Sy + Sz * Sz > 0 then return Normalize(Sx, Sy, Sz) end
+
 	return Bx, By, Bz
 end
 
@@ -174,21 +190,43 @@ local function MakePanel(C)
 		end
 	end
 
+	-- Camber as how far the section's middle sits off its own chord line, so a leaning normal doesn't look like camber
+	for _, E in ipairs(Ends) do
+		E.LE, E.TE = (E.LeLo + E.LeHi) * 0.5, (E.TeLo + E.TeHi) * 0.5
+		E.MLo, E.MHi = math.huge, -math.huge
+	end
+
+	for I = 1, NT, 3 do
+		local SP = T[I] * Sx + T[I + 1] * Sy + T[I + 2] * Sz
+		local E  = SP < S0 + EndTol and Ends[1] or SP > S1 - EndTol and Ends[2]
+
+		if E and E.Hi - E.Lo > 0.5 then
+			local CP = T[I] * Cx + T[I + 1] * Cy + T[I + 2] * Cz
+			local NP = T[I] * Nx + T[I + 1] * Ny + T[I + 2] * Nz
+			local Off = NP - (E.TE + (E.LE - E.TE) * (CP - E.Lo) / (E.Hi - E.Lo))
+
+			if Off < E.MLo then E.MLo = Off end
+			if Off > E.MHi then E.MHi = Off end
+		end
+	end
+
 	local Camber, Tilt, Weight = 0, 0, 0
 
 	for _, E in ipairs(Ends) do
 		local Section = E.Hi - E.Lo
 
 		if Section > 0.5 then
-			local LE, TE = (E.LeLo + E.LeHi) * 0.5, (E.TeLo + E.TeHi) * 0.5
-
-			Camber = Camber + (E.NLo + E.NHi) * 0.5 - (LE + TE) * 0.5
-			Tilt   = Tilt + Section * math.atan2(LE - TE, Section)
+			Camber = Camber + (E.MLo + E.MHi) * 0.5
+			Tilt   = Tilt + Section * math.atan2(E.LE - E.TE, Section)
 			Weight = Weight + Section
 		end
 	end
 
 	if Weight > 0 then Camber, Tilt = Camber / Weight, Tilt / Weight end
+
+	-- Real chord at each end, a swept panel's box is longer than either
+	local Chord0 = Ends[1].Hi > Ends[1].Lo and Ends[1].Hi - Ends[1].Lo or Chord
+	local Chord1 = Ends[2].Hi > Ends[2].Lo and Ends[2].Hi - Ends[2].Lo or Chord
 
 	-- Trailing edge at the root end and the tip end, a tapered or swept panel's is somewhere else along the span than its box says
 	local TE0, TE1 = math.huge, math.huge
@@ -204,7 +242,7 @@ local function MakePanel(C)
 	return {
 		C = C, Convex = Convex, Ent = C.Ent, Broad = Broad,
 		Nx = Nx, Ny = Ny, Nz = Nz, Cx = Cx, Cy = Cy, Cz = Cz, Sx = Sx, Sy = Sy, Sz = Sz,
-		C0 = C0, C1 = C1, S0 = S0, S1 = S1, N0 = N0, N1 = N1, TE0 = TE0, TE1 = TE1,
+		C0 = C0, C1 = C1, S0 = S0, S1 = S1, N0 = N0, N1 = N1, TE0 = TE0, TE1 = TE1, Chord0 = Chord0, Chord1 = Chord1,
 		-- Middle of its box
 		Mx = (Cx * (C0 + C1) + Sx * (S0 + S1) + Nx * (N0 + N1)) * 0.5,
 		My = (Cy * (C0 + C1) + Sy * (S0 + S1) + Ny * (N0 + N1)) * 0.5,
@@ -533,10 +571,10 @@ local function BuildWing(Panels, Real, Base, Index)
 	-- Measured from the baseplate's middle, the one line most builds are mirrored about
 	local Carry, WingShare = 1, 1
 
-	if FixedLo ~= FixedHi and abs(Nz) > 0.7 and Strips[1] then
+	if FixedLo ~= FixedHi and abs(Nz) > 0.7 then
 		local Inner, Outer = FixedLo and S0 or S1, FixedLo and S1 or S0
 		local Gap, Tip = abs(Inner) * InchToMeter, abs(Outer) * InchToMeter
-		local RootChord = (FixedLo and Strips[1] or Strips[#Strips]).Chord
+		local RootChord = (FixedLo and Lo.Chord0 or Hi.Chord1) * InchToMeter
 
 		Carry, WingShare = Flight.CarryOver(Gap, Tip, AreaM, RootChord * Gap)
 	end
