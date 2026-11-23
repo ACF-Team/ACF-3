@@ -1,6 +1,6 @@
 DEFINE_BASECLASS("acf_base_scalable")
 
-ENT.ACF_Limit           = 16
+ENT.ACF_Limit           = 40
 ENT.ACF_PreventArmoring = false
 ENT.ACF_ControlSurface  = true
 ENT.ConvexMaterial      = "Wing"
