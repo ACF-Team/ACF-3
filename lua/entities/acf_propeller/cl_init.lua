@@ -95,4 +95,18 @@ function ENT:DrawTranslucent(...)
 	end
 
 	render.SetBlend(1)
+
+	-- The shroud round a ducted fan
+	if self:GetNW2Bool("ACF_PropDucted", false) then
+		local Duct = GetModel("Duct", "models/holograms/hq_tube.mdl")
+		local DuctMatrix = Matrix()
+
+		DiscScale:SetUnpacked(D * 1.06 / 12, D * 1.06 / 12, D * 0.3 / 12)
+		DuctMatrix:Scale(DiscScale)
+		Duct:EnableMatrix("RenderMultiply", DuctMatrix)
+		Duct:SetRenderOrigin(Pos)
+		Duct:SetRenderAngles(self:GetAngles())
+		Duct:SetupBones()
+		Duct:DrawModel()
+	end
 end
