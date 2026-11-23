@@ -303,7 +303,7 @@ end
 --- C in meters, V in m/s, W in rad/s. Returns newtons and newton meters. Also checks every joint's bending.
 function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 	local Fx, Fy, Fz, Tx, Ty, Tz = 0, 0, 0, 0, 0, 0
-	local HalfRho = 0.5 * Rho
+	local HalfRho = 0.5 * Rho * (ACF.LiftScale or 1)
 	local Stamp   = State.HealthStamp or 0
 
 	table.Empty(Deflections)
