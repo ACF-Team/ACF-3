@@ -417,7 +417,7 @@ function ENT:ACF_FlightTick(State)
 
 		if Pull > 0 then
 			WheelPhys:ApplyForceCenter(Up * (Pull * Dt / InchToMeter))
-			Flight.AddForceRaw(Base, -Up.x * Pull / (K * Ratio), -Up.y * Pull / (K * Ratio), -Up.z * Pull / (K * Ratio), Top.x, Top.y, Top.z)
+			Flight.AddGroundForceRaw(Base, -Up.x * Pull / (K * Ratio), -Up.y * Pull / (K * Ratio), -Up.z * Pull / (K * Ratio), Top.x, Top.y, Top.z)
 		end
 	end
 
@@ -429,7 +429,7 @@ function ENT:ACF_FlightTick(State)
 	if Force <= 0 then return end
 
 	-- The airframe through the flight core, the real body takes it. The wheel gets the physical share straight
-	Flight.AddForceRaw(Base, Up.x * Force, Up.y * Force, Up.z * Force, Top.x, Top.y, Top.z)
+	Flight.AddGroundForceRaw(Base, Up.x * Force, Up.y * Force, Up.z * Force, Top.x, Top.y, Top.z)
 	WheelPhys:ApplyForceCenter(Up * (-Force * K * Ratio * Dt / InchToMeter))
 
 	-- Past three times what it's rated for it starts to bend
@@ -479,7 +479,7 @@ function ENT:ACF_FlightTick(State)
 	local Fy = Forward.y * FF + Side.y * FS
 	local Fz = Forward.z * FF + Side.z * FS
 
-	Flight.AddForceRaw(Base, Fx, Fy, Fz, Contact.x, Contact.y, Contact.z)
+	Flight.AddGroundForceRaw(Base, Fx, Fy, Fz, Contact.x, Contact.y, Contact.z)
 
 	State.GearsCounted = (State.GearsCounted or 0) + 1
 	SelfTbl.Rolling = VF
