@@ -58,65 +58,37 @@ local function Project(T, NT, Ax, Ay, Az)
 	return Lo, Hi
 end
 
--- Direction the vertices spread least along, from the covariance (Jacobi). Works however the shape sits in its model
-local function ThinnestAxis(T, NT)
-	local N = NT / 3
-	local Mx, My, Mz = 0, 0, 0
+-- Direction a convex is thinnest along, which is always one of its face normals
+-- Exact for a box however it was cut into triangles
+local function ThinnestAxis(C)
+	local T, NT = C.Tris, C.NT
+	local TNx, TNy, TNz = C.TNx, C.TNy, C.TNz
+	local Best, Bx, By, Bz = math.huge, 0, 0, 1
+	local Tried = {}
 
-	for I = 1, NT, 3 do Mx, My, Mz = Mx + T[I], My + T[I + 1], Mz + T[I + 2] end
-	Mx, My, Mz = Mx / N, My / N, Mz / N
+	for J = 1, #TNx do
+		local Nx, Ny, Nz = TNx[J], TNy[J], TNz[J]
+		local Seen = false
 
-	local A = { 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+		for K = 1, #Tried, 3 do
+			if abs(Nx * Tried[K] + Ny * Tried[K + 1] + Nz * Tried[K + 2]) > 0.9999 then Seen = true break end
+		end
 
-	for I = 1, NT, 3 do
-		local X, Y, Z = T[I] - Mx, T[I + 1] - My, T[I + 2] - Mz
-		A[1], A[5], A[9] = A[1] + X * X, A[5] + Y * Y, A[9] + Z * Z
-		A[2], A[3], A[6] = A[2] + X * Y, A[3] + X * Z, A[6] + Y * Z
-	end
+		if not Seen then
+			Tried[#Tried + 1], Tried[#Tried + 2], Tried[#Tried + 3] = Nx, Ny, Nz
 
-	A[4], A[7], A[8] = A[2], A[3], A[6]
+			local Lo, Hi = Project(T, NT, Nx, Ny, Nz)
 
-	local V = { 1, 0, 0, 0, 1, 0, 0, 0, 1 }
-
-	for _ = 1, 8 do
-		for _, Pair in ipairs({ { 1, 2 }, { 1, 3 }, { 2, 3 } }) do
-			local P, Q = Pair[1], Pair[2]
-			local PQ = A[(P - 1) * 3 + Q]
-
-			if abs(PQ) > 1e-12 then
-				local Theta = (A[(Q - 1) * 3 + Q] - A[(P - 1) * 3 + P]) / (2 * PQ)
-				local Tan   = (Theta >= 0 and 1 or -1) / (abs(Theta) + sqrt(Theta * Theta + 1))
-				local Cos   = 1 / sqrt(Tan * Tan + 1)
-				local Sin   = Tan * Cos
-
-				for K = 1, 3 do
-					local KP, KQ = A[(K - 1) * 3 + P], A[(K - 1) * 3 + Q]
-					A[(K - 1) * 3 + P], A[(K - 1) * 3 + Q] = Cos * KP - Sin * KQ, Sin * KP + Cos * KQ
-				end
-
-				for K = 1, 3 do
-					local PK, QK = A[(P - 1) * 3 + K], A[(Q - 1) * 3 + K]
-					A[(P - 1) * 3 + K], A[(Q - 1) * 3 + K] = Cos * PK - Sin * QK, Sin * PK + Cos * QK
-				end
-
-				for K = 1, 3 do
-					local KP, KQ = V[(K - 1) * 3 + P], V[(K - 1) * 3 + Q]
-					V[(K - 1) * 3 + P], V[(K - 1) * 3 + Q] = Cos * KP - Sin * KQ, Sin * KP + Cos * KQ
-				end
-			end
+			if Hi - Lo < Best then Best, Bx, By, Bz = Hi - Lo, Nx, Ny, Nz end
 		end
 	end
 
-	local Best = 1
-	if A[5] < A[1] then Best = 2 end
-	if A[9] < A[(Best - 1) * 3 + Best] then Best = 3 end
-
-	return Normalize(V[Best], V[3 + Best], V[6 + Best])
+	return Bx, By, Bz
 end
 
 -- A convex is a panel if it's much thinner one way than the other two and doesn't face the flow
 local function MakePanel(C)
-	local Ax, Ay, Az = ThinnestAxis(C.Tris, C.NT)
+	local Ax, Ay, Az = ThinnestAxis(C)
 
 	if abs(Ax) > FacingFlow then return end
 
@@ -161,6 +133,10 @@ local function MakePanel(C)
 		C = C, Convex = Convex, Ent = C.Ent, Broad = Broad,
 		Nx = Nx, Ny = Ny, Nz = Nz, Cx = Cx, Cy = Cy, Cz = Cz, Sx = Sx, Sy = Sy, Sz = Sz,
 		C0 = C0, C1 = C1, S0 = S0, S1 = S1, N0 = N0, N1 = N1,
+		-- Middle of its box
+		Mx = (Cx * (C0 + C1) + Sx * (S0 + S1) + Nx * (N0 + N1)) * 0.5,
+		My = (Cy * (C0 + C1) + Sy * (S0 + S1) + Ny * (N0 + N1)) * 0.5,
+		Mz = (Cz * (C0 + C1) + Sz * (S0 + S1) + Nz * (N0 + N1)) * 0.5,
 		Chord = Chord, Span = Span, Thick = Thick,
 		Area = Face * 0.5 * Exposure, -- one side's planform, scaled by how much of it is out in the air
 		BuriedLo = EndLo > 0 and EndLoExp / EndLo < 0.5,
@@ -181,16 +157,17 @@ end
 local function SamePlaneAndTouching(A, B)
 	if Dot(A.Nx, A.Ny, A.Nz, B.Nx, B.Ny, B.Nz) < Parallel then return false end
 
-	-- B's extents measured along A's axes, the axes are the same within a few degrees
-	local BC = (B.C0 + B.C1) * 0.5
-	local BS = (B.S0 + B.S1) * 0.5
+	-- B's middle on A's axes. Its sizes are near enough the same either way, the axes are within a few degrees
+	local BC = Dot(B.Mx, B.My, B.Mz, A.Cx, A.Cy, A.Cz)
+	local BS = Dot(B.Mx, B.My, B.Mz, A.Sx, A.Sy, A.Sz)
+	local BN = Dot(B.Mx, B.My, B.Mz, A.Nx, A.Ny, A.Nz)
 	local OverlapC = min(A.C1, BC + B.Chord * 0.5) - max(A.C0, BC - B.Chord * 0.5)
 	local OverlapS = min(A.S1, BS + B.Span * 0.5) - max(A.S0, BS - B.Span * 0.5)
 
 	if OverlapC < -Touching or OverlapS < -Touching then return false end
 
 	-- Within each other's thickness: stacked plates, wedge airfoil halves, panels laid end to end
-	local Offset = abs((A.N0 + A.N1) * 0.5 - (B.N0 + B.N1) * 0.5)
+	local Offset = abs((A.N0 + A.N1) * 0.5 - BN)
 	if Offset <= (A.Thick + B.Thick) * 0.5 + 0.5 then return true end
 
 	-- Further apart but well on top of each other is the top and bottom skin of one wing box
