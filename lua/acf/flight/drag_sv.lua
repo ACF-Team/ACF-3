@@ -34,6 +34,15 @@ end
 
 --- Drag force and torque about C for a body moving at V and spinning at W, all in the baseplate frame.
 --- C in meters, V in m/s, W in rad/s. Returns newtons and newton meters.
+--- Transonic drag rise: shock waves past about Mach 0.75, worst just over Mach 1, easing off a little beyond
+function Flight.WaveDrag(Mach)
+	if Mach <= 0.75 then return 1 end
+
+	local Rise = math.min((Mach - 0.75) / 0.3, 1)
+
+	return 1 + 1.6 * Rise * Rise * (3 - 2 * Rise) - 0.5 * math.Clamp((Mach - 1.05) / 0.45, 0, 1)
+end
+
 function Flight.EvaluateDrag(Aero, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 	local Speed2 = Vx * Vx + Vy * Vy + Vz * Vz
 	local Spin2  = Wx * Wx + Wy * Wy + Wz * Wz
@@ -43,7 +52,7 @@ function Flight.EvaluateDrag(Aero, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 	local Speed   = sqrt(Speed2)
 	local Length  = Speed > 0.01 and (abs(Vx) * Aero.Lx + abs(Vy) * Aero.Ly + abs(Vz) * Aero.Lz) / Speed or Aero.Lx
 	local Cf      = Flight.SkinFriction(Speed, Length)
-	local HalfRho = 0.5 * Rho
+	local HalfRho = 0.5 * Rho * Flight.WaveDrag(Speed / 340)
 
 	local Fx, Fy, Fz, Tx, Ty, Tz = 0, 0, 0, 0, 0, 0
 	local Bins = Aero.Bins
