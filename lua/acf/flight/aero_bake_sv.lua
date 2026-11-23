@@ -359,7 +359,8 @@ local function Bake(State)
 			Entry.AeroP, Entry.AeroYaw, Entry.AeroR = Entry.P, Entry.Yaw, Entry.R
 		end
 
-		if Mesh and Mesh.Convexes then
+		-- Landing gear works out its own drag, only while it's down
+		if Mesh and Mesh.Convexes and not Ent.ACF_NoAeroBake then
 			local Pos = Base:WorldToLocal(Ent:GetPos())
 			local Ang = Ent == Base and angle_zero or Base:WorldToLocalAngles(Ent:GetAngles())
 			local F, R, U = Ang:Forward(), Ang:Right(), Ang:Up()

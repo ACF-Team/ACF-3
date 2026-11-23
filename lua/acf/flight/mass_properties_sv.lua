@@ -45,6 +45,8 @@ local function SetPose(Entry, Pos, Ang)
 end
 
 local function MakeEntry(Base, Ent)
+	if Ent.ACF_FlightIgnore then return end -- landing gear wheels and struts, they're scaled and pushed by their gear
+
 	local Phys = Ent:GetPhysicsObject()
 	if not IsValid(Phys) then return end
 
