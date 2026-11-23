@@ -68,9 +68,11 @@ do
 		if IsValid(SelfTbl.ACF_LiveData.Gearbox) then RecacheBindNW(self, SelfTbl, "AHS_Gear", SelfTbl.ACF_LiveData.Gearbox.Gear, self.SetNWInt) end
 
 		-- Read live: engines' tanks follow parenting, which can change after the drivetrain was analyzed
+		-- Aircraft engines aren't on the drivetrain, the flight module finds them
+		local Engines = SelfTbl.Flying and SelfTbl.FlightEngines or SelfTbl.Engines
 		local FuelLevel, FuelCapacity = 0, 0
 		local Conv = self:GetFuelUnit() == 0 and 1 or 0.264172 -- Liters / Gallons
-		for Engine in pairs(SelfTbl.Engines) do
+		for Engine in pairs(Engines) do
 			if IsValid(Engine) then
 				for Fuel in pairs(Engine.FuelTanks) do
 					if not CountedFuels[Fuel] then
@@ -87,7 +89,7 @@ do
 
 		local RPM = 0
 		local EngineCount = 0
-		for Engine in pairs(SelfTbl.Engines) do
+		for Engine in pairs(Engines) do
 			if IsValid(Engine) then
 				RPM = RPM + Engine.FlyRPM
 				EngineCount = EngineCount + 1
