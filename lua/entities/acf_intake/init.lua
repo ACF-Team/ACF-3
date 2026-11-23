@@ -27,7 +27,10 @@ function ENT:ACF_PostUpdateEntityData()
 	self:SetSize(Vector(W, H, T))
 
 	self.IntakeArea = Shape.Area * W * H * InchToMeter * InchToMeter
-	self.Engines    = self.Engines or {}
+
+	-- The jets it feeds live in the user data, so a dupe links them again
+	if not self:ACF_GetUserVar("Engines") then self:ACF_SetUserVar("Engines", {}) end
+	self.Engines = self:ACF_GetUserVar("Engines")
 end
 
 --- How much is left of it, 0 to 1. A bent lip loses some of the air
