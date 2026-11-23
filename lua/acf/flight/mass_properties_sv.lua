@@ -53,15 +53,18 @@ local function MakeEntry(Base, Ent)
 	local M = Phys:GetMass()
 	if M <= 0 then return end
 
+	-- Pasted parented parts can read back inertia in the 1e15s. Nothing is harder to turn than all its mass a box diagonal away
 	local Inertia = Phys:GetInertia()
+	local Size    = (Ent:OBBMaxs() - Ent:OBBMins()) * InchToMeter
+	local Most    = M * Size:LengthSqr()
 	local Entry   = {
 		Phys = Phys,
 		Kind = Classify(Ent),
 		M    = M,
 		MC   = Phys:GetMassCenter(),
-		Ix   = Inertia.x,
-		Iy   = Inertia.y,
-		Iz   = Inertia.z,
+		Ix   = Inertia.x <= Most and Inertia.x or Most,
+		Iy   = Inertia.y <= Most and Inertia.y or Most,
+		Iz   = Inertia.z <= Most and Inertia.z or Most,
 	}
 
 	SetPose(Entry, ReadPose(Base, Ent, Entry))
