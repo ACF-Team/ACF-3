@@ -276,6 +276,22 @@ end
 
 Flight.LiftSlope = LiftSlope
 
+-- A wing on a fuselage lifts across it too, the body between the roots isn't dead area
+-- Raymer's fuselage lift factor, Factor * (1 + d/b)^2, no more than Cap times the wing as if it went through the body
+Flight.BodyLift = { Factor = 1.07, Cap = 0.98 }
+
+--- Lift a half wing gets from the body it's fixed to, as a multiplier on its own, and the share of the total that stays on the wing.
+--- Gap is the body's half width at the root, Tip the half span, both from the middle. Covered is the wing area inside the body
+function Flight.CarryOver(Gap, Tip, Exposed, Covered)
+	if Gap <= 0 or Tip <= Gap or Exposed <= 0 then return 1, 1 end
+
+	local Ratio = Gap / Tip
+	local Total = math.min(Flight.BodyLift.Factor * (1 + Ratio) ^ 2, Flight.BodyLift.Cap * (Exposed + Covered) / Exposed)
+
+	-- The wing itself carries about (1 + d/b) of it, the body the rest
+	return math.max(Total, 1), math.min(1 / (1 + Ratio), 1)
+end
+
 -- How a control surface works on a strip from thin airfoil theory, with E its share of the local chord
 -- Tau is the angle of attack it adds per radian, CmK the pitching moment, CDK the extra drag (Raymer, plain flap)
 local function FlapFactors(E)
@@ -513,11 +529,24 @@ local function BuildWing(Panels, Real, Base, Index)
 	-- NACA 0012 wings top out near 1.3, a 4412 near 1.5
 	local MaxCL = math.Clamp(0.8 + 4 * ThickRatio, 0.8, 1.5) + math.Clamp(5 * Camber, 0, 0.4)
 
+	-- A flat lying half wing fixed to the body at one end: the body between it and its other half lifts too
+	-- Measured from the baseplate's middle, the one line most builds are mirrored about
+	local Carry, WingShare = 1, 1
+
+	if FixedLo ~= FixedHi and abs(Nz) > 0.7 and Strips[1] then
+		local Inner, Outer = FixedLo and S0 or S1, FixedLo and S1 or S0
+		local Gap, Tip = abs(Inner) * InchToMeter, abs(Outer) * InchToMeter
+		local RootChord = (FixedLo and Strips[1] or Strips[#Strips]).Chord
+
+		Carry, WingShare = Flight.CarryOver(Gap, Tip, AreaM, RootChord * Gap)
+	end
+
 	return {
 		Index = Index, Panels = Panels, Strips = Strips, Joints = Joints,
 		Nx = Nx, Ny = Ny, Nz = Nz, Cx = Cx, Cy = Cy, Cz = Cz, Sx = Sx, Sy = Sy, Sz = Sz,
 		Span = Span, Area = AreaM, AspectRatio = AspectRatio, ThickRatio = ThickRatio, StripWidth = Width * InchToMeter,
 		Slope = Slope, MaxCL = MaxCL, StallAngle = MaxCL / Slope,
+		Carry = Carry, WingShare = WingShare,
 		CenterX = 0,
 		Upstream = {},
 	}
