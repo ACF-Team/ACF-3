@@ -178,10 +178,12 @@ local function SamePlaneAndTouching(A, B)
 	return Offset <= 0.5 * Chord and OverlapC >= 0.5 * Chord and OverlapS >= 0.25 * Span
 end
 
--- Same thing as the per tick lift curve uses, kept here so the bake can store it per wing
+-- Finite wing lift slope, per radian
 local function LiftSlope(AspectRatio)
 	return 2 * math.pi * AspectRatio / (2 + sqrt(AspectRatio * AspectRatio + 4))
 end
+
+Flight.LiftSlope = LiftSlope
 
 -- How a control surface works on a strip from thin airfoil theory, with E its share of the local chord
 -- Tau is the angle of attack it adds per radian, CmK the pitching moment, CDK the extra drag (Raymer, plain flap)
@@ -402,7 +404,7 @@ local function BuildWing(Panels, Real, Base, Index)
 	return {
 		Index = Index, Panels = Panels, Strips = Strips, Joints = Joints,
 		Nx = Nx, Ny = Ny, Nz = Nz, Cx = Cx, Cy = Cy, Cz = Cz, Sx = Sx, Sy = Sy, Sz = Sz,
-		Span = Span, Area = AreaM, AspectRatio = AspectRatio, ThickRatio = ThickRatio,
+		Span = Span, Area = AreaM, AspectRatio = AspectRatio, ThickRatio = ThickRatio, StripWidth = Width * InchToMeter,
 		Slope = Slope, MaxCL = MaxCL, StallAngle = MaxCL / Slope,
 		CenterX = 0,
 		Upstream = {},
@@ -456,14 +458,15 @@ function Flight.BakeLifting(Convexes, Real, Base, OverBudget, Yield)
 		local Wing = BuildWing(Group, Real, Base, #Wings + 1)
 
 		if Wing and #Wing.Strips > 0 then
-			local X, A = 0, 0
+			local X, Y, Z, A = 0, 0, 0, 0
 			for _, S in ipairs(Wing.Strips) do
 				local Share = 0
 				for _, Sh in ipairs(S.Shares) do Share = Share + Sh[2] end
-				X, A = X + S.X * Share, A + Share
+				X, Y, Z, A = X + S.X * Share, Y + S.Y * Share, Z + S.Z * Share, A + Share
 			end
 
 			Wing.CenterX = A > 0 and X / A or 0
+			Wing.MidX, Wing.MidY, Wing.MidZ = Wing.CenterX, A > 0 and Y / A or 0, A > 0 and Z / A or 0
 			Wings[#Wings + 1] = Wing
 		end
 	end
@@ -512,3 +515,61 @@ function Flight.BakeLifting(Convexes, Real, Base, OverBudget, Yield)
 
 	return Wings
 end
+
+--- Links every wing strip to the propellers whose slipstream blows over it
+function Flight.BakeWash(State, Wings)
+	local Base  = State.Base
+	local Props = {}
+
+	for Ent in pairs(State.Providers or {}) do
+		if IsValid(Ent) and Ent.PropDiameter then
+			local Pos  = Base:WorldToLocal(Ent:GetPos())
+			local Axis = Base:WorldToLocal(Base:GetPos() + Ent:GetUp())
+
+			Props[#Props + 1] = {
+				Ent = Ent, R = Ent.PropDiameter * 0.5,
+				X = Pos.x * InchToMeter, Y = Pos.y * InchToMeter, Z = Pos.z * InchToMeter,
+				Ax = Axis.x, Ay = Axis.y, Az = Axis.z,
+			}
+		end
+	end
+
+	for _, W in ipairs(Wings) do
+		local Half = W.StripWidth * 0.5
+
+		for _, S in ipairs(W.Strips) do
+			local Wash
+
+			for _, P in ipairs(Props) do
+				local Dx, Dy, Dz = S.X - P.X, S.Y - P.Y, S.Z - P.Z
+				local Behind = -(Dx * P.Ax + Dy * P.Ay + Dz * P.Az)
+
+				if Behind > 0 and Behind < 20 * P.R then
+					-- The slipstream narrows a little behind the disc
+					local Radius = 0.9 * P.R
+					local Ox, Oy, Oz = Dx + P.Ax * Behind, Dy + P.Ay * Behind, Dz + P.Az * Behind
+					local Along  = Ox * W.Sx + Oy * W.Sy + Oz * W.Sz
+					local Across = Ox * Ox + Oy * Oy + Oz * Oz - Along * Along
+
+					if Across < Radius * Radius then
+						local Reach = sqrt(Radius * Radius - Across)
+						local Cover = min(Along + Half, Reach) - max(Along - Half, -Reach)
+
+						if Cover > 0 then
+							Wash = Wash or {}
+							Wash[#Wash + 1] = {
+								Ent = P.Ent, Frac = min(Cover / (2 * Half), 1),
+								-- Half its final speed at the disc, all of it well behind (actuator disc)
+								Grow = 0.5 * (1 + Behind / sqrt(Behind * Behind + P.R * P.R)),
+								Ax = P.Ax, Ay = P.Ay, Az = P.Az,
+							}
+						end
+					end
+				end
+			end
+
+			S.Wash = Wash
+		end
+	end
+end
+

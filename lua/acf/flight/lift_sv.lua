@@ -22,7 +22,7 @@ local atan2 = math.atan2
 --- Straight up to 80% of the max lift, rounds over into it, then drops into a flat plate within a few degrees.
 --- Boost raises the max lift on its side, flaps do that.
 function Flight.WingCoefficients(Wing, Alpha, Mach, Boost)
-	local Slope = Wing.Slope / sqrt(1 - min(Mach, 0.7) ^ 2)
+	local Slope = (Wing.GroundSlope or Wing.Slope) / sqrt(1 - min(Mach, 0.7) ^ 2)
 	local MaxCL = Wing.MaxCL
 	local Angle = abs(Alpha)
 
@@ -52,7 +52,7 @@ function Flight.WingCoefficients(Wing, Alpha, Mach, Boost)
 	if Alpha < 0 then Attached = -Attached end
 
 	local CL = (1 - Stalled) * Attached + Stalled * 0.6 * sin(2 * Alpha)
-	local CD = (1 - Stalled) * Attached * Attached / (pi * Oswald * Wing.AspectRatio) + Stalled * 1.2 * sin(Alpha) ^ 2
+	local CD = (1 - Stalled) * Attached * Attached * (Wing.Ground or 1) / (pi * Oswald * Wing.AspectRatio) + Stalled * 1.2 * sin(Alpha) ^ 2
 
 	return CL, CD
 end
@@ -65,6 +65,59 @@ local function FlapEfficiency(Angle)
 	if Angle <= FlapFull then return 1 end
 
 	return max(0.45, 1 - 0.55 * (Angle - FlapFull) / FlapFade)
+end
+
+local function Blown(Wash, Px, Py, Pz)
+	for _, B in ipairs(Wash) do
+		local Ent = B.Ent
+
+		if IsValid(Ent) then
+			local U = (Ent.WashSpeed or 0) * B.Frac * B.Grow
+
+			Px, Py, Pz = Px + B.Ax * U, Py + B.Ay * U, Pz + B.Az * U
+		end
+	end
+
+	return Px, Py, Pz
+end
+
+local GroundMask = bit.bor(MASK_SOLID_BRUSHONLY, MASK_WATER)
+local GroundRay  = { mask = GroundMask, output = {} }
+local Down       = Vector(0, 0, -1)
+
+--- Ground effect for one wing a tick, round robin. Close to the ground the wing loses less to its own downwash
+--- (16h/b)^2 / (1 + (16h/b)^2) on the induced drag (McCormick), and lifts like a longer wing
+function Flight.UpdateGround(State, Wings)
+	local Count = #Wings
+	if Count == 0 then return end
+
+	local I = (State.GroundCursor or 0) % Count + 1
+	State.GroundCursor = I
+
+	local W    = Wings[I]
+	local Base = State.Base
+	local Up   = Base:LocalToWorld(Vector(W.Nx, W.Ny, W.Nz)) - Base:GetPos()
+	local Phi  = 1
+
+	-- Fins and other upright surfaces don't feel it
+	if math.abs(Up.z) > 0.7 then
+		local Start = Base:LocalToWorld(Vector(W.MidX, W.MidY, W.MidZ) / 0.0254)
+		local Reach = W.Span / 0.0254
+
+		GroundRay.start  = Start
+		GroundRay.endpos = Start + Down * Reach
+
+		local Trace = util.TraceLine(GroundRay)
+
+		if Trace.Hit and not Trace.StartSolid then
+			local X = (16 * Trace.Fraction) ^ 2
+
+			Phi = X / (1 + X)
+		end
+	end
+
+	W.Ground      = Phi < 0.999 and Phi or nil
+	W.GroundSlope = Phi < 0.999 and Flight.LiftSlope(W.AspectRatio / math.max(Phi, 0.05)) or nil
 end
 
 -- What a strip's control surfaces add: angle of attack, max lift, drag and pitching moment
@@ -191,6 +244,9 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 				local Px = Vx + Wy * Rz - Wz * Ry
 				local Py = Vy + Wz * Rx - Wx * Rz
 				local Pz = Vz + Wx * Ry - Wy * Rx
+
+				-- Propeller slipstream, the air going back past it faster
+				if S.Wash then Px, Py, Pz = Blown(S.Wash, Px, Py, Pz) end
 				local VN = Px * Nx + Py * Ny + Pz * Nz
 				local VC = Px * Ux + Py * Uy + Pz * Uz
 				local V2 = VN * VN + VC * VC
