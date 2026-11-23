@@ -1,0 +1,31 @@
+DEFINE_BASECLASS("acf_base_scalable")
+
+ENT.ACF_Limit = 8
+
+ACF.Entities.AutoRegister(2026112202, function()
+	MENU_FIELD("Number",  "Diameter",    {Title = "#acf.menu.fields.acf_propeller.diameter", Min = 20, Max = 200, Default = 72, Decimals = 1})
+	MENU_FIELD("Number",  "Blades",      {Title = "#acf.menu.fields.acf_propeller.blades", Min = 2, Max = 6, Default = 2, Decimals = 0})
+	MENU_FIELD("String",  "PitchMode",   {Title = "#acf.menu.fields.acf_propeller.pitch_mode", Default = "Fixed", Choices = {
+		{ Value = "Fixed", Label = "#acf.menu.propellers.fixed" },
+		{ Value = "Variable", Label = "#acf.menu.propellers.variable" },
+		{ Value = "ConstantSpeed", Label = "#acf.menu.propellers.constant_speed" },
+	}})
+	MENU_FIELD("Number",  "Pitch",       {Title = "#acf.menu.fields.acf_propeller.pitch", Min = 0, Max = 60, Default = 14, Decimals = 1})
+	MENU_FIELD("Number",  "PitchMin",    {Title = "#acf.menu.fields.acf_propeller.pitch_min", Min = 0, Max = 60, Default = 12, Decimals = 1})
+	MENU_FIELD("Number",  "PitchMax",    {Title = "#acf.menu.fields.acf_propeller.pitch_max", Min = 0, Max = 60, Default = 40, Decimals = 1})
+	MENU_FIELD("Number",  "PitchRate",   {Title = "#acf.menu.fields.acf_propeller.pitch_rate", Min = 1, Max = 30, Default = 8, Decimals = 1})
+	MENU_FIELD("Number",  "GovernorRPM", {Title = "#acf.menu.fields.acf_propeller.governor_rpm", Min = 500, Max = 4000, Default = 2400, Decimals = 0})
+	MENU_FIELD("Boolean", "Reverse",     {Title = "#acf.menu.fields.acf_propeller.reverse", Default = false})
+end, "Propeller")
+
+ENT.ACF_StaticWireInputs = {
+	"Pitch (Blade angle to move to, in degrees at three quarters of the radius. Variable pitch only.)",
+	"RPM (Speed for the governor to hold. Constant speed only.)",
+}
+
+ENT.ACF_StaticWireOutputs = {
+	"RPM (How fast the propeller turns.)",
+	"Thrust (Thrust in newtons.)",
+	"Pitch (Current blade angle, in degrees.)",
+	"Entity (The propeller itself.) [ENTITY]",
+}
