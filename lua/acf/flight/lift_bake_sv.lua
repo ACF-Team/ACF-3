@@ -181,18 +181,23 @@ end
 local function SamePlaneAndTouching(A, B)
 	if Dot(A.Nx, A.Ny, A.Nz, B.Nx, B.Ny, B.Nz) < Parallel then return false end
 
-	-- Within each other's thickness, so stacked plates and wedge airfoil halves count as one
-	local Offset = (A.N0 + A.N1) * 0.5 - (B.N0 + B.N1) * 0.5
-	if abs(Offset) > (A.Thick + B.Thick) * 0.5 + 0.5 then return false end
-
 	-- B's extents measured along A's axes, the axes are the same within a few degrees
 	local BC = (B.C0 + B.C1) * 0.5
 	local BS = (B.S0 + B.S1) * 0.5
+	local OverlapC = min(A.C1, BC + B.Chord * 0.5) - max(A.C0, BC - B.Chord * 0.5)
+	local OverlapS = min(A.S1, BS + B.Span * 0.5) - max(A.S0, BS - B.Span * 0.5)
 
-	if BC + B.Chord * 0.5 < A.C0 - Touching or BC - B.Chord * 0.5 > A.C1 + Touching then return false end
-	if BS + B.Span * 0.5 < A.S0 - Touching or BS - B.Span * 0.5 > A.S1 + Touching then return false end
+	if OverlapC < -Touching or OverlapS < -Touching then return false end
 
-	return true
+	-- Within each other's thickness: stacked plates, wedge airfoil halves, panels laid end to end
+	local Offset = abs((A.N0 + A.N1) * 0.5 - (B.N0 + B.N1) * 0.5)
+	if Offset <= (A.Thick + B.Thick) * 0.5 + 0.5 then return true end
+
+	-- Further apart but well on top of each other is the top and bottom skin of one wing box
+	-- Closer than half a chord, two wings would act as one anyway
+	local Chord, Span = min(A.Chord, B.Chord), min(A.Span, B.Span)
+
+	return Offset <= 0.5 * Chord and OverlapC >= 0.5 * Chord and OverlapS >= 0.25 * Span
 end
 
 -- Same thing as the per tick lift curve uses, kept here so the bake can store it per wing
@@ -249,11 +254,12 @@ local function BuildWing(Panels, Real, Base, Index)
 	local Count  = math.Clamp(floor(Span / StripLength + 0.5), 2, MaxStrips)
 	local Width  = (S1 - S0) / Count
 	local Strips = {}
-	local Thick, ChordSum, ThickArea = 0, 0, 0
+	local RatioSum, RatioArea = 0, 0
 
 	for K = 1, Count do
 		local A, B = S0 + (K - 1) * Width, S0 + K * Width
 		local SArea, SC, SN, SChord = 0, 0, 0, 0
+		local Low, High = math.huge, -math.huge
 		local Shares = {}
 
 		for PI, P in ipairs(Panels) do
@@ -269,12 +275,16 @@ local function BuildWing(Panels, Real, Base, Index)
 				SChord = SChord + Share * P.Chord
 				Shares[#Shares + 1] = { PI, Share * InchToMeter * InchToMeter }
 
-				Thick, ChordSum, ThickArea = Thick + Share * P.Thick, ChordSum + Share * P.Chord, ThickArea + Share
+				Low, High = min(Low, P.WN - P.Thick * 0.5), max(High, P.WN + P.Thick * 0.5)
 			end
 		end
 
 		if SArea > 0 then
 			local CC, SS, NN = SC / SArea, (A + B) * 0.5, SN / SArea
+
+			-- A wing box's skins make it as thick as the gap between them
+			RatioSum  = RatioSum + SArea * (High - Low) / (SChord / SArea)
+			RatioArea = RatioArea + SArea
 
 			Strips[#Strips + 1] = {
 				X = (Cx * CC + Sx * SS + Nx * NN) * InchToMeter,
@@ -318,11 +328,21 @@ local function BuildWing(Panels, Real, Base, Index)
 		J.S = Coord
 		J.Strength = {}
 
-		-- Solid section modulus chord * t^2 / 6 per panel at the joint, health applied per tick
+		-- Bending strength: the material at the joint spread over its whole depth
+		-- One solid panel is chord * t^2 / 6. Skins of a box get no bonus over solid, Aircraft Aluminum's density is already a built up structure
+		-- Health is applied per tick
+		local Low, High = math.huge, -math.huge
+
 		for _, PI in ipairs(J.Members) do
 			local P = Panels[PI]
-			local Chord, T = P.Chord * InchToMeter, P.Thick * InchToMeter
-			J.Strength[#J.Strength + 1] = { PI, P.Yield * Chord * T * T / 6 }
+			Low, High = min(Low, P.WN - P.Thick * 0.5), max(High, P.WN + P.Thick * 0.5)
+		end
+
+		local Depth = max((High - Low) * InchToMeter, 1e-4)
+
+		for _, PI in ipairs(J.Members) do
+			local P = Panels[PI]
+			J.Strength[#J.Strength + 1] = { PI, P.Yield * P.Chord * InchToMeter * P.Thick * InchToMeter * Depth / 6 }
 		end
 
 		-- Everything on this side from here out comes off with it
@@ -344,7 +364,7 @@ local function BuildWing(Panels, Real, Base, Index)
 	end
 
 	-- Thin plates stall early and low, thicker sections hold on longer
-	local ThickRatio = ChordSum > 0 and Thick / ChordSum or 0.05
+	local ThickRatio = RatioArea > 0 and RatioSum / RatioArea or 0.05
 	local Slope = LiftSlope(AspectRatio)
 	local MaxCL = math.Clamp(0.8 + 3 * ThickRatio, 0.8, 1.5)
 
