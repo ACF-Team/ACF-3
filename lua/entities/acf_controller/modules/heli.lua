@@ -13,6 +13,8 @@ local MaxNose     = 30  -- degrees the nose follows the camera up or down
 local Spun        = 0.9 -- share of rated RPM before it tries to fly
 local LiftRate    = 0.6 -- how fast the lift it asks for may change, in weights per second
 local DriftLean   = 3   -- degrees of bank per m/s it slides sideways, hands off
+local TurnBank    = 30  -- degrees of bank it turns with at speed
+local NoseEase    = 3   -- degrees per second the nose backs off when it runs out of collective or cyclic
 local HoverHold   = 2   -- degrees of pitch per m/s it drifts forward or back, camera level
 local FlareHeight = 15  -- meters, an engine off landing starts slowing down here
 local CushionTime = 1.1 -- seconds of sink left when it pulls the collective for an engine off landing
@@ -187,8 +189,10 @@ local function Governor(SelfTbl, Main, Dt)
 	if Wired then
 		Throttle = Clamp(Wired, 0, 100)
 	else
+		-- Holds the shaft, not the rotor. A rotor overrunning after a flare would cut the engines and the tail rotor with them
 		local Rated = Main:ACF_GetUserVar("RatedRPM")
-		local Error = (Rated - (Main.SpinRPM or 0)) / Rated
+		local Shaft = Main.CalcTime and CurTime() - Main.CalcTime < 0.2 and abs(Main.ShaftRPM or 0) or Main.SpinRPM or 0
+		local Error = (Rated - Shaft) / Rated
 
 		SelfTbl.HeliGovernor = Clamp((SelfTbl.HeliGovernor or 50) + 150 * Error * Dt, 0, 100)
 		Throttle = Clamp(SelfTbl.HeliGovernor + 300 * Error, 0, 100)
@@ -235,6 +239,16 @@ function ENT:ProcessHeli(SelfTbl, Base, State, Phys)
 	local Rated    = Main:ACF_GetUserVar("RatedRPM")
 	local Spin     = (Main.SpinRPM or 0) / Rated
 	local Powered  = Main.DrivenTime and CurTime() - Main.DrivenTime < 0.2
+
+	-- A rotor outrunning its shaft after a flare isn't an engine failure, the engines still have to be dead
+	if not Powered then
+		for Engine in pairs(SelfTbl.FlightEngines) do
+			if IsValid(Engine) and Engine.Active and not ACF.IsDestroyed(Engine) and (Engine.FlyRPM or 0) > (Engine.IdleRPM or 0) * 0.5 then
+				Powered = true
+				break
+			end
+		end
+	end
 
 	-- Flying once the rotor first gets up to speed, until it winds right down on the ground again
 	if Spin > Spun then SelfTbl.HeliFlying = true elseif Spin < 0.3 then SelfTbl.HeliFlying = nil end
@@ -307,23 +321,30 @@ function ENT:ProcessHeli(SelfTbl, Base, State, Phys)
 	end
 
 	-- Lift comes on as a pilot would raise the lever, so the tail rotor keeps up with the torque
+	-- With the engines out the lever goes down at once, or the rotor slows down too far
 	local Step = LiftRate * Real.Mass * Gravity * Dt
+	local Drop = Ready and not Powered and Step * 5 or Step
 
-	SelfTbl.HeliLift = Clamp(WantLift, (SelfTbl.HeliLift or 0) - Step, (SelfTbl.HeliLift or 0) + Step)
+	SelfTbl.HeliLift = Clamp(WantLift, (SelfTbl.HeliLift or 0) - Drop, (SelfTbl.HeliLift or 0) + Step)
 	WantLift = SelfTbl.HeliLift
 
 	-- Attitude: where to point the nose and how to lean
 	local Errors = { 0, 0, 0 }
 	local Manual = { nil, nil, nil }
+	local YawCap
 
 	if SelfTbl.FlightMouseAim then
 		local Aim = SelfTbl.FlightWire.AimPos and (SelfTbl.FlightWire.AimPos - Base:GetPos()):Angle() or SelfTbl.CamAng or Angles
 		local Strafe = KeyAxis(SelfTbl, "YawLeft", "YawRight")
 
-		-- Leaning into turns once it moves
+		-- Leaning into the turn it wants once it moves. Leaning by the turn it's making feeds itself and rocks side to side
+		-- At speed it turns no faster than its bank holds, or the tail rotor skids it round
 		local Forward = Velocity:Dot(Base:GetForward())
-		local Turn    = Phys:LocalToWorldVector(Phys:GetAngleVelocity()).z * (math.pi / 180)
-		local Lean    = Forward > 10 and Clamp(deg(math.atan(Forward * Turn / Gravity)), -30, 30) or 0
+		local Cap     = Forward > 10 and min(Gravity * math.tan(rad(TurnBank)) / Forward, MaxRate[3]) or MaxRate[3]
+		local Turn    = Clamp(rad(math.AngleDifference(Aim.y, Angles.y)) * Natural[3] / (2 * Damping), -Cap, Cap)
+		local Lean    = Forward > 10 and deg(math.atan(Forward * Turn / Gravity)) or 0
+
+		YawCap = Cap
 
 		-- Hands off it leans against sliding sideways, the tail rotor pushes it that way in a hover
 		local Slide = Strafe == 0 and Clamp(-DriftLean * Velocity:Dot(Base:GetRight()), -15, 15) or 0
@@ -345,8 +366,19 @@ function ENT:ProcessHeli(SelfTbl, Base, State, Phys)
 
 		if Stall > 0.1 then Pitch = min(Pitch, Angles.p - 20 * Stall) end
 
-		-- Out of collective: no more nose down than it already has
-		if (Main.Collective or 0) > Main.CollectiveHigh - 1 then Pitch = min(Pitch, Angles.p) end
+		-- Out of collective or forward cyclic: the nose comes up slowly until it isn't, then goes back down as slowly
+		-- Snapping to the attitude it has rocks it at top speed
+		local Limit   = SelfTbl.HeliNoseLimit or MaxNose
+		local Squeezed = Forward > 15 and ((Main.Collective or 0) > Main.CollectiveHigh - 1 or (Main.CyclicX or 0) > Main.CyclicLimit - 0.5)
+
+		if Squeezed then
+			Limit = max(min(Limit, Angles.p) - NoseEase * Dt, -MaxNose)
+		else
+			Limit = min(Limit + NoseEase * Dt, MaxNose)
+		end
+
+		SelfTbl.HeliNoseLimit = Limit
+		Pitch = min(Pitch, Limit)
 
 		Errors[1] = rad(math.AngleDifference(Roll, Angles.r))
 		Errors[2] = rad(math.AngleDifference(Pitch, Angles.p))
@@ -372,6 +404,8 @@ function ENT:ProcessHeli(SelfTbl, Base, State, Phys)
 
 		if Manual[I] then
 			Wanted[I] = (Manual[I] * MaxRate[I] - Rates[I]) * 2 * N
+		elseif I == 3 and YawCap then
+			Wanted[I] = 2 * Damping * N * (Clamp(N * Errors[I] / (2 * Damping), -YawCap, YawCap) - Rates[I])
 		elseif SelfTbl.FlightMouseAim then
 			Wanted[I] = N * N * Errors[I] - 2 * Damping * N * Rates[I]
 		else
