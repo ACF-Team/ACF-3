@@ -211,6 +211,19 @@ local function Flush(State, Base, Phys, MP, Dt)
 	State.ForceX, State.ForceY, State.ForceZ = Fx, Fy, Fz
 	State.MomentX, State.MomentY, State.MomentZ = Tx, Ty, Tz
 
+	-- Gas cells drag the air around them along: added mass. Forces move it as if it were heavier,
+	-- and gravity, which only pulls the real mass, gets offset to match: F' = s F + (1 - s) m g up
+	local Added = State.AddedMass or 0
+
+	if Added > 0 then
+		local Mass = Real.Mass
+		local S    = Mass / (Mass + Added)
+		local Ux, Uy, Uz = ToLocal(Phys, 0, 0, (1 - S) * Mass * 9.81)
+
+		Fx, Fy, Fz = Fx * S + Ux, Fy * S + Uy, Fz * S + Uz
+		Pushed = true
+	end
+
 	if not Pushed and Wx * Wx + Wy * Wy + Wz * Wz < 1e-8 then return end
 
 	local K = Flight.GetGravityScale()
@@ -316,6 +329,8 @@ hook.Add("Tick", "ACF_Flight", function()
 					if IsValid(Ent) then Ent:ACF_FlightTick(State) else State.Providers[Ent] = nil end
 				end
 
+				Flight.ApplyBuoyancy(State, Dt)
+
 				if Phys:IsMotionEnabled() and not (Con and Con.IsPickedUp) then
 					Flush(State, Base, Phys, State.MassProperties, Dt)
 				end
@@ -371,7 +386,10 @@ hook.Add("ACF_OnConvexHealthChanged", "ACF_Flight", function(Ent, ConvexID)
 	if not Con then return end
 
 	for _, State in pairs(Aircraft) do
-		if State.Contraption == Con then Flight.OnConvexHealthChanged(State, Ent, ConvexID) end
+		if State.Contraption == Con then
+			Flight.OnConvexHealthChanged(State, Ent, ConvexID)
+			Flight.DamageGasCell(State, Ent, ConvexID)
+		end
 	end
 end)
 

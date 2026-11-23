@@ -113,6 +113,53 @@ Classes.DefineClass("ACF.ArmorTypes.Wing", "ACF.ArmorTypes.BaseArmorType", funct
     CLASS.Color       = Color(127, 0, 95)
 end)
 
+-- Lighter than air. Density is the envelope and its gas over the volume it holds, the flight code adds the lift
+-- Blimp envelopes and gas cells run about 0.2 kg per m^3 on their own. Fabric: no protection, holes only leak
+Classes.DefineClass("ACF.ArmorTypes.Hydrogen", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
+    CLASS.ID          = "Hydrogen"
+    CLASS.Name        = "Hydrogen Gas Cell"
+    CLASS.ShortName   = "Hydrogen"
+    CLASS.Description = "Lifts about 0.94 kg per cubic meter. Leaks when shot, and can catch fire and burn the cells next to it."
+    CLASS.Density     = 0.00029 -- 0.2 envelope + 0.09 hydrogen, kg/m^3 as g/cm^3
+    CLASS.CostMul     = 0.01 -- per m^3, gas bodies are huge
+    CLASS.HealthMul   = 3.3
+    CLASS.KineticMul  = 0.01
+    CLASS.ChemicalMul = 0.01
+    CLASS.SpallMul    = 0
+    CLASS.YieldStrength = 0.05
+    CLASS.Color       = Color(255, 200, 120)
+end)
+
+Classes.DefineClass("ACF.ArmorTypes.Helium", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
+    CLASS.ID          = "Helium"
+    CLASS.Name        = "Helium Gas Cell"
+    CLASS.ShortName   = "Helium"
+    CLASS.Description = "Lifts about 0.85 kg per cubic meter. Leaks when shot, but doesn't burn."
+    CLASS.Density     = 0.00038 -- 0.2 envelope + 0.18 helium
+    CLASS.CostMul     = 0.03 -- per m^3, dearer than hydrogen
+    CLASS.HealthMul   = 3.3
+    CLASS.KineticMul  = 0.01
+    CLASS.ChemicalMul = 0.01
+    CLASS.SpallMul    = 0
+    CLASS.YieldStrength = 0.05
+    CLASS.Color       = Color(200, 230, 255)
+end)
+
+Classes.DefineClass("ACF.ArmorTypes.HotAir", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
+    CLASS.ID          = "HotAir"
+    CLASS.Name        = "Hot Air Envelope"
+    CLASS.ShortName   = "Hot Air"
+    CLASS.Description = "Lifts only while a linked burner keeps the air inside hot, about 0.3 kg per cubic meter at its hottest."
+    CLASS.Density     = 0.00005 -- balloon fabric over the volume it holds
+    CLASS.CostMul     = 0.005 -- per m^3
+    CLASS.HealthMul   = 3.3
+    CLASS.KineticMul  = 0.01
+    CLASS.ChemicalMul = 0.01
+    CLASS.SpallMul    = 0
+    CLASS.YieldStrength = 0.05
+    CLASS.Color       = Color(255, 150, 150)
+end)
+
 -- Aluminum
 Classes.DefineClass("ACF.ArmorTypes.Aluminum", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "Aluminum"
