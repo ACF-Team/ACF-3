@@ -1,6 +1,7 @@
 DEFINE_BASECLASS("acf_base_scalable")
 
 ENT.ACF_Limit = 8
+ENT.ACF_NoAeroBake = true -- the exhaust fills the nozzle, there's no dead air behind it to drag
 
 local Types = {
 	Turbojet   = { Bypass = 0, Turbine = true },
