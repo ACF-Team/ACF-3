@@ -1,6 +1,7 @@
 DEFINE_BASECLASS("acf_base_scalable")
 
 ENT.ACF_Limit = 16
+ENT.ACF_NoAeroBake = true -- the air goes in, what it costs is in the engine's thrust
 
 ACF.IntakeShapes = {
 	Round     = { Model = "models/holograms/hq_cylinder.mdl", Area = math.pi / 4 },
