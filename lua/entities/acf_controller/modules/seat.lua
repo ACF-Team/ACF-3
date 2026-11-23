@@ -16,6 +16,7 @@ local function OnActiveChanged(Controller, Ply, Active)
 	Controller.ActionStates = {}
 	Controller.ActionLatches = {}
 	Controller.ActionMask = 0
+	Controller.ActionMask2 = 0
 	for Key, Output in pairs(IN_ENUM_TO_WIRE_OUTPUT) do
 		RecacheBindOutput(Controller, SelfTbl, Output, 0)
 		RecacheBindState(SelfTbl, Key, false)
@@ -54,6 +55,7 @@ local function OnActiveChanged(Controller, Ply, Active)
 	Controller.LastInputs   = {}
 	Controller.LastGear     = 0
 	Controller.LastTrueGear = 0
+	Controller:SetFlightActive(Active)
 
 	-- Let the player know the controller is active or not
 	net.Start("ACF_Controller_Active")
