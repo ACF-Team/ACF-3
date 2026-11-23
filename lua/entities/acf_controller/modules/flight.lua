@@ -148,7 +148,7 @@ end
 -- Engines and gearboxes of the whole aircraft, its propellers can be on any of them
 local function FindPowerplant(Controller, Base)
 	local Con = Base:CFW_GetContraption()
-	local Engines, Gearboxes, Rockets, Burners = {}, {}, {}, {}
+	local Engines, Gearboxes, Rockets, Burners, Gears = {}, {}, {}, {}, {}
 
 	for Ent in pairs(Con and Con.ents or {}) do
 		if IsValid(Ent) then
@@ -157,12 +157,13 @@ local function FindPowerplant(Controller, Base)
 			if Class == "acf_engine" or Class == "acf_jet" then Engines[Ent] = true
 			elseif Class == "acf_gearbox" then Gearboxes[Ent] = true
 			elseif Class == "acf_rocket_engine" then Rockets[Ent] = true
-			elseif Class == "acf_burner" then Burners[Ent] = true end
+			elseif Class == "acf_burner" then Burners[Ent] = true
+			elseif Class == "acf_landing_gear" then Gears[Ent] = true end
 		end
 	end
 
 	Controller.FlightEngines, Controller.FlightGearboxes, Controller.FlightRockets = Engines, Gearboxes, Rockets
-	Controller.FlightBurners = Burners
+	Controller.FlightBurners, Controller.FlightGears = Burners, Gears
 	Controller:FindRotors(Base)
 end
 
@@ -224,6 +225,38 @@ local function UpdateThrottle(SelfTbl)
 	for Rocket in pairs(SelfTbl.FlightRockets or {}) do
 		if IsValid(Rocket) then Rocket:TriggerInput("Throttle", Power) end
 	end
+end
+
+-- Landing gear on the keys: brake, the rudder keys steer and W and S push it around with a taxi drive. Only while it's on the ground
+-- Gear up or down, 2 down and locked, 1 moving, 0 up
+local function UpdateGear(SelfTbl)
+	local Gears = SelfTbl.FlightGears
+	if not Gears or not next(Gears) then SelfTbl.FlightGearState = nil return end
+
+	local Brake = GetBindState(SelfTbl, "Brake") and 1 or 0
+	local Steer = (GetBindState(SelfTbl, "YawRight") and 1 or 0) - (GetBindState(SelfTbl, "YawLeft") and 1 or 0)
+	local Drive = (GetBindState(SelfTbl, "ThrottleUp") and 1 or 0) - (GetBindState(SelfTbl, "ThrottleDown") and 1 or 0)
+	local Down, Up, Ground = 0, 0, false
+
+	for Gear in pairs(Gears) do
+		if IsValid(Gear) then
+			if (Gear.Load or 0) > (Gear.StaticLoad or 0) * 0.05 then Ground = true end
+
+			local Extend = Gear:GetExtend()
+			if Extend >= 1 then Down = Down + 1 elseif Extend <= 0 then Up = Up + 1 end
+		end
+	end
+
+	for Gear in pairs(Gears) do
+		if IsValid(Gear) then
+			Gear.Brake = Brake
+			Gear.Steer = Ground and Steer or 0
+			Gear.Drive = Ground and Drive or 0
+		end
+	end
+
+	SelfTbl.FlightOnGround = Ground
+	SelfTbl.FlightGearState = Up == table.Count(Gears) and 0 or Down == table.Count(Gears) and 2 or 1
 end
 
 -- Hot air balloons: the burners hold the height, W and S or Wire Collective climb and sink when there are no engines on the keys
@@ -343,6 +376,7 @@ function ENT:ProcessFlight(SelfTbl)
 
 	UpdateThrottle(SelfTbl)
 	UpdateBurners(SelfTbl, Base, State, Phys)
+	UpdateGear(SelfTbl)
 
 	if SelfTbl.MixerAero ~= State.Aero then
 		local Heads = self:AutogyroChannels(Base, State)
@@ -608,12 +642,25 @@ function ENT:ProcessFlightReadouts(SelfTbl)
 	RecacheBindNW(self, SelfTbl, "AHS_Throttle", math.Round(SelfTbl.FlightThrottle), self.SetNWInt)
 	RecacheBindNW(self, SelfTbl, "AHS_MouseAim", SelfTbl.FlightMouseAim, self.SetNWBool)
 	RecacheBindNW(self, SelfTbl, "AHS_Warn", SelfTbl.FlightWarn or 0, self.SetNWInt)
+	RecacheBindNW(self, SelfTbl, "AHS_LandingGear", SelfTbl.FlightGearState or -1, self.SetNWInt)
 end
 
 ENT.AddBindHandler("FlightMode", function(_, SelfTbl)
 	if not SelfTbl.Flying then return end
 
 	SelfTbl.FlightMouseAim = not SelfTbl.FlightMouseAim
+end)
+
+-- Raises it if it's down, lowers it otherwise. Won't raise with weight on the wheels
+ENT.AddBindHandler("LandingGear", function(_, SelfTbl)
+	if not SelfTbl.Flying or not SelfTbl.FlightGears then return end
+
+	local Lower = (SelfTbl.FlightGearState or 2) ~= 2
+	if not Lower and SelfTbl.FlightOnGround then return end
+
+	for Gear in pairs(SelfTbl.FlightGears) do
+		if IsValid(Gear) then Gear:SetDeploy(Lower) end
+	end
 end)
 
 do -- Wire

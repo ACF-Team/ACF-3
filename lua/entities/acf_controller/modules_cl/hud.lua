@@ -218,6 +218,7 @@ return function(State)
     end
 
     local FlightWarnings = { "STALL", "OVERLOAD" }
+    local GearStates = { [0] = "UP", [1] = "MOVING", [2] = "DOWN" }
 
     -- The aircraft we're flying, nil when not
     local function Flying(Controller)
@@ -393,6 +394,12 @@ return function(State)
                 DrawText("THR: " .. State.MyController:GetNWInt("AHS_Throttle") .. "%", Font, x + 310 * Scale, y + 270 * Scale, Col, TEXT_ALIGN_LEFT)
                 DrawText(("G: %.1f"):format(State.MyController:GetNWFloat("AHS_G")), Font, x + 310 * Scale, y + 290 * Scale, Col, TEXT_ALIGN_LEFT)
                 FuelRow = 310
+
+                local Gear = GearStates[State.MyController:GetNWInt("AHS_LandingGear", -1)]
+                if Gear then
+                    DrawText("GEAR: " .. Gear, Font, x + 310 * Scale, y + 310 * Scale, Col, TEXT_ALIGN_LEFT)
+                    FuelRow = 330
+                end
             else
                 DrawText("SPD: " .. State.MyController:GetNWFloat("AHS_Speed") .. unit, Font, x + 310 * Scale, y + 210 * Scale, Col, TEXT_ALIGN_LEFT)
                 DrawText("Gear: " .. State.MyController:GetNWFloat("AHS_Gear"), Font, x + 310 * Scale, y + 230 * Scale, Col, TEXT_ALIGN_LEFT)
