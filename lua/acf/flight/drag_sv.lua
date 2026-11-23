@@ -21,7 +21,13 @@ local SharpBaseCos1 = math.cos(math.rad(60))
 
 local Viscosity = 1.46e-5 -- m^2/s at sea level
 
-Flight.AirDensity = Flight.AirDensity or 1.225 -- kg/m^3
+Flight.AirDensity = Flight.AirDensity or 1.225 -- kg/m^3, sea level
+
+--- How thick the air is at a world position, kg/m^3. Sea level everywhere unless another addon overrides this
+--- @param _ vector The world position
+function Flight.GetAirDensity(_)
+	return Flight.AirDensity
+end
 
 local sqrt, abs, min, max, log10 = math.sqrt, math.abs, math.min, math.max, math.log10
 

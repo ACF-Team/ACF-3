@@ -187,7 +187,7 @@ function ENT:Calc(InputRPM)
 	if ACF.IsDestroyed(self, SelfTbl) then return 0 end
 
 	local Tab = Flight.GetPropTable(SelfTbl.PropBlades)
-	local _, Torque = Flight.PropellerForces(Tab, SelfTbl.PropDiameter, SelfTbl.BladeAngle, abs(InputRPM), SelfTbl.AxialSpeed or 0, Flight.AirDensity)
+	local _, Torque = Flight.PropellerForces(Tab, SelfTbl.PropDiameter, SelfTbl.BladeAngle, abs(InputRPM), SelfTbl.AxialSpeed or 0, SelfTbl.AirDensity or Flight.AirDensity)
 
 	return Torque * sqrt(HealthScale(SelfTbl)) * SelfTbl.BladeHealth
 end
@@ -260,6 +260,7 @@ function ENT:ACF_FlightTick(State)
 	local VA = Vx * Ax + Vy * Ay + Vz * Az
 
 	SelfTbl.AxialSpeed = VA
+	SelfTbl.AirDensity = State.AirDensity or Flight.AirDensity
 
 	UpdatePitch(SelfTbl, abs(RPM), Dt)
 
@@ -269,7 +270,7 @@ function ENT:ACF_FlightTick(State)
 		local Tab    = Flight.GetPropTable(SelfTbl.PropBlades)
 		local Health = sqrt(HealthScale(SelfTbl))
 
-		Thrust, Torque = Flight.PropellerForces(Tab, SelfTbl.PropDiameter, SelfTbl.BladeAngle, abs(RPM), VA, Flight.AirDensity)
+		Thrust, Torque = Flight.PropellerForces(Tab, SelfTbl.PropDiameter, SelfTbl.BladeAngle, abs(RPM), VA, SelfTbl.AirDensity)
 		Thrust, Torque = Thrust * Health * SelfTbl.BladeHealth, Torque * Health * SelfTbl.BladeHealth
 
 		-- A shroud stops the tips spilling air: a third more standing still, a little less going fast
@@ -336,7 +337,7 @@ function ENT:ACF_FlightTick(State)
 	local Wash = 0
 
 	if Thrust > 0 then
-		Wash = sqrt(VA * VA + 2 * Thrust / (Flight.AirDensity * Area)) - VA
+		Wash = sqrt(VA * VA + 2 * Thrust / (SelfTbl.AirDensity * Area)) - VA
 	end
 
 	SelfTbl.WashSpeed = Wash
