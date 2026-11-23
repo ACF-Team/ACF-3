@@ -16,6 +16,7 @@ local function OnActiveChanged(Controller, Ply, Active)
 	Controller.ActionStates = {}
 	Controller.ActionLatches = {}
 	Controller.ActionMask = 0
+	Controller.ActionMask2 = 0
 	for Key, Output in pairs(IN_ENUM_TO_WIRE_OUTPUT) do
 		RecacheBindOutput(Controller, SelfTbl, Output, 0)
 		RecacheBindState(SelfTbl, Key, false)
@@ -49,6 +50,8 @@ local function OnActiveChanged(Controller, Ply, Active)
 	for Gearbox in pairs(Controller.GearboxIntermediates) do
 		if IsValid(Gearbox) then Gearbox:TriggerInput("Gear", Active and 1 or 0) end
 	end
+
+	Controller:SetFlightActive(Active)
 
 	-- Let the player know the controller is active or not
 	net.Start("ACF_Controller_Active")

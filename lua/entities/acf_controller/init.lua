@@ -16,6 +16,7 @@ include("shared.lua")
 AddCSLuaFile("modules_cl/overlay.lua")
 AddCSLuaFile("modules_cl/camera.lua")
 AddCSLuaFile("modules_cl/hud.lua")
+AddCSLuaFile("modules_cl/flight_hud.lua")
 AddCSLuaFile("modules/defaults.lua") -- Read by the ponder proxy of the settings menu
 
 AddCSLuaFile("modules_sh/helpers_sh.lua")
@@ -68,7 +69,12 @@ ACF.ControllerKeyBindings = KEY_WIRE_BINDINGS
 local Inputs = {
 	"Filter (Filters out entities from the camera trace) [ARRAY]",
 	"FLIR (Enables/disables FLIR while in the baseplate seat)",
-	"ParkingBrake (Enables brakes and disables mobility when 1, releases brakes and re-enables mobility when 0)"
+	"ParkingBrake (Enables brakes and disables mobility when 1, releases brakes and re-enables mobility when 0)",
+	"Pitch (Aircraft: -1 to 1, nose up is positive. Overrides the mouse aim while non-zero)",
+	"Roll (Aircraft: -1 to 1, right is positive. Overrides the mouse aim while non-zero)",
+	"Yaw (Aircraft: -1 to 1, nose right is positive. Overrides the mouse aim while non-zero)",
+	"Throttle (Aircraft: 0 to 100. Takes over from the keys once set)",
+	"AimPos (Aircraft: world position to fly towards instead of where the camera looks) [VECTOR]",
 }
 
 local ADDITIONAL_OUTPUTS = {
@@ -81,6 +87,12 @@ local ADDITIONAL_OUTPUTS = {
 	"Driver (The player driving the vehicle.) [ENTITY]",
 	"CamParent (The entity the camera is parented to) [ENTITY]",
 	"Entity (The controller entity itself) [ENTITY]",
+	"Airspeed (Aircraft: airspeed in the speed unit)",
+	"Altitude (Aircraft: meters above the ground below)",
+	"VerticalSpeed (Aircraft: climb rate in meters per second)",
+	"GForce (Aircraft: load factor from the wings)",
+	"AoA (Aircraft: angle of attack in degrees)",
+	"Throttle (Aircraft: throttle in percent)",
 }
 
 local Outputs = {}
@@ -106,6 +118,7 @@ RegisterServerModule(include("modules/receivers.lua"))
 RegisterServerModule(include("modules/radar.lua"))
 RegisterServerModule(include("modules/hud.lua"))
 RegisterServerModule(include("modules/overlay.lua"))
+RegisterServerModule(include("modules/flight.lua"))
 
 do
 	-- Menu spawn requests the default network-var config; stash it for PostUpdate to apply.
@@ -279,6 +292,10 @@ do
 		SelfTbl.iters = SelfTbl.iters or 0
 		local iters = SelfTbl.iters
 
+		-- Aircraft fly every tick and leave the ground drivetrain alone
+		self:ProcessFlight(SelfTbl)
+		if iters % 6 == 0 then self:ProcessFlightReadouts(SelfTbl) end
+
 		-- Process cameras
 		local _, _, HitPos = self:ProcessCameras(SelfTbl)
 
@@ -299,10 +316,12 @@ do
 		if iters % 10 == 0 then self:ProcessReceivers(SelfTbl) end
 
 		-- Process gearboxes
-		if iters % 4 == 0 then self:ProcessDrivetrain(SelfTbl) end
+		if not SelfTbl.Flying then
+			if iters % 4 == 0 then self:ProcessDrivetrain(SelfTbl) end
 
-		local Interval = math.Round(self:GetShiftTime() * 66 / 1000)
-		if iters % Interval == 0 then self:ProcessDrivetrainLowFreq(SelfTbl) end
+			local Interval = math.Round(self:GetShiftTime() * 66 / 1000)
+			if iters % Interval == 0 then self:ProcessDrivetrainLowFreq(SelfTbl) end
+		end
 
 		-- Process HUDs
 		if iters % 7 == 0 then self:ProcessHUDs(SelfTbl) end
