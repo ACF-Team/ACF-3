@@ -104,14 +104,14 @@ ACF.AddInputAction("acf_landing_gear", "Drive", function(Entity, Value)
 	Entity.Drive = Clamp(Value, -1, 1)
 end)
 
--- The physical body at the top of the parent chain, what the wheel holds up
+-- The baseplate at the top of the parent chain, what the wheel holds up
 local function FindRoot(Ent)
 	local Parent = Ent:GetParent()
 	if not IsValid(Parent) then return end
 
 	while IsValid(Parent:GetParent()) do Parent = Parent:GetParent() end
 
-	return Parent
+	if Parent:GetClass() == "acf_baseplate" then return Parent end
 end
 
 -- Where the leg meets the airframe, and where the wheel's middle is fully extended, in the gear's own frame
@@ -224,6 +224,8 @@ function ENT:Think()
 		WireLib.TriggerOutput(self, "Weight On Wheels", (self.Load or 0) > (self.StaticLoad or 0) * 0.05 and 1 or 0)
 		WireLib.TriggerOutput(self, "Load", math.Round(self.Load or 0))
 		WireLib.TriggerOutput(self, "Compression", math.Round((self.Compression or 0) * 100))
+
+		self:UpdateOverlay()
 	end
 
 	self:NextThink(CurTime() + 0.1)
@@ -433,10 +435,11 @@ function ENT:ACF_FlightTick(State)
 	Flight.AddGroundForceRaw(Base, Up.x * Force, Up.y * Force, Up.z * Force, Top.x, Top.y, Top.z)
 	WheelPhys:ApplyForceCenter(Up * (-Force * K * Ratio * Dt / InchToMeter))
 
-	-- Past three times what it's rated for it starts to bend
+	-- Past three times what it's rated for it starts to bend. Not while someone holds the aircraft with the physgun, nothing pushes back then
 	local Rated = Specs.Rated * Gravity
+	local Held  = State.Contraption and State.Contraption.IsPickedUp
 
-	if Force > Rated * 3 then self:Overload(Force / Rated) end
+	if Force > Rated * 3 and not Held then self:Overload(Force / Rated) end
 
 	-- The tyre. The sphere touching the ground has no friction, the grip is worked out here along the way the wheel points
 	ReadGround(SelfTbl, Wheel, Up, Specs.Radius)
@@ -528,5 +531,5 @@ function ENT:ACF_UpdateOverlayState(State)
 	State:AddNumber("Compression", math.Round((self.Compression or 0) * 100), "%")
 
 	if self.StaticLoad and Specs.Rated and self.StaticLoad / Gravity > Specs.Rated then State:AddWarning("Carries more than it's rated for") end
-	if not FindRoot(self) then State:AddWarning("Parent it to the aircraft") end
+	if not FindRoot(self) then State:AddWarning("Parent it to an ACF baseplate") end
 end

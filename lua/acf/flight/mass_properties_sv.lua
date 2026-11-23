@@ -44,13 +44,21 @@ local function SetPose(Entry, Pos, Ang)
 	Entry.IYZ = Ix * F.y * F.z + Iy * R.y * R.z + Iz * U.y * U.z
 end
 
+-- What ACF set it to, the physics can say otherwise: the physgun makes whatever it holds 45678 kg
+-- Weight tool masses only live in the physics
+local function MassOf(Ent, Phys)
+	local Data = not Ent.ACF_UserWeighable and Ent.ACF
+
+	return Data and Data.Mass or Phys:GetMass()
+end
+
 local function MakeEntry(Base, Ent)
 	if Ent.ACF_FlightIgnore then return end -- landing gear wheels and struts, they're scaled and pushed by their gear
 
 	local Phys = Ent:GetPhysicsObject()
 	if not IsValid(Phys) then return end
 
-	local M = Phys:GetMass()
+	local M = MassOf(Ent, Phys)
 	if M <= 0 then return end
 
 	-- Pasted parented parts can read back inertia in the 1e15s. Nothing is harder to turn than all its mass a box diagonal away
@@ -211,7 +219,7 @@ function Flight.SweepMasses(State)
 		if not IsValid(Phys) then
 			State.Queue[Ent] = true
 		else
-			local M = Phys:GetMass()
+			local M = MassOf(Ent, Phys)
 
 			if M ~= Entry.M then
 				local Scale = M / Entry.M
