@@ -104,6 +104,13 @@ Hooks.Add("ACF_Base_Server", function(Gamemode)
 	function Gamemode:ACF_OnConvexHealthChanged()
 	end
 
+	--- Called when a hydrogen gas cell catches fire.
+	--- @param Baseplate entity The aircraft's baseplate.
+	--- @param Entity entity The entity holding the cell.
+	--- @param ConvexID number Which of its convexes.
+	function Gamemode:ACF_OnGasCellIgnited()
+	end
+
 	--- Called when a wing joint bends past what it can take and everything outboard of it tears off.
 	--- @param Baseplate entity The aircraft's baseplate.
 	--- @param Bending number The bending moment that broke it, in newton meters.
