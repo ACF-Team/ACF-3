@@ -147,13 +147,24 @@ local function MakePanel(C)
 
 	LE, TE = LE / max(LECount, 1), TE / max(TECount, 1)
 
+	-- Trailing edge at the root end and the tip end, a tapered or swept panel's is somewhere else along the span than its box says
+	local TE0, TE1 = math.huge, math.huge
+
+	for I = 1, NT, 3 do
+		local CP = T[I] * Cx + T[I + 1] * Cy + T[I + 2] * Cz
+		local SP = T[I] * Sx + T[I + 1] * Sy + T[I + 2] * Sz
+
+		if SP < S0 + 0.5 and CP < TE0 then TE0 = CP end
+		if SP > S1 - 0.5 and CP < TE1 then TE1 = CP end
+	end
+
 	local Camber = ((N0 + N1) * 0.5 - (LE + TE) * 0.5) / Chord
 	local Tilt   = math.atan2(LE - TE, Chord)
 
 	return {
 		C = C, Convex = Convex, Ent = C.Ent, Broad = Broad,
 		Nx = Nx, Ny = Ny, Nz = Nz, Cx = Cx, Cy = Cy, Cz = Cz, Sx = Sx, Sy = Sy, Sz = Sz,
-		C0 = C0, C1 = C1, S0 = S0, S1 = S1, N0 = N0, N1 = N1,
+		C0 = C0, C1 = C1, S0 = S0, S1 = S1, N0 = N0, N1 = N1, TE0 = TE0, TE1 = TE1,
 		-- Middle of its box
 		Mx = (Cx * (C0 + C1) + Sx * (S0 + S1) + Nx * (N0 + N1)) * 0.5,
 		My = (Cy * (C0 + C1) + Sy * (S0 + S1) + Ny * (N0 + N1)) * 0.5,
@@ -179,6 +190,17 @@ local function Find(Parent, I)
 	return I
 end
 
+-- Whether B starts behind A's real trailing edge where B sits. A swept or tapered panel's box reaches back to its root's trailing edge
+-- all along the span, so a tail just behind the wing root looks like it overlaps it
+local function BehindEdge(A, B)
+	local BC = Dot(B.Mx, B.My, B.Mz, A.Cx, A.Cy, A.Cz)
+	local BS = Dot(B.Mx, B.My, B.Mz, A.Sx, A.Sy, A.Sz)
+	local Along = math.Clamp((BS - A.S0) / max(A.S1 - A.S0, 1e-6), 0, 1)
+	local Edge = A.TE0 + (A.TE1 - A.TE0) * Along
+
+	return BC + B.Chord * 0.5 < Edge - Touching - 1
+end
+
 local function SamePlaneAndTouching(A, B)
 	if Dot(A.Nx, A.Ny, A.Nz, B.Nx, B.Ny, B.Nz) < Parallel then return false end
 
@@ -190,13 +212,15 @@ local function SamePlaneAndTouching(A, B)
 	local OverlapS = min(A.S1, BS + B.Span * 0.5) - max(A.S0, BS - B.Span * 0.5)
 
 	if OverlapC < -Touching or OverlapS < -Touching then return false end
+	if BehindEdge(A, B) or BehindEdge(B, A) then return false end
 
 	-- Within each other's thickness: stacked plates, wedge airfoil halves, panels laid end to end
 	local Offset = abs((A.N0 + A.N1) * 0.5 - BN)
 	if Offset <= (A.Thick + B.Thick) * 0.5 + 0.5 then return true end
 
 	-- A control surface on the trailing edge of a wing box sits between its skins
-	if (A.IsControl or B.IsControl) and Offset <= 0.5 * max(A.Chord, B.Chord) then return true end
+	-- Only a surface and a wing: a tail close behind a flap would chain onto the wing through it
+	if A.IsControl ~= B.IsControl and Offset <= 0.5 * max(A.Chord, B.Chord) then return true end
 
 	-- Further apart but well on top of each other is the top and bottom skin of one wing box
 	-- Closer than half a chord, two wings would act as one anyway
