@@ -134,7 +134,7 @@ local function Breathing(SelfTbl, Self, Air, Speed)
 				local Worn  = Intake.HealthShare and Intake:HealthShare() or 1
 				local Angle = 0
 
-				if Speed > 20 then Angle = math.acos(Clamp(-Air:Dot(Intake:GetUp()), -1, 1)) end
+				if Speed > 20 then Angle = math.acos(Clamp(Air:Dot(Intake:GetUp()), -1, 1)) end
 
 				SelfTbl.WorstAngle = max(SelfTbl.WorstAngle or 0, Angle)
 
@@ -150,7 +150,7 @@ local function Breathing(SelfTbl, Self, Air, Speed)
 
 	-- Its own face, like a pod or the end of a fuselage
 	if Speed > 20 then
-		local Angle = math.acos(Clamp(-Air:Dot(Self:GetUp()), -1, 1))
+		local Angle = math.acos(Clamp(Air:Dot(Self:GetUp()), -1, 1))
 
 		SelfTbl.WorstAngle = Angle
 
