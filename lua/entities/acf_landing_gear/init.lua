@@ -406,8 +406,9 @@ function ENT:ACF_FlightTick(State)
 
 	-- The damper is held back so one push can't do more than stop what it pushes on: the wheel hanging free on one end,
 	-- and on the other the aircraft as it feels at the top of the leg, which turning makes much lighter than its whole mass
+	-- On the ground the tyre's held there, so then it's only the aircraft
 	local Body = SelfTbl.BodyMass or MP.Real.Mass
-	local Mu = Body * Specs.WheelMass / (Body + Specs.WheelMass)
+	local Mu = (SelfTbl.Load or 0) > 0 and Body or Body * Specs.WheelMass / (Body + Specs.WheelMass)
 	local Force = Gas + C * V / (1 + C * K * Dt / Mu)
 
 	-- Hanging out past full length: the slider's end gives a little under the wheel, the top out stop pulls it back in
