@@ -160,6 +160,7 @@ local function MakePanel(C)
 		BuriedLo = EndLo > 0 and EndLoExp / EndLo < 0.5,
 		BuriedHi = EndHi > 0 and EndHiExp / EndHi < 0.5,
 		Yield = GetYieldStrength(Convex.Material) * 1e6,
+		IsControl = IsValid(C.Ent) and C.Ent.ACF_ControlSurface or false,
 		Camber = Camber,
 		-- Thin airfoil theory, a NACA 4412 comes out near its real -4 degrees
 		ZeroLift = Tilt + 2 * Camber,
@@ -190,6 +191,9 @@ local function SamePlaneAndTouching(A, B)
 	-- Within each other's thickness: stacked plates, wedge airfoil halves, panels laid end to end
 	local Offset = abs((A.N0 + A.N1) * 0.5 - BN)
 	if Offset <= (A.Thick + B.Thick) * 0.5 + 0.5 then return true end
+
+	-- A control surface on the trailing edge of a wing box sits between its skins
+	if (A.IsControl or B.IsControl) and Offset <= 0.5 * max(A.Chord, B.Chord) then return true end
 
 	-- Further apart but well on top of each other is the top and bottom skin of one wing box
 	-- Closer than half a chord, two wings would act as one anyway
