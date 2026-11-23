@@ -231,6 +231,9 @@ do
                 else
                     if IsValid(Phys) then Phys:SetMass(TotalMass) end
                 end
+
+                -- Weighable entities (baseplates) paste their stored weight over the armor's otherwise
+                if Entity.ACF_UserWeighable and not NoStore then duplicator.StoreEntityModifier(Entity, "mass", { Mass = TotalMass }) end
             end
         end
 
