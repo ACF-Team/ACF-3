@@ -16,6 +16,8 @@ local DriftLean   = 3   -- degrees of bank per m/s it slides sideways, hands off
 local TurnBank    = 30  -- degrees of bank it turns with at speed
 local NoseEase    = 3   -- degrees per second the nose backs off when it runs out of collective or cyclic
 local HoverHold   = 2   -- degrees of pitch per m/s it drifts forward or back, camera level
+local KeyNose     = 15  -- degrees of nose down W asks for
+local MouseNose   = 0.25 -- share of the camera's pitch the nose follows in keyboard mode
 local FlareHeight = 15  -- meters, an engine off landing starts slowing down here
 local CushionTime = 1.1 -- seconds of sink left when it pulls the collective for an engine off landing
 local GlideSpeed  = 25  -- m/s, flown engine off, where a rotor comes down slowest
@@ -214,7 +216,8 @@ local function KeyAxis(SelfTbl, Neg, Pos)
 	return (GetBindState(SelfTbl, Pos) and 1 or 0) - (GetBindState(SelfTbl, Neg) and 1 or 0)
 end
 
---- Flies a helicopter: mouse aim points the nose, W and S climb and sink, A and D slide sideways. Wire and manual mode as for aircraft
+--- Flies a helicopter: space and shift climb and sink, A and D slide sideways. Mouse aim points the nose where you look, keyboard flies it
+--- forward and back with W and S and turns it with the mouse. Wire and manual mode as for aircraft
 function ENT:ProcessHeli(SelfTbl, Base, State, Phys)
 	local Rotors = SelfTbl.FlightRotors
 	local Main   = SelfTbl.HeliMain
@@ -277,7 +280,7 @@ function ENT:ProcessHeli(SelfTbl, Base, State, Phys)
 	local Asked = SelfTbl.FlightWire.Collective
 
 	if not Asked or Asked == 0 then
-		local Key = KeyAxis(SelfTbl, "ThrottleDown", "ThrottleUp")
+		local Key = KeyAxis(SelfTbl, "Descend", "Climb")
 		Asked = Key ~= 0 and Key or nil
 	end
 
@@ -336,6 +339,8 @@ function ENT:ProcessHeli(SelfTbl, Base, State, Phys)
 	if SelfTbl.FlightMouseAim then
 		local Aim = SelfTbl.FlightWire.AimPos and (SelfTbl.FlightWire.AimPos - Base:GetPos()):Angle() or SelfTbl.CamAng or Angles
 		local Strafe = KeyAxis(SelfTbl, "YawLeft", "YawRight")
+		local Ahead  = KeyAxis(SelfTbl, "ThrottleDown", "ThrottleUp")
+		local Keys   = self:GetHeliControl() == 1
 
 		-- Leaning into the turn it wants once it moves. Leaning by the turn it's making feeds itself and rocks side to side
 		-- At speed it turns no faster than its bank holds, or the tail rotor skids it round
@@ -349,14 +354,21 @@ function ENT:ProcessHeli(SelfTbl, Base, State, Phys)
 		-- Hands off it leans against sliding sideways, the tail rotor pushes it that way in a hover
 		local Slide = Strafe == 0 and Clamp(-DriftLean * Velocity:Dot(Base:GetRight()), -15, 15) or 0
 		local Roll  = Clamp(Strafe * MaxStrafe - Lean + Slide, -45, 45)
-		local Pitch = Clamp(math.NormalizeAngle(Aim.p), -MaxNose, MaxNose)
+		local Pitch = Clamp(math.NormalizeAngle(Aim.p) + Ahead * KeyNose, -MaxNose, MaxNose)
+
+		-- Keyboard: W and S fly it forward and back, the camera only nudges the nose. Hands off it slows to a hover
+		if Keys then
+			Pitch = Ahead * KeyNose + Clamp(math.NormalizeAngle(Aim.p), -MaxNose, MaxNose) * MouseNose
+
+			if Ahead == 0 then Pitch = Pitch + Clamp(-HoverHold * Forward, -10, 10) end
+		end
 
 		if Ready and not Powered then
 			-- Engine out: keep the speed up where the rotor sinks slowest, then nose up close to the ground to slow down
 			Pitch = Clamp(1.5 * (GlideSpeed - Forward), -10, 12)
 
 			if Above < FlareHeight and Forward > 5 then Pitch = -15 end
-		elseif abs(Pitch) < 4 and abs(Forward) < 10 then
+		elseif not Keys and abs(Pitch) < 4 and abs(Forward) < 10 then
 			-- Camera about level and slow: it hovers on the spot
 			Pitch = Clamp(-HoverHold * Forward, -10, 10)
 		end
