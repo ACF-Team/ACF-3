@@ -67,15 +67,36 @@ local function FlapEfficiency(Angle)
 	return max(0.45, 1 - 0.55 * (Angle - FlapFull) / FlapFade)
 end
 
+-- Reading entities is slow, each control surface and propeller gets read once per evaluation
+local Deflections, Washes = {}, {}
+
+local function DeflectionOf(Ent)
+	local D = Deflections[Ent]
+
+	if D == nil then
+		D = IsValid(Ent) and rad(Ent:GetDeflection()) or false
+		Deflections[Ent] = D
+	end
+
+	return D
+end
+
+local function WashOf(Ent)
+	local U = Washes[Ent]
+
+	if U == nil then
+		U = IsValid(Ent) and Ent.WashSpeed or 0
+		Washes[Ent] = U
+	end
+
+	return U
+end
+
 local function Blown(Wash, Px, Py, Pz)
 	for _, B in ipairs(Wash) do
-		local Ent = B.Ent
+		local U = WashOf(B.Ent) * B.Frac * B.Grow
 
-		if IsValid(Ent) then
-			local U = (Ent.WashSpeed or 0) * B.Frac * B.Grow
-
-			Px, Py, Pz = Px + B.Ax * U, Py + B.Ay * U, Pz + B.Az * U
-		end
+		Px, Py, Pz = Px + B.Ax * U, Py + B.Ay * U, Pz + B.Az * U
 	end
 
 	return Px, Py, Pz
@@ -85,11 +106,44 @@ local GroundMask = bit.bor(MASK_SOLID_BRUSHONLY, MASK_WATER)
 local GroundRay  = { mask = GroundMask, output = {} }
 local Down       = Vector(0, 0, -1)
 
---- Ground effect for one wing a tick, round robin. Close to the ground the wing loses less to its own downwash
+local function ClearGround(Wings)
+	for _, W in ipairs(Wings) do W.Ground, W.GroundSlope = nil, nil end
+end
+
+--- Ground effect for one wing every few ticks, round robin. Close to the ground the wing loses less to its own downwash
 --- (16h/b)^2 / (1 + (16h/b)^2) on the induced drag (McCormick), and lifts like a longer wing
 function Flight.UpdateGround(State, Wings)
 	local Count = #Wings
 	if Count == 0 then return end
+
+	local Wait = (State.GroundWait or 0) - 1
+	State.GroundWait = Wait
+	if Wait > 0 then return end
+
+	-- Higher than the widest wing is long, none of them feel the ground. One ray to check that
+	if (State.HighCheck or 0) <= 0 then
+		local Span = 0
+		for _, W in ipairs(Wings) do Span = math.max(Span, W.Span) end
+
+		local Start = State.Base:LocalToWorld(State.MassProperties.Real.COM)
+
+		GroundRay.start  = Start
+		GroundRay.endpos = Start + Down * (Span / 0.0254 + 200)
+
+		State.High      = not util.TraceLine(GroundRay).Hit
+		State.HighCheck = 15
+
+		if State.High then ClearGround(Wings) end
+	end
+
+	State.HighCheck = State.HighCheck - 1
+
+	if State.High then
+		State.GroundWait = 15
+		return
+	end
+
+	State.GroundWait = 3
 
 	local I = (State.GroundCursor or 0) % Count + 1
 	State.GroundCursor = I
@@ -128,8 +182,10 @@ local function Deflect(Wing, Flaps, Lifting)
 		local Ent = F.Ent
 		local L   = Lifting[F.PI]
 
-		if L > 0 and IsValid(Ent) then
-			local D = rad(Ent:GetDeflection()) * F.Sign
+		local D = L > 0 and DeflectionOf(Ent)
+
+		if D then
+			D = D * F.Sign
 
 			if D ~= 0 then
 				local Eff  = F.Frac * L * (F.Moving and 1 or FlapEfficiency(D))
@@ -183,6 +239,7 @@ function Flight.BreakJoint(State, Wing, Joint)
 	end
 
 	Joint.Broken = true
+	State.HealthStamp = (State.HealthStamp or 0) + 1
 
 	timer.Simple(0, function()
 		if not IsValid(Base) then return end
@@ -193,35 +250,70 @@ function Flight.BreakJoint(State, Wing, Joint)
 	hook.Run("ACF_OnWingTorn", Base, Joint.Bending, Joint.Limit)
 end
 
+-- Holes cost some lift, a shot up spar costs a lot more strength
+-- Only redone when something on the aircraft got damaged, repaired or torn off
+-- The per tick numbers of every strip go into one flat array, X Y Z Area Zero Chord S Load each, far fewer cache misses than a table per strip
+local Stride = 8
+
+local function RefreshHealth(W)
+	local Health, Lifting = W.Health or {}, W.Lifting or {}
+	local Flat, FlapsAt, WashAt = {}, {}, {}
+
+	W.Health, W.Lifting = Health, Lifting
+
+	for PI, P in ipairs(W.Panels) do
+		local Convex = P.Convex
+		local H = 1
+
+		if P.Broken then
+			H = 0
+		elseif Convex.MaxHealth > 0 then
+			H = Convex.Health > 0 and Convex.Health / Convex.MaxHealth or 0
+		end
+
+		Health[PI], Lifting[PI] = H, sqrt(H)
+	end
+
+	for I, S in ipairs(W.Strips) do
+		local Area = 0
+		for _, Share in ipairs(S.Shares) do Area = Area + Share[2] * Lifting[Share[1]] end
+
+		local K = (I - 1) * Stride
+
+		S.Area = Area
+		Flat[K + 1], Flat[K + 2], Flat[K + 3], Flat[K + 4] = S.X, S.Y, S.Z, Area
+		Flat[K + 5], Flat[K + 6], Flat[K + 7], Flat[K + 8] = S.Zero or 0, S.Chord, S.S, 0
+		FlapsAt[I], WashAt[I] = S.Flaps or false, S.Wash or false
+	end
+
+	for _, J in ipairs(W.Joints) do
+		local Limit = 0
+		for _, Strength in ipairs(J.Strength) do Limit = Limit + Strength[2] * Health[Strength[1]] end
+
+		J.Limit = Limit
+	end
+
+	W.Flat, W.FlapsAt, W.WashAt, W.Count = Flat, FlapsAt, WashAt, #W.Strips
+end
+
 --- Lift force and torque about C on an aircraft moving at V and spinning at W, all in the baseplate frame.
 --- C in meters, V in m/s, W in rad/s. Returns newtons and newton meters. Also checks every joint's bending.
 function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 	local Fx, Fy, Fz, Tx, Ty, Tz = 0, 0, 0, 0, 0, 0
 	local HalfRho = 0.5 * Rho
+	local Stamp   = State.HealthStamp or 0
+
+	table.Empty(Deflections)
+	table.Empty(Washes)
 
 	for _, W in ipairs(Wings) do
-		local Panels = W.Panels
-		local Health = W.Health
+		if W.HealthStamp ~= Stamp then
+			RefreshHealth(W)
+			W.HealthStamp = Stamp
+		end
+
 		local Lifting = W.Lifting
-
-		if not Health then
-			Health, Lifting = {}, {}
-			W.Health, W.Lifting = Health, Lifting
-		end
-
-		-- Holes cost some lift, a shot up spar costs a lot more strength
-		for PI, P in ipairs(Panels) do
-			local Convex = P.Convex
-			local H = 1
-
-			if P.Broken then
-				H = 0
-			elseif Convex.MaxHealth > 0 then
-				H = Convex.Health > 0 and Convex.Health / Convex.MaxHealth or 0
-			end
-
-			Health[PI], Lifting[PI] = H, sqrt(H)
-		end
+		local Flat, FlapsAt, WashAt = W.Flat, W.FlapsAt, W.WashAt
 
 		-- Wings ahead push the air down onto this one
 		local Eps = 0
@@ -233,30 +325,33 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 		local Nx, Ny, Nz, Ux, Uy, Uz = W.Nx, W.Ny, W.Nz, W.Cx, W.Cy, W.Cz
 		local CLSum, AreaSum = 0, 0
 
-		for _, S in ipairs(W.Strips) do
-			local Area = 0
-			for _, Share in ipairs(S.Shares) do Area = Area + Share[2] * Lifting[Share[1]] end
+		for I = 1, W.Count do
+			local K    = (I - 1) * Stride
+			local Area = Flat[K + 4]
 
-			S.Load = 0
+			Flat[K + 8] = 0
 
 			if Area > 0 then
-				local Rx, Ry, Rz = S.X - Cx, S.Y - Cy, S.Z - Cz
+				local Rx, Ry, Rz = Flat[K + 1] - Cx, Flat[K + 2] - Cy, Flat[K + 3] - Cz
 				local Px = Vx + Wy * Rz - Wz * Ry
 				local Py = Vy + Wz * Rx - Wx * Rz
 				local Pz = Vz + Wx * Ry - Wy * Rx
 
 				-- Propeller slipstream, the air going back past it faster
-				if S.Wash then Px, Py, Pz = Blown(S.Wash, Px, Py, Pz) end
+				local Wash = WashAt[I]
+				if Wash then Px, Py, Pz = Blown(Wash, Px, Py, Pz) end
+
 				local VN = Px * Nx + Py * Ny + Pz * Nz
 				local VC = Px * Ux + Py * Uy + Pz * Uz
 				local V2 = VN * VN + VC * VC
 
 				if V2 > 0.01 then
 					local Shift, Boost, FlapCD, FlapCm = 0, 0, 0, 0
-					if S.Flaps then Shift, Boost, FlapCD, FlapCm = Deflect(W, S.Flaps, Lifting) end
+					local Flaps = FlapsAt[I]
+					if Flaps then Shift, Boost, FlapCD, FlapCm = Deflect(W, Flaps, Lifting) end
 
 					local V     = sqrt(V2)
-					local Alpha = atan2(-VN, VC) - Eps + Shift + (S.Zero or 0)
+					local Alpha = atan2(-VN, VC) - Eps + Shift + Flat[K + 5]
 					local Mach  = sqrt(Px * Px + Py * Py + Pz * Pz) / SpeedOfSound
 					local CL, CD = Coefficients(W, Alpha, Mach, Boost)
 					local Q = HalfRho * V2 * Area
@@ -278,11 +373,11 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 
 					-- A flap's extra lift sits behind the quarter chord, trailing edge down pitches the nose down
 					if FlapCm ~= 0 then
-						local M = Q * S.Chord * FlapCm
+						local M = Q * Flat[K + 6] * FlapCm
 						Tx, Ty, Tz = Tx + M * W.Sx, Ty + M * W.Sy, Tz + M * W.Sz
 					end
 
-					S.Load = FN
+					Flat[K + 8] = FN
 					CLSum, AreaSum = CLSum + CL * Area, AreaSum + Area
 				end
 			end
@@ -293,18 +388,17 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 		-- Bending at each joint from everything outboard of it
 		for _, J in ipairs(W.Joints) do
 			if not J.Broken then
-				local Moment = 0
+				local Moment, JS, Side = 0, J.S, J.Side
 
-				for _, S in ipairs(W.Strips) do
-					local Arm = (S.S - J.S) * J.Side
-					if Arm > 0 then Moment = Moment + S.Load * Arm end
+				for K = 0, (W.Count - 1) * Stride, Stride do
+					local Arm = (Flat[K + 7] - JS) * Side
+					if Arm > 0 then Moment = Moment + Flat[K + 8] * Arm end
 				end
 
-				local Limit = 0
-				for _, Strength in ipairs(J.Strength) do Limit = Limit + Strength[2] * Health[Strength[1]] end
+				local Limit = J.Limit
 
 				Moment = abs(Moment)
-				J.Bending, J.Limit = Moment, Limit
+				J.Bending = Moment
 
 				if Moment > Limit and J.Breakable then
 					J.Over = (J.Over or 0) + 1
