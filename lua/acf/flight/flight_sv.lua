@@ -49,7 +49,7 @@ end
 local function Register(Base)
 	if Aircraft[Base] then return end
 
-	local State = { Base = Base, Bodies = {}, Order = {}, Queue = {}, Cursor = 0 }
+	local State = { Base = Base, Bodies = {}, Order = {}, Queue = {}, Providers = {}, Cursor = 0 }
 	ClearForces(State)
 
 	Aircraft[Base] = State
@@ -297,8 +297,14 @@ hook.Add("Tick", "ACF_Flight", function()
 			-- First bake as soon as every body is known
 			if not State.Aero and not State.AeroJob and not next(State.Queue) then Flight.StartAeroBake(State) end
 
-			if State.MassProperties and Phys:IsMotionEnabled() and not (Con and Con.IsPickedUp) then
-				Flush(State, Base, Phys, State.MassProperties, Dt)
+			if State.MassProperties then
+				for Ent in pairs(State.Providers or {}) do
+					if IsValid(Ent) then Ent:ACF_FlightTick(State) else State.Providers[Ent] = nil end
+				end
+
+				if Phys:IsMotionEnabled() and not (Con and Con.IsPickedUp) then
+					Flush(State, Base, Phys, State.MassProperties, Dt)
+				end
 			end
 		end
 

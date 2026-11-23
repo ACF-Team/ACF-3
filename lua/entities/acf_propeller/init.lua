@@ -1,0 +1,319 @@
+AddCSLuaFile("shared.lua")
+AddCSLuaFile("cl_init.lua")
+
+include("shared.lua")
+
+local ACF         = ACF
+local Flight      = ACF.Flight
+local Mobility    = ACF.Mobility
+local MobilityObj = Mobility.Objects
+
+local InchToMeter = 0.0254
+local DrivenFor   = 0.15 -- seconds without the engine asking before it counts as unpowered
+local SpinDown    = 0.5  -- share of RPM lost per second once unpowered
+
+local abs, min, max, sqrt, Clamp = math.abs, math.min, math.max, math.sqrt, math.Clamp
+
+function ENT:ACF_PreSpawn()
+	self:SetScaledModel("models/holograms/hq_cylinder.mdl")
+	self:SetMaterial("phoenix_storms/metalset_1-2")
+end
+
+function ENT:ACF_PostUpdateEntityData()
+	local D      = self:ACF_GetUserVar("Diameter")
+	local Blades = math.Round(self:ACF_GetUserVar("Blades"))
+	local Mode   = self:ACF_GetUserVar("PitchMode")
+	local Hub    = max(D * 0.12, 3)
+	local Length = max(D * 0.1, 3)
+
+	if Mode ~= "Variable" and Mode ~= "ConstantSpeed" then Mode = "Fixed" end
+
+	-- Thrust along Up, the shaft comes in from below
+	self:SetSize(Vector(Hub, Hub, Length))
+	self.In = ACF.LocalPlane(Vector(0, 0, -Length * 0.5), Vector(0, 0, 1))
+
+	-- Wooden fixed pitch props are light, metal ones with a pitch change hub are not
+	-- Piper Cub 72 in wood about 11 kg, Spitfire's 4 blade Rotol about 180 kg
+	local Dm    = D * InchToMeter
+	local Fixed = Mode == "Fixed"
+	local Mass  = (Fixed and 1.2 or 2.2) * Blades * Dm ^ 2.5 + (Fixed and 1 or 15)
+
+	ACF.Contraption.SetMass(self, Mass)
+
+	self.PropDiameter = Dm
+	self.PropBlades   = Blades
+	self.PropMode     = Mode
+	self.PropMass     = Mass
+	self.PropInertia  = 0.8 * Mass * (0.5 * Dm) ^ 2 / 3 -- blades as rods
+	self.PropSpin     = self:ACF_GetUserVar("Reverse") and -1 or 1
+	self.Gearboxes    = self.Gearboxes or {}
+
+	local Low, High = self:ACF_GetUserVar("PitchMin"), self:ACF_GetUserVar("PitchMax")
+	self.PitchLow, self.PitchHigh = min(Low, High), max(Low, High)
+	self.PitchRate = self:ACF_GetUserVar("PitchRate")
+
+	if Mode == "Fixed" then
+		self.BladeAngle = self:ACF_GetUserVar("Pitch")
+	else
+		self.BladeAngle   = Clamp(self.BladeAngle or self:ACF_GetUserVar("Pitch"), self.PitchLow, self.PitchHigh)
+		self.TargetPitch  = Clamp(self.TargetPitch or self:ACF_GetUserVar("Pitch"), self.PitchLow, self.PitchHigh)
+		self.GovernorRPM  = self.WantedRPM or self:ACF_GetUserVar("GovernorRPM")
+	end
+
+	self:SetNW2Int("ACF_PropBlades", Blades)
+	self:SetNW2Float("ACF_PropDiameter", D)
+	self:SetNW2Float("ACF_PropPitch", self.BladeAngle)
+	self:SetNW2Int("ACF_PropSpin", self.PropSpin)
+
+	Flight.GetPropTable(Blades)
+end
+
+do -- Linking to gearboxes, same as waterjets
+	local function GenerateLinkTable(Entity, Target)
+		local InPos      = Target.In and Target.In.Pos or Vector()
+		local InPosWorld = Target:LocalToWorld(InPos)
+		local Plane, Side
+
+		if Entity:WorldToLocal(InPosWorld).y < 0 then
+			Plane, Side = Entity.OutL, 0
+		else
+			Plane, Side = Entity.OutR, 1
+		end
+
+		local Excessive, Angle = ACF.IsDriveshaftAngleExcessive(Target, Target.In, Entity, Plane)
+
+		if Excessive then
+			Mobility.LinkFailure.Angle(Entity, Plane, Target, Target.In, Angle)
+
+			return nil, Angle
+		end
+
+		local Link = MobilityObj.Link(Entity, Target)
+
+		Link:SetOrigin(Plane.Pos)
+		Link:SetTargetPos(InPos)
+		Link:SetAxis(Plane.Dir)
+		Link.OutDirection = Plane.Dir
+		Link.Side = Side
+		Link.RopeLen = (Entity:LocalToWorld(Plane.Pos) - InPosWorld):Length()
+
+		return Link, Angle
+	end
+
+	ACF.RegisterClassLink("acf_propeller", "acf_gearbox", function(This, Gearbox)
+		if Gearbox:ACF_GetUserVar("Effectors")[This] then return false, "This propeller is already connected to this gearbox!" end
+
+		local Link, Angle = GenerateLinkTable(Gearbox, This)
+
+		if not Link then return false, "Cannot link due to excessive driveshaft angle! (" .. math.Round(Angle) .. " deg)" end
+
+		Gearbox:ACF_GetUserVar("Effectors")[This] = Link
+		This.Gearboxes[Gearbox] = Link
+
+		Gearbox:UpdateLinkHints()
+		Gearbox:InvalidateClientInfo()
+
+		return true, "Propeller linked successfully."
+	end)
+
+	ACF.RegisterClassUnlink("acf_propeller", "acf_gearbox", function(This, Gearbox)
+		if not Gearbox:ACF_GetUserVar("Effectors")[This] then return false, "This propeller is not connected to this gearbox!" end
+
+		Gearbox:ACF_GetUserVar("Effectors")[This] = nil
+		This.Gearboxes[Gearbox] = nil
+
+		Gearbox:UpdateLinkHints()
+
+		return true, "Propeller unlinked successfully."
+	end)
+end
+
+ACF.AddInputAction("acf_propeller", "Pitch", function(Entity, Value)
+	if Entity.PropMode ~= "Variable" then return end
+
+	Entity.TargetPitch = Clamp(Value, Entity.PitchLow, Entity.PitchHigh)
+end)
+
+ACF.AddInputAction("acf_propeller", "RPM", function(Entity, Value)
+	if Entity.PropMode ~= "ConstantSpeed" then return end
+
+	Entity.WantedRPM   = Value > 0 and Value or nil
+	Entity.GovernorRPM = Entity.WantedRPM or Entity:ACF_GetUserVar("GovernorRPM")
+end)
+
+local function HealthScale(SelfTbl)
+	local EntACF = SelfTbl.ACF
+	if not EntACF or not EntACF.MaxHealth or EntACF.MaxHealth <= 0 then return 1 end
+
+	return max(EntACF.Health / EntACF.MaxHealth, 0)
+end
+
+--- Torque the propeller needs at InputRPM, what the engine has to give it. Called by the gearbox every tick it drives it
+function ENT:Calc(InputRPM)
+	local SelfTbl = self:GetTable()
+
+	SelfTbl.ShaftRPM = InputRPM
+	SelfTbl.CalcTime = CurTime()
+
+	if ACF.IsDestroyed(self, SelfTbl) then return 0 end
+
+	local Tab = Flight.GetPropTable(SelfTbl.PropBlades)
+	local _, Torque = Flight.PropellerForces(Tab, SelfTbl.PropDiameter, SelfTbl.BladeAngle, abs(InputRPM), SelfTbl.AxialSpeed or 0, Flight.AirDensity)
+
+	return Torque * sqrt(HealthScale(SelfTbl))
+end
+
+-- Thrust comes from how fast it turns and the air, not from the torque the engine passes on
+-- That number has the mass ratio in it, the flight core already moves the whole aircraft by its real mass
+function ENT:Act(Torque)
+	if Torque == 0 then return end
+
+	local SelfTbl = self:GetTable()
+	local Clutch  = 0
+
+	for Gearbox, Link in pairs(SelfTbl.Gearboxes) do
+		if IsValid(Gearbox) then
+			local Value = Link.Side == 0 and Gearbox.LClutch or Gearbox.RClutch
+			Clutch = max(Clutch, Value or 1)
+		end
+	end
+
+	SelfTbl.Clutch     = Clutch
+	SelfTbl.DrivenTime = CurTime()
+end
+
+local function UpdatePitch(SelfTbl, RPM, Dt)
+	local Mode = SelfTbl.PropMode
+	if Mode == "Fixed" then return end
+
+	local Step  = SelfTbl.PitchRate * Dt
+	local Angle = SelfTbl.BladeAngle
+
+	if Mode == "Variable" then
+		Angle = Angle + Clamp(SelfTbl.TargetPitch - Angle, -Step, Step)
+	elseif RPM > 1 then
+		-- Governor: coarser blades soak up more power and slow it down
+		local Error = (RPM - SelfTbl.GovernorRPM) / SelfTbl.GovernorRPM
+
+		Angle = Angle + Clamp(Error * 400 * Dt, -Step, Step)
+	end
+
+	SelfTbl.BladeAngle = Clamp(Angle, SelfTbl.PitchLow, SelfTbl.PitchHigh)
+end
+
+--- Called by the flight core every tick before it pushes the aircraft. Forces are in newtons, real values.
+function ENT:ACF_FlightTick(State)
+	local SelfTbl = self:GetTable()
+	local Base    = State.Base
+	local Phys    = State.Phys
+	local Now     = CurTime()
+	local Dt      = engine.TickInterval()
+
+	local Driven = SelfTbl.DrivenTime and SelfTbl.CalcTime and Now - SelfTbl.DrivenTime < DrivenFor and Now - SelfTbl.CalcTime < DrivenFor
+	local RPM
+
+	if Driven and not ACF.IsDestroyed(self, SelfTbl) then
+		RPM = (SelfTbl.ShaftRPM or 0) * (SelfTbl.Clutch or 1)
+	else
+		RPM = (SelfTbl.SpinRPM or 0) * (1 - SpinDown * Dt)
+		if abs(RPM) < 30 then RPM = 0 end
+	end
+
+	SelfTbl.SpinRPM = RPM
+
+	local Axis = self:GetUp()
+	local Pos  = self:GetPos()
+	local Vel  = Phys:GetVelocityAtPoint(Pos) * InchToMeter
+	local VA   = Vel:Dot(Axis)
+
+	SelfTbl.AxialSpeed = VA
+
+	UpdatePitch(SelfTbl, abs(RPM), Dt)
+
+	local Thrust, Torque = 0, 0
+
+	if Driven and RPM ~= 0 then
+		local Tab    = Flight.GetPropTable(SelfTbl.PropBlades)
+		local Health = sqrt(HealthScale(SelfTbl))
+
+		Thrust, Torque = Flight.PropellerForces(Tab, SelfTbl.PropDiameter, SelfTbl.BladeAngle, abs(RPM), VA, Flight.AirDensity)
+		Thrust, Torque = Thrust * Health, Torque * Health
+
+		-- Running backwards it pushes the other way, and badly
+		if RPM < 0 then Thrust = -0.5 * Thrust end
+	end
+
+	local Spin  = SelfTbl.PropSpin * (RPM < 0 and -1 or 1)
+	local Omega = abs(RPM) * math.pi / 30
+
+	if Thrust ~= 0 then
+		local Point = Pos
+
+		-- P-factor: with the air coming in from the side, the blade going against it bites harder
+		local Cross = Vel - Axis * VA
+		local Side  = Cross:Length()
+
+		if Side > 0.1 and Omega > 0 then
+			local Radius = 0.5 * SelfTbl.PropDiameter
+			local Offset = Radius * min(Side / (Omega * 0.75 * Radius), 0.25)
+			local Dir    = Axis:Cross(-Cross / Side) * Spin
+
+			Point = Pos + Dir * (Offset / InchToMeter)
+		end
+
+		Flight.AddForce(Base, Axis * Thrust, Point)
+	end
+
+	-- The engine twists the propeller one way, the airframe gets twisted back
+	if Torque ~= 0 then Flight.AddTorque(Base, Axis * (-Torque * Spin)) end
+
+	-- Turning a spinning propeller takes a torque at right angles to the turn
+	if Omega > 0 then
+		local W = Phys:LocalToWorldVector(Phys:GetAngleVelocity()) * (math.pi / 180)
+		local H = Axis * (SelfTbl.PropInertia * Omega * Spin)
+
+		Flight.AddTorque(Base, H:Cross(W))
+	end
+
+	-- Slipstream speed far behind the disc, for the wings and tail it blows over
+	local Area = math.pi * (0.5 * SelfTbl.PropDiameter) ^ 2
+	local Wash = 0
+
+	if Thrust > 0 then
+		Wash = sqrt(VA * VA + 2 * Thrust / (Flight.AirDensity * Area)) - VA
+	end
+
+	SelfTbl.WashSpeed = Wash
+	SelfTbl.Thrust    = Thrust
+
+	if (SelfTbl.NextOutput or 0) < Now then
+		SelfTbl.NextOutput = Now + 0.1
+
+		WireLib.TriggerOutput(self, "RPM", math.Round(abs(RPM)))
+		WireLib.TriggerOutput(self, "Thrust", math.Round(Thrust))
+		WireLib.TriggerOutput(self, "Pitch", math.Round(SelfTbl.BladeAngle, 1))
+
+		self:SetNW2Float("ACF_PropRPM", RPM)
+		self:SetNW2Float("ACF_PropPitch", SelfTbl.BladeAngle)
+		self:UpdateOverlay()
+	end
+end
+
+function ENT:OnRemove(IsFullUpdate)
+	if IsFullUpdate then return end
+
+	for Gearbox in pairs(self.Gearboxes or {}) do
+		if IsValid(Gearbox) then self:Unlink(Gearbox) end
+	end
+end
+
+function ENT:ACF_UpdateOverlayState(State)
+	local D     = self:ACF_GetUserVar("Diameter")
+	local Pitch = 0.75 * math.pi * D * math.tan(math.rad(self.BladeAngle or 0))
+
+	State:AddKeyValue("Size", ("%s in x %s in pitch, %d blades"):format(math.Round(D), math.Round(Pitch), self.PropBlades or 2))
+	State:AddNumber("RPM", math.Round(abs(self.SpinRPM or 0)))
+	State:AddNumber("Thrust", math.Round(self.Thrust or 0), " N")
+	State:AddNumber("Blade Angle", math.Round(self.BladeAngle or 0, 1), " deg")
+	State:AddNumber("Mass", math.Round(self.PropMass or 0, 1), " kg")
+end
