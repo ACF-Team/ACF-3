@@ -74,7 +74,10 @@ local function DeflectionOf(Ent)
 	local D = Deflections[Ent]
 
 	if D == nil then
-		D = IsValid(Ent) and rad(Ent:GetDeflection()) or false
+		-- Flight.DeflectionOverride lets the AIO measure a surface without moving it, radians
+		local Override = Flight.DeflectionOverride
+
+		D = Override and Override[Ent] or (IsValid(Ent) and rad(Ent:GetDeflection())) or false
 		Deflections[Ent] = D
 	end
 
@@ -323,7 +326,7 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 		end
 
 		local Nx, Ny, Nz, Ux, Uy, Uz = W.Nx, W.Ny, W.Nz, W.Cx, W.Cy, W.Cz
-		local CLSum, AreaSum = 0, 0
+		local CLSum, AlphaSum, AreaSum = 0, 0, 0
 
 		for I = 1, W.Count do
 			local K    = (I - 1) * Stride
@@ -378,12 +381,13 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 					end
 
 					Flat[K + 8] = FN
-					CLSum, AreaSum = CLSum + CL * Area, AreaSum + Area
+					CLSum, AlphaSum, AreaSum = CLSum + CL * Area, AlphaSum + Alpha * Area, AreaSum + Area
 				end
 			end
 		end
 
-		W.CL = AreaSum > 0 and CLSum / AreaSum or 0
+		W.CL    = AreaSum > 0 and CLSum / AreaSum or 0
+		W.Alpha = AreaSum > 0 and AlphaSum / AreaSum or 0
 
 		-- Bending at each joint from everything outboard of it
 		for _, J in ipairs(W.Joints) do

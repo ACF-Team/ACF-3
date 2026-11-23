@@ -1,0 +1,481 @@
+local ACF               = ACF
+local Flight            = ACF.Flight
+local GetBindState      = ENT.GetBindState
+local RecacheBindOutput = ENT.RecacheBindOutput
+local RecacheBindNW     = ENT.RecacheBindNW
+
+local abs, min, max, sqrt, atan2, acos, rad, deg, Clamp = math.abs, math.min, math.max, math.sqrt, math.atan2, math.acos, math.rad, math.deg, math.Clamp
+
+local InchToMeter  = 0.0254
+local RefSpeed     = 50          -- m/s, control surfaces are measured at this speed
+local TestAngle    = rad(5)
+local TestRate     = 0.3         -- rad/s
+local ThrottleRate = 50          -- percent per second while the key is held
+local TurnPull     = 4           -- how hard the target pulls the lift round against gravity, per radian off the nose
+local AimLead      = 0.6         -- seconds, the instructor aims from where the nose is swinging to
+local MaxPush      = rad(4)      -- the instructor rolls and pulls to a target below, it only pushes for fine aim
+local GroundMask   = bit.bor(MASK_SOLID_BRUSHONLY, MASK_WATER)
+
+-- How hard each axis is pulled onto the target (rad/s) and how damped, roll pitch yaw
+local Natural  = { 5, 3.5, 2.5 }
+local Damping  = 0.8
+local YawShare = 0.3 -- the instructor banks to turn, the rudder only helps
+local Coordinate = 1 -- rudder against sideslip
+local MinorShare = 0.35 -- a surface's effects smaller than this against its main one are left out of the mix
+local StallMargin = 0.9 -- of the main wing's stall angle
+local LoadMargin  = 0.8 -- of the weakest wing joint's limit
+
+-- Fastest rate the keys and Wire ask for, rad/s
+local MaxRate = { rad(120), rad(45), rad(25) }
+
+local function Init(Entity)
+	Entity.FlightThrottle = 0
+	Entity.FlightMouseAim = true
+	Entity.FlightWire     = {}
+	Entity.FlightEngines  = {}
+	Entity.FlightGearboxes = {}
+end
+
+-- Every control surface on the aircraft and what it does to roll, pitch and yaw per radian, measured straight ahead at RefSpeed
+-- Then the least effort mix of all of them for any wanted moment: deflections = D^T (D D^T)^-1 M
+-- Elevons, ruddervators, canards and stabilators all come out of it on their own
+local function MeasureSurfaces(State)
+	local Aero, MP = State.Aero, State.MassProperties
+	local Wings, Real = Aero.Wings, MP.Real
+	local Surfaces, Seen = {}, {}
+
+	for _, W in ipairs(Wings) do
+		for _, S in ipairs(W.Strips) do
+			for _, F in ipairs(S.Flaps or {}) do
+				local Ent = F.Ent
+
+				if IsValid(Ent) and not Seen[Ent] then
+					Seen[Ent] = true
+					Surfaces[#Surfaces + 1] = { Ent = Ent }
+				end
+			end
+		end
+	end
+
+	local Override = {}
+	for _, S in ipairs(Surfaces) do Override[S.Ent] = 0 end
+
+	Flight.DeflectionOverride = Override
+
+	local function Torque(Slip, Wx, Wy, Wz)
+		local Vx, Vy = RefSpeed, 0
+		if Slip then Vx, Vy = RefSpeed * math.cos(Slip), RefSpeed * math.sin(Slip) end
+
+		local _, _, _, Tx, Ty, Tz = Flight.EvaluateLift(State, Wings, Real.Cx, Real.Cy, Real.Cz, Vx, Vy, 0, Wx or 0, Wy or 0, Wz or 0, Flight.AirDensity)
+		return Tx, Ty, Tz
+	end
+
+	local X0, Y0, Z0 = Torque()
+
+	-- What the aircraft does on its own against sideslip and turning, the fin, dihedral and damping.
+	-- The instructor leaves these to it
+	local SX, SY, SZ = Torque(TestAngle)
+	local Own = { Slip = { (SX - X0) / TestAngle, (SY - Y0) / TestAngle, (SZ - Z0) / TestAngle } }
+
+	for I, Axis in ipairs({ "RateX", "RateY", "RateZ" }) do
+		local X, Y, Z = Torque(nil, I == 1 and TestRate or 0, I == 2 and TestRate or 0, I == 3 and TestRate or 0)
+
+		Own[Axis] = { (X - X0) / TestRate, (Y - Y0) / TestRate, (Z - Z0) / TestRate }
+	end
+
+	for _, S in ipairs(Surfaces) do
+		Override[S.Ent] = TestAngle
+
+		local X, Y, Z = Torque()
+
+		Override[S.Ent] = 0
+		S.D = { (X - X0) / TestAngle, (Y - Y0) / TestAngle, (Z - Z0) / TestAngle }
+	end
+
+	Flight.DeflectionOverride = nil
+
+	if not Surfaces[1] then return Surfaces, Own end
+
+	-- Each surface only works its main axes. Ailerons nudge the pitch too, but mixing them in for it
+	-- leaves nothing for the roll once the elevator runs out. Elevons and ruddervators keep both
+	for _, S in ipairs(Surfaces) do
+		local D = S.D
+		local Main = max(abs(D[1]), abs(D[2]), abs(D[3]))
+
+		S.Used = { D[1], D[2], D[3] }
+
+		for I = 1, 3 do
+			if abs(D[I]) < MinorShare * Main then S.Used[I] = 0 end
+		end
+	end
+
+	-- D D^T, with a little added so an axis nothing controls doesn't blow up
+	local A = { 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+
+	for _, S in ipairs(Surfaces) do
+		local D = S.Used
+
+		for I = 1, 3 do
+			for J = 1, 3 do A[(I - 1) * 3 + J] = A[(I - 1) * 3 + J] + D[I] * D[J] end
+		end
+	end
+
+	local Ridge = (A[1] + A[5] + A[9]) * 1e-4 + 1e-9
+	A[1], A[5], A[9] = A[1] + Ridge, A[5] + Ridge, A[9] + Ridge
+
+	local C11, C12, C13 = A[5] * A[9] - A[6] * A[8], A[3] * A[8] - A[2] * A[9], A[2] * A[6] - A[3] * A[5]
+	local C21, C22, C23 = A[6] * A[7] - A[4] * A[9], A[1] * A[9] - A[3] * A[7], A[3] * A[4] - A[1] * A[6]
+	local C31, C32, C33 = A[4] * A[8] - A[5] * A[7], A[2] * A[7] - A[1] * A[8], A[1] * A[5] - A[2] * A[4]
+	local Det = A[1] * C11 + A[2] * C21 + A[3] * C31
+	local Inv = { C11 / Det, C12 / Det, C13 / Det, C21 / Det, C22 / Det, C23 / Det, C31 / Det, C32 / Det, C33 / Det }
+
+	for _, S in ipairs(Surfaces) do
+		local D = S.Used
+
+		S.Gx = D[1] * Inv[1] + D[2] * Inv[4] + D[3] * Inv[7]
+		S.Gy = D[1] * Inv[2] + D[2] * Inv[5] + D[3] * Inv[8]
+		S.Gz = D[1] * Inv[3] + D[2] * Inv[6] + D[3] * Inv[9]
+	end
+
+	return Surfaces, Own
+end
+
+-- Engines and gearboxes of the whole aircraft, its propellers can be on any of them
+local function FindPowerplant(Controller, Base)
+	local Con = Base:CFW_GetContraption()
+	local Engines, Gearboxes = {}, {}
+
+	for Ent in pairs(Con and Con.ents or {}) do
+		if IsValid(Ent) then
+			local Class = Ent:GetClass()
+
+			if Class == "acf_engine" then Engines[Ent] = true
+			elseif Class == "acf_gearbox" then Gearboxes[Ent] = true end
+		end
+	end
+
+	Controller.FlightEngines, Controller.FlightGearboxes = Engines, Gearboxes
+end
+
+--- Starts or stops the aircraft's engines with the driver getting in or out
+function ENT:SetFlightActive(Active)
+	local Base = self:ACF_GetUserVar("Baseplate")
+	if not (IsValid(Base) and Flight.GetState(Base)) then return end
+
+	FindPowerplant(self, Base)
+
+	for Engine in pairs(self.FlightEngines) do Engine:TriggerInput("Active", Active) end
+	for Gearbox in pairs(self.FlightGearboxes) do Gearbox:TriggerInput("Gear", Active and 1 or 0) end
+end
+
+-- Key and Wire commands per axis, -1 to 1, nil when nothing asks for that axis
+-- Wire Pitch is nose up and Yaw nose right, the other way round from the base frame
+local function ManualAxis(SelfTbl, Neg, Pos, WireName, WireSign)
+	local Value = SelfTbl.FlightWire[WireName]
+	if Value and Value ~= 0 then return Clamp(Value * WireSign, -1, 1) end
+
+	local Key = (GetBindState(SelfTbl, Pos) and 1 or 0) - (GetBindState(SelfTbl, Neg) and 1 or 0)
+	if Key ~= 0 then return Key end
+end
+
+local function UpdateThrottle(SelfTbl)
+	local Wired = SelfTbl.FlightWire.Throttle
+	local Throttle = SelfTbl.FlightThrottle
+
+	if Wired then
+		Throttle = Clamp(Wired, 0, 100)
+	else
+		local Dt = engine.TickInterval()
+
+		if GetBindState(SelfTbl, "ThrottleUp") then Throttle = Throttle + ThrottleRate * Dt end
+		if GetBindState(SelfTbl, "ThrottleDown") then Throttle = Throttle - ThrottleRate * Dt end
+
+		Throttle = Clamp(Throttle, 0, 100)
+	end
+
+	SelfTbl.FlightThrottle = Throttle
+
+	local Rounded = math.Round(Throttle)
+	if Rounded == SelfTbl.FlightSentThrottle then return end
+
+	SelfTbl.FlightSentThrottle = Rounded
+
+	for Engine in pairs(SelfTbl.FlightEngines) do
+		if IsValid(Engine) then Engine:TriggerInput("Throttle", Rounded) end
+	end
+end
+
+-- How close the most loaded wing joint is to tearing, 0 to 1 and over
+local function StructureLoad(State)
+	local Worst = 0
+
+	for _, W in ipairs(State.Aero.Wings) do
+		for _, J in ipairs(W.Joints) do
+			if not J.Broken and J.Limit and J.Limit > 0 and J.Bending then Worst = max(Worst, J.Bending / J.Limit) end
+		end
+	end
+
+	return Worst
+end
+
+-- The biggest flat lying wing, the one the instructor keeps from stalling
+local function MainWing(State)
+	local Best, Area = nil, 0
+
+	for _, W in ipairs(State.Aero.Wings) do
+		if W.Area > Area and abs(W.Nz) > 0.7 then Best, Area = W, W.Area end
+	end
+
+	return Best
+end
+
+--- Flies the aircraft: mouse aim instructor, keyboard and Wire, throttle. Runs every tick while someone's in the seat
+function ENT:ProcessFlight(SelfTbl)
+	local Base  = self:ACF_GetUserVar("Baseplate")
+	local State = IsValid(Base) and Flight.GetState(Base)
+
+	SelfTbl.Flying = State and true or false
+	RecacheBindNW(self, SelfTbl, "AHS_Flight", SelfTbl.Flying, self.SetNWBool)
+
+	if not State or not State.Aero or not State.MassProperties then return end
+
+	local Phys = State.Phys
+	if not IsValid(Phys) then return end
+
+	if not SelfTbl.FlightPowerplantTime or SelfTbl.FlightPowerplantTime < CurTime() then
+		SelfTbl.FlightPowerplantTime = CurTime() + 2
+		FindPowerplant(self, Base)
+	end
+
+	UpdateThrottle(SelfTbl)
+
+	if SelfTbl.MixerAero ~= State.Aero then
+		SelfTbl.Mixer, SelfTbl.MixerNatural = MeasureSurfaces(State)
+		SelfTbl.MixerAero = State.Aero
+		SelfTbl.MainWing  = MainWing(State)
+	end
+
+	local Real  = State.MassProperties.Real
+	local V     = Phys:WorldToLocalVector(Phys:GetVelocity()) * InchToMeter
+	local Speed = V:Length()
+	local W     = Phys:GetAngleVelocity() * (math.pi / 180)
+	local Rates = { W.x, W.y, W.z }
+	local Beta  = atan2(V.y, V.x)
+
+	-- Where to point the nose: Wire AimPos, else the camera. Free look holds the last one
+	local Aim = SelfTbl.FlightWire.AimPos
+	if Aim then
+		Aim = Aim - Base:GetPos()
+	elseif GetBindState(SelfTbl, "FreeLook") and SelfTbl.FlightLastAim then
+		Aim = SelfTbl.FlightLastAim
+	else
+		Aim = (SelfTbl.CamAng or Base:GetAngles()):Forward()
+	end
+
+	SelfTbl.FlightLastAim = Aim
+
+	-- Where the target will be against the nose a moment from now, so it eases off before it gets there
+	local T  = Base:WorldToLocal(Base:GetPos() + Aim:GetNormalized())
+	T = (T - W:Cross(T) * AimLead):GetNormalized()
+
+	local Ax = Clamp(T.x, -1, 1)
+	local Off = acos(Ax)
+	local Side = sqrt(T.y * T.y + T.z * T.z)
+
+	-- Errors as a rotation, base frame: +x rolls right, +y pitches down, +z yaws left
+	local Errors = { 0, 0, 0 }
+
+	-- How much the wing may still pull before it stalls or the weakest joint gets close to tearing, as an angle of attack
+	local Wing  = SelfTbl.MainWing
+	local Alpha = Wing and Wing.Alpha or 0
+	local Limit = Wing and Wing.StallAngle * StallMargin or 0
+	local Load  = Wing and StructureLoad(State) or 0
+
+	if Load > 0.25 then Limit = min(Limit, abs(Alpha) * LoadMargin / Load) end
+
+	local AlphaRate = (Alpha - (SelfTbl.FlightLastAlpha or Alpha)) / engine.TickInterval()
+	SelfTbl.FlightLastAlpha = Alpha
+
+	if SelfTbl.FlightMouseAim and Side > 1e-6 then
+		-- Roll the lift towards the target plus one g of up: wings level for small corrections, banked hard for big turns,
+		-- and over the top for a target far below. No steeper than the wing can hold up
+		local Up   = Base:WorldToLocal(Base:GetPos() + vector_up)
+		local Pull = min(Off * TurnPull, TurnPull)
+		local G    = (State.LiftZ or 0) / (Real.Mass * 9.81)
+
+		if Wing and Alpha > 0.01 and G > 0.2 then
+			local Most = G * Limit / Alpha
+
+			Pull = min(Pull, sqrt(max(Most * Most - 1, 0.04)))
+		end
+
+		Errors[1] = -atan2(T.y / Side * Pull + Up.y, T.z / Side * Pull + Up.z)
+		Errors[2] = min(-T.z / Side * Off, MaxPush)
+		Errors[3] = T.y / Side * Off * YawShare
+	end
+
+	Errors[3] = Errors[3] + Beta * Coordinate
+
+	local Wanted = { 0, 0, 0 }
+	local Manual = {
+		ManualAxis(SelfTbl, "RollLeft", "RollRight", "Roll", 1),
+		ManualAxis(SelfTbl, "PitchUp", "PitchDown", "Pitch", -1),
+		ManualAxis(SelfTbl, "YawRight", "YawLeft", "Yaw", -1),
+	}
+
+	for I = 1, 3 do
+		local N = Natural[I]
+
+		if Manual[I] then
+			-- Keys and Wire ask for a turn rate, nothing holds them back
+			Wanted[I] = (Manual[I] * MaxRate[I] - Rates[I]) * 2 * N
+		else
+			Wanted[I] = N * N * Errors[I] - 2 * Damping * N * Rates[I]
+		end
+	end
+
+	-- Hands off the pitch in manual holds the wing's angle from when it was let go, like a trimmed aircraft.
+	-- Let go in a stall and it eases back to the limit
+	if not SelfTbl.FlightMouseAim and Wing then
+		if Manual[2] or not SelfTbl.FlightAlphaHold then SelfTbl.FlightAlphaHold = Clamp(Alpha, -Limit, Limit) end
+
+		if not Manual[2] then
+			local N = Natural[2]
+
+			Wanted[2] = N * N * (Alpha - SelfTbl.FlightAlphaHold) + 2 * Damping * N * AlphaRate
+		end
+	else
+		SelfTbl.FlightAlphaHold = nil
+	end
+
+	-- The instructor won't pull the wings off or stall them, the keys and Wire can.
+	-- Lift goes with the wing's angle, so it flies the angle up to the limit and no further. Nose up is negative
+	if not Manual[2] and Wing then
+		local N, Lead = Natural[2], 2 * Damping * Natural[2] * AlphaRate
+
+		Wanted[2] = Clamp(Wanted[2], N * N * (Alpha - Limit) + Lead, N * N * (Alpha + Limit) + Lead)
+	end
+
+	-- Moment that turns it that fast, with every flight force scaled to game gravity
+	local K  = Flight.GetGravityScale()
+	local Mx = (Real.XX * Wanted[1] + Real.XY * Wanted[2] + Real.XZ * Wanted[3]) / K
+	local My = (Real.XY * Wanted[1] + Real.YY * Wanted[2] + Real.YZ * Wanted[3]) / K
+	local Mz = (Real.XZ * Wanted[1] + Real.YZ * Wanted[2] + Real.ZZ * Wanted[3]) / K
+
+	-- Surfaces bite harder the faster it goes
+	local Q     = (Speed * Speed) / (RefSpeed * RefSpeed)
+	local Scale = 1 / max(Q, 0.02)
+	local Mixer = SelfTbl.Mixer or {}
+
+	-- Cancel whatever else turns it, the aircraft's own trim, propeller torque, a shot off wing:
+	-- last tick's moment minus what the surfaces were adding to it.
+	-- What the aircraft does against sideslip and turning in roll and yaw is left alone, it keeps it flying straight
+	-- and damps the wallowing. Pitch is all the instructor's, its own damping would only fight a turn
+	local Own = SelfTbl.MixerNatural
+
+	if State.MomentX and Own then
+		local Slip, RX, RY, RZ = Own.Slip, Own.RateX, Own.RateY, Own.RateZ
+		local SlipQ, Pace = Beta * Q, Speed / RefSpeed
+		local P, R, Y = Rates[1] * Pace, Rates[2] * Pace, Rates[3] * Pace
+		local Bx = State.MomentX - Slip[1] * SlipQ - RX[1] * P - RY[1] * R - RZ[1] * Y
+		local By = State.MomentY
+		local Bz = State.MomentZ - Slip[3] * SlipQ - RX[3] * P - RY[3] * R - RZ[3] * Y
+
+		for _, S in ipairs(Mixer) do
+			local Ent = S.Ent
+
+			if IsValid(Ent) then
+				local Delta = rad(Ent:GetDeflection()) * Q
+				Bx, By, Bz = Bx - S.D[1] * Delta, By - S.D[2] * Delta, Bz - S.D[3] * Delta
+			end
+		end
+
+		Mx, My, Mz = Mx - Bx, My - By, Mz - Bz
+
+		-- Keys and Wire get the rate they ask for, so its own damping at that rate is made up for
+		local CmdP = Manual[1] and Manual[1] * MaxRate[1] * Pace or 0
+		local CmdY = Manual[3] and Manual[3] * MaxRate[3] * Pace or 0
+
+		Mx, Mz = Mx - RX[1] * CmdP - RZ[1] * CmdY, Mz - RX[3] * CmdP - RZ[3] * CmdY
+	end
+
+	for _, S in ipairs(Mixer) do
+		local Ent = S.Ent
+
+		if IsValid(Ent) then
+			local Target = math.Round(deg(Clamp((S.Gx * Mx + S.Gy * My + S.Gz * Mz) * Scale, -1, 1)), 1)
+
+			if Target ~= S.Sent then
+				S.Sent = Target
+				Ent:SetTargetDeflection(Target)
+			end
+		end
+	end
+
+	SelfTbl.FlightSpeed = Speed
+	SelfTbl.FlightAlpha = atan2(-V.z, V.x)
+end
+
+--- Readouts for the HUD and Wire, a few times a second
+function ENT:ProcessFlightReadouts(SelfTbl)
+	if not SelfTbl.Flying then return end
+
+	local Base  = self:ACF_GetUserVar("Baseplate")
+	local State = IsValid(Base) and Flight.GetState(Base)
+	if not State or not State.MassProperties then return end
+
+	local Phys  = State.Phys
+	local Speed = SelfTbl.FlightSpeed or 0
+	local Climb = IsValid(Phys) and Phys:GetVelocity().z * InchToMeter or 0
+	local G     = (State.LiftZ or 0) / (State.MassProperties.Real.Mass * 9.81)
+
+	local Ray = util.TraceLine({ start = Base:GetPos(), endpos = Base:GetPos() - Vector(0, 0, 100000), mask = GroundMask })
+	local Altitude = (Base:GetPos().z - Ray.HitPos.z) * InchToMeter
+
+	local Unit  = self:GetSpeedUnit() == 0 and 3.6 or 2.23694
+	local Alpha = deg(SelfTbl.FlightAlpha or 0)
+
+	RecacheBindOutput(self, SelfTbl, "Airspeed", Speed * Unit)
+	RecacheBindOutput(self, SelfTbl, "Altitude", Altitude)
+	RecacheBindOutput(self, SelfTbl, "VerticalSpeed", Climb)
+	RecacheBindOutput(self, SelfTbl, "GForce", G)
+	RecacheBindOutput(self, SelfTbl, "AoA", Alpha)
+	RecacheBindOutput(self, SelfTbl, "Throttle", SelfTbl.FlightThrottle)
+
+	RecacheBindNW(self, SelfTbl, "AHS_IAS", math.Round(Speed * Unit), self.SetNWInt)
+	RecacheBindNW(self, SelfTbl, "AHS_Alt", math.Round(Altitude), self.SetNWInt)
+	RecacheBindNW(self, SelfTbl, "AHS_VS", math.Round(Climb, 1), self.SetNWFloat)
+	RecacheBindNW(self, SelfTbl, "AHS_G", math.Round(G, 1), self.SetNWFloat)
+	RecacheBindNW(self, SelfTbl, "AHS_AoA", math.Round(Alpha), self.SetNWInt)
+	RecacheBindNW(self, SelfTbl, "AHS_Throttle", math.Round(SelfTbl.FlightThrottle), self.SetNWInt)
+	RecacheBindNW(self, SelfTbl, "AHS_MouseAim", SelfTbl.FlightMouseAim, self.SetNWBool)
+end
+
+ENT.AddBindHandler("FlightMode", function(_, SelfTbl)
+	if not SelfTbl.Flying then return end
+
+	SelfTbl.FlightMouseAim = not SelfTbl.FlightMouseAim
+end)
+
+do -- Wire
+	local function SetWire(Name)
+		ACF.AddInputAction("acf_controller", Name, function(Controller, Value)
+			Controller.FlightWire[Name] = isnumber(Value) and Value or nil
+		end)
+	end
+
+	SetWire("Pitch")
+	SetWire("Roll")
+	SetWire("Yaw")
+
+	-- Takes over from the keys once something drives it
+	ACF.AddInputAction("acf_controller", "Throttle", function(Controller, Value)
+		Controller.FlightWire.Throttle = isnumber(Value) and Value or nil
+	end)
+
+	ACF.AddInputAction("acf_controller", "AimPos", function(Controller, Value)
+		Controller.FlightWire.AimPos = isvector(Value) and not Value:IsZero() and Value or nil
+	end)
+end
+
+return Init

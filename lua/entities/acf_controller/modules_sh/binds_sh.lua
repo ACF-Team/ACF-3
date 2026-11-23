@@ -15,16 +15,29 @@ ACF.ControllerBinds = {
 	{ ID = "Lase",             Label = "Lase Ballistic Computer", Default = { MOUSE_MIDDLE } },
 	-- A strict superset of Lase's combo, so it takes precedence over Lase while both are held
 	{ ID = "LaseReset",        Label = "Reset Ballistic Computer Lase", Default = { MOUSE_MIDDLE, KEY_LCONTROL } },
+
+	-- Aircraft, only read while the controller flies one. Sharing keys with driving is fine
+	{ ID = "ThrottleUp",       Label = "Throttle Up (aircraft)",   Default = { KEY_W } },
+	{ ID = "ThrottleDown",     Label = "Throttle Down (aircraft)", Default = { KEY_S } },
+	{ ID = "YawLeft",          Label = "Rudder Left (aircraft)",   Default = { KEY_A } },
+	{ ID = "YawRight",         Label = "Rudder Right (aircraft)",  Default = { KEY_D } },
+	{ ID = "RollLeft",         Label = "Roll Left (aircraft)",     Default = { KEY_Q } },
+	{ ID = "RollRight",        Label = "Roll Right (aircraft)",    Default = { KEY_E } },
+	{ ID = "PitchUp",          Label = "Pitch Up (aircraft)",      Default = { KEY_DOWN } },
+	{ ID = "PitchDown",        Label = "Pitch Down (aircraft)",    Default = { KEY_UP } },
+	{ ID = "FreeLook",         Label = "Free Look (aircraft)",     Default = { KEY_C } },
+	{ ID = "FlightMode",       Label = "Toggle Mouse Aim (aircraft)", Default = { KEY_V } },
 }
 
 -- Bits used to network an action as its index into ACF.ControllerBinds instead of its ID string
 ACF.CONTROLLER_BIND_INDEX_BITS = 5
 assert(#ACF.ControllerBinds <= 2 ^ ACF.CONTROLLER_BIND_INDEX_BITS - 1, "ACF.ControllerBinds has outgrown its networked index bit width")
 
--- Held actions ride in the usercmd's MouseX, tagged to tell them apart from real mouse movement
+-- Held actions ride in the usercmd's MouseX, then MouseY once those 12 bits are full, tagged to tell them apart from real mouse movement
 local CMD_TAG         = 0x5000
 local CMD_TAG_MASK    = 0xF000
 local CMD_ACTION_MASK = 0x0FFF
+local CMD_CHANNEL_BITS = 12
 
 local CmdBinds = {}
 
@@ -32,12 +45,15 @@ for Index, Bind in ipairs(ACF.ControllerBinds) do
 	Bind.Index = Index
 
 	if not Bind.Clientside then
-		Bind.CmdBit = bit.lshift(1, #CmdBinds)
+		local Slot = #CmdBinds
+
+		Bind.Channel = Slot < CMD_CHANNEL_BITS and 1 or 2
+		Bind.CmdBit  = bit.lshift(1, Slot % CMD_CHANNEL_BITS)
 		CmdBinds[#CmdBinds + 1] = Bind
 	end
 end
 
-assert(#CmdBinds <= 12, "ACF.ControllerBinds has outgrown the usercmd action bits")
+assert(#CmdBinds <= CMD_CHANNEL_BITS * 2, "ACF.ControllerBinds has outgrown the usercmd action bits")
 
 if SERVER then
 	local RecacheActionState = ENT.RecacheActionState
@@ -73,16 +89,24 @@ if SERVER then
 		local Value = Cmd:GetMouseX()
 		if bit.band(Value, CMD_TAG_MASK) ~= CMD_TAG then return end
 
+		local Second = Cmd:GetMouseY()
+		if bit.band(Second, CMD_TAG_MASK) ~= CMD_TAG then Second = CMD_TAG end
+
 		local SelfTbl = Entity:GetTable()
 		local Mask    = bit.band(Value, CMD_ACTION_MASK)
+		local Mask2   = bit.band(Second, CMD_ACTION_MASK)
 		local Changed = bit.bxor(Mask, SelfTbl.ActionMask or 0)
-		if Changed == 0 then return end
+		local Changed2 = bit.bxor(Mask2, SelfTbl.ActionMask2 or 0)
+		if Changed == 0 and Changed2 == 0 then return end
 
-		SelfTbl.ActionMask = Mask
+		SelfTbl.ActionMask, SelfTbl.ActionMask2 = Mask, Mask2
 
 		for _, Bind in ipairs(CmdBinds) do
-			if bit.band(Changed, Bind.CmdBit) ~= 0 then
-				SetAction(Entity, SelfTbl, Bind, bit.band(Mask, Bind.CmdBit) ~= 0)
+			local BindChanged, BindMask = Changed, Mask
+			if Bind.Channel == 2 then BindChanged, BindMask = Changed2, Mask2 end
+
+			if bit.band(BindChanged, Bind.CmdBit) ~= 0 then
+				SetAction(Entity, SelfTbl, Bind, bit.band(BindMask, Bind.CmdBit) ~= 0)
 			end
 		end
 	end)
@@ -146,14 +170,14 @@ if CLIENT then
 		local Entries = {}  -- One per bind with its combo and state, largest combo first
 		local Affected = {} -- BUTTON_CODE -> the only entries a change of it can affect, in Entries order
 		local Held = {}     -- BUTTON_CODE -> true while down, tracked from button events
-		local ActionMask  = 0
-		local PressedMask = 0 -- Presses since the last usercmd, a tap can start and end between two
+		local ActionMask, ActionMask2   = 0, 0
+		local PressedMask, PressedMask2 = 0, 0 -- Presses since the last usercmd, a tap can start and end between two
 
 		local function ReloadBinds()
 			local Overrides = ACF.GetSavedControllerBinds() -- Via the global, this file is included more than once
 
 			Entries, Affected = {}, {}
-			ActionMask, PressedMask = 0, 0
+			ActionMask, PressedMask, ActionMask2, PressedMask2 = 0, 0, 0, 0
 			for _, Bind in ipairs(ACF.ControllerBinds) do
 				Entries[#Entries + 1] = {Bind = Bind, Codes = Overrides[Bind.ID] or Bind.Default, Supersets = {}, Down = false}
 			end
@@ -207,6 +231,13 @@ if CLIENT then
 						net.WriteUInt(Bind.Index, ACF.CONTROLLER_BIND_INDEX_BITS)
 						net.WriteBool(Down)
 						net.SendToServer()
+					elseif Bind.Channel == 2 then
+						if Down then
+							ActionMask2  = bit.bor(ActionMask2, Bind.CmdBit)
+							PressedMask2 = bit.bor(PressedMask2, Bind.CmdBit)
+						else
+							ActionMask2 = bit.band(ActionMask2, bit.bnot(Bind.CmdBit))
+						end
 					elseif Down then
 						ActionMask  = bit.bor(ActionMask, Bind.CmdBit)
 						PressedMask = bit.bor(PressedMask, Bind.CmdBit)
@@ -246,7 +277,8 @@ if CLIENT then
 			if game.SinglePlayer() then return end
 
 			Cmd:SetMouseX(bit.bor(CMD_TAG, ActionMask, PressedMask))
-			PressedMask = 0
+			Cmd:SetMouseY(bit.bor(CMD_TAG, ActionMask2, PressedMask2))
+			PressedMask, PressedMask2 = 0, 0
 		end)
 
 		-- Singleplayer fallback, PlayerButtonDown/Up don't fire client side there
@@ -257,7 +289,7 @@ if CLIENT then
 		-- Reseed on sitting down, for keys already held and because the server clears its action states then
 		return function()
 			Held = {}
-			ActionMask, PressedMask = 0, 0
+			ActionMask, PressedMask, ActionMask2, PressedMask2 = 0, 0, 0, 0
 
 			for _, Entry in ipairs(Entries) do
 				Entry.Down = false
