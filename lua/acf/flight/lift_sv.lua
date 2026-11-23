@@ -328,6 +328,10 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 		local Nx, Ny, Nz, Ux, Uy, Uz = W.Nx, W.Ny, W.Nz, W.Cx, W.Cy, W.Cz
 		local CLSum, AlphaSum, AreaSum = 0, 0, 0
 
+		-- What the body between the roots lifts goes on with the wing, but only the wing's own share bends it
+		local Carry = W.Carry or 1
+		local Bends = W.WingShare or 1
+
 		for I = 1, W.Count do
 			local K    = (I - 1) * Stride
 			local Area = Flat[K + 4]
@@ -357,7 +361,7 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 					local Alpha = atan2(-VN, VC) - Eps + Shift + Flat[K + 5]
 					local Mach  = sqrt(Px * Px + Py * Py + Pz * Pz) / SpeedOfSound
 					local CL, CD = Coefficients(W, Alpha, Mach, Boost)
-					local Q = HalfRho * V2 * Area
+					local Q = HalfRho * V2 * Area * Carry
 
 					CD = CD + FlapCD
 
@@ -380,7 +384,7 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 						Tx, Ty, Tz = Tx + M * W.Sx, Ty + M * W.Sy, Tz + M * W.Sz
 					end
 
-					Flat[K + 8] = FN
+					Flat[K + 8] = FN * Bends
 					CLSum, AlphaSum, AreaSum = CLSum + CL * Area, AlphaSum + Alpha * Area, AreaSum + Area
 				end
 			end
