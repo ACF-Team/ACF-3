@@ -234,6 +234,9 @@ do -- ACF global vars
 	ACF.Scale                = 1 -- Scale factor for ACF in the game world
 	ACF.Gravity              = Vector(0, 0, -GetConVar("sv_gravity"):GetInt())
 
+	-- Aircraft
+	ACF.LiftScale = 1 -- Wings work as if they were this many times bigger. Fighters can't turn inside a GMod map at 1
+
 	-- WE WANT NO INTERACTION WITH THESE ENTITIES
 	ACF.GlobalFilter = {
 		acf_debris            = true,
