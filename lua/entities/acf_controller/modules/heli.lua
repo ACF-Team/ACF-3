@@ -445,11 +445,13 @@ end
 --- Finds the aircraft's rotors and whether it flies on them: a driven rotor turning the lift upwards makes a helicopter
 function ENT:FindRotors(Base)
 	local Con    = Base:CFW_GetContraption()
-	local Rotors = {}
+	local Rotors, Puffers = {}, {}
 	local Main, Size = nil, 0
 	local Up     = Base:GetUp()
 
 	for Ent in pairs(Con and Con.ents or {}) do
+		if IsValid(Ent) and Ent:GetClass() == "acf_puffer" then Puffers[Ent] = true end
+
 		if IsValid(Ent) and Ent:GetClass() == "acf_rotor" and Ent.Rotor then
 			Rotors[Ent] = true
 
@@ -461,7 +463,8 @@ function ENT:FindRotors(Base)
 
 	if Main ~= self.HeliMain then self.HeliAero = nil end
 
-	self.FlightRotors = Rotors
+	self.FlightRotors  = Rotors
+	self.FlightPuffers = Puffers
 	self.HeliMain     = Main
 	self.FlightHeli   = Main ~= nil
 end
@@ -485,6 +488,25 @@ function ENT:AutogyroChannels(Base, State)
 
 			Channels[#Channels + 1] = { Ent = Rotor, Kind = "CyclicX", D = { X.x, X.y, X.z } }
 			Channels[#Channels + 1] = { Ent = Rotor, Kind = "CyclicY", D = { Y.x, Y.y, Y.z } }
+		end
+	end
+
+	-- Puffers blow bled engine air, measured at full engine thrust
+	for Puffer in pairs(self.FlightPuffers or {}) do
+		if IsValid(Puffer) and Puffer.Engines and next(Puffer.Engines) then
+			local Ref = 0
+
+			for Jet in pairs(Puffer.Engines) do
+				if IsValid(Jet) and Jet.Specs then Ref = Ref + Jet.Specs.Static end
+			end
+
+			Ref = Ref * Puffer.Share
+
+			local P = (Base:WorldToLocal(Puffer:GetPos()) - COM) * InchToMeter
+			local U = Base:WorldToLocal(Origin + Puffer:GetUp())
+			local M = P:Cross(U * Ref)
+
+			Channels[#Channels + 1] = { Ent = Puffer, Kind = "Puffer", D = { M.x, M.y, M.z }, Ref = Ref }
 		end
 	end
 

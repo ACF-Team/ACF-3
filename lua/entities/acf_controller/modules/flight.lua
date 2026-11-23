@@ -287,7 +287,13 @@ function ENT:ProcessFlight(SelfTbl)
 		SelfTbl.Mixer, SelfTbl.MixerNatural = MeasureSurfaces(State, Heads)
 
 		-- A rotor head answers through its flapping, a good deal slower than a control surface
-		SelfTbl.FlightPace = Heads[1] and 0.35 or 1
+		local Rotary = false
+
+		for _, C in ipairs(Heads) do
+			if C.Kind ~= "Puffer" then Rotary = true end
+		end
+
+		SelfTbl.FlightPace = Rotary and 0.35 or 1
 		SelfTbl.MixerAero = State.Aero
 		SelfTbl.MainWing, SelfTbl.MainWings = MainWings(State)
 	end
@@ -438,7 +444,16 @@ function ENT:ProcessFlight(SelfTbl)
 			local Ent = S.Ent
 
 			if IsValid(Ent) then
-				local Delta = S.Kind and rad(S.Kind == "CyclicX" and Ent.CyclicX or Ent.CyclicY) * (Ent.Thrust or 0) / (Real.Mass * 9.81) or rad(Ent:GetDeflection()) * Q
+				local Delta
+
+				if S.Kind == "Puffer" then
+					Delta = (Ent.Thrust or 0) / max(S.Ref, 1)
+				elseif S.Kind then
+					Delta = rad(S.Kind == "CyclicX" and Ent.CyclicX or Ent.CyclicY) * (Ent.Thrust or 0) / (Real.Mass * 9.81)
+				else
+					Delta = rad(Ent:GetDeflection()) * Q
+				end
+
 				Bx, By, Bz = Bx - S.D[1] * Delta, By - S.D[2] * Delta, Bz - S.D[3] * Delta
 			end
 		end
@@ -464,7 +479,10 @@ function ENT:ProcessFlight(SelfTbl)
 			-- A rotor head tilts its thrust, which was measured as the aircraft's weight. A surface's bite grows with the speed
 			local Gain = Scale
 
-			if S.Kind then
+			if S.Kind == "Puffer" then
+				-- As much as its engines can spare right now
+				Ent:SetPuff((S.Gx * Mx + S.Gy * My + S.Gz * Mz) * S.Ref / max(Ent:MaxThrust(), 0.05 * S.Ref))
+			elseif S.Kind then
 				local Weight = Real.Mass * 9.81
 
 				Gain = Weight / max(Ent.Thrust or Weight, 0.2 * Weight)
@@ -472,7 +490,9 @@ function ENT:ProcessFlight(SelfTbl)
 
 			local Target = math.Round(deg(Clamp((S.Gx * Mx + S.Gy * My + S.Gz * Mz) * Gain, -1, 1)), 1)
 
-			if S.Kind then
+			if S.Kind == "Puffer" then
+				Target = nil
+			elseif S.Kind then
 				Heads[Ent] = Heads[Ent] or { 0, 0 }
 				Heads[Ent][S.Kind == "CyclicX" and 1 or 2] = Target
 			elseif Target ~= S.Sent then
