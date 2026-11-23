@@ -363,6 +363,7 @@ do -- ACF global vars
 		acf_autoloader = true,
 		acf_control_surface = true,
 		acf_propeller = true,
+		acf_rotor = true,
 		prop_physics = true,
 		prop_vehicle_prisoner_pod = true,
 		primitive_shape = true,
