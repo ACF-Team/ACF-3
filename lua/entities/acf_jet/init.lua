@@ -215,7 +215,7 @@ function ENT:ACF_FlightTick(State)
 		local Share = Specs.Turbine and Spool * Spool or Spool
 		local Fuel  = Tank and SelfTbl.Fuels[Tank.FuelType] or 1
 
-		Thrust = Specs.Static * Share * Lapse * Air2 * HealthScale(SelfTbl) * Fuel * (Burner and AfterBurn or 1)
+		Thrust = Specs.Static * Share * Lapse * Air2 * HealthScale(SelfTbl) * Fuel * (Burner and AfterBurn or 1) * (State.AirDensity or Flight.AirDensity) / Flight.AirDensity
 
 		-- Kerosene by mass, kg per N per hour
 		local Burn = Thrust * Specs.Fuel * (Burner and AfterFuel or 1) * (1 + 0.3 * Speed / SoundSpeed) / 3600
