@@ -229,34 +229,6 @@ end
 
 do -- Cost limit enforcement
 	local CostLimitSettings = { ["ACF.Baseplates.GroundVehicle"] = "CostLimitGround", ["ACF.Baseplates.Aircraft"] = "CostLimitAir" }
-	local AircraftArmorTypes = { Wing = true, Default = true }
-	local AircraftVolumeType = "Wing"
-
-	-- Sums an aircraft's aircraft aluminum convex volume, and reports whether any convex uses a disallowed material
-	function CostSystem.GetAircraftArmorInfo(Contraption)
-		local Volume = 0
-		local BadMaterial = false
-		local VolumeLimit = ACF.MaxArmorVolumeAir
-
-		for Entity in pairs(Contraption.ents) do
-			if not IsValid(Entity) then continue end
-			if Entity.IsACFEntity or Entity.IsACFMissile then continue end
-
-			local MeshData = Entity.ACF_Volumetric_Mesh
-			if not MeshData then continue end
-
-			for _, Convex in ipairs(MeshData.Convexes) do
-				local Material = Convex.Material or "Default"
-
-				if not AircraftArmorTypes[Material] then BadMaterial = true end
-				if Material == AircraftVolumeType then Volume = Volume + Convex.Volume end
-			end
-		end
-
-		Contraption.ACF_ExceedsAircraftLimits = BadMaterial or (VolumeLimit > 0 and Volume >= VolumeLimit)
-
-		return Volume, BadMaterial
-	end
 
 	-- Destroys a contraption that exceeds the cost limit for its baseplate type, same as an all-crew-killed death
 	function ACF.EnforceCostLimit(Contraption)
@@ -272,20 +244,6 @@ do -- Cost limit enforcement
 
 		local CostLimit = ACF[Setting]
 		if CostLimit == 0 then return end
-
-		if TypeID == "ACF.Baseplates.Aircraft" and Contraption.ACF_UsedApplyForce then
-			CostSystem.GetAircraftArmorInfo(Contraption)
-
-			if Contraption.ACF_ExceedsAircraftLimits then
-				local Owner = Baseplate:CPPIGetOwner()
-				if IsValid(Owner) and Owner:IsPlayer() then
-					Notify.WarningToPlayer(Owner, "Aircraft destroyed", "Your aircraft used disallowed armor or exceeded the armor volume limit of " .. ACF.MaxArmorVolumeAir .. " units.")
-				end
-
-				ACF.DestroyContraption(Contraption, Baseplate:GetPos(), nil, 100000)
-				return
-			end
-		end
 
 		local Cost = CostSystem.CalcCostsFromContraption(Contraption)
 		if Cost <= CostLimit then return end
