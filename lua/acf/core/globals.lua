@@ -365,6 +365,7 @@ do -- ACF global vars
 		acf_intake = true,
 		acf_rocket_engine = true,
 		acf_puffer = true,
+		acf_burner = true,
 		prop_physics = true,
 		prop_vehicle_prisoner_pod = true
 	}
