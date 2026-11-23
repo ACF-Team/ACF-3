@@ -1,0 +1,463 @@
+local ACF    = ACF
+local Flight = ACF.Flight
+
+-- Finds what can lift on an aircraft, straight from the armor: any thin convex the air touches
+-- Touching coplanar panels become one wing, cut into spanwise strips for the per tick lift
+-- Every wing gets structural joints where its panels end, sized from the material's YieldStrength
+
+local InchToMeter = 0.0254
+local MaxThinness = 0.25 -- thickness against chord and span
+local MinArea     = 31   -- in^2, about 0.02 m^2
+local FacingFlow  = 0.8  -- normals closer than this to the flight direction are bulkheads, not wings
+local Parallel    = math.cos(math.rad(5))
+local Touching    = 1    -- inches
+local StripLength = 0.5  -- meters
+local MaxStrips   = 8
+
+local sqrt, abs, min, max, floor = math.sqrt, math.abs, math.min, math.max, math.floor
+
+local function GetYieldStrength(Material)
+	local Type = ACF.Classes.GetSubtypeByName("ACF.ArmorTypes.BaseArmorType", "ACF.ArmorTypes." .. tostring(Material))
+
+	return Type and Type.YieldStrength or 0.5
+end
+
+local function Dot(Ax, Ay, Az, Bx, By, Bz) return Ax * Bx + Ay * By + Az * Bz end
+
+local function Normalize(X, Y, Z)
+	local L = sqrt(X * X + Y * Y + Z * Z)
+	if L < 1e-9 then return 0, 0, 0 end
+
+	return X / L, Y / L, Z / L
+end
+
+-- Chord points along the flight direction projected onto the panel, span is what's left
+local function PanelAxes(Nx, Ny, Nz)
+	-- One sign for every panel, so parallel ones agree
+	if abs(Nz) > 0.1 then
+		if Nz < 0 then Nx, Ny, Nz = -Nx, -Ny, -Nz end
+	elseif Ny < 0 then
+		Nx, Ny, Nz = -Nx, -Ny, -Nz
+	end
+
+	local Cx, Cy, Cz = Normalize(1 - Nx * Nx, -Nx * Ny, -Nx * Nz)
+	local Sx, Sy, Sz = Ny * Cz - Nz * Cy, Nz * Cx - Nx * Cz, Nx * Cy - Ny * Cx
+
+	return Nx, Ny, Nz, Cx, Cy, Cz, Sx, Sy, Sz
+end
+
+local function Project(T, NT, Ax, Ay, Az)
+	local Lo, Hi = math.huge, -math.huge
+
+	for I = 1, NT, 3 do
+		local D = T[I] * Ax + T[I + 1] * Ay + T[I + 2] * Az
+		if D < Lo then Lo = D end
+		if D > Hi then Hi = D end
+	end
+
+	return Lo, Hi
+end
+
+-- Direction the vertices spread least along, from the covariance (Jacobi). Works however the shape sits in its model
+local function ThinnestAxis(T, NT)
+	local N = NT / 3
+	local Mx, My, Mz = 0, 0, 0
+
+	for I = 1, NT, 3 do Mx, My, Mz = Mx + T[I], My + T[I + 1], Mz + T[I + 2] end
+	Mx, My, Mz = Mx / N, My / N, Mz / N
+
+	local A = { 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+
+	for I = 1, NT, 3 do
+		local X, Y, Z = T[I] - Mx, T[I + 1] - My, T[I + 2] - Mz
+		A[1], A[5], A[9] = A[1] + X * X, A[5] + Y * Y, A[9] + Z * Z
+		A[2], A[3], A[6] = A[2] + X * Y, A[3] + X * Z, A[6] + Y * Z
+	end
+
+	A[4], A[7], A[8] = A[2], A[3], A[6]
+
+	local V = { 1, 0, 0, 0, 1, 0, 0, 0, 1 }
+
+	for _ = 1, 8 do
+		for _, Pair in ipairs({ { 1, 2 }, { 1, 3 }, { 2, 3 } }) do
+			local P, Q = Pair[1], Pair[2]
+			local PQ = A[(P - 1) * 3 + Q]
+
+			if abs(PQ) > 1e-12 then
+				local Theta = (A[(Q - 1) * 3 + Q] - A[(P - 1) * 3 + P]) / (2 * PQ)
+				local Tan   = (Theta >= 0 and 1 or -1) / (abs(Theta) + sqrt(Theta * Theta + 1))
+				local Cos   = 1 / sqrt(Tan * Tan + 1)
+				local Sin   = Tan * Cos
+
+				for K = 1, 3 do
+					local KP, KQ = A[(K - 1) * 3 + P], A[(K - 1) * 3 + Q]
+					A[(K - 1) * 3 + P], A[(K - 1) * 3 + Q] = Cos * KP - Sin * KQ, Sin * KP + Cos * KQ
+				end
+
+				for K = 1, 3 do
+					local PK, QK = A[(P - 1) * 3 + K], A[(Q - 1) * 3 + K]
+					A[(P - 1) * 3 + K], A[(Q - 1) * 3 + K] = Cos * PK - Sin * QK, Sin * PK + Cos * QK
+				end
+
+				for K = 1, 3 do
+					local KP, KQ = V[(K - 1) * 3 + P], V[(K - 1) * 3 + Q]
+					V[(K - 1) * 3 + P], V[(K - 1) * 3 + Q] = Cos * KP - Sin * KQ, Sin * KP + Cos * KQ
+				end
+			end
+		end
+	end
+
+	local Best = 1
+	if A[5] < A[1] then Best = 2 end
+	if A[9] < A[(Best - 1) * 3 + Best] then Best = 3 end
+
+	return Normalize(V[Best], V[3 + Best], V[6 + Best])
+end
+
+-- A convex is a panel if it's much thinner one way than the other two and doesn't face the flow
+local function MakePanel(C)
+	local Ax, Ay, Az = ThinnestAxis(C.Tris, C.NT)
+
+	if abs(Ax) > FacingFlow then return end
+
+	local Nx, Ny, Nz, Cx, Cy, Cz, Sx, Sy, Sz = PanelAxes(Ax, Ay, Az)
+	local T, NT = C.Tris, C.NT
+	local C0, C1 = Project(T, NT, Cx, Cy, Cz)
+	local S0, S1 = Project(T, NT, Sx, Sy, Sz)
+	local N0, N1 = Project(T, NT, Nx, Ny, Nz)
+	local Chord, Span, Thick = C1 - C0, S1 - S0, N1 - N0
+
+	if Chord <= 0 or Span <= 0 or Thick > MaxThinness * Chord or Thick > MaxThinness * Span then return end
+
+	-- How much of the broad faces the air reaches, and whether the span ends are buried in something
+	local Face, FaceExp, EndLo, EndLoExp, EndHi, EndHiExp = 0, 0, 0, 0, 0, 0
+	local Area, Exp, TNx, TNy, TNz = C.TArea, C.TExp, C.TNx, C.TNy, C.TNz
+	local Broad = {}
+
+	for J = 1, #Area do
+		local A  = Area[J]
+		local DN = Dot(TNx[J], TNy[J], TNz[J], Nx, Ny, Nz)
+		local DS = Dot(TNx[J], TNy[J], TNz[J], Sx, Sy, Sz)
+
+		if abs(DN) > 0.9 then
+			Face, FaceExp = Face + A, FaceExp + Exp[J]
+			Broad[J] = true
+		elseif DS < -0.9 then
+			EndLo, EndLoExp = EndLo + A, EndLoExp + Exp[J]
+		elseif DS > 0.9 then
+			EndHi, EndHiExp = EndHi + A, EndHiExp + Exp[J]
+		end
+	end
+
+	if Face <= 0 then return end
+
+	-- Buried, or too small to matter (bolts, trim)
+	local Exposure = FaceExp / Face
+	if Exposure < 0.05 or Face * 0.5 * Exposure < MinArea then return end
+
+	local Convex = C.Source
+
+	return {
+		C = C, Convex = Convex, Ent = C.Ent, Broad = Broad,
+		Nx = Nx, Ny = Ny, Nz = Nz, Cx = Cx, Cy = Cy, Cz = Cz, Sx = Sx, Sy = Sy, Sz = Sz,
+		C0 = C0, C1 = C1, S0 = S0, S1 = S1, N0 = N0, N1 = N1,
+		Chord = Chord, Span = Span, Thick = Thick,
+		Area = Face * 0.5 * Exposure, -- one side's planform, scaled by how much of it is out in the air
+		BuriedLo = EndLo > 0 and EndLoExp / EndLo < 0.5,
+		BuriedHi = EndHi > 0 and EndHiExp / EndHi < 0.5,
+		Yield = GetYieldStrength(Convex.Material) * 1e6,
+	}
+end
+
+local function Find(Parent, I)
+	while Parent[I] ~= I do
+		Parent[I] = Parent[Parent[I]]
+		I = Parent[I]
+	end
+
+	return I
+end
+
+local function SamePlaneAndTouching(A, B)
+	if Dot(A.Nx, A.Ny, A.Nz, B.Nx, B.Ny, B.Nz) < Parallel then return false end
+
+	-- Within each other's thickness, so stacked plates and wedge airfoil halves count as one
+	local Offset = (A.N0 + A.N1) * 0.5 - (B.N0 + B.N1) * 0.5
+	if abs(Offset) > (A.Thick + B.Thick) * 0.5 + 0.5 then return false end
+
+	-- B's extents measured along A's axes, the axes are the same within a few degrees
+	local BC = (B.C0 + B.C1) * 0.5
+	local BS = (B.S0 + B.S1) * 0.5
+
+	if BC + B.Chord * 0.5 < A.C0 - Touching or BC - B.Chord * 0.5 > A.C1 + Touching then return false end
+	if BS + B.Span * 0.5 < A.S0 - Touching or BS - B.Span * 0.5 > A.S1 + Touching then return false end
+
+	return true
+end
+
+-- Same thing as the per tick lift curve uses, kept here so the bake can store it per wing
+local function LiftSlope(AspectRatio)
+	return 2 * math.pi * AspectRatio / (2 + sqrt(AspectRatio * AspectRatio + 4))
+end
+
+local function BuildWing(Panels, Real, Base, Index)
+	-- Area weighted normal, then axes from it
+	local Nx, Ny, Nz, Area = 0, 0, 0, 0
+
+	for _, P in ipairs(Panels) do
+		Nx, Ny, Nz = Nx + P.Nx * P.Area, Ny + P.Ny * P.Area, Nz + P.Nz * P.Area
+		Area = Area + P.Area
+	end
+
+	Nx, Ny, Nz = Normalize(Nx, Ny, Nz)
+	local Cx, Cy, Cz, Sx, Sy, Sz
+	Nx, Ny, Nz, Cx, Cy, Cz, Sx, Sy, Sz = PanelAxes(Nx, Ny, Nz)
+
+	local S0, S1 = math.huge, -math.huge
+	local Lo, Hi = nil, nil
+
+	for _, P in ipairs(Panels) do
+		local Mid  = Dot(P.C.Cx, P.C.Cy, P.C.Cz, Sx, Sy, Sz)
+		P.WS0, P.WS1 = Mid - P.Span * 0.5, Mid + P.Span * 0.5
+		P.WC  = Dot(P.C.Cx, P.C.Cy, P.C.Cz, Cx, Cy, Cz)
+		P.WN  = Dot(P.C.Cx, P.C.Cy, P.C.Cz, Nx, Ny, Nz)
+
+		if P.WS0 < S0 then S0, Lo = P.WS0, P end
+		if P.WS1 > S1 then S1, Hi = P.WS1, P end
+	end
+
+	local Span = (S1 - S0) * InchToMeter
+	local AreaM = Area * InchToMeter * InchToMeter
+	if Span <= 0 or AreaM <= 0 then return end
+
+	-- Which end is fixed to the airframe. A half wing on a fuselage or a fin flies like a whole wing twice its span
+	local FixedLo, FixedHi = Lo.BuriedLo, Hi.BuriedHi
+	local Root
+	local AspectRatio = Span * Span / AreaM
+
+	if FixedLo ~= FixedHi then
+		AspectRatio = AspectRatio * 2
+		Root = FixedLo and S0 or S1
+	else
+		-- Free at both ends (one plate through the fuselage) or held at both, the root is wherever it passes the COM
+		Root = math.Clamp(Dot(Real.Cx, Real.Cy, Real.Cz, Sx, Sy, Sz) / InchToMeter, S0, S1)
+	end
+
+	AspectRatio = max(AspectRatio, 0.1)
+
+	-- Spanwise strips, each panel shares its area by overlap
+	local Count  = math.Clamp(floor(Span / StripLength + 0.5), 2, MaxStrips)
+	local Width  = (S1 - S0) / Count
+	local Strips = {}
+	local Thick, ChordSum, ThickArea = 0, 0, 0
+
+	for K = 1, Count do
+		local A, B = S0 + (K - 1) * Width, S0 + K * Width
+		local SArea, SC, SN, SChord = 0, 0, 0, 0
+		local Shares = {}
+
+		for PI, P in ipairs(Panels) do
+			local Overlap = min(B, P.WS1) - max(A, P.WS0)
+
+			if Overlap > 0 then
+				local Share = P.Area * Overlap / P.Span
+				local QuarterChord = P.WC + P.Chord * 0.25 -- leading edge is ahead, chord points forward
+
+				SArea  = SArea + Share
+				SC     = SC + Share * QuarterChord
+				SN     = SN + Share * P.WN
+				SChord = SChord + Share * P.Chord
+				Shares[#Shares + 1] = { PI, Share * InchToMeter * InchToMeter }
+
+				Thick, ChordSum, ThickArea = Thick + Share * P.Thick, ChordSum + Share * P.Chord, ThickArea + Share
+			end
+		end
+
+		if SArea > 0 then
+			local CC, SS, NN = SC / SArea, (A + B) * 0.5, SN / SArea
+
+			Strips[#Strips + 1] = {
+				X = (Cx * CC + Sx * SS + Nx * NN) * InchToMeter,
+				Y = (Cy * CC + Sy * SS + Ny * NN) * InchToMeter,
+				Z = (Cz * CC + Sz * SS + Nz * NN) * InchToMeter,
+				S = (SS - Root) * InchToMeter, -- signed distance from the root along the span
+				Chord  = SChord / SArea * InchToMeter,
+				Shares = Shares,
+			}
+		end
+	end
+
+	-- Joints: where each panel's inboard end is, everything further out hangs off it
+	-- A panel crossing the root joins at the root
+	local Joints = {}
+
+	local function JointAt(Coord, Side)
+		for _, J in ipairs(Joints) do
+			if J.Side == Side and abs(J.Coord - Coord) < Touching then return J end
+		end
+
+		local J = { Coord = Coord, Side = Side, Members = {}, Outboard = {} }
+		Joints[#Joints + 1] = J
+
+		return J
+	end
+
+	for PI, P in ipairs(Panels) do
+		if P.WS0 < Root - Touching and P.WS1 > Root + Touching then
+			table.insert(JointAt(Root, 1).Members, PI)
+			table.insert(JointAt(Root, -1).Members, PI)
+		elseif P.WS1 <= Root + Touching then
+			table.insert(JointAt(P.WS1, -1).Members, PI)
+		else
+			table.insert(JointAt(P.WS0, 1).Members, PI)
+		end
+	end
+
+	for _, J in ipairs(Joints) do
+		local Coord = (J.Coord - Root) * InchToMeter
+		J.S = Coord
+		J.Strength = {}
+
+		-- Solid section modulus chord * t^2 / 6 per panel at the joint, health applied per tick
+		for _, PI in ipairs(J.Members) do
+			local P = Panels[PI]
+			local Chord, T = P.Chord * InchToMeter, P.Thick * InchToMeter
+			J.Strength[#J.Strength + 1] = { PI, P.Yield * Chord * T * T / 6 }
+		end
+
+		-- Everything on this side from here out comes off with it
+		for PI, P in ipairs(Panels) do
+			local Mid = ((P.WS0 + P.WS1) * 0.5 - Root) * InchToMeter
+			if (J.Side > 0 and Mid >= Coord) or (J.Side < 0 and Mid <= Coord) then J.Outboard[#J.Outboard + 1] = PI end
+		end
+
+		-- The baseplate is the airframe, it can lift but it never comes off
+		J.Breakable = true
+
+		for _, PI in ipairs(J.Members) do
+			if Panels[PI].Ent == Base then J.Breakable = false end
+		end
+
+		for _, PI in ipairs(J.Outboard) do
+			if Panels[PI].Ent == Base then J.Breakable = false end
+		end
+	end
+
+	-- Thin plates stall early and low, thicker sections hold on longer
+	local ThickRatio = ChordSum > 0 and Thick / ChordSum or 0.05
+	local Slope = LiftSlope(AspectRatio)
+	local MaxCL = math.Clamp(0.8 + 3 * ThickRatio, 0.8, 1.5)
+
+	return {
+		Index = Index, Panels = Panels, Strips = Strips, Joints = Joints,
+		Nx = Nx, Ny = Ny, Nz = Nz, Cx = Cx, Cy = Cy, Cz = Cz, Sx = Sx, Sy = Sy, Sz = Sz,
+		Span = Span, Area = AreaM, AspectRatio = AspectRatio, ThickRatio = ThickRatio,
+		Slope = Slope, MaxCL = MaxCL, StallAngle = MaxCL / Slope,
+		CenterX = 0,
+		Upstream = {},
+	}
+end
+
+--- Finds the lifting panels and wings among the baked convexes. Marks the broad faces it uses in C.TLift.
+--- Runs inside the aero bake coroutine, so it can yield.
+function Flight.BakeLifting(Convexes, Real, Base, OverBudget, Yield)
+	local Panels = {}
+
+	for _, C in ipairs(Convexes) do
+		if OverBudget() then Yield() end
+
+		local P = MakePanel(C)
+
+		if P then
+			Panels[#Panels + 1] = P
+			C.TLift = P.Broad
+		end
+	end
+
+	local Wings = {}
+	if #Panels == 0 or not Real then return Wings end
+
+	-- Group touching coplanar panels
+	local Parent = {}
+	for I = 1, #Panels do Parent[I] = I end
+
+	for I = 1, #Panels do
+		if OverBudget() then Yield() end
+
+		for J = I + 1, #Panels do
+			if SamePlaneAndTouching(Panels[I], Panels[J]) then
+				local A, B = Find(Parent, I), Find(Parent, J)
+				if A ~= B then Parent[A] = B end
+			end
+		end
+	end
+
+	local Groups = {}
+	for I = 1, #Panels do
+		local R = Find(Parent, I)
+		Groups[R] = Groups[R] or {}
+		table.insert(Groups[R], Panels[I])
+	end
+
+	for _, Group in pairs(Groups) do
+		if OverBudget() then Yield() end
+
+		local Wing = BuildWing(Group, Real, Base, #Wings + 1)
+
+		if Wing and #Wing.Strips > 0 then
+			local X, A = 0, 0
+			for _, S in ipairs(Wing.Strips) do
+				local Share = 0
+				for _, Sh in ipairs(S.Shares) do Share = Share + Sh[2] end
+				X, A = X + S.X * Share, A + Share
+			end
+
+			Wing.CenterX = A > 0 and X / A or 0
+			Wings[#Wings + 1] = Wing
+		end
+	end
+
+	-- Front to back, so a tail can read the downwash of what's ahead of it in the same tick
+	table.sort(Wings, function(A, B) return A.CenterX > B.CenterX end)
+
+	for I, W in ipairs(Wings) do
+		W.Index = I
+
+		for J = 1, I - 1 do
+			local U = Wings[J]
+
+			if abs(Dot(W.Nx, W.Ny, W.Nz, U.Nx, U.Ny, U.Nz)) > 0.9 and U.CenterX > W.CenterX then
+				-- Downwash only reaches what's behind it, within about half its span vertically, where the spans overlap
+				local Lo0, Hi0, Lo1, Hi1 = math.huge, -math.huge, math.huge, -math.huge
+				local GapSum, GapArea = 0, 0
+
+				for _, S in ipairs(W.Strips) do
+					local D = Dot(S.X, S.Y, S.Z, U.Sx, U.Sy, U.Sz)
+					Lo0, Hi0 = min(Lo0, D), max(Hi0, D)
+				end
+
+				for _, S in ipairs(U.Strips) do
+					local D = Dot(S.X, S.Y, S.Z, U.Sx, U.Sy, U.Sz)
+					Lo1, Hi1 = min(Lo1, D), max(Hi1, D)
+				end
+
+				for _, S in ipairs(W.Strips) do
+					GapSum  = GapSum + Dot(S.X, S.Y, S.Z, U.Nx, U.Ny, U.Nz)
+					GapArea = GapArea + 1
+				end
+
+				local UN = 0
+				for _, S in ipairs(U.Strips) do UN = UN + Dot(S.X, S.Y, S.Z, U.Nx, U.Ny, U.Nz) end
+				UN = UN / #U.Strips
+
+				local Overlap  = max(0, min(Hi0, Hi1) - max(Lo0, Lo1)) / max(Hi0 - Lo0, 1e-6)
+				local Height   = abs(GapSum / GapArea - UN)
+				local Strength = Overlap * max(0, 1 - Height / (0.5 * U.Span))
+
+				if Strength > 0 then W.Upstream[#W.Upstream + 1] = { J, Strength } end
+			end
+		end
+	end
+
+	return Wings
+end

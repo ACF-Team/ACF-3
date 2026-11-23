@@ -236,17 +236,20 @@ local function RayBlocked(Grid, Own, Ox, Oy, Oz, Ux, Uy, Uz)
 	return false
 end
 
-local function BinKey(Nx, Ny, Nz, X, Y, Z, Sharp)
+-- 0 smooth, 1 sharp, 2 a wing's top or bottom. Wings handle their own pressure, only friction stays here
+local SMOOTH, SHARP, LIFTING = 0, 1, 2
+
+local function BinKey(Nx, Ny, Nz, X, Y, Z, Kind)
 	local Steps  = 2 * NormalSteps + 1
 	local Normal = (floor(Nx * NormalSteps + 0.5) + NormalSteps)
 		+ Steps * ((floor(Ny * NormalSteps + 0.5) + NormalSteps)
 		+ Steps * (floor(Nz * NormalSteps + 0.5) + NormalSteps))
 	local Cell = (floor(X / BinSize) + 512) + 1024 * ((floor(Y / BinSize) + 512) + 1024 * (floor(Z / BinSize) + 512))
 
-	return (Sharp and 1 or 0) + 2 * (Normal + Steps ^ 3 * Cell)
+	return Kind + 3 * (Normal + Steps ^ 3 * Cell)
 end
 
--- Flat per tick layout, 8 numbers per bin: area (m^2), position (m), normal, sharp
+-- Flat per tick layout, 8 numbers per bin: area (m^2), position (m), normal, kind
 local Stride = 8
 Flight.AeroStride = Stride
 
@@ -401,7 +404,7 @@ local function Bake(State)
 	end
 
 	if #Convexes == 0 then
-		return { Sums = {}, Bins = {}, ByConvex = {}, Dead = Dead, NBins = 0, Wetted = 0, Total = 0, Convexes = 0, Samples = 0, Lx = 0, Ly = 0, Lz = 0 }
+		return { Sums = {}, Bins = {}, ByConvex = {}, Wings = {}, Dead = Dead, NBins = 0, Wetted = 0, Total = 0, Convexes = 0, Samples = 0, Lx = 0, Ly = 0, Lz = 0 }
 	end
 
 	local Grid    = BuildGrid(Convexes, MinX - GridSize, MinY - GridSize, MinZ - GridSize, MaxX + GridSize, MaxY + GridSize, MaxZ + GridSize)
@@ -457,8 +460,12 @@ local function Bake(State)
 		MarkSharpness(C)
 	end
 
+	-- Wings need exposure too, and decide which faces the drag leaves alone
+	local MP    = State.MassProperties
+	local Wings = Flight.BakeLifting(Convexes, MP and MP.Real, Base, OverBudget, Yield)
+
 	-- Bin it, remembering what each convex put where
-	local Aero = { Sums = {}, Bins = {}, ByConvex = {}, Wetted = 0 }
+	local Aero = { Sums = {}, Bins = {}, ByConvex = {}, Wetted = 0, Wings = Wings }
 	local Index, NBins = {}, 0
 
 	for _, C in ipairs(Convexes) do
@@ -466,6 +473,7 @@ local function Bake(State)
 
 		local Parts = {}
 		local Exp, PX, PY, PZ, TNx, TNy, TNz, Sharp = C.TExp, C.TPX, C.TPY, C.TPZ, C.TNx, C.TNy, C.TNz, C.TSharp
+		local Lift = C.TLift
 
 		for J = 1, #Exp do
 			if J % 64 == 0 and OverBudget() then Yield() end
@@ -474,14 +482,15 @@ local function Bake(State)
 
 			if A > 0 then
 				local X, Y, Z = PX[J] / A, PY[J] / A, PZ[J] / A
-				local Key = BinKey(TNx[J], TNy[J], TNz[J], X, Y, Z, Sharp[J])
-				local B   = Index[Key]
+				local Kind = (Lift and Lift[J]) and LIFTING or (Sharp[J] and SHARP or SMOOTH)
+				local Key  = BinKey(TNx[J], TNy[J], TNz[J], X, Y, Z, Kind)
+				local B    = Index[Key]
 
 				if not B then
 					NBins = NBins + 1
 					B = NBins
 					Index[Key] = B
-					Aero.Sums[B] = { 0, 0, 0, 0, 0, 0, 0, Sharp[J] and 1 or 0 }
+					Aero.Sums[B] = { 0, 0, 0, 0, 0, 0, 0, Kind }
 				end
 
 				local S = Aero.Sums[B]
