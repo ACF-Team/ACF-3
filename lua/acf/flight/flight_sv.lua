@@ -147,6 +147,23 @@ function Flight.AddTorqueRaw(Base, Tx, Ty, Tz)
 	State.Tz = State.Tz + Tz
 end
 
+--- Counts an engine driving a propeller or rotor, call it from Act
+--- A gearbox gives every engine on it the same request, so each pays the whole load unless Calc splits it by this
+function Flight.CountShaftDrive(SelfTbl, Now)
+	if SelfTbl.DriveTime ~= Now then
+		SelfTbl.DriveTime  = Now
+		SelfTbl.LastDrives = SelfTbl.Drives or 1
+		SelfTbl.Drives     = 0
+	end
+
+	SelfTbl.Drives = SelfTbl.Drives + 1
+end
+
+--- How many engines drove it last tick
+function Flight.ShaftDrives(SelfTbl)
+	return math.max(SelfTbl.LastDrives or 1, 1)
+end
+
 local TempVec = Vector()
 
 local function ToLocal(Phys, X, Y, Z)
