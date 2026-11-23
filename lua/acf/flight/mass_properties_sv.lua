@@ -79,6 +79,9 @@ local function RefreshBody(State, Ent)
 		State.Order[#State.Order + 1] = Ent
 	end
 
+	-- Parts that push the aircraft themselves, propellers and the like
+	State.Providers = State.Providers or {}
+	State.Providers[Ent] = Entry and Ent.ACF_FlightTick and true or nil
 	State.Bodies[Ent] = Entry
 	State.SumsDirty   = true
 	State.AeroDirty   = true
@@ -134,6 +137,7 @@ end
 
 function Flight.RemoveBody(State, Ent)
 	State.Queue[Ent] = nil
+	if State.Providers then State.Providers[Ent] = nil end
 
 	if not State.Bodies[Ent] then return end
 
