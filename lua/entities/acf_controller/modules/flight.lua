@@ -23,6 +23,8 @@ local YawShare = 0.3 -- the instructor banks to turn, the rudder only helps
 local Coordinate = 1 -- rudder against sideslip
 local MinorShare = 0.35 -- a surface's effects smaller than this against its main one are left out of the mix
 local StallMargin = 0.9 -- of the main wing's stall angle
+local MaxBankHold = rad(33) -- hands off in manual holds the flight path in banks up to this
+local LevelOff    = 1       -- and eases it back towards level
 local LoadMargin  = 0.8 -- of the weakest wing joint's limit
 
 -- Fastest rate the keys and Wire ask for, rad/s
@@ -218,15 +220,21 @@ local function StructureLoad(State)
 	return Worst
 end
 
--- The biggest flat lying wing, the one the instructor keeps from stalling
-local function MainWing(State)
+-- The biggest flat lying wing, the one the instructor keeps from stalling, and every wing about as big as it
+local function MainWings(State)
 	local Best, Area = nil, 0
 
 	for _, W in ipairs(State.Aero.Wings) do
 		if W.Area > Area and abs(W.Nz) > 0.7 then Best, Area = W, W.Area end
 	end
 
-	return Best
+	local All = {}
+
+	for _, W in ipairs(State.Aero.Wings) do
+		if W.Area > Area * 0.3 and abs(W.Nz) > 0.7 then All[#All + 1] = W end
+	end
+
+	return Best, All
 end
 
 --- Flies the aircraft: mouse aim instructor, keyboard and Wire, throttle. Runs every tick while someone's in the seat
@@ -252,7 +260,7 @@ function ENT:ProcessFlight(SelfTbl)
 	if SelfTbl.MixerAero ~= State.Aero then
 		SelfTbl.Mixer, SelfTbl.MixerNatural = MeasureSurfaces(State)
 		SelfTbl.MixerAero = State.Aero
-		SelfTbl.MainWing  = MainWing(State)
+		SelfTbl.MainWing, SelfTbl.MainWings = MainWings(State)
 	end
 
 	local Real  = State.MassProperties.Real
@@ -296,6 +304,16 @@ function ENT:ProcessFlight(SelfTbl)
 	local AlphaRate = (Alpha - (SelfTbl.FlightLastAlpha or Alpha)) / engine.TickInterval()
 	SelfTbl.FlightLastAlpha = Alpha
 
+	-- A stall on either side spins it
+	local Stalled = false
+
+	for _, Main in ipairs(SelfTbl.MainWings or {}) do
+		if Main.Alpha and abs(Main.Alpha) > Main.StallAngle then Stalled = true end
+	end
+
+	-- 1 stall, 2 overload, for the HUD
+	SelfTbl.FlightWarn = Stalled and 1 or Load > LoadMargin and 2 or 0
+
 	if SelfTbl.FlightMouseAim and Side > 1e-6 then
 		-- Roll the lift towards the target plus one g of up: wings level for small corrections, banked hard for big turns,
 		-- and over the top for a target far below. No steeper than the wing can hold up
@@ -334,18 +352,22 @@ function ENT:ProcessFlight(SelfTbl)
 		end
 	end
 
-	-- Hands off the pitch in manual holds the wing's angle from when it was let go, like a trimmed aircraft.
-	-- Let go in a stall and it eases back to the limit
-	if not SelfTbl.FlightMouseAim and Wing then
-		if Manual[2] or not SelfTbl.FlightAlphaHold then SelfTbl.FlightAlphaHold = Clamp(Alpha, -Limit, Limit) end
+	-- Hands off the pitch in manual holds the flight path, easing back to level: one g against the climb, and the bank up to a point.
+	-- Lift goes with the wing's angle, so that's the angle it flies to. Let go in a stall and it unstalls
+	if not SelfTbl.FlightMouseAim and not Manual[2] and Wing then
+		local G    = (State.LiftZ or 0) / (Real.Mass * 9.81)
+		local Hold = Alpha
 
-		if not Manual[2] then
-			local N = Natural[2]
+		if G > 0.1 and Alpha > 0.005 then
+			local Climb = Phys:GetVelocity():GetNormalized().z
+			local Bank  = min(abs(rad(Base:GetAngles().r)), MaxBankHold)
 
-			Wanted[2] = N * N * (Alpha - SelfTbl.FlightAlphaHold) + 2 * Damping * N * AlphaRate
+			Hold = Alpha * (sqrt(1 - Climb * Climb) - Climb * LevelOff) / math.cos(Bank) / G
 		end
-	else
-		SelfTbl.FlightAlphaHold = nil
+
+		local N = Natural[2]
+
+		Wanted[2] = N * N * (Alpha - Clamp(Hold, -Limit, Limit)) + 2 * Damping * N * AlphaRate
 	end
 
 	-- The instructor won't pull the wings off or stall them, the keys and Wire can.
@@ -399,6 +421,9 @@ function ENT:ProcessFlight(SelfTbl)
 		Mx, Mz = Mx - RX[1] * CmdP - RZ[1] * CmdY, Mz - RX[3] * CmdP - RZ[3] * CmdY
 	end
 
+	-- Ailerons only dig a stalled wing in deeper, leave them be until it flies again
+	if Stalled and not Manual[1] then Mx = 0 end
+
 	for _, S in ipairs(Mixer) do
 		local Ent = S.Ent
 
@@ -449,6 +474,7 @@ function ENT:ProcessFlightReadouts(SelfTbl)
 	RecacheBindNW(self, SelfTbl, "AHS_AoA", math.Round(Alpha), self.SetNWInt)
 	RecacheBindNW(self, SelfTbl, "AHS_Throttle", math.Round(SelfTbl.FlightThrottle), self.SetNWInt)
 	RecacheBindNW(self, SelfTbl, "AHS_MouseAim", SelfTbl.FlightMouseAim, self.SetNWBool)
+	RecacheBindNW(self, SelfTbl, "AHS_Warn", SelfTbl.FlightWarn or 0, self.SetNWInt)
 end
 
 ENT.AddBindHandler("FlightMode", function(_, SelfTbl)
