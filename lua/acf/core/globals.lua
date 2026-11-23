@@ -361,6 +361,9 @@ do -- ACF global vars
 		acf_control_surface = true,
 		acf_propeller = true,
 		acf_rotor = true,
+		acf_jet = true,
+		acf_intake = true,
+		acf_rocket_engine = true,
 		prop_physics = true,
 		prop_vehicle_prisoner_pod = true
 	}
