@@ -1,0 +1,298 @@
+local ACF    = ACF
+local Flight = ACF.Flight
+
+local Aircraft  = Flight.Aircraft or {} -- Baseplate -> State
+Flight.Aircraft = Aircraft
+
+local VECTOR       = FindMetaTable("Vector")
+local TickInterval = engine.TickInterval
+local RealGravity  = 386.0886 -- in/s^2
+local InchToMeter  = 0.0254
+local RadToDeg     = 180 / math.pi
+local DegToRad     = math.pi / 180
+
+--- How much stronger game gravity is than real gravity. Every flight force gets multiplied by this.
+function Flight.GetGravityScale()
+	return -ACF.Gravity.z / RealGravity
+end
+
+local function IsAircraft(Base)
+	local Type = Base:ACF_GetUserVar("BaseplateType")
+
+	return Type and ACF.Classes.GetTypeName(Type:GetType()) == "ACF.Baseplates.Aircraft" or false
+end
+
+local function ClearForces(State)
+	State.Count = 0
+	State.Fx, State.Fy, State.Fz = 0, 0, 0
+	State.Tx, State.Ty, State.Tz = 0, 0, 0
+end
+
+-- We do our own drag and damping
+local function SetupPhys(State, Phys)
+	State.Phys        = Phys
+	State.HadDrag     = Phys:IsDragEnabled()
+	State.LinDamping, State.AngDamping = Phys:GetDamping()
+
+	Phys:EnableDrag(false)
+	Phys:SetDamping(0, 0)
+end
+
+local function RestorePhys(State)
+	local Phys = State.Phys
+	if not IsValid(Phys) then return end
+
+	Phys:EnableDrag(State.HadDrag)
+	Phys:SetDamping(State.LinDamping or 0, State.AngDamping or 0)
+end
+
+local function Register(Base)
+	if Aircraft[Base] then return end
+
+	local State = { Base = Base, Bodies = {}, Order = {}, Queue = {}, Cursor = 0 }
+	ClearForces(State)
+
+	Aircraft[Base] = State
+
+	-- Parented parts can move without any event (turrets, actuators)
+	ACF.AugmentedTimer(function() Flight.RefreshSlice(State, 16) end, function() return Aircraft[Base] == State end, nil, { MinTime = 0.1, MaxTime = 0.3 })
+end
+
+local function Unregister(Base)
+	local State = Aircraft[Base]
+	if not State then return end
+
+	Aircraft[Base] = nil
+	RestorePhys(State)
+end
+
+--- Starts or stops flight on a baseplate depending on its type.
+function Flight.UpdateBaseplate(Base)
+	if IsAircraft(Base) then Register(Base) else Unregister(Base) end
+end
+
+function Flight.GetState(Base)
+	return Aircraft[Base]
+end
+
+local function StartAccumulating(State)
+	if State.Count == 0 then
+		local Origin = State.Base:GetPos()
+		State.Ox, State.Oy, State.Oz = Origin.x, Origin.y, Origin.z
+	end
+
+	State.Count = State.Count + 1
+end
+
+--- Adds a force in newtons (world frame) at a world position, for the next flush.
+--- Use real values, the flush scales them to game gravity.
+function Flight.AddForce(Base, Force, Pos)
+	local State = Aircraft[Base]
+	if not State then return end
+
+	StartAccumulating(State)
+
+	local Fx, Fy, Fz = Force.x, Force.y, Force.z
+	local Rx = (Pos.x - State.Ox) * InchToMeter
+	local Ry = (Pos.y - State.Oy) * InchToMeter
+	local Rz = (Pos.z - State.Oz) * InchToMeter
+
+	State.Fx = State.Fx + Fx
+	State.Fy = State.Fy + Fy
+	State.Fz = State.Fz + Fz
+	State.Tx = State.Tx + Ry * Fz - Rz * Fy
+	State.Ty = State.Ty + Rz * Fx - Rx * Fz
+	State.Tz = State.Tz + Rx * Fy - Ry * Fx
+end
+
+--- Adds a torque in newton meters (world frame), for the next flush.
+function Flight.AddTorque(Base, Torque)
+	local State = Aircraft[Base]
+	if not State then return end
+
+	StartAccumulating(State)
+
+	State.Tx = State.Tx + Torque.x
+	State.Ty = State.Ty + Torque.y
+	State.Tz = State.Tz + Torque.z
+end
+
+local TempVec = Vector()
+
+local function ToLocal(Phys, X, Y, Z)
+	VECTOR.SetUnpacked(TempVec, X, Y, Z)
+	return VECTOR.Unpack(Phys:WorldToLocalVector(TempVec))
+end
+
+local function ToWorld(Phys, X, Y, Z, Scale)
+	VECTOR.SetUnpacked(TempVec, X * Scale, Y * Scale, Z * Scale)
+	return Phys:LocalToWorldVector(TempVec)
+end
+
+-- Real forces act on the whole aircraft, but physics only simulates the physical parts
+-- Solve the real rigid body, then push the physical one so it moves the same way
+local function Flush(State, Base, Phys, MP, Dt)
+	local Real, PhysMP = MP.Real, MP.Phys
+
+	local W = Phys:GetAngleVelocity()
+	local Wx, Wy, Wz = W.x * DegToRad, W.y * DegToRad, W.z * DegToRad
+
+	local Fx, Fy, Fz, Tx, Ty, Tz = 0, 0, 0, 0, 0, 0
+
+	if State.Count > 0 then
+		local K   = Flight.GetGravityScale()
+		local COM = Base:LocalToWorld(Real.COM)
+		local Rx  = (COM.x - State.Ox) * InchToMeter
+		local Ry  = (COM.y - State.Oy) * InchToMeter
+		local Rz  = (COM.z - State.Oz) * InchToMeter
+		local SFx, SFy, SFz = State.Fx, State.Fy, State.Fz
+
+		-- Torque about the COM instead of the accumulation origin
+		local STx = State.Tx - (Ry * SFz - Rz * SFy)
+		local STy = State.Ty - (Rz * SFx - Rx * SFz)
+		local STz = State.Tz - (Rx * SFy - Ry * SFx)
+
+		Fx, Fy, Fz = ToLocal(Phys, SFx * K, SFy * K, SFz * K)
+		Tx, Ty, Tz = ToLocal(Phys, STx * K, STy * K, STz * K)
+	elseif Wx * Wx + Wy * Wy + Wz * Wz < 1e-8 then
+		return
+	end
+
+	local Inv = Real.Inv
+
+	-- Real angular acceleration: I a = T - w x (I w)
+	local Lx = Real.XX * Wx + Real.XY * Wy + Real.XZ * Wz
+	local Ly = Real.XY * Wx + Real.YY * Wy + Real.YZ * Wz
+	local Lz = Real.XZ * Wx + Real.YZ * Wy + Real.ZZ * Wz
+	local Qx = Tx - (Wy * Lz - Wz * Ly)
+	local Qy = Ty - (Wz * Lx - Wx * Lz)
+	local Qz = Tz - (Wx * Ly - Wy * Lx)
+	local Ax = Inv.XX * Qx + Inv.XY * Qy + Inv.XZ * Qz
+	local Ay = Inv.XY * Qx + Inv.YY * Qy + Inv.YZ * Qz
+	local Az = Inv.XZ * Qx + Inv.YZ * Qy + Inv.ZZ * Qz
+
+	-- Torque that gives the physical body the same angular acceleration
+	local Px = PhysMP.XX * Ax + PhysMP.XY * Ay + PhysMP.XZ * Az
+	local Py = PhysMP.XY * Ax + PhysMP.YY * Ay + PhysMP.YZ * Az
+	local Pz = PhysMP.XZ * Ax + PhysMP.YZ * Ay + PhysMP.ZZ * Az
+
+	-- vphysics subtracts its own w x (I w), give it back
+	if MP.PhysGyro then
+		local Mx = PhysMP.XX * Wx + PhysMP.XY * Wy + PhysMP.XZ * Wz
+		local My = PhysMP.XY * Wx + PhysMP.YY * Wy + PhysMP.YZ * Wz
+		local Mz = PhysMP.XZ * Wx + PhysMP.YZ * Wy + PhysMP.ZZ * Wz
+
+		Px = Px + (Wy * Mz - Wz * My)
+		Py = Py + (Wz * Mx - Wx * Mz)
+		Pz = Pz + (Wx * My - Wy * Mx)
+	end
+
+	-- The physical body spins about its own COM, move it so the real COM follows F / M instead
+	local Dx, Dy, Dz = Real.Cx - PhysMP.Cx, Real.Cy - PhysMP.Cy, Real.Cz - PhysMP.Cz
+	local WDx = Wy * Dz - Wz * Dy
+	local WDy = Wz * Dx - Wx * Dz
+	local WDz = Wx * Dy - Wy * Dx
+	local Mr, Mp = Real.Mass, PhysMP.Mass
+
+	local Gx = Mp * (Fx / Mr - (Ay * Dz - Az * Dy) - (Wy * WDz - Wz * WDy))
+	local Gy = Mp * (Fy / Mr - (Az * Dx - Ax * Dz) - (Wz * WDx - Wx * WDz))
+	local Gz = Mp * (Fz / Mr - (Ax * Dy - Ay * Dx) - (Wx * WDy - Wy * WDx))
+
+	-- ApplyForceCenter pushes at the baseplate's own mass center, not the physical COM
+	local Ex, Ey, Ez = PhysMP.Cx - MP.BaseCx, PhysMP.Cy - MP.BaseCy, PhysMP.Cz - MP.BaseCz
+
+	Px = Px + (Ey * Gz - Ez * Gy)
+	Py = Py + (Ez * Gx - Ex * Gz)
+	Pz = Pz + (Ex * Gy - Ey * Gx)
+
+	-- ApplyForceOffset uses a stale pose, at speed that's a huge lever arm error. Center force + torque only
+	Phys:ApplyForceCenter(ToWorld(Phys, Gx, Gy, Gz, Dt / InchToMeter))
+	Phys:ApplyTorqueCenter(ToWorld(Phys, Px, Py, Pz, Dt * RadToDeg))
+
+	State.Ax, State.Ay, State.Az = Ax, Ay, Az
+end
+
+hook.Add("Tick", "ACF_Flight", function()
+	local Dt = TickInterval()
+
+	for Base, State in pairs(Aircraft) do
+		if not IsValid(Base) then
+			Aircraft[Base] = nil
+			continue
+		end
+
+		local Phys = Base:GetPhysicsObject()
+
+		if IsValid(Phys) then
+			if Phys ~= State.Phys then
+				SetupPhys(State, Phys)
+				State.Queue[Base] = true
+			end
+
+			local Con = Base:CFW_GetContraption()
+
+			if Con ~= State.Contraption or not State.Initialized then
+				State.Contraption = Con
+				State.Initialized = true
+				Flight.InitBodies(State)
+			end
+
+			local TotalMass = Con and Con.totalMass or Phys:GetMass()
+
+			if TotalMass ~= State.TotalMass then
+				State.TotalMass = TotalMass
+				Flight.SweepMasses(State)
+			end
+
+			if next(State.Queue) then Flight.ProcessQueue(State, 64) end
+			if State.SumsDirty then Flight.RebuildMassProperties(State) end
+
+			if State.MassProperties and Phys:IsMotionEnabled() and not (Con and Con.IsPickedUp) then
+				Flush(State, Base, Phys, State.MassProperties, Dt)
+			end
+		end
+
+		ClearForces(State)
+	end
+end)
+
+local function QueueEntity(Con, Ent)
+	if not Con then return end
+
+	for _, State in pairs(Aircraft) do
+		if State.Contraption == Con then Flight.QueueBody(State, Ent) end
+	end
+end
+
+local function QueueBranch(Con, Ent)
+	QueueEntity(Con, Ent)
+
+	for _, Child in ipairs(Ent:GetChildren()) do
+		QueueBranch(Con, Child)
+	end
+end
+
+-- Reparenting moves a whole branch
+-- GetFamilyChildren is the whole family, not just what's under Ent
+local function QueueFamily(_, Ent)
+	if not IsValid(Ent) then return end
+
+	local Con = Ent:CFW_GetContraption()
+	if not Con then return end
+
+	QueueBranch(Con, Ent)
+end
+
+hook.Add("cfw.contraption.entityAdded", "ACF_Flight", QueueEntity)
+hook.Add("cfw.contraption.entityRemoved", "ACF_Flight", function(Con, Ent)
+	for _, State in pairs(Aircraft) do
+		if State.Contraption == Con then Flight.RemoveBody(State, Ent) end
+	end
+end)
+hook.Add("cfw.family.added", "ACF_Flight", QueueFamily)
+hook.Add("cfw.family.subbed", "ACF_Flight", QueueFamily)
+
+-- lua refresh
+for _, Base in ipairs(ACF.ActiveBaseplatesArray or {}) do
+	if IsValid(Base) then Flight.UpdateBaseplate(Base) end
+end

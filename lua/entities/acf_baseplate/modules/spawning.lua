@@ -9,6 +9,8 @@ function ENT:ACF_PostUpdateEntityData()
 	if BPTypeInst and BPTypeInst.OnInitialize then
 		BPTypeInst:OnInitialize(self)
 	end
+
+	ACF.Flight.UpdateBaseplate(self)
 end
 
 function ENT:ACF_PreSpawn()
