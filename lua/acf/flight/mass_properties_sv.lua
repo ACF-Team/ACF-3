@@ -4,6 +4,8 @@ local Flight = ACF.Flight
 local InchToMeter = 0.0254
 local MoveEpsilon = 1e-4 -- meters
 local TurnEpsilon = 0.01 -- degrees
+local AeroMove    = 1    -- inches
+local AeroTurn    = 3    -- degrees
 
 local PHYSICAL = 1
 local PARENTED = 2
@@ -79,6 +81,7 @@ local function RefreshBody(State, Ent)
 
 	State.Bodies[Ent] = Entry
 	State.SumsDirty   = true
+	State.AeroDirty   = true
 end
 
 -- Cheaper than a full refresh, only reads where the body is now
@@ -97,6 +100,14 @@ local function UpdatePose(State, Ent, Entry)
 
 	SetPose(Entry, Pos, Ang)
 	State.SumsDirty = true
+
+	-- The shape only needs a rebake once it moved for real since the last one (turrets slewing)
+	local AX = Entry.AeroX
+	if not AX or abs(Pos.x - AX) > AeroMove or abs(Pos.y - Entry.AeroY) > AeroMove or abs(Pos.z - Entry.AeroZ) > AeroMove
+		or abs(math.AngleDifference(Ang.p, Entry.AeroP)) > AeroTurn or abs(math.AngleDifference(Ang.y, Entry.AeroYaw)) > AeroTurn
+		or abs(math.AngleDifference(Ang.r, Entry.AeroR)) > AeroTurn then
+		State.AeroDirty = true
+	end
 end
 
 --- Queues every body of the aircraft's contraption, and the old ones so the ones that left get dropped.
@@ -128,12 +139,16 @@ function Flight.RemoveBody(State, Ent)
 
 	State.Bodies[Ent] = nil
 	State.SumsDirty   = true
+	State.AeroDirty   = true
 end
 
-function Flight.ProcessQueue(State, Budget)
+--- Refreshes queued bodies. Always does a few, then stops at Budget bodies or once past Deadline (SysTime).
+function Flight.ProcessQueue(State, Budget, Deadline)
 	local Queue = State.Queue
 
-	for _ = 1, Budget do
+	for I = 1, Budget do
+		if Deadline and I > 4 and SysTime() > Deadline then return end
+
 		local Ent = next(Queue)
 		if Ent == nil then return end
 

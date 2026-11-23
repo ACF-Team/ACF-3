@@ -56,6 +56,11 @@ local function Register(Base)
 
 	-- Parented parts can move without any event (turrets, actuators)
 	ACF.AugmentedTimer(function() Flight.RefreshSlice(State, 16) end, function() return Aircraft[Base] == State end, nil, { MinTime = 0.1, MaxTime = 0.3 })
+
+	-- Shape changes get rebaked, but no more often than this
+	ACF.AugmentedTimer(function()
+		if State.AeroDirty then Flight.StartAeroBake(State) end
+	end, function() return Aircraft[Base] == State end, nil, { MinTime = 2, MaxTime = 4 })
 end
 
 local function Unregister(Base)
@@ -138,9 +143,9 @@ local function Flush(State, Base, Phys, MP, Dt)
 	local Wx, Wy, Wz = W.x * DegToRad, W.y * DegToRad, W.z * DegToRad
 
 	local Fx, Fy, Fz, Tx, Ty, Tz = 0, 0, 0, 0, 0, 0
+	local Pushed = false
 
 	if State.Count > 0 then
-		local K   = Flight.GetGravityScale()
 		local COM = Base:LocalToWorld(Real.COM)
 		local Rx  = (COM.x - State.Ox) * InchToMeter
 		local Ry  = (COM.y - State.Oy) * InchToMeter
@@ -152,11 +157,36 @@ local function Flush(State, Base, Phys, MP, Dt)
 		local STy = State.Ty - (Rz * SFx - Rx * SFz)
 		local STz = State.Tz - (Rx * SFy - Ry * SFx)
 
-		Fx, Fy, Fz = ToLocal(Phys, SFx * K, SFy * K, SFz * K)
-		Tx, Ty, Tz = ToLocal(Phys, STx * K, STy * K, STz * K)
-	elseif Wx * Wx + Wy * Wy + Wz * Wz < 1e-8 then
-		return
+		Fx, Fy, Fz = ToLocal(Phys, SFx, SFy, SFz)
+		Tx, Ty, Tz = ToLocal(Phys, STx, STy, STz)
+		Pushed = true
 	end
+
+	local Aero = State.Aero
+
+	if Aero then
+		-- Velocity of the real COM, from the baseplate's own
+		local V  = Phys:WorldToLocalVector(Phys:GetVelocity())
+		local Rx, Ry, Rz = Real.Cx - MP.BaseCx, Real.Cy - MP.BaseCy, Real.Cz - MP.BaseCz
+		local Vx = V.x * InchToMeter + Wy * Rz - Wz * Ry
+		local Vy = V.y * InchToMeter + Wz * Rx - Wx * Rz
+		local Vz = V.z * InchToMeter + Wx * Ry - Wy * Rx
+
+		local DFx, DFy, DFz, DTx, DTy, DTz = Flight.GetDrag(State, Aero, Real, Vx, Vy, Vz, Wx, Wy, Wz, Flight.AirDensity)
+
+		if DFx ~= 0 or DFy ~= 0 or DFz ~= 0 or DTx ~= 0 or DTy ~= 0 or DTz ~= 0 then
+			Fx, Fy, Fz = Fx + DFx, Fy + DFy, Fz + DFz
+			Tx, Ty, Tz = Tx + DTx, Ty + DTy, Tz + DTz
+			Pushed = true
+		end
+
+		State.DragX, State.DragY, State.DragZ = DFx, DFy, DFz
+	end
+
+	if not Pushed and Wx * Wx + Wy * Wy + Wz * Wz < 1e-8 then return end
+
+	local K = Flight.GetGravityScale()
+	Fx, Fy, Fz, Tx, Ty, Tz = Fx * K, Fy * K, Fz * K, Tx * K, Ty * K, Tz * K
 
 	local Inv = Real.Inv
 
@@ -212,8 +242,11 @@ local function Flush(State, Base, Phys, MP, Dt)
 	State.Ax, State.Ay, State.Az = Ax, Ay, Az
 end
 
+Flight.QueueBudget = Flight.QueueBudget or 0.0003 -- seconds of body refreshes per tick, shared by every aircraft
+
 hook.Add("Tick", "ACF_Flight", function()
 	local Dt = TickInterval()
+	local QueueDeadline = SysTime() + Flight.QueueBudget
 
 	for Base, State in pairs(Aircraft) do
 		if not IsValid(Base) then
@@ -244,8 +277,11 @@ hook.Add("Tick", "ACF_Flight", function()
 				Flight.SweepMasses(State)
 			end
 
-			if next(State.Queue) then Flight.ProcessQueue(State, 64) end
+			if next(State.Queue) then Flight.ProcessQueue(State, 64, QueueDeadline) end
 			if State.SumsDirty then Flight.RebuildMassProperties(State) end
+
+			-- First bake as soon as every body is known
+			if not State.Aero and not State.AeroJob and not next(State.Queue) then Flight.StartAeroBake(State) end
 
 			if State.MassProperties and Phys:IsMotionEnabled() and not (Con and Con.IsPickedUp) then
 				Flush(State, Base, Phys, State.MassProperties, Dt)
@@ -254,6 +290,8 @@ hook.Add("Tick", "ACF_Flight", function()
 
 		ClearForces(State)
 	end
+
+	Flight.RunAeroJobs(Aircraft, Flight.AeroBudget)
 end)
 
 local function QueueEntity(Con, Ent)
@@ -291,6 +329,17 @@ hook.Add("cfw.contraption.entityRemoved", "ACF_Flight", function(Con, Ent)
 end)
 hook.Add("cfw.family.added", "ACF_Flight", QueueFamily)
 hook.Add("cfw.family.subbed", "ACF_Flight", QueueFamily)
+
+hook.Add("ACF_OnConvexHealthChanged", "ACF_Flight", function(Ent, ConvexID)
+	if not next(Aircraft) or not IsValid(Ent) then return end
+
+	local Con = Ent:CFW_GetContraption()
+	if not Con then return end
+
+	for _, State in pairs(Aircraft) do
+		if State.Contraption == Con then Flight.OnConvexHealthChanged(State, Ent, ConvexID) end
+	end
+end)
 
 -- lua refresh
 for _, Base in ipairs(ACF.ActiveBaseplatesArray or {}) do
