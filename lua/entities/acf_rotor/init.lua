@@ -210,7 +210,7 @@ function ENT:Calc(InputRPM)
 	-- Bringing a heavy rotor up to speed takes a while, the engine bogs down doing it
 	local Catch = SelfTbl.RotorInertia * max(Shaft - Omega, 0) / SpinUp
 
-	return max(SelfTbl.AeroTorque or 0, 0) + Catch
+	return (max(SelfTbl.AeroTorque or 0, 0) + Catch) / Flight.ShaftDrives(SelfTbl)
 end
 
 -- How hard it pushes comes from how fast it turns and the air, the torque passed on has the mass ratio in it
@@ -229,6 +229,8 @@ function ENT:Act(Torque)
 
 	SelfTbl.Clutch     = Clutch
 	SelfTbl.DrivenTime = CurTime()
+
+	Flight.CountShaftDrive(SelfTbl, SelfTbl.DrivenTime)
 end
 
 local function Approach(Value, Target, Step)

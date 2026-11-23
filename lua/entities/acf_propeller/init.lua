@@ -189,7 +189,7 @@ function ENT:Calc(InputRPM)
 	local Tab = Flight.GetPropTable(SelfTbl.PropBlades)
 	local _, Torque = Flight.PropellerForces(Tab, SelfTbl.PropDiameter, SelfTbl.BladeAngle, abs(InputRPM), SelfTbl.AxialSpeed or 0, SelfTbl.AirDensity or Flight.AirDensity)
 
-	return Torque * sqrt(HealthScale(SelfTbl)) * SelfTbl.BladeHealth
+	return Torque * sqrt(HealthScale(SelfTbl)) * SelfTbl.BladeHealth / Flight.ShaftDrives(SelfTbl)
 end
 
 -- Thrust comes from how fast it turns and the air, not from the torque the engine passes on
@@ -209,6 +209,8 @@ function ENT:Act(Torque)
 
 	SelfTbl.Clutch     = Clutch
 	SelfTbl.DrivenTime = CurTime()
+
+	Flight.CountShaftDrive(SelfTbl, SelfTbl.DrivenTime)
 end
 
 local function UpdatePitch(SelfTbl, RPM, Dt)
