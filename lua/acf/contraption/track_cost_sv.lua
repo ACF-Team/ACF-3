@@ -99,6 +99,7 @@ do	-- Actual registration for known things
 		CostSystem.RegisterClassBulk("primitive_convex_hull", "armor")
 		CostSystem.RegisterClassBulk("starfall_prop", "armor")
 		CostSystem.RegisterClassBulk("acf_baseplate", "armor")
+		CostSystem.RegisterClassBulk("acf_control_surface", "armor")
 	end
 
 	do	-- Script registration, allows up to FreeChips for free before costing more, with a scaling cost
