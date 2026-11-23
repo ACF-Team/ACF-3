@@ -466,6 +466,31 @@ function ENT:FindRotors(Base)
 	self.FlightHeli   = Main ~= nil
 end
 
+--- Tilting rotor heads of an aircraft that isn't a helicopter, autogyros: what a radian of tilt does to roll, pitch and yaw
+--- The rotor carries about the aircraft's weight whatever the speed, so it's that thrust leaned over at the hub
+function ENT:AutogyroChannels(Base, State)
+	local Channels = {}
+	local Real     = State.MassProperties.Real
+	local COM      = Vector(Real.Cx, Real.Cy, Real.Cz) / InchToMeter
+	local Weight   = Real.Mass * Gravity
+	local Origin   = Base:GetPos()
+
+	for Rotor in pairs(self.FlightRotors or {}) do
+		if IsValid(Rotor) and Rotor.Rotor and Rotor ~= self.HeliMain and Rotor.CyclicLimit > 0 and not next(Rotor.Gearboxes or {}) then
+			local P = (Base:WorldToLocal(Rotor:GetPos()) - COM) * InchToMeter
+			local F = Base:WorldToLocal(Origin + Rotor:GetForward())
+			local R = Base:WorldToLocal(Origin + Rotor:GetRight())
+			local X = P:Cross(F * Weight)
+			local Y = P:Cross(R * Weight)
+
+			Channels[#Channels + 1] = { Ent = Rotor, Kind = "CyclicX", D = { X.x, X.y, X.z } }
+			Channels[#Channels + 1] = { Ent = Rotor, Kind = "CyclicY", D = { Y.x, Y.y, Y.z } }
+		end
+	end
+
+	return Channels
+end
+
 do -- Wire
 	ACF.AddInputAction("acf_controller", "Collective", function(Controller, Value)
 		Controller.FlightWire.Collective = isnumber(Value) and Value or nil
