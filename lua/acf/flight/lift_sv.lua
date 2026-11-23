@@ -256,7 +256,7 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 					if S.Flaps then Shift, Boost, FlapCD, FlapCm = Deflect(W, S.Flaps, Lifting) end
 
 					local V     = sqrt(V2)
-					local Alpha = atan2(-VN, VC) - Eps + Shift
+					local Alpha = atan2(-VN, VC) - Eps + Shift + (S.Zero or 0)
 					local Mach  = sqrt(Px * Px + Py * Py + Pz * Pz) / SpeedOfSound
 					local CL, CD = Coefficients(W, Alpha, Mach, Boost)
 					local Q = HalfRho * V2 * Area
