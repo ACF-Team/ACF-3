@@ -148,3 +148,27 @@ ACF.Menu.RegisterPage({
 		Menu:AddField(Puffer, "TwoWay")
 	end,
 })
+
+ACF.Menu.RegisterPage({
+	ID       = "acf_burner",
+	Category = "#acf.menu.aviation",
+	Name     = "#acf.menu.burners",
+	Icon     = "fire",
+	Order    = 8,
+
+	Contexts = { Burner = "acf_burner" },
+
+	Actions = {
+		{ Bind = "left",  Context = "Burner", Preview = true, Desc = "Spawn a new burner, or update the one you're aiming at." },
+	},
+
+	Build = function(Menu, Contexts)
+		local Burner = Contexts.Burner
+
+		Menu:AddTitle("#acf.menu.burners.settings")
+		Menu:AddLabel("#acf.menu.burners.desc")
+		Menu:AddPresets(Burner)
+
+		Menu:AddField(Burner, "Power")
+	end,
+})
