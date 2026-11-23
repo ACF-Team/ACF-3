@@ -636,6 +636,9 @@ function Flight.OnConvexHealthChanged(State, Ent, ConvexID)
 	local Convex = Mesh and Mesh.Convexes and Mesh.Convexes[ConvexID]
 	if not Convex then return end
 
+	-- Wings reread their panels' health on the next lift
+	State.HealthStamp = (State.HealthStamp or 0) + 1
+
 	local Aero = State.Aero
 
 	if not IsAlive(Convex) then

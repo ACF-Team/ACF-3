@@ -2,8 +2,8 @@ local ACF    = ACF
 local Flight = ACF.Flight
 
 local InchToMeter = 0.0254
-local MoveEpsilon = 1e-4 -- meters
-local TurnEpsilon = 0.01 -- degrees
+local MoveEpsilon = 1e-3 -- meters, float noise far from the map origin is bigger than 0.1 mm
+local TurnEpsilon = 0.05 -- degrees
 local AeroMove    = 1    -- inches
 local AeroTurn    = 3    -- degrees
 
