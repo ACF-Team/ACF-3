@@ -5,6 +5,7 @@ ENT.ACF_Limit = 16
 ACF.Entities.AutoRegister(2026112207, function()
 	MENU_FIELD("Number",  "Share",    {Title = "#acf.menu.fields.acf_puffer.share", Min = 0.5, Max = 5, Default = 2, Decimals = 1})
 	MENU_FIELD("Boolean", "TwoWay",   {Title = "#acf.menu.fields.acf_puffer.two_way", Default = true})
+	LINKED_ENTITY_ARRAY_FIELD("Engines", {AcceptableClasses = {acf_jet = true}})
 end, "Puffer")
 
 ENT.ACF_StaticWireInputs = {

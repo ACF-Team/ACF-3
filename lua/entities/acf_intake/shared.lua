@@ -20,6 +20,7 @@ ACF.Entities.AutoRegister(2026112205, function()
 	MENU_FIELD("Number", "Width",     {Title = "#acf.menu.fields.acf_intake.width", Min = 4, Max = 120, Default = 24, Decimals = 1})
 	MENU_FIELD("Number", "Height",    {Title = "#acf.menu.fields.acf_intake.height", Min = 4, Max = 120, Default = 24, Decimals = 1})
 	MENU_FIELD("Number", "Thickness", {Title = "#acf.menu.fields.acf_intake.thickness", Min = 0.5, Max = 6, Default = 1, Decimals = 1})
+	LINKED_ENTITY_ARRAY_FIELD("Engines", {AcceptableClasses = {acf_jet = true}})
 end, "Intake")
 
 ENT.ACF_StaticWireOutputs = {
