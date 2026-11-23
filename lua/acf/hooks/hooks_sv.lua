@@ -98,6 +98,12 @@ Hooks.Add("ACF_Base_Server", function(Gamemode)
 	function Gamemode:ACF_PostDamageEntity()
 	end
 
+	--- Called when a convex's health changes from damage or repairs.
+	--- @param Entity entity The entity owning the convex.
+	--- @param ConvexID number The convex's index into the entity's volumetric mesh.
+	function Gamemode:ACF_OnConvexHealthChanged()
+	end
+
 	--- Called whenever the data table needs to be verified prior attempting to spawn an entity.
 	--- @param Class string The entity class that's being verified.
 	--- @param Data table The table of entity information that's being verified.
