@@ -36,6 +36,12 @@ Classes.DefineClass("ACF.ArmorCategories.Special", "ACF.ArmorCategories.BaseArmo
     CLASS.Types       = { "ACF.ArmorTypes.ReinforcedConcrete", "ACF.ArmorTypes.Aramid" }
 end)
 
+Classes.DefineClass("ACF.ArmorCategories.LighterThanAir", "ACF.ArmorCategories.BaseArmorCategory", function(CLASS)
+    CLASS.Name        = "Lighter Than Air"
+    CLASS.Description = "Gas cells and envelopes for balloons and airships. Only lifts on aircraft baseplates."
+    CLASS.Types       = { "ACF.ArmorTypes.Hydrogen", "ACF.ArmorTypes.Helium", "ACF.ArmorTypes.HotAir" }
+end)
+
 Classes.DefineClass("ACF.ArmorCategories.Other", "ACF.ArmorCategories.BaseArmorCategory", function(CLASS)
     CLASS.Name        = "Other"
     CLASS.Description = "Not great for armor"
