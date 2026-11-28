@@ -1,8 +1,8 @@
 local ACF   = ACF
 local Clock = ACF.Utilities.Clock
 
-local MIN_BOUNDS = MIN_COORD_FLOAT or -16000
-local MAX_BOUNDS = MAX_COORD_FLOAT or 16000
+local MIN_BOUNDS = MIN_COORD_FLOAT or -math.pow(2, 14)
+local MAX_BOUNDS = MAX_COORD_FLOAT or math.pow(2, 14)
 
 local Overrides =
 {

@@ -4,8 +4,8 @@ local Classes   = ACF.Classes
 local Bullets   = ACF.BulletEffect
 local Clock     = ACF.Utilities.Clock
 
-local MIN_BOUNDS = MIN_COORD_FLOAT or -16380
-local MAX_BOUNDS = MAX_COORD_FLOAT or 16380
+local MIN_BOUNDS = MIN_COORD_FLOAT or -math.pow(2, 14)
+local MAX_BOUNDS = MAX_COORD_FLOAT or math.pow(2, 14)
 
 local White = Vector(255, 255, 255)
 
