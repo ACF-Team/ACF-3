@@ -232,6 +232,11 @@ return function(State)
         return CachedHUDMaterial
     end
 
+    -- Mostly for personal use to make my life easier
+    local function DrawCenterRect(x, y, width, height, scale)
+        DrawRect(x - width / 2 * scale, y - height / 2 * scale, width * scale, height * scale)
+    end
+
     hook.Add( "HUDPaintBackground", "ACFAddonControllerHUD", function()
         if not IsValid(State.MyController) then return end
 
@@ -305,36 +310,47 @@ return function(State)
                 DrawRect( x - thick / 2, y - 110 * Scale, thick, 40 * Scale )
                 DrawRect( x - thick / 2, y + 70 * Scale, thick, 40 * Scale )
             elseif HudType == 2 then
-                DrawRect( x + 2.025 * Scale, y - thick / 2, 12.825 * Scale, thick )
-                DrawRect( x - 14.85 * Scale, y - thick / 2, 12.825 * Scale, thick )
-                DrawRect( x - thick / 2, y + 2.025 * Scale, thick, 12.825 * Scale )
-                DrawRect( x - thick / 2, y - 14.85 * Scale, thick, 12.825 * Scale )
+                -- length 10, plus, offset 2 from center
+                DrawCenterRect(x + 7, y, 10, thick, Scale)
+                DrawCenterRect(x - 7, y, 10, thick, Scale)
+                DrawCenterRect(x, y + 7, thick, 10, Scale)
+                DrawCenterRect(x, y - 7, thick, 10, Scale)
 
-                DrawRect( x + 27.3375 * Scale, y - thick / 2, 26.325 * Scale, thick )
-                DrawRect( x - 53.6625 * Scale, y - thick / 2, 26.325 * Scale, thick )
-                DrawRect( x - thick / 2, y + 27.3375 * Scale, thick, 26.325 * Scale )
-                DrawRect( x - thick / 2, y - 53.6625 * Scale, thick, 26.325 * Scale )
-                DrawRect( x - thick / 2, y + 67.8375 * Scale, thick, 26.325 * Scale )
-                DrawRect( x - thick / 2, y - 94.1625 * Scale, thick, 26.325 * Scale )
+                -- length 40, plus, offset 52 from center
+                DrawCenterRect(x + 52, y, 40, thick, Scale)
+                DrawCenterRect(x - 52, y, 40, thick, Scale)
+                DrawCenterRect(x, y + 52, thick, 40, Scale)
+                DrawCenterRect(x, y - 52, thick, 40, Scale)
 
-                DrawRect( x + 27.3375 * Scale, y + 26.5 * Scale, 66.825 * Scale, thick )
-                DrawRect( x + 27.3375 * Scale, y - 27.5 * Scale, 66.825 * Scale, thick )
-                DrawRect( x - 94.1625 * Scale, y + 26.5 * Scale, 66.825 * Scale, thick )
-                DrawRect( x - 94.1625 * Scale, y - 27.5 * Scale, 66.825 * Scale, thick )
-                DrawRect( x + 108.3375 * Scale, y - thick / 2, 66.825 * Scale, thick )
-                DrawRect( x - 175.1625 * Scale, y - thick / 2, 66.825 * Scale, thick )
+                -- length 80, horizontal bars, vertical 32 horizontal 72
+                DrawCenterRect(x + 72, y + 32, 80, thick, Scale)
+                DrawCenterRect(x + 72, y - 32, 80, thick, Scale)
+                DrawCenterRect(x - 72, y + 32, 80, thick, Scale)
+                DrawCenterRect(x - 72, y - 32, 80, thick, Scale)
+
+                -- length 40, vertical bars, horizontal 112
+                DrawCenterRect(x, y + 112, thick, 40, Scale)
+                DrawCenterRect(x, y - 112, thick, 40, Scale)
+
+                -- length 80, horizontal bars, horizontal 192
+                DrawCenterRect(x + 192, y, 80, thick, Scale)
+                DrawCenterRect(x - 192, y, 80, thick, Scale)
+
+                -- length thick, square, horizontal 112
+                DrawCenterRect(x + 112, y, 2, 2, Scale)
+                DrawCenterRect(x - 112, y, 2, 2, Scale)
             end
 
             -- View border
-            DrawRect( x - 400 * Scale, y - 200 * Scale, thick, 60 * Scale )
-            DrawRect( x - 400 * Scale, y + 140 * Scale, thick, 60 * Scale )
-            DrawRect( x + 400 * Scale, y - 200 * Scale, thick, 60 * Scale )
-            DrawRect( x + 400 * Scale, y + 140 * Scale, thick, 60 * Scale )
+            DrawRect( x - 400 * Scale, y - 200 * Scale, thick * 2, 60 * Scale)
+            DrawRect( x - 400 * Scale, y + 140 * Scale, thick * 2, 60 * Scale)
+            DrawRect( x + 400 * Scale, y - 200 * Scale, thick * 2, 60 * Scale)
+            DrawRect( x + 400 * Scale, y + 140 * Scale, thick * 2, 60 * Scale)
 
-            DrawRect( x - 400 * Scale, y - 200 * Scale, 60 * Scale, thick )
-            DrawRect( x - 400 * Scale, y + 200 * Scale, 60 * Scale, thick )
-            DrawRect( x + 340 * Scale, y - 200 * Scale, 60 * Scale, thick )
-            DrawRect( x + 340 * Scale, y + 200 * Scale, 60 * Scale, thick )
+            DrawRect( x - 400 * Scale, y - 200 * Scale, 60 * Scale, thick * 2)
+            DrawRect( x - 400 * Scale, y + 200 * Scale, 60 * Scale, thick * 2)
+            DrawRect( x + 340 * Scale, y - 200 * Scale, 60 * Scale, thick * 2)
+            DrawRect( x + 340 * Scale, y + 200 * Scale, 60 * Scale, thick * 2)
 
             surface.SetDrawColor(0, 0, 0, 200)
             surface.DrawRect(x - 400 * Scale, y + 205 * Scale, 125 * Scale, 70 * Scale)
