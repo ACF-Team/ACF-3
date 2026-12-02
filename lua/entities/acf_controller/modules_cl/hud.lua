@@ -337,24 +337,59 @@ return function(State)
             DrawRect( x + 340 * Scale, y + 200 * Scale, 60 * Scale, thick )
 
             surface.SetDrawColor(0, 0, 0, 200)
-            surface.DrawRect(x - 400 * Scale, y + 205 * Scale, 125 * Scale, 70 * Scale)
+            surface.DrawRect(x - 400 * Scale, y + 205 * Scale, 90 * Scale, 90 * Scale)
             surface.DrawRect(x + 300 * Scale, y + 205 * Scale, 100 * Scale, 90 * Scale)
             surface.SetDrawColor(Col)
-            surface.DrawOutlinedRect(x - 399 * Scale, y + 206 * Scale, 123 * Scale, 68 * Scale)
+            surface.DrawOutlinedRect(x - 399 * Scale, y + 206 * Scale, 88 * Scale, 88 * Scale)
             surface.DrawOutlinedRect(x + 301 * Scale, y + 206 * Scale, 98 * Scale, 88 * Scale)
 
             -- Ammo type | Ammo count | Time left
             SetDrawColor( Col )
 
+            -- Reload rings at the crosshair. The ammo readout itself lives in the tiles along the top
             for Index, Prefix in pairs(WeaponNWPrefixes) do
-                local AmmoType, AmmoCount = State.MyController:GetNWString(Prefix .. "_AT", ""), State.MyController:GetNWInt(Prefix .. "_SL", 0)
-                DrawText(AmmoType .. " | " .. AmmoCount, Font, x - 330 * Scale, y + (190 + Index * 20) * Scale, Col, TEXT_ALIGN_RIGHT)
                 local Ready = State.MyController:GetNWBool(Prefix .. "_RD", false)
                 local TimeLeft = Ready and 0 or math.max(math.Round(State.MyController:GetNWFloat(Prefix .. "_NF", 0) - CurTime(), 2), 0)
-                DrawText(TimeLeft, Font, x - 310 * Scale, y + (190 + Index * 20) * Scale, Col, TEXT_ALIGN_LEFT)
                 local Progress = 1 - (TimeLeft / State.MyController:GetNWFloat(Prefix .. "_RT", 0))
-                DrawReload(State.MyController:GetNWEntity( Prefix, nil ), State.MyController:GetNWBool(Prefix .. "_RD", false), 10 * Scale / Index, Progress)
+                DrawReload(State.MyController:GetNWEntity( Prefix, nil ), Ready, 10 * Scale / Index, Progress)
             end
+
+            -- Top down compass in the bottom left panel, north is up. The hull follows the baseplate, the turret and barrel follow the view
+            local PanelX, PanelY, PanelW, PanelH = x - 399 * Scale, y + 206 * Scale, 88 * Scale, 88 * Scale
+            local CenterX, CenterY = PanelX + PanelW / 2, PanelY + PanelH / 2
+            local Baseplate = State.MyController:GetNWEntity("AHS_Baseplate", nil)
+            -- Heading from each forward vector flattened onto the ground, so pitch and roll can't skew it (world yaw 90 is north)
+            local function HeadingOf(Forward) return math.atan2(Forward.y, Forward.x) end
+            local Gun = State.MyController:GetNWEntity("AHS_Primary", nil)
+            local HullYaw = HeadingOf((IsValid(Baseplate) and Baseplate or State.MyController):GetForward())
+            local TurretYaw = HeadingOf(IsValid(Gun) and Gun:GetForward() or LocalPlayer():EyeAngles():Forward())
+
+            SetDrawColor(Col)
+            DrawText("N", Font, CenterX, PanelY + 1 * Scale, Col, TEXT_ALIGN_CENTER)
+            DrawText("S", Font, CenterX, PanelY + PanelH - 15 * Scale, Col, TEXT_ALIGN_CENTER)
+            DrawText("W", Font, PanelX + 5 * Scale, CenterY - 7 * Scale, Col, TEXT_ALIGN_LEFT)
+            DrawText("E", Font, PanelX + PanelW - 5 * Scale, CenterY - 7 * Scale, Col, TEXT_ALIGN_RIGHT)
+
+            -- Points are (forward, right) offsets from the center, rotated so world yaw 0 (east) points right on screen
+            local function Poly(Yaw, Points)
+                local Cos, Sin = math.cos(Yaw), math.sin(Yaw)
+                local Last
+                for i = 1, #Points + 1 do
+                    local P = Points[i > #Points and 1 or i]
+                    local PX = CenterX + (Cos * P[1] + Sin * P[2]) * Scale
+                    local PY = CenterY + (-Sin * P[1] + Cos * P[2]) * Scale
+                    if Last then DrawLine(Last[1], Last[2], PX, PY) end
+                    Last = {PX, PY}
+                end
+            end
+
+            Poly(HullYaw, {{-16, -11}, {-16, 11}, {16, 11}, {16, -11}}) -- Hull
+            Poly(HullYaw, {{-16, -11}, {-16, -7}, {16, -7}, {16, -11}}) -- Tracks
+            Poly(HullYaw, {{-16, 11}, {-16, 7}, {16, 7}, {16, 11}})
+            Poly(HullYaw, {{13, -7}, {13, 7}}) -- Double up the front edge
+            for Side = -6, 6, 0.75 do Poly(HullYaw, {{9, Side}, {15, 0}}) end -- Filled arrow pointing at the front
+            Poly(TurretYaw, {{-6, -5}, {-6, 5}, {6, 5}, {6, -5}}) -- Turret
+            Poly(TurretYaw, {{6, 0}, {26, 0}}) -- Barrel
 
             -- Speed, Gear, Fuel, Crew
             local unit = State.MyController:GetSpeedUnit() == 0 and " KPH" or " MPH"
