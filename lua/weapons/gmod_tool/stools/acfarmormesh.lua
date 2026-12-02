@@ -5,6 +5,19 @@ local Classes = ACF.Classes
 local CubicInchToM3 = ACF.InchToMCu
 local GCmToKgIn      = ACF.gCmToKgIn
 
+-- Units the thickness setting can be entered in, MmPer is how many millimetres make up one of that unit
+local ThicknessUnits = {
+	mm     = { Name = "Millimetres", MmPer = 1,    Decimals = 0 },
+	cm     = { Name = "Centimetres", MmPer = 10,   Decimals = 1 },
+	["in"] = { Name = "Inches",      MmPer = 25.4, Decimals = 2 },
+}
+
+local function GetThicknessMmPer(Tool)
+	local Info = ThicknessUnits[Tool:GetClientInfo("thickness_units")]
+
+	return Info and Info.MmPer or 1
+end
+
 local function GetArmorType(ID) return Classes.GetSubtypeByName("ACF.ArmorTypes.BaseArmorType", "ACF.ArmorTypes." .. tostring(ID)) end
 
 TOOL.Category   = (ACF and ACF.CustomToolCategory and ACF.CustomToolCategory:GetBool()) and "ACF" or "Construction"
@@ -59,7 +72,7 @@ if CLIENT then
 	language.Add("tool.acfarmormesh.right0", "Copy the material of the convex under your crosshair")
 	language.Add("tool.acfarmormesh.reload0", "Show contraption readout (Shift: cost breakdown, Ctrl: recursive armor trace, Ctrl+Shift: orthographic armor scan)")
 
-	local ThicknessMin, ThicknessMax           = 0, 1000
+	local ThicknessMin, ThicknessMax           = 0, 1000 -- In millimetres, scaled to the selected unit
 	local SphereRadiusMin, SphereRadiusMax     = 0, 2000
 	local AlphaMin, AlphaMax                   = 0, 255
 	local ScanResolutionMin, ScanResolutionMax = 4, 64
@@ -68,6 +81,7 @@ if CLIENT then
 
 	local SphereRadius      = CreateClientConVar("acfarmormesh_sphere_radius", 0, true, true, "", SphereRadiusMin, SphereRadiusMax)
 	CreateClientConVar("acfarmormesh_thickness", 0, true, true, "", ThicknessMin, ThicknessMax)
+	CreateClientConVar("acfarmormesh_thickness_units", "mm", true, true)
 	local AlphaConVar       = CreateClientConVar("acfarmormesh_alpha", 50, true, true, "", AlphaMin, AlphaMax)
 	local ClassFilter       = CreateClientConVar("acfarmormesh_class_filter", "", true, true)
 	local NudgeExponent     = CreateClientConVar("acfarmormesh_nudge_exponent", 0, true, true, "", NudgeExponentMin, NudgeExponentMax)
@@ -224,8 +238,41 @@ if CLIENT then
 			SelectMaterial(Node, true)
 		end, "ACF_ArmorMeshMenu")
 
-		local ThicknessSlider = Menu:AddSlider("Thickness", ThicknessMin, ThicknessMax, 0)
+		local ThicknessUnitBox = Menu:AddComboBox()
+		local ThicknessSlider  = Menu:AddSlider("Thickness", ThicknessMin, ThicknessMax, 0)
 		ThicknessSlider:SetConVar("acfarmormesh_thickness")
+
+		local ThicknessUnitConVar = GetConVar("acfarmormesh_thickness_units")
+		local ThicknessConVar     = GetConVar("acfarmormesh_thickness")
+		local LastUnit            = ThicknessUnitConVar:GetString()
+		if not ThicknessUnits[LastUnit] then LastUnit = "mm" end
+
+		local function ApplyThicknessUnit(Unit)
+			local Info = ThicknessUnits[Unit]
+			ThicknessSlider:SetMinMax(ThicknessMin, ThicknessMax / Info.MmPer)
+			ThicknessSlider:SetDecimals(Info.Decimals)
+		end
+
+		local UnitOrder, UnitIDs = { "mm", "cm", "in" }, {}
+		for _, Unit in ipairs(UnitOrder) do
+			UnitIDs[Unit] = ThicknessUnitBox:AddChoice(ThicknessUnits[Unit].Name, Unit)
+		end
+
+		ThicknessUnitBox:ChooseOptionID(UnitIDs[LastUnit]) -- OnSelect isn't overridden yet, so this only sets the text
+		ApplyThicknessUnit(LastUnit)
+
+		function ThicknessUnitBox:OnSelect(_, _, Unit)
+			if Unit == LastUnit then return end
+
+			-- Keep the physical thickness the same when switching units
+			local Mm = ThicknessConVar:GetFloat() * ThicknessUnits[LastUnit].MmPer
+			LastUnit = Unit
+
+			RunConsoleCommand("acfarmormesh_thickness_units", Unit)
+			ApplyThicknessUnit(Unit)
+			RunConsoleCommand("acfarmormesh_thickness", math.Round(Mm / ThicknessUnits[Unit].MmPer, ThicknessUnits[Unit].Decimals))
+		end
+
 		Menu:AddHelp("If set to a non zero value, left/right click will set/get the thickness of the primitive entity you are looking at, instead of changing its material.")
 		local ThicknessModeHelp = Menu:AddHelp("You can only either edit the thickness or material at a time. Set this to 0 to edit the material again.")
 
@@ -568,7 +615,7 @@ elseif SERVER then
 				return false
 			end
 
-			Apply(Entity, Thickness / 25.4, Trace.HitNormal, Player)
+			Apply(Entity, Thickness * GetThicknessMmPer(self) / 25.4, Trace.HitNormal, Player) -- Inches
 
 			return true
 		end
@@ -625,7 +672,9 @@ elseif SERVER then
 			local Value = PrimitiveThickness.GetThickness(Entity, Trace.HitNormal)
 			if not Value then return false end
 
-			self:GetOwner():ConCommand("acfarmormesh_thickness " .. math.Round(Value * 25.4, 1))
+			local Info = ThicknessUnits[self:GetClientInfo("thickness_units")] or ThicknessUnits.mm
+
+			self:GetOwner():ConCommand("acfarmormesh_thickness " .. math.Round(Value * 25.4 / Info.MmPer, Info.Decimals + 1))
 
 			return true
 		end
