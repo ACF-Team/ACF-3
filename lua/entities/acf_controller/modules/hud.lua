@@ -64,6 +64,8 @@ do
 			RecacheBindNW(self, SelfTbl, "AHS_TurretComp_Status", Code, self.SetNWInt)
 		end
 
+		-- The compass needs the hull's heading, and user vars are server side only
+		RecacheBindNW(self, SelfTbl, "AHS_Baseplate", self:ACF_GetUserVar("Baseplate"), self.SetNWEntity)
 		RecacheBindNW(self, SelfTbl, "AHS_Speed", math.Round(SelfTbl.Speed or 0), self.SetNWInt)
 		if IsValid(SelfTbl.ACF_LiveData.Gearbox) then RecacheBindNW(self, SelfTbl, "AHS_Gear", SelfTbl.ACF_LiveData.Gearbox.Gear, self.SetNWInt) end
 

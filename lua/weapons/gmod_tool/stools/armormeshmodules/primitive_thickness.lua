@@ -25,12 +25,20 @@ return function()
 		Registry[Shape] = { Apply = Apply, Get = Get, Multiplier = Multiplier or 1 }
 	end
 
+	-- Primitives store PrimSIZE/PrimDT in their own PrimUNITS ("source" = inches, "centimeters").
+	-- Callers pass/receive inches; this returns how many entity units make up one inch.
+	local function GetUnitScale(Primitive)
+		local Units = Primitive.GetPrimUNITS and Primitive:GetPrimUNITS()
+
+		return Units == "centimeters" and 2.54 or 1
+	end
+
 	local function GetThicknessApply(Shape)
 		local Entry = Registry[Shape]
 		if not Entry then return nil end
 
 		return function(Primitive, Thickness, Normal, Player)
-			return Entry.Apply(Primitive, Thickness * Entry.Multiplier, Normal, Player)
+			return Entry.Apply(Primitive, Thickness * GetUnitScale(Primitive) * Entry.Multiplier, Normal, Player)
 		end
 	end
 
@@ -49,19 +57,20 @@ return function()
 	end
 
 	-- Resizes Primitive along the axis facing Normal, shifting its position so the face under
-	-- the crosshair stays put and only the opposite face moves.
+	-- the crosshair stays put and only the opposite face moves. Thickness is in the primitive's units.
 	local function ResizeAlongNormal(Primitive, Thickness, Normal, Player)
 		if not Normal then return end
 
-		local NewThickness = math.max(Thickness, MinSize)
+		local Scale        = GetUnitScale(Primitive)
+		local NewThickness = math.max(Thickness, MinSize * Scale)
 		if NewThickness ~= Thickness then
-			Notify.WarningToPlayer(Player, "Thickness clamped", string.format("Thickness cannot go below %.1f mm, set to that instead.", MinSize * 25.4, NewThickness * 25.4))
+			Notify.WarningToPlayer(Player, "Thickness clamped", string.format("Thickness cannot go below %.1f mm, set to that instead.", MinSize * 25.4))
 		end
 
 		local Axis, AxisDir = GetNormalAxis(Primitive, Normal)
 		local OldSize = Primitive:GetPrimSIZE()
 
-		local NewPos = Primitive:GetPos() + AxisDir * (NewThickness - OldSize[Axis]) * -0.5
+		local NewPos = Primitive:GetPos() + AxisDir * (NewThickness - OldSize[Axis]) / Scale * -0.5
 		Primitive:SetPos(IsValid(Primitive:GetParent()) and Primitive:GetParent():WorldToLocal(NewPos) or NewPos)
 
 		local NewSize = Vector(OldSize)
@@ -127,7 +136,7 @@ return function()
 		local Thickness = Entry.Get(Primitive, Normal)
 		if not Thickness then return nil end
 
-		return Thickness / Entry.Multiplier
+		return Thickness / Entry.Multiplier / GetUnitScale(Primitive) -- Back to inches
 	end
 
 	return {
