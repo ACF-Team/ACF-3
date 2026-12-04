@@ -171,7 +171,11 @@ function ACF.ConvertBaseplate(Player, Target)
     end
 
     -- Paste the modified dupe
+    -- Also, manually set the pasting flag on the player so that they can't break the AD2 queue
+    Owner.AdvDupe2 = Owner.AdvDupe2 or {}
+    Owner.AdvDupe2.Pasting = true
     AdvDupe2.duplicator.Paste(Owner, Entities, Constraints, vector_origin, angle_zero, vector_origin, true)
+    Owner.AdvDupe2.Pasting = false
 
     return true
 end
