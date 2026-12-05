@@ -184,9 +184,9 @@ Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Dual clutches allow 
 Chapter:AddInstruction("ACF.SetPanelCheckBox", {Name = "MainMenuCPanel", CheckBoxName = "#acf.menu.gearboxes.dual_clutch", Value = true}):DelayByLength()
 
 Chapter:AddDelay(1)
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Gearing roughly determines your preference for acceleration (towards 0) or top speed (towards 1)."}))
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Gear 2 is a gear used to reverse the tank. Usually torque is preferred."}))
-Chapter:AddInstruction("ACF.SetPanelSlider", {Name = "MainMenuCPanel", SliderName = string.format(language.GetPhrase("#acf.menu.gearboxes.gear_number"), 2), Value = 0.5}):DelayByLength()
+Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Ratios closer to 0 give more torque, ratios further from 0 give more speed."}))
+Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Reverse Gear is used to reverse the tank, so it must be negative. Usually torque is preferred."}))
+Chapter:AddInstruction("ACF.SetPanelSlider", {Name = "MainMenuCPanel", SliderName = "#acf.menu.gearboxes.reverse_gear", Value = -0.5}):DelayByLength()
 Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Final Drive is a multiplier applied to all gears 'at the end' of the gearbox."}))
 Chapter:AddInstruction("ACF.SetPanelSlider", {Name = "MainMenuCPanel", SliderName = "#acf.menu.gearboxes.final_drive", Value = 1}):DelayByLength()
 
