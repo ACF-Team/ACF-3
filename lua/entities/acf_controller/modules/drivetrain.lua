@@ -4,7 +4,7 @@ local GetBindState = ENT.GetBindState
 local function Init(Entity)
 	Entity.GearboxEnds          = {}   -- Gearboxes connected to a wheel
 	Entity.GearboxIntermediates = {}   -- Or otherwise
-	Entity.Reversers            = {}   -- Gearboxes below the main one that reverse the wheels on gear 2
+	Entity.Reversers            = {}   -- Gearboxes other than the main one that reverse the wheels on gear 2
 	Entity.DriveGearboxes       = {}   -- Gearboxes the controller shifts between neutral, forward and reverse
 	Entity.Wheels               = {}   -- Wheels
 	Entity.Engines              = {}   -- Engines
@@ -79,11 +79,70 @@ do
 		return Gears[1] ~= nil and Reverse ~= nil and Gears[1] * Reverse < 0
 	end
 
-	--- Finds the reversing gearboxes below the main one that shift for reverse: the first one on each path
-	--- down to the wheels. Wheels that no reverser turns would keep going forward, and two in series cancel
-	--- out, so unless every path holds exactly one, none is used and the main gearbox reverses on its own
-	--- reverse gear.
-	local function DiscoverReversers(MainGearbox)
+	-- Their gear 2 is a reverse of its own, rather than a gear the builder set backwards
+	local function IsBuiltInReverse(Gearbox)
+		return Gearbox.Automatic or Gearbox.CVT
+	end
+
+	local function HasReverseGear(Gearbox)
+		for _, Ratio in ipairs(Gearbox.Gears) do
+			if Ratio < 0 then return true end
+		end
+
+		return false
+	end
+
+	local DOWNSTREAM = { -- Links that carry an entity's drive onwards, besides its wheels
+		acf_engine  = { "Gearboxes", "Cranks" },
+		acf_gearbox = { "GearboxOut" },
+	}
+
+	--- Whether every path from an engine to a wheel crosses exactly one of the reversers, and there is one.
+	--- Wheels that none turns would keep going forward, and two in series cancel out.
+	local function OnePerPath(Engines, Reversers)
+		local Stack, Seen, Reached = {}, {}, false
+
+		for Engine in pairs(Engines) do
+			Stack[#Stack + 1], Seen[Engine] = { Engine, 0 }, { [0] = true }
+		end
+
+		while #Stack > 0 do
+			local Item           = table.remove(Stack)
+			local Current, Count = Item[1], Item[2]
+
+			if Reversers[Current] then Count = Count + 1 end
+			if Count > 1 then return false end
+
+			local Class   = Current:GetClass()
+			local Sources = ACF.GetAllLinkSources(Class)
+
+			if Sources.Wheels then
+				for Wheel in pairs(Sources.Wheels(Current)) do
+					if IsValid(Wheel) then
+						if Count ~= 1 then return false end
+
+						Reached = true
+					end
+				end
+			end
+
+			for _, Field in ipairs(DOWNSTREAM[Class] or {}) do
+				for Next in pairs(Sources[Field] and Sources[Field](Current) or {}) do
+					local Counts = Seen[Next] or {}
+
+					if IsValid(Next) and not Counts[Count] then
+						Counts[Count], Seen[Next] = true, Counts
+						Stack[#Stack + 1] = { Next, Count }
+					end
+				end
+			end
+		end
+
+		return Reached
+	end
+
+	--- The first reversing gearbox on each path down from the main one, unless every path holds exactly one
+	local function FirstBelow(MainGearbox)
 		local Reversers = {}
 		local Queue, Seen = { MainGearbox }, { [MainGearbox] = true }
 
@@ -119,6 +178,35 @@ do
 		end
 
 		return Reversers
+	end
+
+	--- Finds the gearboxes other than the main one that shift for reverse. Those set to reverse on gear 2 come
+	--- first, anywhere in the drivetrain, since an automatic or CVT left in drive then has its whole range
+	--- backwards too, not just its own reverse gear. Then the first reversing gearbox below the main one, unless
+	--- that is a built-in reverse and the main gearbox has a reverse gear set itself. With none, the main gearbox
+	--- reverses on its own reverse gear.
+	local function DiscoverReversers(MainGearbox, Engines, Ends, Intermediates)
+		local SetReversers = {}
+
+		for _, Gearboxes in ipairs({ Ends, Intermediates }) do
+			for Gearbox in pairs(Gearboxes) do
+				if Gearbox ~= MainGearbox and CanReverse(Gearbox) and not IsBuiltInReverse(Gearbox) then
+					SetReversers[Gearbox] = true
+				end
+			end
+		end
+
+		if next(SetReversers) and OnePerPath(Engines, SetReversers) then return SetReversers end
+
+		local Below = FirstBelow(MainGearbox)
+
+		for Gearbox in pairs(Below) do
+			if IsBuiltInReverse(Gearbox) and not IsBuiltInReverse(MainGearbox) and HasReverseGear(MainGearbox) then
+				return {}
+			end
+		end
+
+		return Below
 	end
 
 	--- Finds the "side" of the gearbox that the wheel is connected to. This corresponds to the wire inputs.
@@ -440,8 +528,8 @@ do
 
 		self.CanSteer = #self.SteerPlatesSorted > 0 -- Steer if there are any steer plates
 
-		-- Without a reversing gearbox below it, the main gearbox reverses on its own reverse gear
-		self.Reversers = DiscoverReversers(MainGearbox)
+		-- Without another reversing gearbox, the main gearbox reverses on its own reverse gear
+		self.Reversers = DiscoverReversers(MainGearbox, self.Engines, self.GearboxEnds, self.GearboxIntermediates)
 
 		-- The main gearbox is left to the shifter, which a neutral or reverse here would fight
 		local DriveGearboxes = {}
@@ -504,7 +592,7 @@ do
 
 			if SameKeys(Wheels, self.Wheels) and SameKeys(Engines, self.Engines) and SameKeys(Ends, self.GearboxEnds)
 				and SameKeys(Intermediates, self.GearboxIntermediates)
-				and SameKeys(DiscoverReversers(Gearbox), self.Reversers)
+				and SameKeys(DiscoverReversers(Gearbox, Engines, Ends, Intermediates), self.Reversers)
 				and table.Count(self:ACF_GetUserVar("SteerPlates")) == #self.SteerPlatesSorted
 				and SameGears(self.AnalyzedBoxGears) then
 				return
