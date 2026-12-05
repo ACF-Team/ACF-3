@@ -35,7 +35,7 @@ local function Rig( Kind, Fields, Load )
     for Key, Value in pairs( Kind ) do EntTbl[Key] = Value end
     for Key, Value in pairs( Fields or {} ) do EntTbl[Key] = Value end
 
-    local Entity   = { GetTable = function() return EntTbl end, UpdateOverlay = function() end }
+    local Entity   = { GetTable = function() return EntTbl end, OnRunStateChanged = function() end }
     local System   = Drivetrain.System.New()
     local Shaft    = System:AddBody( Drivetrain.Body.New( 0.35 ) )
     local Block    = System:AddBody( Drivetrain.Body.New( 1e15 ) )

@@ -14,6 +14,7 @@ local MobilityObj 	 = Mobility.Objects
 local Drivetrain  	 = Mobility.Drivetrain
 local Ports       	 = Mobility.Ports
 local Sizing      	 = Mobility.Sizing
+local Estimates   	 = Mobility.Estimates
 local Utilities   	 = ACF.Utilities
 local Clock       	 = Utilities.Clock
 local Notify      	 = Utilities.Notify
@@ -26,13 +27,6 @@ local MaxDistance 	 = ACF.MobilityLinkDistance * ACF.MobilityLinkDistance
 local ANGLE_MARGIN   = 0.8 -- Share of the driveshaft angle limit past which a link is about to break
 -- N·m on each wheel, past what locks a heavy tank's wheels; a cap keeps wired garbage finite
 local MAX_BRAKE      = 1e6
--- Lowest gear a CVT picks for itself; a wired ratio goes down to ACF.MinCVTRatioLegacy
-local CVT_LOWEST     = 0.05
-
--- Internal torque loss: a CVT's belt and clamping pump cost it more than an automatic's locked-up gearsets
-local function GetSlop(SelfTbl)
-	return SelfTbl.CVT and 0.87 or SelfTbl.Automatic and 0.93 or 1
-end
 
 local ENTITY         = FindMetaTable("Entity")
 
@@ -153,6 +147,7 @@ do -- Spawn and Update functions -----------------------
 		Entity.SoundPath    = Entity.SoundPath or Gearbox.Sound
 		Entity.SwitchTime   = math.Clamp(Gearbox.Switch * Scale, 0.1, 1)
 		Entity.MaxTorque    = TorqueRating
+		Entity.RatedEfficiency = Gearbox.Efficiency
 		Entity.BaseTorque   = Gearbox.MaxTorque
 		Entity.MinGear      = Gearbox.Gears.Min
 		Entity.MaxGear      = MaxGear
@@ -327,9 +322,27 @@ do -- Spawn and Update functions -----------------------
 			Scale   = Scale,
 		}
 
+		if Under then
+			local Source, Mult = Sizing.GetMultiplier(Entity)
+
+			Data.Source     = Source
+			Data.Multiplier = Mult and math.Round(Mult, 1)
+		end
+
 		ACF.Hints.Set(Entity, "gearbox_undersized", Under and not Maxed, Data)
 		ACF.Hints.Set(Entity, "gearbox_undersized_max", Maxed, Data)
 		ACF.Hints.Set(Entity, "gearbox_oversized", Over, Data)
+	end
+
+	-- By the clock for the same reason, and as the vehicle's mass changes without telling it
+	local function UpdateWheelEstimate(Entity)
+		local Estimate = Estimates.ForGearbox(Entity)
+
+		if ACF.SameData(Estimate, Entity.WheelEstimate) then return end
+
+		Entity.WheelEstimate = Estimate
+
+		Entity:UpdateOverlay()
 	end
 
 	function ENT:ACF_SetupWireIO(Inputs, Outputs)
@@ -441,6 +454,7 @@ do -- Spawn and Update functions -----------------------
 				CheckWheels(self)
 				CheckAngles(self)
 				CheckSizing(self)
+				UpdateWheelEstimate(self)
 				self:UpdateLinkHints()
 			else
 				timer.Remove("ACF Gearbox Clock " .. self:EntIndex())
@@ -759,6 +773,15 @@ do -- Overlay Text -------------------------------------
 		return ("%s Nm / %s ft-lb"):format(Round(Torque), Round(Torque * ACF.NmToFtLb))
 	end
 
+	local function EfficiencyText(Gearbox)
+		local Rated   = Round(Gearbox.RatedEfficiency * 100)
+		local Current = Round(Gearbox:GetEfficiency() * 100)
+
+		if Current >= Rated then return Rated .. "% of input" end
+
+		return Current .. "% of input, due to damage"
+	end
+
 	local function ClutchText(Engagement, Rating, Slipping)
 		if Engagement <= 0 then return "Disengaged" end
 
@@ -803,6 +826,7 @@ do -- Overlay Text -------------------------------------
 		State:AddKeyValue("Ratio", RatioFormat)
 		State:AddDivider()
 		State:AddKeyValue("Torque Rating", TorqueText(Rating))
+		State:AddKeyValue("Efficiency", EfficiencyText(self))
 		local Share  = Round(Input / Rating * 100)
 		local Capped = self.InputCapped and ", slipping at rating" or ""
 
@@ -818,6 +842,17 @@ do -- Overlay Text -------------------------------------
 
 		if self.DiffSlip then
 			State:AddKeyValue("Differential", DiffText(self))
+		end
+
+		local Estimate = self.WheelEstimate
+
+		if Estimate then
+			State:AddDivider()
+			State:AddKeyValue("Engine to Wheels", Estimate.Reduction == Estimate.TopReduction
+				and Estimate.Reduction .. ":1"
+				or ("%s:1 in the lowest gear, %s:1 in top gear"):format(Estimate.Reduction, Estimate.TopReduction))
+			State:AddKeyValue("Wheel Torque", TorqueText(Estimate.WheelTorque))
+			State:AddKeyValue("Speed at Redline", Estimate.RedlineSpeed .. " km/h in top gear")
 		end
 	end
 end ----------------------------------------------------
@@ -891,7 +926,7 @@ do -- Movement -----------------------------------------
 				local OutputRPM = abs((LockedRPM or InputRPM) * Gears[1])
 
 				Gears[1] = Clamp((sqrt(MinRPM * MinRPM + 4 * Range * OutputRPM) - MinRPM) / (2 * Range),
-					CVT_LOWEST, 1)
+					SelfTbl.ClassData.LowestRatio, 1)
 			end
 
 			local GearRatio = Gears[1] * SelfTbl.FinalDrive
@@ -921,11 +956,11 @@ do -- Movement -----------------------------------------
 		-- Internal torque loss from damage
 		local Loss = Clamp(((1 - 0.4) / 0.5) * ((SelfTbl.ACF.Health / SelfTbl.ACF.MaxHealth) - 1) + 1, 0.4, 1)
 
-		return Loss * GetSlop(SelfTbl)
+		return Loss * SelfTbl.RatedEfficiency
 	end
 
 	function ENT:GetRatedEfficiency()
-		return GetSlop(self:GetTable()) -- Undamaged, as a gearbox is sized for when it is whole
+		return self.RatedEfficiency -- Undamaged, as a gearbox is sized for when it is whole
 	end
 
 	--- Ratio of the gear the torque multiplies most in, steering a double differential aside.
@@ -936,11 +971,27 @@ do -- Movement -----------------------------------------
 		for I = 1, self.GearCount do
 			local Gear = abs(Gears[I] or 0)
 
-			if self.CVT and I == 1 then Gear = self.CVTRatio > 0 and ACF.MinCVTRatioLegacy or CVT_LOWEST end
+			if self.CVT and I == 1 then Gear = self.CVTRatio > 0 and ACF.MinCVTRatioLegacy or self.ClassData.LowestRatio end
 			if Gear > 0 then Lowest = min(Lowest, Gear) end
 		end
 
 		return Lowest * abs(self.FinalDrive)
+	end
+
+	--- Ratio of the gear the output turns fastest in.
+	function ENT:GetHighestRatio()
+		local Gears   = self.Gears
+		local Highest = 0
+
+		for I = 1, self.GearCount do
+			local Gear = abs(Gears[I] or 0)
+
+			if self.CVT and I == 1 then Gear = ACF.MaxCVTRatioLegacy end
+
+			Highest = max(Highest, Gear)
+		end
+
+		return Highest * abs(self.FinalDrive)
 	end
 
 	--- A double differential steers by slowing one side, then reversing it.

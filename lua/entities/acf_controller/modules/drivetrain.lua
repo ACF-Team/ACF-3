@@ -349,16 +349,6 @@ do
 		return math.Clamp(math.Remap(Speed, MinSpeed, MaxSpeed, Low, Top), math.min(Low, Top), math.max(Low, Top))
 	end
 
-	-- m, half the wheel's span across its axle: of a wheel's three sizes the middle one is its diameter
-	local function GetWheelRadius(Wheel)
-		local Size  = Wheel:OBBMaxs() - Wheel:OBBMins()
-		local Sizes = { Size.x, Size.y, Size.z }
-
-		table.sort(Sizes)
-
-		return 0.5 * Sizes[2] * ACF.InchToMeter
-	end
-
 	-- Brake Strength is a percentage of what locks every wheel at full tyre grip (friction caps at 1) with
 	-- the vehicle's full weight on its linked wheels, the largest of them setting the lever; gearbox brakes
 	-- take N·m
@@ -373,7 +363,7 @@ do
 
 		for Wheel in pairs(SelfTbl.Wheels) do
 			if IsValid(Wheel) then
-				local Own = RadiusOf[Wheel] or GetWheelRadius(Wheel)
+				local Own = RadiusOf[Wheel] or ACF.Mobility.Estimates.GetWheelRadius(Wheel)
 
 				RadiusOf[Wheel] = Own
 				Radius          = math.max(Radius, Own)

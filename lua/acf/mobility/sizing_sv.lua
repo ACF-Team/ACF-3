@@ -77,6 +77,27 @@ function Sizing.GetMostInput(Gearbox)
 	return Total
 end
 
+--- The gearbox linked ahead whose reduction multiplies the most torque into this one.
+--- @param Gearbox entity
+--- @return entity|nil # None if no gearbox ahead multiplies torque
+--- @return number|nil # How many times it multiplies torque in its lowest gear, losses included
+function Sizing.GetMultiplier(Gearbox)
+	local Best, BestTorque, BestMult = nil, 0, nil
+
+	for Source in pairs(Gearbox.GearboxIn) do
+		local Ratio = IsValid(Source) and Source:GetLowestRatio() or 0
+
+		if Ratio > Mobility.Drivetrain.MinRatio then
+			local Mult   = Source:GetRatedEfficiency() / Ratio
+			local Torque = min(Sizing.GetMostInput(Source), Source.MaxTorque) * Mult
+
+			if Mult > 1 and Torque > BestTorque then Best, BestTorque, BestMult = Source, Torque, Mult end
+		end
+	end
+
+	return Best, BestMult
+end
+
 --- Smallest scale, to the menu's two decimals, whose rating takes the torque; the largest allowed if none
 --- does.
 --- @param Gearbox entity

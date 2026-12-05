@@ -90,6 +90,7 @@ local function Build(Menu, Contexts)
 	local EngineDesc    = EngineBase:AddLabel()
 	local EnginePreview = EngineBase:AddModelPreview(nil, true, "Primary")
 	local EngineStats   = EngineBase:AddLabel()
+	EngineBase:AddHelp("#acf.menu.engines.torque_help")
 
 	local PowerGraph = Menu:AddGraph()
 	local PGWidth    = Menu:GetWide()

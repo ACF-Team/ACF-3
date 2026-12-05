@@ -1,3 +1,9 @@
+local function ForceText(Newtons)
+	if Newtons < 1000 then return Newtons .. " N" end
+
+	return math.Round(Newtons * 0.001, 1) .. " kN"
+end
+
 function ENT:ACF_UpdateOverlayState(State)
 	local BaseplateType = self:ACF_GetUserVar("BaseplateType")
 	local TypeName = ACF.Classes.GetTypeName(BaseplateType:GetType())
@@ -20,4 +26,37 @@ function ENT:ACF_UpdateOverlayState(State)
 	if TypeName == "ACF.Baseplates.Recreational" then
 		State:AddKeyValue("Recreational Explosions", BaseplateType.ExplodeOnCollisions and "Enabled" or "Disabled")
 	end
+
+	local Estimate = self.VehicleEstimate
+
+	if not Estimate then return end
+
+	local Mass, Physical = Estimate.Mass, Estimate.PhysicalMass
+
+	State:AddDivider()
+	State:AddKeyValue("Mass", ("%s total, %s physical (%s%%)"):format(ACF.FormatMass(Mass), ACF.FormatMass(Physical),
+		Mass > 0 and math.Round(Physical / Mass * 100) or 100))
+
+	if TypeName == "ACF.Baseplates.Aircraft" then return end -- The ground figures mean nothing in the air
+
+	State:AddKeyValue("Rolling Resistance", ForceText(Estimate.Rolling))
+
+	if not Estimate.TopSpeed then return end
+
+	State:AddKeyValue("Max Climb", Estimate.Climb .. " degrees in the lowest gear" ..
+		(Estimate.GripCaps and ", limited by grip" or ""))
+	State:AddKeyValue("Top Speed", ("About %s km/h, limited by %s"):format(Estimate.TopSpeed,
+		Estimate.Gearing and "gearing at redline" or "drag and rolling resistance"))
+	State:AddKeyValue("Air Drag at Top Speed", ForceText(Estimate.Drag))
+end
+
+--- Refreshed by the clock, as its mass and drivetrain change without telling it.
+function ENT:UpdateVehicleEstimate()
+	local Estimate = ACF.Mobility.Estimates.ForVehicle(self)
+
+	if ACF.SameData(Estimate, self.VehicleEstimate) then return end
+
+	self.VehicleEstimate = Estimate
+
+	self:UpdateOverlay()
 end

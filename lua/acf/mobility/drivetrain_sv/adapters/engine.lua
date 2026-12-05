@@ -62,8 +62,7 @@ function Engine:SetState(Firing, Cranking)
 	EntTbl.Firing   = Firing
 	EntTbl.Cranking = Cranking
 
-	-- Past the overlay's cooldown, which would keep showing the state it just left
-	self.Entity:UpdateOverlay(true)
+	self.Entity:OnRunStateChanged()
 end
 
 --- Firing, cranking or stalled, from the speed the shaft starts the tick at. A stalled engine left switched

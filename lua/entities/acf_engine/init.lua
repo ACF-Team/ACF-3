@@ -365,7 +365,7 @@ local function SetActive(Entity, Value, EntTbl)
 		TimerRemove("ACF Engine Clock " .. Entity:EntIndex())
 	end
 
-	Entity:UpdateOverlay(true) -- Past the overlay's cooldown, which would keep showing the state it just left
+	Entity:OnRunStateChanged()
 	Entity:UpdateOutputs(EntTbl)
 end
 
@@ -582,6 +582,23 @@ end
 
 function ENT:UpdateLinkHints()
 	ACF.Hints.Set(self, "engine_no_gearbox", not self:HasDrive())
+end
+
+function ENT:PostEntityPaste(Player, Ent)
+	Mobility.PasteNotice.Check(Player, Ent.ACF_Version)
+end
+
+--- Called when the engine starts or stops firing or cranking, or is switched on or off.
+function ENT:OnRunStateChanged()
+	local SelfTbl = self:GetTable()
+	-- Held through the starter's later attempts, so the hint doesn't blink while it cranks
+	local Stalled = SelfTbl.Active and not SelfTbl.Firing and (not SelfTbl.Cranking or SelfTbl.Stalled) or false
+
+	SelfTbl.Stalled = Stalled
+
+	ACF.Hints.Set(self, "engine_stalled", Stalled)
+
+	self:UpdateOverlay(true) -- Past the overlay's cooldown, which would keep showing the state it just left
 end
 
 function ENT:UpdateOutputs(SelfTbl)

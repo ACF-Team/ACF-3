@@ -26,6 +26,7 @@ end
 
 Classes.DefineClass("ACF.Gearboxes.Auto", "ACF.Gearboxes.BaseGearbox", function(CLASS)
 	CLASS.Name			= "Automatic"
+	CLASS.Efficiency	= 0.93 -- Its hydraulic pump and planetary gearsets lose more than a manual's
 	-- Its own shifting, over a manual's
 	CLASS.Cost			= { Base = 1, PerGear = 0.15, PerKNm = 0.6, Exponent = 0.5 }
 	CLASS.DrivetrainAdapter = "Automatic"

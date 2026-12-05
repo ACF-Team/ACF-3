@@ -117,6 +117,20 @@ do -- MARK: Frontal area
 		end
 	end
 
+	--- N of drag on a contraption driving at a speed, seen across its narrower horizontal view, as vehicles are
+	--- longer than they are wide.
+	--- @param Con table
+	--- @param Baseplate entity
+	--- @param Speed number m/s
+	--- @return number
+	function Contraption.GetDrivingDrag(Con, Baseplate, Speed)
+		if not Con.ACF_DragAreaX then Contraption.UpdateDragArea(Con, Baseplate) end
+
+		local Area = min(Con.ACF_DragAreaX, Con.ACF_DragAreaY)
+
+		return 0.5 * AIR_DENSITY * ACF.DragCoefficient * Area * Speed * Speed
+	end
+
 	-- Measured again only once it is built differently, not as its turret turns or parts are shot off
 	local function Stale(Con)
 		if Con then Con.ACF_DragAreaX = nil end

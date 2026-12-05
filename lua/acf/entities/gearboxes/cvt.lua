@@ -21,6 +21,8 @@ Classes.DefineClass("ACF.Gearboxes.CVT", "ACF.Gearboxes.BaseGearbox", function(C
 	-- Linear in rating: any engine speed at any road speed, and big ones are rare for good reason
 	CLASS.Cost		= { Base = 2, PerGear = 0, PerKNm = 1.5, Exponent = 1 }
 	CLASS.DrivetrainAdapter = "CVT"
+	CLASS.Efficiency = 0.87 -- The belt and its clamping pump cost more than an automatic's locked-up gearsets
+	CLASS.LowestRatio = 0.05 -- Lowest gear it picks for itself; a wired ratio goes down to ACF.MinCVTRatioLegacy
 	CLASS.CreateMenu	= ACF.CVTGearboxMenu
 	CLASS.Gears = {
 		Min		= 0,

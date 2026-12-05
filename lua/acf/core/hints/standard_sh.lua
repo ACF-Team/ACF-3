@@ -113,6 +113,14 @@ do -- MARK: Mobility hints
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
+	Register("engine_stalled", {
+		Title  = "Stalled",
+		Detail = "The load on this engine stalled it.",
+		Help   = "Only a CVT or automatic linked directly to the engine slips when stopping. With any other " ..
+			"gearbox, open the clutch or shift to neutral to stop, and pull away in a low gear.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
 	Register("gearbox_no_input", {
 		Title  = "No Input",
 		Detail = "This gearbox is not linked to an engine or another gearbox.",
@@ -127,37 +135,47 @@ do -- MARK: Mobility hints
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
-	local function SizingReceived(Data)
-		return "Receives " .. (Data.Most or "?") .. " Nm, or " .. (Data.Percent or "?") .. "% of its "
-			.. (Data.Rating or "?") .. " Nm rating."
+	local function SizingExceeded(Data)
+		return "Rating exceeded by " .. ((Data.Percent or 0) - 100) .. "%"
 	end
 
-	local function SizingDetail(Data)
-		return SizingReceived(Data) .. " Scale " .. (Data.Scale or "?") .. " is sufficient."
+	-- Data.Source is the gearbox ahead whose reduction multiplies the most torque into this one
+	local function SizingCause(Data)
+		local Source = Data.Source
+
+		if not IsValid(Source) then return "" end
+
+		return " Gearbox [" .. Source:EntIndex() .. "] multiplies torque by " .. (Data.Multiplier or "?") .. "x."
 	end
 
 	Register("gearbox_undersized", {
 		Title  = "Undersized",
-		Detail = SizingDetail,
-		Help   = "This gearbox needs to be bigger to handle the torque from the engines or gearboxes before " ..
-			"it.",
+		Detail = function(Data)
+			return SizingExceeded(Data) .. ", set scale to " .. (Data.Scale or "?") .. "." .. SizingCause(Data)
+		end,
+		Help   = "Increase this gearbox's scale, or move the reduction from the gearboxes before it into this " ..
+			"gearbox or a later one: torque multiplied before a gearbox has to fit within its rating.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
 	-- No scale is sufficient here, so the detail leaves the scale out
 	Register("gearbox_undersized_max", {
 		Title  = "Undersized",
-		Detail = SizingReceived,
-		Help   = "This gearbox is as big as possible, and still can't handle the torque from the engines or " ..
-			"gearboxes before it. Split this gearbox into multiple gearboxes.",
+		Detail = function(Data)
+			return SizingExceeded(Data) .. ", more than the largest scale can take." .. SizingCause(Data)
+		end,
+		Help   = "Even the largest scale can't take this much torque. Move the reduction from the gearboxes " ..
+			"before it into this gearbox or a later one, or split the load across several gearboxes.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
 	Register("gearbox_oversized", {
 		Title  = "Oversized",
-		Detail = SizingDetail,
-		Help   = "This gearbox is much bigger than it needs to be to handle the torque from the engines or " ..
-			"gearboxes before it.",
+		Detail = function(Data)
+			return "Uses " .. (Data.Percent or "?") .. "% of its rating, scale " .. (Data.Scale or "?") .. " is enough."
+		end,
+		Help   = "This gearbox is much bigger than the torque reaching it needs. Lower its scale to save mass " ..
+			"and cost.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
