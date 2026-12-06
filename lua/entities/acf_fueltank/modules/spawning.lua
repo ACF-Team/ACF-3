@@ -38,24 +38,57 @@ do -- Spawning
 end
 
 do -- Updating
+	local function GetUserSize(Entity)
+		return Vector(
+			Entity:ACF_GetUserVar("FuelSizeX"),
+			Entity:ACF_GetUserVar("FuelSizeY"),
+			Entity:ACF_GetUserVar("FuelSizeZ")
+		)
+	end
+
+	-- A clipped tank holds only what its clips leave of the hull
+	function ENT:CalcVolumeAndCapacity(Size)
+		local Volume, Capacity = self.BaseClass.CalcVolumeAndCapacity(self, Size)
+		local Ratio = self:GetClippedRatio()
+
+		return Volume * Ratio, Capacity * Ratio
+	end
+
+	--- Sets the capacity from the tank's size, shape, clips and fuel type, keeping how full it is.
+	function ENT:UpdateCapacity()
+		local FuelType   = self:ACF_GetUserVar("FuelType")
+		local Percentage = (self.Capacity and self.Amount) and (self.Amount / self.Capacity) or 1
+
+		local _, Capacity = self:CalcVolumeAndCapacity(GetUserSize(self))
+
+		self.Capacity = Capacity -- Internal volume available for fuel in liters
+
+		if FuelType.IsElectric then
+			self.Liters   = Capacity -- Batteries' capacity is different from internal volume
+			self.Capacity = Capacity * ACF.LiIonED
+			self.UnitMass = FuelType.Density / ACF.LiIonED -- kg per kWh
+		else
+			self.UnitMass = FuelType.Density -- kg per liter
+		end
+
+		self.Amount = Percentage * self.Capacity
+
+		self:UpdateMass(true)
+
+		WireLib.TriggerOutput(self, "Fuel", self.Amount)
+		WireLib.TriggerOutput(self, "Capacity", self.Capacity)
+	end
+
 	function ENT:ACF_PostUpdateEntityData()
 		self.ACF = self.ACF or {}
 
 		local FuelType = self:ACF_GetUserVar("FuelType")
 		local Shape    = self:ACF_GetUserVar("Shape")
-		local Size     = Vector(
-			self:ACF_GetUserVar("FuelSizeX"),
-			self:ACF_GetUserVar("FuelSizeY"),
-			self:ACF_GetUserVar("FuelSizeZ")
-		)
 		local Model    = (Shape and Shape.Model) or "models/acf/core/s_fuel.mdl"
-
-		-- Keep the current fuel level proportionally when reconfiguring an existing tank.
-		local Percentage = (self.Capacity and self.Amount) and (self.Amount / self.Capacity) or 1
 
 		self.ACF.Model = Model
 		self:SetScaledModel(Model)
-		self:SetSize(Size)
+		self:SetSize(GetUserSize(self))
 		self:SetMaterial(TANK_MATERIAL)
 
 		local FuelID = FuelType.ID
@@ -71,27 +104,10 @@ do -- Updating
 		self.ShortName   = FuelID
 		self.WireAmountName = "Fuel"
 
-		local _, Capacity = self:CalcVolumeAndCapacity(Size)
-
-		self.Capacity = Capacity -- Internal volume available for fuel in liters
-
-		if FuelType.IsElectric then
-			self.Name     = "Electric Battery"
-			self.Liters   = Capacity -- Batteries' capacity is different from internal volume
-			self.Capacity = Capacity * ACF.LiIonED
-			self.UnitMass = FuelType.Density / ACF.LiIonED -- kg per kWh
-		else
-			self.UnitMass = FuelType.Density -- kg per liter
-		end
+		if FuelType.IsElectric then self.Name = "Electric Battery" end
 
 		self:ACF_SetEntityName("ACF " .. self.Name)
-
-		self.Amount = Percentage * self.Capacity
-
-		self:UpdateMass(true)
-
-		WireLib.TriggerOutput(self, "Fuel", self.Amount)
-		WireLib.TriggerOutput(self, "Capacity", self.Capacity)
+		self:UpdateCapacity()
 
 		-- Fuel type or priority may have changed (no-op on a fresh spawn, which has no links yet)
 		for _, Engine in ipairs(table.GetKeys(self.Engines)) do
