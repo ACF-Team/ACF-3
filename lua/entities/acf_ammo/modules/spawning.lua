@@ -48,13 +48,13 @@ do -- IO
 	end)
 end
 
--- Box crates use a thin hologram cube; drums use the cylinder shape model.
+-- Box crates use ACF's box model; drums use the cylinder shape model.
 local function GetAmmoModel(ShapeClass)
 	if ShapeClass and ShapeClass.IsDrum then
 		return ShapeClass.Model or "models/acf/core/s_ammo_cyl.mdl"
 	end
 
-	return "models/holograms/hq_rcube_thin.mdl"
+	return "models/acf/core/s_ammo.mdl"
 end
 
 -- The ammo round inputs (Projectile/Propellant/Tracer + type-specific like FillerRatio) live
