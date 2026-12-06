@@ -205,7 +205,8 @@ do -- Default gearbox menus
 		local Text
 
 		if Low ~= High then
-			Text = language.GetPhrase("acf.menu.gearboxes.torque_range_" .. Mode):format(NiceRatio(LowShown), NiceRatio(HighShown))
+			LowShown, HighShown = NiceRatio(LowShown), NiceRatio(HighShown)
+			Text = language.GetPhrase("acf.menu.gearboxes.torque_range_" .. Mode):format(LowShown, HighShown, LowShown, HighShown)
 		else
 			Text = language.GetPhrase("acf.menu.gearboxes.torque_" .. Mode):format(NiceRatio(LowShown), NiceRatio(LowShown))
 		end
