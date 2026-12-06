@@ -13,6 +13,7 @@ Electric.CanStall = false -- Full torque from standstill
 local IsValid     = IsValid
 local abs         = math.abs
 local min         = math.min
+local Clamp       = math.Clamp
 local RPM_TO_RADS = ACF.RPMToRadS
 
 function Electric.New(Entity, Shaft, Friction)
@@ -32,13 +33,18 @@ function Electric:UpdateState()
 	self:SetState(Active, false)
 end
 
---- A flat battery leaves it switched on but powerless, so it can still charge.
+--- A flat battery leaves it switched on but powerless, so it can still charge. Driving and regenerating share
+--- one current, so regen takes its share of the torque first and the throttle gets what is left.
 function Electric:GetThrottle()
 	local EntTbl = self.EntTbl
 
 	EntTbl.RevLimited = false
 
-	return EntTbl.Active and not EntTbl.Discharged and EntTbl.Throttle or 0
+	if not EntTbl.Active or EntTbl.Discharged then return 0 end
+
+	local Left = 1 - EntTbl.Regen
+
+	return Clamp(EntTbl.Throttle, -Left, Left)
 end
 
 function Electric:GetStarter()

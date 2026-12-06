@@ -470,6 +470,46 @@ return {
         },
 
         {
+            name = "Full regen takes the motor's whole torque, so a throttle against the rotation brakes no harder",
+            func = function()
+                local RegenStep, _, RegenShaft = Rig( ELECTRIC, { Regen = 1, FuelTank = Battery( 0.5 ) } )
+                local BothStep, _, BothShaft   = Rig( ELECTRIC, { Regen = 1, Throttle = -1, FuelTank = Battery( 0.5 ) } )
+
+                RegenShaft.Omega = 300
+                BothShaft.Omega  = 300
+
+                RegenStep( 5 )
+                BothStep( 5 )
+
+                expect( RegenShaft.Omega ).to.beLessThan( 300 )
+                expect( BothShaft.Omega ).to.aboutEqual( RegenShaft.Omega, 1e-9 )
+            end
+        },
+
+        {
+            name = "Partial regen leaves the rest of the motor's torque to the throttle, either way",
+            func = function()
+                local Step, EntTbl = Rig( ELECTRIC, { Regen = 0.4, Throttle = -1, FuelTank = Battery( 0.5 ) } )
+
+                Step()
+
+                expect( EntTbl.FuelThrottle ).to.aboutEqual( -0.6, 1e-9 )
+
+                EntTbl.Throttle = 1
+
+                Step()
+
+                expect( EntTbl.FuelThrottle ).to.aboutEqual( 0.6, 1e-9 )
+
+                EntTbl.Throttle = 0.3
+
+                Step()
+
+                expect( EntTbl.FuelThrottle ).to.aboutEqual( 0.3, 1e-9 )
+            end
+        },
+
+        {
             name = "A piston engine burns in proportion to its throttle, and nothing with it cut",
             func = function()
                 local Adapter = Drivetrain.Adapters.Engine
