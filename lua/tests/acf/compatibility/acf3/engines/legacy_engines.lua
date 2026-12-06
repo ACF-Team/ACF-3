@@ -58,5 +58,21 @@ return {
                 expect( UserData.Engine.Data.Displacement ).to.equal( 2.4 )
             end
         },
+
+        {
+            name = "User code naming an engine by its old ID or class gets the engine it became",
+            func = function()
+                local ById    = ACF.ConvertLegacyEngine( "Turbine-Ground-Medium" )
+                local ByClass = ACF.ConvertLegacyEngine( "ACF.Engines.Turbine-Ground-Medium" )
+
+                expect( ById.Type ).to.equal( "ACF.Engines.GT" )
+                expect( ById.Data.Power ).to.equal( 440 )
+                expect( ById.Data.Geared ).to.beTrue()
+                expect( ByClass.Type ).to.equal( ById.Type )
+                expect( ACF.ConvertLegacyEngine( { Type = "ACF.Engines.Turbine-Ground-Medium" } ).Type ).to.equal( ById.Type )
+                expect( ACF.ConvertLegacyEngine( "V8" ) ).to.beNil()
+                expect( ACF.ConvertLegacyEngine( nil ) ).to.beNil()
+            end
+        },
     }
 }

@@ -5,6 +5,7 @@ AddCSLuaFile("shared.lua")
 
 include("shared.lua")
 
+local BaseClass   = baseclass.Get("acf_base_scalable")
 local ACF = ACF
 local Mobility    = ACF.Mobility
 local MobilityObj = Mobility.Objects
@@ -584,15 +585,29 @@ function ENT:UpdateLinkHints()
 	ACF.Hints.Set(self, "engine_no_gearbox", not self:HasDrive())
 end
 
-function ENT:PostEntityPaste(Player, Ent)
-	Mobility.PasteNotice.Check(Player, Ent.ACF_Version)
+function ENT:OnDuplicated(EntTable)
+	self.ACF_SavedVersion = EntTable.ACF_Version -- Spawning stamps the entity with the current revision
+
+	BaseClass.OnDuplicated(self, EntTable)
+end
+
+function ENT:PostEntityPaste(Player, _, CreatedEntities)
+	local Saved = self.ACF_SavedVersion
+
+	self.ACF_SavedVersion = nil
+
+	if not Mobility.PasteNotice.IsOldSave(Saved) then return end
+
+	Mobility.PasteNotice.Check(Player, Saved)
+	Mobility.Fuel.LinkPasted(self, CreatedEntities)
 end
 
 --- Called when the engine starts or stops firing or cranking, or is switched on or off.
 function ENT:OnRunStateChanged()
 	local SelfTbl = self:GetTable()
 	-- Held through the starter's later attempts, so the hint doesn't blink while it cranks
-	local Stalled = SelfTbl.Active and not SelfTbl.Firing and (not SelfTbl.Cranking or SelfTbl.Stalled) or false
+	local Stalled = SelfTbl.Active and not SelfTbl.Firing and (not SelfTbl.Cranking or SelfTbl.Stalled)
+		and ACF.IsOperational(self, SelfTbl) or false -- A wrecked engine isn't stalled, its overlay says why
 
 	SelfTbl.Stalled = Stalled
 
@@ -633,16 +648,22 @@ function ENT:UpdateOutputs(SelfTbl)
 	end
 end
 
-function ENT:ACF_UpdateOverlayState(State)
-	if self.Firing then
+local function AddRunState(Entity, State)
+	if ACF.IsDestroyed(Entity) then return end -- The overlay already says so above
+
+	if Entity.Firing then
 		State:AddSuccess("Running")
-	elseif self.Cranking then
-		State:AddLabel(self.StartingLabel)
-	elseif self.Active then
+	elseif Entity.Cranking then
+		State:AddLabel(Entity.StartingLabel)
+	elseif Entity.Active then
 		State:AddWarning("Stalled")
 	else
 		State:AddLabel("Off") -- Not a warning, being switched off is normal and warnings are for things to fix
 	end
+end
+
+function ENT:ACF_UpdateOverlayState(State)
+	AddRunState(self, State)
 
 	State:AddKeyValue("Type", self.Name)
 	State:AddEnginePower("Power", self.PeakPower)
@@ -832,8 +853,21 @@ function ENT:Think()
 	local SelfTbl = ENTITY.GetTable(self)
 
 	if not ACF.IsOperational(self, SelfTbl) then
-		if SelfTbl.FlyRPM ~= 0 then -- Built out of its drivetrain, nothing turns it any more
-			SelfTbl.FlyRPM = 0
+		-- Built out of its drivetrain, nothing turns it or keeps its state any more
+		local RunState = SelfTbl.Firing or SelfTbl.Cranking or SelfTbl.Stalled
+
+		if SelfTbl.FlyRPM ~= 0 or RunState then
+			SelfTbl.FlyRPM    = 0
+			SelfTbl.Torque    = 0
+			SelfTbl.FuelUsage = 0
+
+			if RunState then
+				SelfTbl.Firing       = false
+				SelfTbl.Cranking     = false
+				SelfTbl.StarterClock = 0 -- Once repaired, a switched on engine starts as a stalled one does
+
+				SelfTbl.OnRunStateChanged(self)
+			end
 
 			SelfTbl.UpdateOutputs(self, SelfTbl)
 		end

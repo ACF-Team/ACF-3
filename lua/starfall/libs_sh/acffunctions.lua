@@ -207,7 +207,8 @@ local function RegisterEntity(Entity)
 	instance.data.props.propList:register(instance, Entity)
 end
 
-local function CreateEntity(Pos, Ang, RawData, Class, ClassText)
+-- Prepare is for data that needs converting before it spawns, such as old engine IDs
+local function CreateEntity(Pos, Ang, RawData, Class, ClassText, Prepare)
 	local Player = instance.player
 
 	if not hook.Run("CanTool", Player, { Hit = true, Entity = game.GetWorld() }, "acf_menu") then
@@ -222,6 +223,8 @@ local function CreateEntity(Pos, Ang, RawData, Class, ClassText)
 	local Angles   = aunwrap(Ang)
 	local Data     = UnwrapTable(RawData)
 	local Undo     = not instance.data.props.undo
+
+	if Prepare then Prepare(Data) end
 
 	local EntSuccess, Entity
 	local ChipSuccess, ChipError = instance:runExternal(function()
@@ -391,12 +394,15 @@ function acf_library.getEngineClassSpecs(id)
 	return GetSpecs("ACF.Engines.BaseEngine", id, IsGroup, "Invalid engine class ID, not found.")
 end
 
---- Returns the specifications of an ACF engine
--- @param string id The ID of the engine you want to get the information from
+--- Returns the specifications of an ACF engine layout. Engines are sized when spawned, so these carry no size
+--- or the stats that come with it; an old engine ID (e.g. "5.7-V8") gives the layout it became.
+-- @param string id The ID of the engine layout you want to get the information from
 -- @shared
--- @return table The specifications of the engine
+-- @return table The specifications of the engine layout
 function acf_library.getEngineSpecs(id)
-	return GetSpecs("ACF.Engines.BaseEngine", id, IsItem, "Invalid engine ID, not found.")
+	local Legacy = ACF.ConvertLegacyEngine(id)
+
+	return GetSpecs("ACF.Engines.BaseEngine", Legacy and Legacy.Type or id, IsItem, "Invalid engine ID, not found.")
 end
 
 --- Returns the specifications of an ACF fuel type
@@ -444,6 +450,12 @@ end
 --===============================================================================================--
 
 if SERVER then
+	-- Chips written for the hand-written engines name one by its old ID or class, which now spawns as the
+	-- layout and size it became
+	local function ConvertLegacyEngine(Data)
+		Data.Engine = ACF.ConvertLegacyEngine(Data.Engine) or Data.Engine
+	end
+
 	--- Creates an ACF ammo crate using the information from the data table argument
 	-- @server
 	-- @param Vector pos The position to create the crate at
@@ -465,7 +477,7 @@ if SERVER then
 	function acf_library.createEngine(pos, ang, data)
 		CheckPerms(instance, nil, "acf.createEngine")
 
-		return CreateEntity(pos, ang, data, "acf_engine", "Engine")
+		return CreateEntity(pos, ang, data, "acf_engine", "Engine", ConvertLegacyEngine)
 	end
 
 	--- Creates an ACF fuel tank using the information from the data table argument

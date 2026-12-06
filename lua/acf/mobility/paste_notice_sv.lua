@@ -20,11 +20,18 @@ local TEXT     = table.concat({
 	"returns 1: chips using either may need changes.",
 }, "\n")
 
+--- Whether an engine was saved before the current drivetrain.
+--- @param Version number|nil # The revision the engine was saved at, nil for the oldest saves
+--- @return boolean
+function PasteNotice.IsOldSave(Version)
+	return (Version or 0) < REVISION
+end
+
 --- Tells a player once per paste when an engine they pasted was saved before the current drivetrain.
 --- @param Player entity
 --- @param Version number|nil # The revision the engine was saved at, nil for the oldest saves
 function PasteNotice.Check(Player, Version)
-	if (Version or 0) >= REVISION or not IsValid(Player) then return end
+	if not PasteNotice.IsOldSave(Version) or not IsValid(Player) then return end
 
 	timer.Create("ACF Paste Notice " .. Player:EntIndex(), DELAY, 1, function()
 		if not IsValid(Player) then return end

@@ -24,3 +24,36 @@ function Fuel.Notify(Tank)
 		end
 	end
 end
+
+-- Scalable entities are parented once the paste is done, so until then the parent they were saved with waits here
+local function PastedParent(Entity)
+	return Entity.ParentEnt or Entity:GetParent()
+end
+
+--- Links an engine with no fuel links to the tanks pasted with it on its parent: saves from when engines drew
+--- from the tanks sharing their parent have none.
+--- @param Engine entity
+--- @param CreatedEntities table # The paste's entities
+function Fuel.LinkPasted(Engine, CreatedEntities)
+	if next(Engine:ACF_GetUserVar("FuelTanks")) then return end
+
+	local Tanks = {}
+
+	for _, Entity in pairs(CreatedEntities) do
+		if IsValid(Entity) and Entity:GetClass() == "acf_fueltank" then Tanks[#Tanks + 1] = Entity end
+	end
+
+	if not Tanks[1] then return end
+
+	timer.Simple(0, function() -- Every entity of the paste has its parent by then
+		if not IsValid(Engine) then return end
+
+		local Parent = PastedParent(Engine)
+
+		if not IsValid(Parent) then return end
+
+		for _, Tank in ipairs(Tanks) do
+			if IsValid(Tank) and PastedParent(Tank) == Parent then Engine:Link(Tank) end -- Refuses other fuels
+		end
+	end)
+end

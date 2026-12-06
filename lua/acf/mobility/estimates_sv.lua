@@ -22,12 +22,10 @@ local Path         = {}
 --- @param Wheel entity
 --- @return number
 function Estimates.GetWheelRadius(Wheel)
-	local Size  = Wheel:OBBMaxs() - Wheel:OBBMins()
-	local Sizes = { Size.x, Size.y, Size.z }
+	local Size    = Wheel:OBBMaxs() - Wheel:OBBMins()
+	local X, Y, Z = Size.x, Size.y, Size.z
 
-	table.sort(Sizes)
-
-	return 0.5 * Sizes[2] * ACF.InchToMeter
+	return 0.5 * max(min(X, Y), min(max(X, Y), Z)) * ACF.InchToMeter
 end
 
 local function CountOutputs(Gearbox)

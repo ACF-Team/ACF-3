@@ -102,6 +102,25 @@ local LEGACY = {
 	["ACF.Engines.Turbine-Small-Trans"] = { Layout = "ACF.Engines.GT-T", Power = 128, EngineType = "ACF.EngineTypes.Turbine" }, -- Small Transaxial Gas Turbine
 }
 
+--- The engine a hand-written one became, as an Engine user var, for saves and user code (E2, Starfall) still
+--- naming one by its class ("ACF.Engines.5.7-V8") or old ID ("5.7-V8"); nil for anything else.
+--- @param Engine any # The name, or an Engine user var ({ Type = name })
+--- @return table|nil
+function ACF.ConvertLegacyEngine(Engine)
+	local Name = istable(Engine) and Engine.Type or Engine
+
+	if not isstring(Name) then return end
+
+	local Old = LEGACY[Name] or LEGACY["ACF.Engines." .. Name]
+
+	if not Old then return end
+
+	return {
+		Type = Old.Layout,
+		Data = { Displacement = Old.Displacement, Power = Old.Power, EngineType = Old.EngineType, Geared = Old.Geared },
+	}
+end
+
 -- This was for the autoregisterv2 conversion: migrate legacy flat engine dupe data (a top-level Engine
 -- short id, e.g. "5.7-V8") into the nested ACF_UserData field set keyed by FQN.
 ACF.Entities.RegisterCompatPatch("acf_engine", 2026062801, function(Data)
@@ -115,17 +134,12 @@ ACF.Entities.RegisterCompatPatch("acf_engine", 2026062801, function(Data)
 end)
 
 ACF.Entities.RegisterCompatPatch("acf_engine", 2026111101, function(Data)
-	local UserData = Data.ACF_UserData
-	local Engine   = UserData and UserData.Engine
-	local FQN      = istable(Engine) and Engine.Type or Engine
-	local Old      = LEGACY[FQN]
+	local UserData  = Data.ACF_UserData
+	local Converted = ACF.ConvertLegacyEngine(UserData and UserData.Engine)
 
-	if not Old then return end -- Already a layout, or nothing we know; the field's default takes over
+	if not Converted then return end -- Already a layout, or nothing we know; the field's default takes over
 
-	UserData.Engine = {
-		Type = Old.Layout,
-		Data = { Displacement = Old.Displacement, Power = Old.Power, EngineType = Old.EngineType, Geared = Old.Geared },
-	}
+	UserData.Engine = Converted
 end)
 
 ACF.Entities.RegisterCompatPatch("acf_engine", 2026111801, function(Data)
