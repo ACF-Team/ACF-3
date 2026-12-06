@@ -1193,6 +1193,17 @@ e2function string entity:acfAmmoType(number Position)
 	return RoundValue(self, this, Position, "", AmmoType)
 end
 
+--Returns the number of rounds in a subdevided ammobox by position
+e2function number entity:acfAmmoTypeCount(number Position)
+	if not IsACFEntity(this) then return 0 end
+	if RestrictInfo(self, this) then return 0 end
+
+	local Count = this:GetPositionCounts()
+
+	return Count[Position]
+	
+end
+
 -- Returns the rounds left in an ACF ammo crate by position in its list
 e2function table entity:acfRoundCounts()
 	local ret = newE2Table()
