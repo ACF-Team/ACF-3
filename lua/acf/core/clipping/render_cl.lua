@@ -151,6 +151,7 @@ function Clipping.DrawModel(Entity, Clips)
 	local Path       = Entity:GetMaterial()
 	local Blend      = render.GetBlend()
 
+	Transform:Identity() -- SetAngles keeps the matrix's scale, so reusing it lets float error shrink the seals
 	Transform:SetTranslation(Pos)
 	Transform:SetAngles(Angles)
 
