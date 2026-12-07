@@ -94,6 +94,7 @@ Classes.DefineClass("ACF.Ammunition.HE", "ACF.Ammunition.APHE", function(CLASS, 
 		function CLASS:UpdateCrateOverlay(BulletData, State)
 			local Data = self:GetDisplayData(BulletData)
 			State:AddNumber("Muzzle Velocity", BulletData.MuzzleVel, " m/s")
+			State:AddNumber("Max Penetration", Data.MaxPen, " mm")
 			State:AddNumber("Blast Radius", Data.BlastRadius, " m")
 			State:AddNumber("Blast Energy", BulletData.FillerMass * ACF.HEPower, " kJ")
 		end
