@@ -214,7 +214,7 @@ return function(State)
         surface.SetMaterial(mat)
         surface.DrawTexturedRect(x + 4 * scale, y + 4 * scale, 32 * scale, 32 * scale)
         DrawText(text, font, x + 4 * scale, y + 4 * scale, col_bg, TEXT_ALIGN_LEFT)
-        if subtext then SimpleText(subtext, font, x + 4 * scale, y + 38 * scale, col_bg, TEXT_ALIGN_LEFT, TEXT_ALIGN_BOTTOM) end
+        if subtext then SimpleText(subtext, font, x + 36 * scale, y + 38 * scale, col_bg, TEXT_ALIGN_RIGHT, TEXT_ALIGN_BOTTOM) end
     end
 
     -- HUD RELATED
