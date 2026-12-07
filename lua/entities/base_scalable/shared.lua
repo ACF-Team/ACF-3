@@ -38,13 +38,6 @@ function ENT:Restore()
 	self:SetScale(self:GetScale())
 end
 
--- The physics mesh at Scale, which subtypes may alter (e.g. clip)
-function ENT:GetScaledMesh(Scale)
-	local Data = self.ScaleData
-
-	return Data:GetMesh(Scale)
-end
-
 do -- Model-based scalable entity methods
 	local ModelData = ACF.ModelData
 

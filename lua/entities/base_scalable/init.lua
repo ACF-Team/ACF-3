@@ -53,8 +53,8 @@ net.Receive("ACF_Scalable_Entity", function(_, Player)
 end)
 
 do -- Size and scale setter methods
-	local function ApplyScale(Entity, Scale)
-		local Mesh = Entity:GetScaledMesh(Scale)
+	local function ApplyScale(Entity, Data, Scale)
+		local Mesh = Data:GetMesh(Scale)
 
 		local Constraints = table.Copy(constraint.GetTable(Entity))
 
@@ -93,7 +93,7 @@ do -- Size and scale setter methods
 	local function ResizeEntity(Entity, Scale)
 		if Entity.Scale == Scale then return end
 		local Data     = Entity.ScaleData
-		local PhysObj  = ApplyScale(Entity, Scale)
+		local PhysObj  = ApplyScale(Entity, Data, Scale)
 		local Size     = Data:GetSize(Scale)
 
 		Entity.Size  = Size
@@ -127,21 +127,6 @@ do -- Size and scale setter methods
 		end
 
 		return ResizeEntity(self, Scale)
-	end
-
-	-- For when GetScaledMesh changes without the scale doing so
-	function ENT:RebuildScaledPhysics()
-		if not self.Scale then return end
-
-		local Old     = self:GetPhysicsObject()
-		local Moving  = IsValid(Old) and Old:IsMotionEnabled()
-		local PhysObj = ApplyScale(self, self.Scale)
-
-		-- Unlike a resize from the menu, nobody asked for this one, so don't leave it frozen
-		if Moving and IsValid(PhysObj) then
-			PhysObj:EnableMotion(true)
-			PhysObj:Wake()
-		end
 	end
 end
 

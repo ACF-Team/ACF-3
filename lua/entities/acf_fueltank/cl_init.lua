@@ -4,21 +4,6 @@ local Queued	= {}
 
 include("shared.lua")
 
-do -- Clipping
-	local Clipping  = ACF.Clipping
-	local DrawModel = FindMetaTable("Entity").DrawModel
-
-	function ENT:ACF_DrawModel()
-		local State = self.ImprovedClipping
-
-		if State then
-			Clipping.DrawModel(self, State.Clips)
-		else
-			DrawModel(self)
-		end
-	end
-end
-
 do	-- NET SURFER 2.0
 	net.Receive("ACF_InvalidateFuelTankInfo", function()
 		local FuelTank = ACF.ReadEntity()
