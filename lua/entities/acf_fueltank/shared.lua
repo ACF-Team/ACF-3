@@ -1,6 +1,7 @@
 DEFINE_BASECLASS("acf_container")
 
 ENT.ACF_Limit = 32
+ENT.ACF_Clippable = true -- Improved Clipping may clip it (see contraption_sv.lua)
 
 ACF.Entities.AutoRegister(2026091001, function()
 	MENU_FIELD("ACF.FuelTypes.FuelType", "FuelType",  {Title = "#acf.menu.fields.acf_fueltank.fuel_type", OnlyAllowSubtypes = true, InstantiateTypeForDefault = "ACF.FuelTypes.Petrol"})
@@ -22,59 +23,3 @@ ENT.ACF_StaticWireOutputs = {
 	"Leaking (Returns 1 if the fuel tank is currently losing fuel.)",
 	"Entity (The fuel tank itself.) [ENTITY]",
 }
-
-do -- MARK: Clipping
-	local Clipping = ACF.Clipping
-
-	-- Every tank shape is a single convex, so each cut has a convex seal
-	ENT.ACF_Clippable                = true
-	ENT.ImprovedClippingExternalMesh = true
-	ENT.ImprovedClippingAllowSeal    = true
-
-	local function GetClips(Entity)
-		local State = Entity.ImprovedClipping
-
-		return State and State.Clips[1] and State.Clips
-	end
-
-	function ENT:GetScaledMesh(Scale)
-		local Mesh  = BaseClass.GetScaledMesh(self, Scale)
-		local Clips = GetClips(self)
-		if not Clips then return Mesh end
-
-		local Clipped = Clipping.ClipMesh(Mesh, Clips)
-		if Clipped then return Clipped end
-
-		-- Shrunk until its clips leave nothing: drop them rather than keep an invisible tank
-		if SERVER then
-			timer.Simple(0, function()
-				if IsValid(self) then ImprovedClipping.Reset(self) end
-			end)
-		end
-
-		return Mesh
-	end
-
-	--- Returns the share of the tank's hull its clips leave.
-	function ENT:GetClippedRatio()
-		local Clips = GetClips(self)
-		if not (Clips and self.Scale) then return 1 end
-
-		return Clipping.GetVolumeRatio(BaseClass.GetScaledMesh(self, self.Scale), Clips)
-	end
-
-	function ENT:ACF_CanClip(Clips)
-		if not self.Scale then return end
-
-		return Clipping.ClipMesh(BaseClass.GetScaledMesh(self, self.Scale), Clips) ~= nil
-	end
-
-	function ENT:ACF_OnClipsChanged()
-		self:RebuildScaledPhysics()
-
-		if SERVER then
-			self:UpdateCapacity()
-			self:UpdateOverlay()
-		end
-	end
-end

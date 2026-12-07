@@ -59,8 +59,8 @@ function ENT:GetOriginalSize()
 end
 
 do -- Size and scale setter methods
-	local function ApplyScale(Entity, Scale)
-		local Mesh = Entity:GetScaledMesh(Scale)
+	local function ApplyScale(Entity, Data, Scale)
+		local Mesh = Data:GetMesh(Scale)
 
 		Entity.Matrix = Matrix()
 		Entity.Matrix:SetScale(Scale)
@@ -88,7 +88,7 @@ do -- Size and scale setter methods
 			return false
 		end
 
-		local PhysObj = ApplyScale(Entity, Scale)
+		local PhysObj = ApplyScale(Entity, Data, Scale)
 		local Size    = Data:GetSize(Scale)
 
 		Entity.Size  = Size
@@ -122,13 +122,6 @@ do -- Size and scale setter methods
 		local Base = self:GetOriginalSize()
 
 		return ResizeEntity(self, Base and Scale)
-	end
-
-	-- For when GetScaledMesh changes without the scale doing so
-	function ENT:RebuildScaledPhysics()
-		if not self.Scale then return end
-
-		ApplyScale(self, self.Scale)
 	end
 end
 

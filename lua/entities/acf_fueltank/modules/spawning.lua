@@ -46,12 +46,15 @@ do -- Updating
 		)
 	end
 
-	-- A clipped tank holds only what its clips leave of the hull
-	function ENT:CalcVolumeAndCapacity(Size)
-		local Volume, Capacity = self.BaseClass.CalcVolumeAndCapacity(self, Size)
-		local Ratio = self:GetClippedRatio()
+	-- Improved Clipping rebuilds the physics clipped, so the clipped share of the hull is in its volume
+	local function GetClippedRatio(Entity)
+		local Full    = Entity.UnclippedVolume
+		local PhysObj = Entity:GetPhysicsObject()
+		if not (Full and Entity.ImprovedClipping and IsValid(PhysObj)) then return 1 end
 
-		return Volume * Ratio, Capacity * Ratio
+		local Volume = PhysObj:GetVolume()
+
+		return Volume and math.min(1, Volume / Full) or 1
 	end
 
 	--- Sets the capacity from the tank's size, shape, clips and fuel type, keeping how full it is.
@@ -60,6 +63,8 @@ do -- Updating
 		local Percentage = (self.Capacity and self.Amount) and (self.Amount / self.Capacity) or 1
 
 		local _, Capacity = self:CalcVolumeAndCapacity(GetUserSize(self))
+
+		Capacity = Capacity * GetClippedRatio(self)
 
 		self.Capacity = Capacity -- Internal volume available for fuel in liters
 
@@ -86,10 +91,19 @@ do -- Updating
 		local Shape    = self:ACF_GetUserVar("Shape")
 		local Model    = (Shape and Shape.Model) or "models/acf/core/s_fuel.mdl"
 
+		-- Improved Clipping rebuilds from the mesh it first clipped, so a resize must happen with the clips off
+		local Clips = self.ImprovedClipping and ImprovedClipping.GetClips(self)
+
+		if Clips then ImprovedClipping.SetClips(self, {}) end
+
 		self.ACF.Model = Model
 		self:SetScaledModel(Model)
 		self:SetSize(GetUserSize(self))
 		self:SetMaterial(TANK_MATERIAL)
+
+		local PhysObj = self:GetPhysicsObject()
+
+		self.UnclippedVolume = IsValid(PhysObj) and PhysObj:GetVolume() or nil
 
 		local FuelID = FuelType.ID
 		-- Publish the fuel type FQN so engine fuel compatibility checks (keyed by FQN) resolve.
@@ -120,7 +134,17 @@ do -- Updating
 		end
 
 		Fuel.Notify(self)
+
+		-- Puts them back on the resized tank, which updates the capacity again
+		if Clips then ImprovedClipping.SetClips(self, Clips) end
 	end
+
+	hook.Add("ImprovedClipping_ClipsChanged", "ACF Fuel Tank Capacity", function(Entity)
+		if Entity:GetClass() ~= "acf_fueltank" then return end
+
+		Entity:UpdateCapacity()
+		Entity:UpdateOverlay()
+	end)
 end
 
 ACF.RegisterLinkSource("acf_fueltank", "Engines")
