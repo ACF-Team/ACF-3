@@ -334,20 +334,23 @@ do -- ASSUMING DIRECT CONTROL
 	end)
 
 	-- This, if allowed, will prevent ImprovedClipping (e.g. via its E2 functions) from putting clips on any ACF entities, except for procedural armor
+	-- and entities that allow it (ACF_Clippable)
 	hook.Add("ImprovedClipping_CanClip", "ACF Block ImprovedClipping", function(Entity)
 		if not ACF.LegalChecks then return end
-		if Entity.IsACFArmor then return end
+		if Entity.IsACFArmor or Entity.ACF_Clippable then return end
 		if Entity.IsACFEntity then return false end
 	end)
 
 
 	-- This, if allowed, will block ProperClipping/ImprovedClipping from putting clips on any ACF entities, except for procedural armor
+	-- ACF_Clippable entities may only take ImprovedClipping
 	hook.Add("CanTool", "ACF Block ProperClipping", function(_, Trace, Tool)
 		if not ACF.LegalChecks then return end
 
 		if not BlockedTools[Tool] then return end
 
 		if Trace.Entity.IsACFArmor and (Tool == "proper_clipping" or Tool == "improved_clipping") then return true end
+		if Trace.Entity.ACF_Clippable and Tool == "improved_clipping" then return end
 
 		if Trace.Entity.IsACFEntity then return false end
 	end)

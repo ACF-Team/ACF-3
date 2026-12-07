@@ -38,25 +38,72 @@ do -- Spawning
 end
 
 do -- Updating
+	local function GetUserSize(Entity)
+		return Vector(
+			Entity:ACF_GetUserVar("FuelSizeX"),
+			Entity:ACF_GetUserVar("FuelSizeY"),
+			Entity:ACF_GetUserVar("FuelSizeZ")
+		)
+	end
+
+	-- Improved Clipping rebuilds the physics clipped, so the clipped share of the hull is in its volume
+	local function GetClippedRatio(Entity)
+		local Full    = Entity.UnclippedVolume
+		local PhysObj = Entity:GetPhysicsObject()
+		if not (Full and Entity.ImprovedClipping and IsValid(PhysObj)) then return 1 end
+
+		local Volume = PhysObj:GetVolume()
+
+		return Volume and math.min(1, Volume / Full) or 1
+	end
+
+	--- Sets the capacity from the tank's size, shape, clips and fuel type, keeping how full it is.
+	function ENT:UpdateCapacity()
+		local FuelType   = self:ACF_GetUserVar("FuelType")
+		local Percentage = (self.Capacity and self.Amount) and (self.Amount / self.Capacity) or 1
+
+		local _, Capacity = self:CalcVolumeAndCapacity(GetUserSize(self))
+
+		Capacity = Capacity * GetClippedRatio(self)
+
+		self.Capacity = Capacity -- Internal volume available for fuel in liters
+
+		if FuelType.IsElectric then
+			self.Liters   = Capacity -- Batteries' capacity is different from internal volume
+			self.Capacity = Capacity * ACF.LiIonED
+			self.UnitMass = FuelType.Density / ACF.LiIonED -- kg per kWh
+		else
+			self.UnitMass = FuelType.Density -- kg per liter
+		end
+
+		self.Amount = Percentage * self.Capacity
+
+		self:UpdateMass(true)
+
+		WireLib.TriggerOutput(self, "Fuel", self.Amount)
+		WireLib.TriggerOutput(self, "Capacity", self.Capacity)
+	end
+
 	function ENT:ACF_PostUpdateEntityData()
 		self.ACF = self.ACF or {}
 
 		local FuelType = self:ACF_GetUserVar("FuelType")
 		local Shape    = self:ACF_GetUserVar("Shape")
-		local Size     = Vector(
-			self:ACF_GetUserVar("FuelSizeX"),
-			self:ACF_GetUserVar("FuelSizeY"),
-			self:ACF_GetUserVar("FuelSizeZ")
-		)
 		local Model    = (Shape and Shape.Model) or "models/acf/core/s_fuel.mdl"
 
-		-- Keep the current fuel level proportionally when reconfiguring an existing tank.
-		local Percentage = (self.Capacity and self.Amount) and (self.Amount / self.Capacity) or 1
+		-- Improved Clipping rebuilds from the mesh it first clipped, so a resize must happen with the clips off
+		local Clips = self.ImprovedClipping and ImprovedClipping.GetClips(self)
+
+		if Clips then ImprovedClipping.SetClips(self, {}) end
 
 		self.ACF.Model = Model
 		self:SetScaledModel(Model)
-		self:SetSize(Size)
+		self:SetSize(GetUserSize(self))
 		self:SetMaterial(TANK_MATERIAL)
+
+		local PhysObj = self:GetPhysicsObject()
+
+		self.UnclippedVolume = IsValid(PhysObj) and PhysObj:GetVolume() or nil
 
 		local FuelID = FuelType.ID
 		-- Publish the fuel type FQN so engine fuel compatibility checks (keyed by FQN) resolve.
@@ -71,31 +118,24 @@ do -- Updating
 		self.ShortName   = FuelID
 		self.WireAmountName = "Fuel"
 
-		local _, Capacity = self:CalcVolumeAndCapacity(Size)
-
-		self.Capacity = Capacity -- Internal volume available for fuel in liters
-
-		if FuelType.IsElectric then
-			self.Name     = "Electric Battery"
-			self.Liters   = Capacity -- Batteries' capacity is different from internal volume
-			self.Capacity = Capacity * ACF.LiIonED
-			self.UnitMass = FuelType.Density / ACF.LiIonED -- kg per kWh
-		else
-			self.UnitMass = FuelType.Density -- kg per liter
-		end
+		if FuelType.IsElectric then self.Name = "Electric Battery" end
 
 		self:ACF_SetEntityName("ACF " .. self.Name)
-
-		self.Amount = Percentage * self.Capacity
-
-		self:UpdateMass(true)
-
-		WireLib.TriggerOutput(self, "Fuel", self.Amount)
-		WireLib.TriggerOutput(self, "Capacity", self.Capacity)
+		self:UpdateCapacity()
 
 		-- Fuel type or priority may have changed (no-op on a fresh spawn, which isn't parented yet)
 		if self.ACF_FuelParent then Fuel.Join(self) end
+
+		-- Puts them back on the resized tank, which updates the capacity again
+		if Clips then ImprovedClipping.SetClips(self, Clips) end
 	end
+
+	hook.Add("ImprovedClipping_ClipsChanged", "ACF Fuel Tank Capacity", function(Entity)
+		if Entity:GetClass() ~= "acf_fueltank" then return end
+
+		Entity:UpdateCapacity()
+		Entity:UpdateOverlay()
+	end)
 
 	function ENT:CFW_OnParentedTo()
 		Fuel.Join(self)

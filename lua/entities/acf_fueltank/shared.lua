@@ -1,6 +1,7 @@
 DEFINE_BASECLASS("acf_container")
 
 ENT.ACF_Limit = 32
+ENT.ACF_Clippable = true -- Improved Clipping may clip it (see contraption_sv.lua)
 
 ACF.Entities.AutoRegister(2026091001, function()
 	MENU_FIELD("ACF.FuelTypes.FuelType", "FuelType",  {Title = "#acf.menu.fields.acf_fueltank.fuel_type", OnlyAllowSubtypes = true, InstantiateTypeForDefault = "ACF.FuelTypes.Petrol"})
