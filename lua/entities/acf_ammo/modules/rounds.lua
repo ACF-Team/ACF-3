@@ -12,12 +12,14 @@ local function IsSelected(Entity, Index, Kind)
 end
 
 -- Index of the first kind from the cycle's place, wrapping around, with rounds left that is selected or AnyKind allows
-local function FindKind(Entity, AnyKind)
+-- Without Cycle the search starts at the top of the list, so the first kind with rounds left is always the one taken
+local function FindKind(Entity, AnyKind, Cycle)
 	local Kinds = Entity.RoundKinds
 	local Count = #Kinds
+	local Start = Cycle and Entity.CycleKind or 1
 
 	for Step = 0, Count - 1 do
-		local Index = (Entity.CycleKind - 1 + Step) % Count + 1
+		local Index = (Start - 1 + Step) % Count + 1
 		local Kind  = Kinds[Index]
 
 		if Kind.Count > 0 and (AnyKind or IsSelected(Entity, Index, Kind)) then return Index end
@@ -25,8 +27,8 @@ local function FindKind(Entity, AnyKind)
 end
 
 -- The kind of the next round to leave, any with rounds left if the selection allows none
-local function GetNextKind(Entity)
-	return FindKind(Entity) or FindKind(Entity, true)
+local function GetNextKind(Entity, Cycle)
+	return FindKind(Entity, nil, Cycle) or FindKind(Entity, true, Cycle)
 end
 
 local function UpdateSelection(Entity)
@@ -79,8 +81,9 @@ end
 
 do -- MARK: Round access
 	--- Returns the round that will leave the crate next
-	function ENT:PeekRound()
-		local Kind = self.RoundKinds[GetNextKind(self) or 1]
+	--- @param Cycle boolean? True to take kinds in turn (magazine and belt feeds), otherwise the first kind with rounds left
+	function ENT:PeekRound(Cycle)
+		local Kind = self.RoundKinds[GetNextKind(self, Cycle) or 1]
 
 		return Kind.BulletData, Kind.Ammo
 	end
@@ -91,13 +94,15 @@ do -- MARK: Round access
 	end
 
 	--- Removes the next round from the crate and returns it
-	function ENT:TakeRound()
-		local Index = GetNextKind(self)
+	--- @param Cycle boolean? True to take kinds in turn (magazine and belt feeds), otherwise the first kind with rounds left
+	function ENT:TakeRound(Cycle)
+		local Index = GetNextKind(self, Cycle)
 		local Kind  = self.RoundKinds[Index or 1]
 
 		if Index then
-			Kind.Count     = Kind.Count - 1
-			self.CycleKind = Index % #self.RoundKinds + 1
+			Kind.Count = Kind.Count - 1
+
+			if Cycle then self.CycleKind = Index % #self.RoundKinds + 1 end
 		end
 
 		self:Consume(1)

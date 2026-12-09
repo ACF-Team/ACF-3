@@ -19,11 +19,13 @@ Classes.DefineClass("ACF.Ammunition.HE", "ACF.Ammunition.APHE", function(CLASS, 
 	function CLASS:GetDisplayData(Data)
 		local FragMass	= Data.ProjMass - Data.FillerMass
 		local Fragments	= math.max(math.floor((Data.FillerMass / FragMass) * ACF.HEFrag), 2)
-		local Display   = {
-			BlastRadius = Data.FillerMass ^ 0.33 * 8,
+		local BlastRadius = Data.FillerMass ^ 0.33 * 8
+		local Display     = {
+			BlastRadius = BlastRadius,
 			Fragments   = Fragments,
 			FragMass    = FragMass / Fragments,
 			FragVel     = (Data.FillerMass * ACF.HEPower * 1000 / (FragMass / Fragments) / Fragments) ^ 0.5,
+			MaxPen      = ACF.Damage.getFragmentPenetration(Data.FillerMass, FragMass, BlastRadius, 0),
 		}
 
 		hook.Run("ACF_OnRequestDisplayData", self, Data, Display)
@@ -92,6 +94,7 @@ Classes.DefineClass("ACF.Ammunition.HE", "ACF.Ammunition.APHE", function(CLASS, 
 		function CLASS:UpdateCrateOverlay(BulletData, State)
 			local Data = self:GetDisplayData(BulletData)
 			State:AddNumber("Muzzle Velocity", BulletData.MuzzleVel, " m/s")
+			State:AddNumber("Max Penetration", Data.MaxPen, " mm")
 			State:AddNumber("Blast Radius", Data.BlastRadius, " m")
 			State:AddNumber("Blast Energy", BulletData.FillerMass * ACF.HEPower, " kJ")
 		end

@@ -298,7 +298,7 @@ Classes.DefineClass("ACF.ArmorTypes.HeavyERA", "ACF.ArmorTypes.BaseArmorType", f
     CLASS.Name        = "Heavy ERA"
     CLASS.ShortName   = "Heavy ERA"
     CLASS.Description = "Better kinetic resistance than light ERA at the cost of being heavier and more expensive."
-    CLASS.Density     = 10 -- * https://below-the-turret-ring.blogspot.com/2016/04/explosive-reactive-armor-some-history.html
+    CLASS.Density     = 7.056 -- 90% of RHA (ballpark number) * https://below-the-turret-ring.blogspot.com/2016/04/explosive-reactive-armor-some-history.html
     CLASS.CostMul     = 42.39
     CLASS.HealthMul   = 0.275
     CLASS.KineticMul  = 1.33
