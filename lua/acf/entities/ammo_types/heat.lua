@@ -4,6 +4,8 @@ local Damage    = ACF.Damage
 local Debug		= ACF.Debug
 local Clock 	= ACF.Utilities.Clock
 
+local MIN_BLAST_PULLBACK = 1 -- Inches; the impact point can sit inside the struck hull, which hides it from the blast
+
 Classes.DefineClass("ACF.Ammunition.HEAT", "ACF.Ammunition.AP", function(CLASS, BASE)
 	CLASS.Name		 = "High Explosive Anti-Tank"
 	CLASS.SpawnIcon   = "acf/icons/shell_heat.png"
@@ -279,14 +281,15 @@ Classes.DefineClass("ACF.Ammunition.HEAT", "ACF.Ammunition.AP", function(CLASS, 
 			local Filler    = Bullet.BoomFillerMass
 			local Fragments = Bullet.CasingMass
 			local DmgInfo   = Objects.DamageInfo(Bullet.Owner, Bullet.Gun)
+			local Direction = Bullet.Flight:GetNormalized()
+			local Pullback  = math.max((Bullet.ProjLength or 0) * 0.39 * 0.5, MIN_BLAST_PULLBACK) -- Half the projectile length
 
 			Bullet.KillTime = Clock.CurTime
-			Damage.createExplosion(HitPos, Filler, Fragments, nil, DmgInfo)
+			Damage.createExplosion(HitPos - Direction * Pullback, Filler, Fragments, nil, DmgInfo)
 
 			-- Move the jet start to the impact point and back it up by the passive standoff
 			local Start		= Bullet.Standoff * ACF.MeterToInch
 			local End		= Bullet.BreakupDist * 10 * ACF.MeterToInch
-			local Direction = Bullet.Flight:GetNormalized()
 			local JetStart  = HitPos - Direction * Start
 			local JetEnd    = HitPos + Direction * End
 
