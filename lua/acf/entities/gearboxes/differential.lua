@@ -1,20 +1,42 @@
 local ACF       = ACF
 local Classes   = ACF.Classes
 
-local Gear1SW = 10
+local Gear1SW = 45 -- Matched to a transfer case's torque per kg
+
+local function InitGearbox(Gearbox)
+	local Lock = Gearbox.Inputs and Gearbox.Inputs.Lock
+
+	-- A reconfigure doesn't fire the Lock input again, and one coming from another gearbox type starts
+	-- unwired at 0
+	Gearbox.DiffSlip   = Gearbox:ACF_GetUserVar("DiffSlip")
+	Gearbox.DiffLocked = Lock and Lock.Value ~= 0 or false
+end
 
 Classes.DefineClass("ACF.Gearboxes.Differential", "ACF.Gearboxes.BaseGearbox", function(CLASS)
 	CLASS.Name			= "Differential"
-	CLASS.CreateMenu	= ACF.ManualGearboxMenu
+	-- Simple enough to stay cheap at any size
+	CLASS.Cost          = ACF.GearSetCost
+	CLASS.CreateMenu	= ACF.DifferentialGearboxMenu
+	CLASS.DrivetrainAdapter = "Differential"
 	CLASS.Gears = {
 		Min	= 0,
 		Max	= 1,
 	}
+	CLASS.OnSpawn = InitGearbox
+	CLASS.OnUpdate = InitGearbox
+	CLASS.SetupInputs = function(_, List)
+		List[#List + 1] = "Lock (Locks both sides together while nonzero, whatever the slip is set to.)"
+	end
+	CLASS.OnLast = function(Gearbox)
+		Gearbox.DiffSlip     = nil
+		Gearbox.DiffSlipping = nil
+	end
 end)
 
 do -- Scalable Gearboxes
 	Classes.DefineClass("ACF.Gearboxes.1Gear-L", "ACF.Gearboxes.Differential", function(CLASS)
 		CLASS.Name			= "Differential, Inline"
+		CLASS.ModelName		= "Inline"
 		CLASS.Description	= "An inline gearbox used to connect power from another gearbox to the wheels."
 		CLASS.ID			= "1Gear-L"
 		CLASS.Model			= "models/engines/linear_s.mdl"
@@ -29,6 +51,7 @@ do -- Scalable Gearboxes
 
 	Classes.DefineClass("ACF.Gearboxes.1Gear-T", "ACF.Gearboxes.Differential", function(CLASS)
 		CLASS.Name			= "Differential, Transaxial"
+		CLASS.ModelName		= "Transaxial"
 		CLASS.Description	= "A transaxial gearbox used to connect power from another gearbox to the wheels."
 		CLASS.ID			= "1Gear-T"
 		CLASS.Model			= "models/engines/transaxial_s.mdl"

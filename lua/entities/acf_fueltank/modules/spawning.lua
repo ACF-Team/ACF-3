@@ -123,8 +123,17 @@ do -- Updating
 		self:ACF_SetEntityName("ACF " .. self.Name)
 		self:UpdateCapacity()
 
-		-- Fuel type or priority may have changed (no-op on a fresh spawn, which isn't parented yet)
-		if self.ACF_FuelParent then Fuel.Join(self) end
+		-- Fuel type or priority may have changed (no-op on a fresh spawn, which has no links yet)
+		for _, Engine in ipairs(table.GetKeys(self.Engines)) do
+			if not Engine.FuelTypes[self.FuelType] then
+				Engine:Unlink(self)
+			elseif Engine.FuelTank == self then
+				-- Another tank may come first now, and Notify only moves engines towards this one
+				Engine.FuelTank = nil
+			end
+		end
+
+		Fuel.Notify(self)
 
 		-- Puts them back on the resized tank, which updates the capacity again
 		if Clips then ImprovedClipping.SetClips(self, Clips) end
@@ -136,10 +145,6 @@ do -- Updating
 		Entity:UpdateCapacity()
 		Entity:UpdateOverlay()
 	end)
-
-	function ENT:CFW_OnParentedTo()
-		Fuel.Join(self)
-	end
 end
 
 ACF.RegisterLinkSource("acf_fueltank", "Engines")
@@ -174,7 +179,7 @@ end
 function ENT:OnRemove(IsFullUpdate)
 	if IsFullUpdate then return end
 
-	Fuel.Leave(self)
+	for _, Engine in ipairs(table.GetKeys(self.Engines)) do Engine:Unlink(self) end
 
 	ActiveTanks[self] = nil
 end

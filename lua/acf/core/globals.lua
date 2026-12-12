@@ -159,7 +159,6 @@ do -- ACF global vars
 	ACF.DefineSetting("AllowDynamicLinking",       false,    "Dynamic ACF linking has been %s.", ACF.BooleanDataCallback(), true)
 	ACF.DefineSetting("LethalEntityPlayerChecks",  true,     "Lethal entity player checks have been %s.", ACF.BooleanDataCallback(), false)
 	ACF.DefineSetting("ShowFunMenu",               true,     "The Fun Entities menu option has been %s.", ACF.BooleanDataCallback(), true)
-	ACF.DefineSetting("DetachedPhysmassRatio",     false,    "Detached entities affecting mass ratio has been %s.", ACF.BooleanDataCallback(), true)
 
 	ACF.DefineSetting("WorkshopContent",      true,   "Workshop content downloading has been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("WorkshopExtras",       false,  "Extra Workshop content downloading has been %s.", ACF.BooleanDataCallback())
@@ -173,6 +172,10 @@ do -- ACF global vars
 
 	-- The deviation of the input direction from the shaft + the output direction from the shaft cannot exceed this
 	ACF.DefineSetting("MaxDriveshaftAngle",   85,    nil, ACF.FloatDataCallback(85, 180, 0), 360)
+
+	-- Server-wide, as any per-vehicle value would just be set to nothing for speed
+	ACF.DefineSetting("RollingResistance",    0.06,  "Rolling resistance has been set to %.3f.", ACF.FloatDataCallback(0, 0.3, 3))
+	ACF.DefineSetting("DragCoefficient",      0.3,   "Vehicle drag coefficient has been set to %.2f.", ACF.FloatDataCallback(0, 2, 2))
 
 	ACF.DefineSetting("EnableKillFeedCost",   true,   "Kill feed cost display has been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("KillLogFlushInterval", 30,    "Kill log disk-write interval has been set to %s seconds.", ACF.FloatDataCallback(15, 600, 0))
@@ -219,6 +222,7 @@ do -- ACF global vars
 	ACF.NmToFtLb             = 0.73756 -- Newton meters to foot-pounds
 	ACF.KwToHp               = 1.341 -- Kilowatts to horsepower
 	ACF.LToGal               = 0.264172 -- Liters to gallons
+	ACF.RPMToRadS            = math.pi / 30 -- Revolutions per minute to radians per second
 
 	-- Fuzes
 	ACF.MinFuzeCaliber       = 25 -- Minimum caliber in millimeters that can be fuzed
@@ -371,7 +375,8 @@ do -- ACF global vars
 	ACF.ContainerMaxSize   = 96 -- Defines the highest possible length of containers (fuel tanks, supply crates) for all their axises, in gmu
 	ACF.FuelSupplyColor    = Color(76, 201, 250, 10) -- The color to use for the fuel supply effect
 	ACF.CrewSupplyColor    = Color(255, 80, 200, 10) -- The color to use for the crew revival supply effect
-	ACF.LiIonED            = 0.458 -- li-ion energy density: kw hours / liter
+	-- kWh per liter of battery, pack level: a Tesla Model 3 pack, casing and cooling included
+	ACF.LiIonED            = 0.416
 	ACF.SupplyDistance     = 300 -- Distance in which supply units distribute mass to containers.
 	ACF.SupplyMassRate     = 0.007017 -- kg per second per cubic inch of supply unit volume (no distance attenuation)
 
@@ -438,17 +443,23 @@ do -- ACF global vars
 
 	ACF.InitReloadDelay		= 10		-- Delay after spawning that belt feds are loaded
 
-	ACF.EngineKwPerPoint = 25.5 -- Engine cost is based off of power
+	-- Engine cost grows slower than power, so one big engine costs less than several of the same total, and
+	-- faster with power density, as a compact engine needs less armor around it. Turbines grow denser with
+	-- size, so the density exponent stays under the power exponent's shortfall from 1: a split still costs more
+	ACF.EngineCostRef      = 23.6 -- At the reference power and density
+	ACF.EnginePowerRef     = 1000 -- kW
+	ACF.EnginePowerExp     = 0.7
+	ACF.EngineDensityRef   = 380 -- kW per m^3 of the engine's box, a 14 L V12 diesel's
+	ACF.EngineDensityExp   = 0.25
 
 	-- Gearboxes
 	ACF.GearboxMinSize     = 0.75 -- Defines the smallest possible multiplier for the scale of a gearbox
 	ACF.GearboxMaxSize     = 3 -- Defines the largest possible multiplier for the scale of a gearbox
-	ACF.GearEfficiency     = 0.95 -- The percentage of RPM efficiency kept when increasing the gear count
 	ACF.GearboxMassScale   = 3 -- The exponent to determine the gearbox's mass in proportion to its scale
 	ACF.GearboxTorqueScale = 3 -- The exponent to determine the gearbox's torque in proportion to its scale
-	-- The arbitrary multiplier for the final amount of torque; TODO: we should probably implement this in a better way
-	ACF.DefineSetting("TorqueMult", 2.5, "Arbitrary torque multiplier has been set to a factor of %.2f. Stopgap measure until a future engine update.", ACF.FloatDataCallback(0, 10, 2))
 	ACF.MinGearRatio       = -10 -- The minimum value that a gear's ratio can be set to
+	-- One gear set on a shaft, priced alike: clutches, differentials and transfer cases
+	ACF.GearSetCost        = { Base = 0.25, PerGear = 0, PerKNm = 0.05, Exponent = 0.5 }
 	ACF.MaxGearRatio       = 10 -- The maximum value that a gear's ratio can be set to
 	ACF.MinCVTRatio        = 1 -- The minimum value that a CVT's ratio can be set to (realistic)
 	ACF.MaxCVTRatio        = 100 -- The maximum value that a CVT's ratio can be set to (realistic)

@@ -207,7 +207,8 @@ local function RegisterEntity(Entity)
 	instance.data.props.propList:register(instance, Entity)
 end
 
-local function CreateEntity(Pos, Ang, RawData, Class, ClassText)
+-- Prepare is for data that needs converting before it spawns, such as old engine IDs
+local function CreateEntity(Pos, Ang, RawData, Class, ClassText, Prepare)
 	local Player = instance.player
 
 	if not hook.Run("CanTool", Player, { Hit = true, Entity = game.GetWorld() }, "acf_menu") then
@@ -222,6 +223,8 @@ local function CreateEntity(Pos, Ang, RawData, Class, ClassText)
 	local Angles   = aunwrap(Ang)
 	local Data     = UnwrapTable(RawData)
 	local Undo     = not instance.data.props.undo
+
+	if Prepare then Prepare(Data) end
 
 	local EntSuccess, Entity
 	local ChipSuccess, ChipError = instance:runExternal(function()
@@ -391,12 +394,15 @@ function acf_library.getEngineClassSpecs(id)
 	return GetSpecs("ACF.Engines.BaseEngine", id, IsGroup, "Invalid engine class ID, not found.")
 end
 
---- Returns the specifications of an ACF engine
--- @param string id The ID of the engine you want to get the information from
+--- Returns the specifications of an ACF engine layout. Engines are sized when spawned, so these carry no size
+--- or the stats that come with it; an old engine ID (e.g. "5.7-V8") gives the layout it became.
+-- @param string id The ID of the engine layout you want to get the information from
 -- @shared
--- @return table The specifications of the engine
+-- @return table The specifications of the engine layout
 function acf_library.getEngineSpecs(id)
-	return GetSpecs("ACF.Engines.BaseEngine", id, IsItem, "Invalid engine ID, not found.")
+	local Legacy = ACF.ConvertLegacyEngine(id)
+
+	return GetSpecs("ACF.Engines.BaseEngine", Legacy and Legacy.Type or id, IsItem, "Invalid engine ID, not found.")
 end
 
 --- Returns the specifications of an ACF fuel type
@@ -444,6 +450,12 @@ end
 --===============================================================================================--
 
 if SERVER then
+	-- Chips written for the hand-written engines name one by its old ID or class, which now spawns as the
+	-- layout and size it became
+	local function ConvertLegacyEngine(Data)
+		Data.Engine = ACF.ConvertLegacyEngine(Data.Engine) or Data.Engine
+	end
+
 	--- Creates an ACF ammo crate using the information from the data table argument
 	-- @server
 	-- @param Vector pos The position to create the crate at
@@ -465,7 +477,7 @@ if SERVER then
 	function acf_library.createEngine(pos, ang, data)
 		CheckPerms(instance, nil, "acf.createEngine")
 
-		return CreateEntity(pos, ang, data, "acf_engine", "Engine")
+		return CreateEntity(pos, ang, data, "acf_engine", "Engine", ConvertLegacyEngine)
 	end
 
 	--- Creates an ACF fuel tank using the information from the data table argument
@@ -504,11 +516,11 @@ if SERVER then
 		return CreateEntity(pos, ang, data, "acf_gun", "Weapon")
 	end
 
-	--- Returns the internal torque multiplier
+	--- Deprecated. ACF no longer multiplies engine torque, so this always returns 1.
 	-- @server
-	-- @return number ACF.TorqueMult
+	-- @return number 1
 	function acf_library.getTorqueMult()
-		return ACF.TorqueMult or 1
+		return 1
 	end
 
 	--- Returns true if This entity contains sensitive info and is not accessable to us
@@ -1332,15 +1344,8 @@ if SERVER then
 		if RestrictInfo(This) then return false end
 		if not This.FlyRPM then return false end
 
-		local PowerbandMin, PowerbandMax
-
-		if This.IsElectric then
-			PowerbandMin = This.IdleRPM
-			PowerbandMax = math.floor((This.LimitRPM or 0) * 0.5)
-		else
-			PowerbandMin = This.PeakMinRPM
-			PowerbandMax = This.PeakMaxRPM
-		end
+		local PowerbandMin = This.PeakMinRPM
+		local PowerbandMax = This.PeakMaxRPM
 
 		if not PowerbandMin then return false end
 		if not PowerbandMax then return false end
@@ -1608,7 +1613,7 @@ if SERVER then
 
 	--- Sets the brakes for an ACF gearbox
 	-- @server
-	-- @param number brake The brake value to set
+	-- @param number brake The brake torque on each wheel, in N·m
 	function ents_methods:acfBrake(brake)
 		CheckType(self, ents_metatable)
 		CheckLuaType(brake, TYPE_NUMBER)
@@ -1625,7 +1630,7 @@ if SERVER then
 
 	--- Sets the left brakes for an ACF gearbox
 	-- @server
-	-- @param number brake The brake value to set
+	-- @param number brake The brake torque on each wheel, in N·m
 	function ents_methods:acfBrakeLeft(brake)
 		CheckType(self, ents_metatable)
 		CheckLuaType(brake, TYPE_NUMBER)
@@ -1642,7 +1647,7 @@ if SERVER then
 
 	--- Sets the right brakes for an ACF gearbox
 	-- @server
-	-- @param number brake The brake value to set
+	-- @param number brake The brake torque on each wheel, in N·m
 	function ents_methods:acfBrakeRight(brake)
 		CheckType(self, ents_metatable)
 		CheckLuaType(brake, TYPE_NUMBER)
@@ -1801,7 +1806,7 @@ if SERVER then
 		return math.Round(Fuel, 2)
 	end
 
-	--- Returns the amount of fuel in an ACF fuel tank or available to an engine as a percentage of capacity
+	--- Returns the amount of fuel in an ACF fuel tank or linked to an engine as a percentage of capacity
 	-- @server
 	-- @return number The fuel percentage
 	function ents_methods:acfFuelLevel()
@@ -1827,6 +1832,8 @@ if SERVER then
 			Fuel = Fuel + Tank.Amount
 		end
 
+		if Capacity == 0 then return 0 end -- No tanks linked
+
 		return math.Round(Fuel / Capacity, 2)
 	end
 
@@ -1841,13 +1848,12 @@ if SERVER then
 		if not IsACFEntity(This) then SF.Throw("Entity is not valid", 2) end
 		if RestrictInfo(This) then return 0 end
 		if not This.GetConsumption then return 0 end
-		if not This.Throttle then return 0 end
-		if not This.FlyRPM then return 0 end
 
-		return This:GetConsumption(This.Throttle, This.FlyRPM) * 60
+		return This.FuelUsage or 0 -- What its drivetrain burned this tick, already per minute
 	end
 
-	--- Returns the peak fuel consumption in liters per minute or kilowatts of an engine at powerband max, for the current fuel type the engine is using
+	--- Returns the peak fuel consumption in liters per minute or kilowatts of an engine at peak power, for
+	--- the current fuel type the engine is using
 	-- @server
 	-- @return number The peak fuel consumption
 	function ents_methods:acfPeakFuelUse()
@@ -1857,10 +1863,9 @@ if SERVER then
 
 		if not IsACFEntity(This) then SF.Throw("Entity is not valid", 2) end
 		if RestrictInfo(This) then return 0 end
-		if not This.GetConsumption then return 0 end
-		if not This.LimitRPM then return 0 end
+		if not This.GetPeakConsumption then return 0 end
 
-		return This:GetConsumption(1, This.LimitRPM) * 60
+		return This:GetPeakConsumption() * 60
 	end
 
 	--- returns any wheels linked to This engine/gearbox or child gearboxes

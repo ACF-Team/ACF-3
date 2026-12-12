@@ -5,6 +5,8 @@ local Con = ACF.Contraption
 function ENT:ACF_PostUpdateEntityData()
 	self.BaseplateSize = Vector(self:ACF_GetUserVar("Length"), self:ACF_GetUserVar("Width"), self:ACF_GetUserVar("Thickness"))
 	self:SetSize(self.BaseplateSize)
+	Con.ClearDefaultDamping({ self }) -- Resizing makes a new physics object
+
 	local BPTypeInst = self:ACF_GetUserVar("BaseplateType")
 	if BPTypeInst and BPTypeInst.OnInitialize then
 		BPTypeInst:OnInitialize(self)
@@ -54,7 +56,8 @@ function ENT:ACF_PostSpawn(Owner, _, _, ClientData)
 		local BPTypeInst = IsValid(Baseplate) and Baseplate:ACF_GetUserVar("BaseplateType")
 		if not BPTypeInst or not BPTypeInst.PhysicsCollide then return end
 
-		local Physical, _, _ = Con.GetEnts(Baseplate)
+		-- A crash is the hull or its wheels hitting, not every prop welded near
+		local Physical, _, _ = Con.GetEnts(Baseplate, true)
 		for Ent in pairs(Physical) do
 			if not IsValid(Ent) then continue end
 			if Ent.ACF_ReplacedPhysicsCollide then continue end
@@ -68,10 +71,15 @@ function ENT:ACF_PostSpawn(Owner, _, _, ClientData)
 		end
 	end)
 
+	timer.Create("ACF Baseplate Estimate " .. self:EntIndex(), 3, 0, function()
+		if IsValid(Baseplate) then Baseplate:UpdateVehicleEstimate() end
+	end)
+
 	self:CallOnRemove("ACF_RemovePickupHooks", function()
 		hook.Remove("PhysgunPickup", "ACFBaseplatePickup" .. self:EntIndex())
 		hook.Remove("PhysgunDrop", "ACFBaseplateDrop" .. self:EntIndex())
 		timer.Remove("ACFPhysicalChecks" .. self:EntIndex())
+		timer.Remove("ACF Baseplate Estimate " .. self:EntIndex())
 	end)
 
 	ACF.AugmentedTimer(function(cfg) self:UpdateDriverMod(cfg) end, function() return IsValid(self) end, nil, {MinTime = 0.1, MaxTime = 0.25})
@@ -97,7 +105,9 @@ function ENT:ACF_PostSpawn(Owner, _, _, ClientData)
 	end)
 end
 
-function ENT:PostEntityPaste()
+function ENT:PostEntityPaste(_, _, CreatedEntities)
+	Con.ClearPastedDamping(CreatedEntities)
+
 	if not self:ACF_GetUserVar("AlreadyHasSeat") then return end
 
 	local Owner = self:CPPIGetOwner()

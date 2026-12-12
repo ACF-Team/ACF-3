@@ -7,8 +7,12 @@ local StatsText    = language.GetPhrase("acf.menu.gearboxes.stats")
 local Current      = {}
 
 local function SetStatsText(GearboxStats)
-	local Mass, Torque, TorqueRating = ACF.GetGearboxStats(Current.Mass, Current.Scale, Current.MaxTorque, Current.GearCount)
-	GearboxStats:SetText(StatsText:format(ACF.FormatMass(Mass), TorqueRating * ACF.TorqueMult, Torque * ACF.TorqueMult))
+	local Mass, Torque, TorqueRating = ACF.GetGearboxStats(Current.Mass, Current.Scale, Current.MaxTorque)
+	local Cost = ACF.FormatCost(ACF.GetGearboxCost(Current.Group, TorqueRating, Current.GearCount))
+
+	-- Nominal, as engine torque is shown. Efficiency comes last, as translations without it ignore it there
+	GearboxStats:SetText(StatsText:format(ACF.FormatMass(Mass), TorqueRating, Torque, Cost,
+		math.Round(Current.Efficiency * 100)))
 end
 
 local CreateSubMenu
@@ -48,6 +52,7 @@ CreateSubMenu = function(Menu, Entries, UseRealisticRatios, Ctx)
 	local GearboxDesc    = Base:AddLabel()
 	local GearboxPreview = Base:AddModelPreview(nil, true, "Primary")
 	local GearboxStats   = Base:AddLabel()
+	Base:AddHelp("#acf.menu.gearboxes.torque_help")
 	local GearboxScale   = Base:AddSlider("#acf.menu.gearboxes.scale", ACF.GearboxMinSize, ACF.GearboxMaxSize, 2)
 	local GearAmount     = Base:AddSlider("#acf.menu.gearboxes.gear_amount", 3, 10, 0)
 
@@ -57,7 +62,7 @@ CreateSubMenu = function(Menu, Entries, UseRealisticRatios, Ctx)
 		self.Selected = Data
 		ACF.Menu.SaveClassCombo(PAGE, "group", Data)
 
-		ACF.Menu.LoadClassCombo(GearboxList, Classes.GetChildren(Data), "Name", "Model", PAGE, "item")
+		ACF.Menu.LoadClassCombo(GearboxList, Classes.GetChildren(Data), "Name", "Model", PAGE, "item", "ModelName") -- The group is picked above, so only the shape is left
 	end
 
 	function GearboxList:OnSelect(Index, _, Data)
@@ -71,15 +76,21 @@ CreateSubMenu = function(Menu, Entries, UseRealisticRatios, Ctx)
 		GearboxName:SetText(Data.Name)
 		GearboxDesc:SetText(Data.Description)
 
+		Current.Group     = GearboxClass.Selected
 		Current.Mass      = Data.Mass
 		Current.MaxTorque = Data.MaxTorque
-		Current.Scale     = Current.Scale or 1
-		Current.GearCount = Data.CanSetGears and Current.GearCount or Data.Gears.Max or 3
+		Current.Efficiency = Data.Efficiency
+		-- From the saved values: the sliders are set before their handlers exist, and a group may fix its
+		-- count
+		Current.Scale     = Ctx:Get("GearboxScale") or 1
+		Current.GearCount = Data.CanSetGears and (Ctx:Get("GearAmount") or 3) or Data.Gears.Max or 3
 
 		SetStatsText(GearboxStats)
 
 		GearboxPreview:UpdateModel(Data.Model)
 		GearboxPreview:UpdateSettings(Data.Preview)
+		-- A new model resets the ghost's scale; a model that failed to load has no size to scale
+		if GearboxPreview.BoxSize then GearboxPreview:SetModelScale(Current.Scale, true) end
 
 		self:UpdateSettings()
 	end
@@ -144,7 +155,7 @@ CreateSubMenu = function(Menu, Entries, UseRealisticRatios, Ctx)
 		Ctx:Set("GearboxScale", Scale)
 
 		SetStatsText(GearboxStats)
-		ACF.UpdateGhostEntity({ Primary = { Scale = Vector(Scale, Scale, Scale), AbsoluteScale = true } })
+		if GearboxPreview.BoxSize then GearboxPreview:SetModelScale(Scale, true) end
 	end
 
 	GearAmount:SetValue(Ctx:Get("GearAmount") or 3)
