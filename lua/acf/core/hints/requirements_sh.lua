@@ -384,7 +384,8 @@ do -- MARK: Mobility requirements
 
 			return Name(First.Wheel, "a linked wheel") .. " is " .. First.Reason:lower()
 		end,
-		Help   = "Unparent and unfreeze the marked wheels, attach them with axis or ballsocket constraints instead.",
+		Help   = "Unparent and unfreeze the marked wheels, attach them with axis or ballsocket constraints instead. "
+			.. "A gearbox can't turn the wheel it is parented to, parent it to the vehicle.",
 		Ponder = "acf.tankbasics.suspension",
 	}, {
 		Draw = function(Debug, Entity, Data, Life)

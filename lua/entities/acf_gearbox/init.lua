@@ -240,13 +240,14 @@ do -- Spawn and Update functions -----------------------
 		end
 	end
 
-	-- Torque and brakes skip parented wheels and frozen ones, frozen wheels only count while the vehicle itself moves,
-	-- since whole vehicles are usually frozen while they are built
+	-- Torque and brakes skip parented wheels, frozen ones and one the gearbox is parented to, frozen wheels only count
+	-- while the vehicle itself moves, since whole vehicles are usually frozen while they are built
 	local function CheckWheels(Entity)
 		local Unusable
 
 		if next(Entity:ACF_GetUserVar("Wheels")) then
-			local BoxPhys = Entity:GetAncestor():GetPhysicsObject()
+			local Chassis = Entity:GetAncestor()
+			local BoxPhys = Chassis:GetPhysicsObject()
 			local Moving  = IsPhysObjValid(BoxPhys) and BoxPhys:IsMotionEnabled()
 
 			for Wheel in pairs(Entity:ACF_GetUserVar("Wheels")) do
@@ -254,6 +255,8 @@ do -- Spawn and Update functions -----------------------
 
 				if IsValid(Wheel:GetParent()) then
 					Reason = "Parented"
+				elseif Wheel == Chassis then
+					Reason = "Carrying this gearbox"
 				elseif Moving then
 					local Phys = Wheel:GetPhysicsObject()
 

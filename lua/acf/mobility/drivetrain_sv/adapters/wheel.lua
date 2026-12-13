@@ -224,6 +224,7 @@ function Wheel.New(Entity, Axis, Reference, Train)
 		Welded      = false,
 		Braked      = false,
 		WheelLoad   = 0, -- N it bears, read once a step for its grip and its rolling resistance
+		Spin        = 0, -- rad/s relative to the chassis, as last read
 		AxisWorld   = false,
 		Usable      = false,
 		Held        = false,
@@ -327,7 +328,10 @@ function Wheel:PreStep(DeltaTime)
 
 	ReleaseBrake(self)
 
-	self.Usable = Live and Moving and IsValid(Entity) and not IsValid(ENTITY.GetParent(Entity))
+	local Free    = Live and Moving and IsValid(Entity) and not IsValid(ENTITY.GetParent(Entity))
+	local Chassis = Free and ENTITY.GetAncestor(self.Reference)
+
+	self.Usable = Free and Chassis ~= Entity -- Carrying what drives it, it can't turn against it
 
 	if not self.Usable then
 		Body:Reset(Body.Omega) -- No prediction was made, so the next reading teaches nothing
@@ -335,13 +339,13 @@ function Wheel:PreStep(DeltaTime)
 		return
 	end
 
-	local Chassis   = ENTITY.GetAncestor(self.Reference)
 	-- The prop hasn't moved by the time the push goes in, so PostStep reuses it
 	local AxisWorld = self.AxisWorld or Vector()
 	local SpinCap   = self.SpinCap
 
 	local Spin, Most, Least = GetSpin(Entity, Phys, self.Axis, AxisWorld, self.Train:GetChassisSpin(Chassis))
 
+	self.Spin        = Spin
 	self.AxisWorld   = AxisWorld
 	self.Held        = ENTITY.IsPlayerHolding(Entity)
 	SpinCap.MaxOmega = Most
@@ -485,21 +489,27 @@ end
 -- wheel at most. Only a tyre that rolls has any, so a parked wheel is left alone and physics can put it to
 -- sleep. It opposes how the wheel turns now with what the drivetrain put in, not the turning its learned load
 -- is expected to add: a braked wheel held still on a slope is predicted to roll down, and resisting that
--- would push it up the slope.
+-- would push it up the slope. Nor does it oppose more than it was read turning, as a wheel fixed to its chassis
+-- never turns however hard it is driven, and resisting that would spin the whole vehicle.
 local function GetRollingImpulse(self, Body, DeltaTime)
 	local Coefficient = ACF.RollingResistance
 
 	if Coefficient <= 0 then return 0 end
 
 	local Omega = Body.Omega - Body.Load * DeltaTime / Body.Inertia
-	local Speed = abs(Omega)
+	local Spin  = self.Spin
+
+	if Omega * Spin <= 0 then return 0 end
+
+	local Speed = min(abs(Omega), abs(Spin))
 
 	if Speed <= ROLL_STILL then return 0 end
 
-	local Fade = min(1, (Speed - ROLL_STILL) / (ROLL_FULL - ROLL_STILL))
-	local Most = Coefficient * self.WheelLoad * self.Radius * DeltaTime * Fade
+	local Fade    = min(1, (Speed - ROLL_STILL) / (ROLL_FULL - ROLL_STILL))
+	local Most    = Coefficient * self.WheelLoad * self.Radius * DeltaTime * Fade
+	local Impulse = min(Most, Body.Inertia * Speed)
 
-	return Omega > 0 and -min(Most, Body.Inertia * Omega) or min(Most, -Body.Inertia * Omega)
+	return Omega > 0 and -Impulse or Impulse
 end
 
 function Wheel:PostStep(DeltaTime)
