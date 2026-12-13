@@ -206,8 +206,12 @@ function Ballistics.PenetrateMapEntity(Bullet, Trace)
     until Back.Entity == Trace.Entity
 
     local Thickness = (Back.HitPos - Enter):Length() * Density * ACF.InchToMm -- Obstacle thickness in RHA
+    local Left      = 1 - Thickness / MaxPen
 
-    Bullet.Flight  = Bullet.Flight * (1 - Thickness / MaxPen)
+    -- RHAe is at least 1, so a slow round can dig further than it penetrates
+    if not (Left > 0) then return Ballistics.DoRicochet(Bullet, Trace) end
+
+    Bullet.Flight  = Bullet.Flight * Left
     Bullet.NextPos = Back.HitPos + Fwd * 0.25
 
     table.insert(Bullet.Filter, Back.Entity)
@@ -224,9 +228,13 @@ function Ballistics.PenetrateGround(Bullet, Trace)
 
     if Penetrated then
         local Thickness = (Exit - Enter):Length() * Density * ACF.InchToMm -- RHAe of the material passed through
+        local Left      = 1 - Thickness / MaxPen
+
+        if not (Left > 0) then return Ballistics.DoRicochet(Bullet, Trace) end -- Dug further than it penetrates, see above
+
         local DeltaTime = engine.TickInterval()
 
-        Bullet.Flight  = Bullet.Flight * (1 - Thickness / MaxPen)
+        Bullet.Flight  = Bullet.Flight * Left
         Bullet.Pos     = Exit
         Bullet.NextPos = Exit + Bullet.Flight * ACF.Scale * DeltaTime
 
