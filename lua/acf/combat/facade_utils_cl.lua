@@ -5,7 +5,7 @@
 local HookID      = "ACF_DrawTrueVisuals"
 local HittableCol = Color(255, 255, 255, 255)
 local DepthMax    = 0.9995 -- Lower draws ghosts further in front
-local OpacityCvar
+local OpacityCvar = GetConVar("acf_drawtruevisuals_opacity")
 
 local VisibleClasses = {
     ["prop_physics"] = true,
@@ -15,6 +15,7 @@ local VisibleClasses = {
     ["primitive_rail_slider"] = true,
     ["primitive_ladder"] = true,
     ["primitive_staircase"] = true,
+    ["primitive_convex_hull"] = true,
     ["starfall_prop"] = true,
 }
 
@@ -235,8 +236,6 @@ local Hooks = {
 }
 
 local function Enable()
-    OpacityCvar = OpacityCvar or GetConVar("acf_drawtruevisuals_opacity")
-
     for Event, Callback in pairs(Hooks) do
         hook.Add(Event, HookID, Callback)
     end
@@ -261,11 +260,17 @@ local function Disable()
     RunConsoleCommand("stop")
 end
 
--- this reduces C calls that would otherwise be in the hooks
-cvars.AddChangeCallback("acf_drawtruevisuals", function(_, OldValue, NewValue)
-    if OldValue == NewValue then return end
+-- Full opacity is the same as normal visuals
+local function IsEnabled(Opacity)
+    return (tonumber(Opacity) or 1) < 1
+end
 
-    if tobool(NewValue) then
+-- this reduces C calls that would otherwise be in the hooks
+cvars.AddChangeCallback("acf_drawtruevisuals_opacity", function(_, OldValue, NewValue)
+    local WasEnabled, Enabled = IsEnabled(OldValue), IsEnabled(NewValue)
+    if WasEnabled == Enabled then return end
+
+    if Enabled then
         Enable()
     else
         Disable()
@@ -273,4 +278,4 @@ cvars.AddChangeCallback("acf_drawtruevisuals", function(_, OldValue, NewValue)
 end, HookID)
 
 -- Archived, so it can already be on at startup
-if GetConVar("acf_drawtruevisuals"):GetBool() then Enable() end
+if IsEnabled(OpacityCvar:GetFloat()) then Enable() end
