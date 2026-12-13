@@ -67,6 +67,11 @@ do -- Clientside settings
 		Ropes:SetConVar("acf_mobilityropelinks")
 		local DrawTrueVisuals = Base:AddCheckBox("#acf.menu.settings.effects_visual_elements.draw_true_visuals")
 		DrawTrueVisuals:SetConVar("acf_drawtruevisuals")
+
+		local TrueVisualsOpacity = Base:AddSlider("#acf.menu.settings.effects_visual_elements.true_visuals_opacity", 0, 1, 2)
+		TrueVisualsOpacity:SetConVar("acf_drawtruevisuals_opacity")
+
+		Base:AddHelp("#acf.menu.settings.effects_visual_elements.true_visuals_opacity_desc")
 		-- local AdvShafts = Base:AddCheckBox("#acf.menu.settings.effects_visual_elements.adv_shafts")
 		-- AdvShafts:SetConVar("acf_advancedmobilityropelinks")
 

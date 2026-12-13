@@ -489,6 +489,7 @@ elseif CLIENT then
 	CreateClientConVar("acf_cl_particlemul", 1, true, true, "Multiplier for the density of ACF effects.", 0.1, 1)
 	CreateClientConVar("acf_mobilityropelinks", 0, true, true, "Toggles the visibility of the links connecting mobility components.")
 	CreateClientConVar("acf_drawtruevisuals", 0, true, true, "Enables/disables drawing the true visuals of contraptions. This does not apply to just ACF entities or contraptions, and will apply to everything out at the time. Its purpose is to counter 'facades', where people will make physical armor smaller than the visual model of the contraption.")
+	CreateClientConVar("acf_drawtruevisuals_opacity", 0, true, false, "Opacity of the hidden visual-only entities (p2m, base_anim, etc.) while true visuals are enabled. 0 = fully hidden, 1 = fully opaque.", 0, 1)
 	-- CreateClientConVar("acf_advancedmobilityropelinks", 0, true, true, "Uses generated models to represent mobility links.")
 	CreateClientConVar("acf_maxroundsdrawn", ACF.MaxRoundsDrawn, true, false, "Maximum rounds drawn in an ammo crate (0 to draw none)", 0, ACF.MaxRoundsDrawn)
 	CreateClientConVar("acf_drawboxes", 1, true, false, "Whether or not to draw hitboxes on ACF entities", 0, 1)
