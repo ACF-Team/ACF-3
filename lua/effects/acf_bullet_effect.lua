@@ -47,14 +47,26 @@ local function CreateTracer(Bullet, Pos, Color)
 	Effect:SetControlPoint(6, Core)
 	Effect:SetControlPoint(7, Vector(1, 0, 0))
 
+	Bullet.TracerFade      = 1
+	Bullet.TracerHeadScale = 1
+
 	Tracers[Effect] = Bullet
 	Born[Effect]    = FrameNumber()
 
 	return Effect
 end
 
+-- What the control points are set from, the effect copies them. Every tracer of every frame goes through these, new
+-- Vectors there pile up for the garbage collector
+local HeadPos  = Vector()
+local TailPos  = Vector()
+local GlowTint = Vector()
+local CoreTint = Vector()
+local HeadSize = Vector()
+
 -- The round only moves once per tick, so the tracer is pushed ahead of it every frame to keep it smooth
-local function UpdateTracer(Bullet)
+-- Eye and FovScale are the frame's
+local function UpdateTracer(Bullet, Eye, FovScale)
 	local Tracer = Bullet.Tracer
 
 	if not Tracer or not Tracer:IsValid() then return end
@@ -66,24 +78,48 @@ local function UpdateTracer(Bullet)
 
 	if not Draw then return end
 
-	local Velocity = Bullet.SimFlight * ACF.Scale
-	local Since    = math.min(CurTime() - Bullet.TracerTime, engine.TickInterval() * 2)
-	local Head     = Bullet.SimPos + Velocity * Since
-	local Length   = math.min(Bullet.TracerLength, Velocity:Length() * 0.004) -- Slow rounds don't streak as far
+	local Flight = Bullet.SimFlight
+	local Speed  = Flight:Length() * ACF.Scale
+	local Since  = math.min(CurTime() - Bullet.TracerTime, engine.TickInterval() * 2)
+	local Length = math.min(Bullet.TracerLength, Speed * 0.004) -- Slow rounds don't streak as far
 
-	Tracer:SetControlPoint(0, Head)
-	Tracer:SetControlPoint(1, Head - Velocity:GetNormalized() * Length)
+	HeadPos:Set(Flight)
+	HeadPos:Mul(ACF.Scale * Since)
+	HeadPos:Add(Bullet.SimPos)
+
+	TailPos:Set(Flight)
+	TailPos:Mul(Speed > 0 and -Length * ACF.Scale / Speed or 0)
+	TailPos:Add(HeadPos)
+
+	Tracer:SetControlPoint(0, HeadPos)
+	Tracer:SetControlPoint(1, TailPos)
 
 	-- How far away it looks, zooming in brings it closer
-	local Distance = EyePos():Distance(Head) * math.tan(math.rad(LocalPlayer():GetFOV() * 0.5))
+	local Distance = Eye:Distance(HeadPos) * FovScale
 
 	-- Far away the streak fades out and the head grows so it stays a glowing dot instead of vanishing
 	local Fade = 1 - math.Clamp((Distance - 2000) / 6000, 0, 0.85)
 	local HeadScale = math.Clamp(Distance * 0.012 / (Bullet.TracerSize * 1.1), 1, 12)
 
-	Tracer:SetControlPoint(3, Bullet.TracerGlow * Fade)
-	Tracer:SetControlPoint(4, Bullet.TracerCore * Fade)
-	Tracer:SetControlPoint(7, Vector(HeadScale, 0, 0))
+	if Fade ~= Bullet.TracerFade then
+		Bullet.TracerFade = Fade
+
+		GlowTint:Set(Bullet.TracerGlow)
+		GlowTint:Mul(Fade)
+		CoreTint:Set(Bullet.TracerCore)
+		CoreTint:Mul(Fade)
+
+		Tracer:SetControlPoint(3, GlowTint)
+		Tracer:SetControlPoint(4, CoreTint)
+	end
+
+	if HeadScale ~= Bullet.TracerHeadScale then
+		Bullet.TracerHeadScale = HeadScale
+
+		HeadSize.x = HeadScale
+
+		Tracer:SetControlPoint(7, HeadSize)
+	end
 end
 
 local function DestroyTracer(Tracer)
@@ -125,11 +161,16 @@ end
 -- The tracer never dies on its own, it stays in the world until it's destroyed
 -- Effects dont always think (or get removed without it), so tracers are handled here instead of in EFFECT:Think
 hook.Add("Think", "ACF_UpdateTracers", function()
+	if not next(Tracers) then return end
+
+	local Eye      = EyePos()
+	local FovScale = math.tan(math.rad(LocalPlayer():GetFOV() * 0.5))
+
 	for Tracer, Bullet in pairs(Tracers) do
 		if Bullet.Tracer ~= Tracer then
 			DestroyTracer(Tracer)
 		elseif IsAlive(Bullet) then
-			UpdateTracer(Bullet)
+			UpdateTracer(Bullet, Eye, FovScale)
 		else
 			RemoveTracer(Bullet)
 		end
@@ -294,11 +335,9 @@ function EFFECT:ApplyMovement(Bullet)
 
 	local Tracer = Bullet.Tracer
 
+	-- Where the round is as of now, the Think hook draws the tracer ahead of it from here
 	if Tracer and Tracer:IsValid() then
 		Bullet.TracerTime = CurTime()
-
-		Tracer:SetShouldDraw(self.DrawEffect)
-		UpdateTracer(Bullet)
 	end
 end
 
