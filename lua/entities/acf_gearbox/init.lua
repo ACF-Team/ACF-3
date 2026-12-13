@@ -183,6 +183,7 @@ do -- Spawn and Update functions -----------------------
 
 		-- ChangeGear doesn't update GearRatio if the gearbox is already in gear 1
 		Entity.GearRatio = Entity.Gears[1] * Entity.FinalDrive
+		Entity:SendRatio()
 	end
 
 	function ENT:UpdateDriverMod()
@@ -874,6 +875,14 @@ do -- Gear Shifting ------------------------------------
 		self:ChangeGear(Value == 2 and self.GearCount or Value)
 	end
 
+	function ENT:SendRatio()
+		self.LastRatio = self.GearRatio
+
+		local Ratio = ACF.ConvertGearRatio(self.GearRatio, self.GearboxRealisticRatio, ACF.GearRatioDecimals)
+
+		WireLib.TriggerOutput(self, "Ratio", Ratio)
+	end
+
 	function ENT:ChangeGear(Value)
 		Value = Clamp(math.floor(Value), self.MinGear, self.GearCount)
 
@@ -895,8 +904,7 @@ do -- Gear Shifting ------------------------------------
 
 		WireLib.TriggerOutput(self, "Current Gear", Value)
 
-		local Ratio = ACF.ConvertGearRatio(self.GearRatio, self.GearboxRealisticRatio)
-		WireLib.TriggerOutput(self, "Ratio", Ratio)
+		self:SendRatio()
 	end
 end ----------------------------------------------------
 
@@ -935,11 +943,7 @@ do -- Movement -----------------------------------------
 			local GearRatio = Gears[1] * SelfTbl.FinalDrive
 			SelfTbl.GearRatio = GearRatio
 
-			if SelfTbl.LastRatio ~= GearRatio then
-				SelfTbl.LastRatio = GearRatio
-				local Ratio = ACF.ConvertGearRatio(GearRatio, SelfTbl.GearboxRealisticRatio)
-				WireLib.TriggerOutput(self, "Ratio", Ratio)
-			end
+			if SelfTbl.LastRatio ~= GearRatio then self:SendRatio() end
 		end
 
 		if SelfTbl.Automatic and SelfTbl.Drive == 1 and SelfTbl.InGear then
