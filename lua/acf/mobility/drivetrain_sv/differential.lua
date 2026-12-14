@@ -8,7 +8,7 @@ local Differential = Drivetrain.Differential or setmetatable({}, { __index = Clu
 Drivetrain.Differential = Differential
 Differential.__index    = Differential
 
---- Open on its own, its sides turning apart at equal torque; a clutch between them limits or locks them.
+--- Open by itself: equal torque to both sides at any speeds. A clutch between them limits or locks it.
 --- @param Input table
 --- @param Left table
 --- @param Right table

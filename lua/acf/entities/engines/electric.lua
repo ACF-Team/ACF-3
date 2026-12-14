@@ -5,8 +5,8 @@ Classes.DefineClass("ACF.Engines.Electric", "ACF.Engines.BaseEngine", function(C
 	CLASS.Name        = "Electric Motor"
 	CLASS.Description = "#acf.descs.engines.electric"
 	CLASS.EngineTypes = { "ACF.EngineTypes.Electric" }
-	-- kg per m^3 of its box, between the Danfoss EM-PMI318B's 2770 (81 kg, Ø360 x 226 mm) and EM-PMI375's
-	-- 2420 (210 kg, Ø450 x 428 mm)
+	-- kg per m^3 of its box, between the Danfoss EM-PMI318B's 2770 (81 kg, 360 mm across, 226 long) and
+	-- EM-PMI375's 2420 (210 kg, 450 mm across, 428 long)
 	CLASS.BoxDensity  = 2600
 	-- Length over diameter of geared traction motors, between the Danfoss EM-PMI318B's 0.63 and EM-PMI375's
 	-- 0.95
@@ -14,9 +14,8 @@ Classes.DefineClass("ACF.Engines.Electric", "ACF.Engines.BaseEngine", function(C
 
 	MENU_FIELD("ACF.EngineTypes.BaseEngineType", "EngineType", { OnlyAllowSubtypes = true, InstantiateTypeForDefault = "ACF.EngineTypes.Electric" })
 
-	--- A motor's size goes by its mass, which its continuous torque sets, rather than straight by its rating.
-	--- The mesh is twice as long for its width as a real motor, so it is shortened along its shaft to a real
-	--- motor's proportions.
+	--- Sized by its mass, which its continuous torque sets. The mesh is twice as long for its width as a real
+	--- motor, so it is shortened along its shaft.
 	function CLASS:GetScale(Size)
 		local Model   = self.Model
 		local Stretch = self.Aspect / Model.Aspect
@@ -27,7 +26,7 @@ Classes.DefineClass("ACF.Engines.Electric", "ACF.Engines.BaseEngine", function(C
 end)
 
 do -- Electric Motor
-	-- One layout, as every motor needs a battery
+	-- Only the standalone motor, as every motor draws from a separate battery
 	Classes.DefineClass("ACF.Engines.EL", "ACF.Engines.Electric", function(CLASS)
 		CLASS.Name      = "Electric Motor"
 		CLASS.Order     = 1

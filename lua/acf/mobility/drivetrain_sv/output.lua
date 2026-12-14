@@ -8,12 +8,12 @@ local Output     = Drivetrain.Output or setmetatable({}, { __index = Body })
 Drivetrain.Output = Output
 Output.__index    = Output
 
--- Share of a missed prediction blamed on the load each tick; all of it chases tyre stick-slip
+-- Share of a missed prediction added to the load each tick. All of it would chase tire stick-slip
 local OBSERVER_GAIN = 0.5
 
---- Whatever the ground, a weld or a brake did to it shows up as a miss against the last prediction, learned
---- as a load so the clutch holds against it the next tick instead of being surprised again. Speeds are
---- relative to the chassis.
+--- A body whose speed is read back from physics. What the ground, a weld or a brake did to it shows as a miss
+--- against the last prediction and is learned as a load, so its clutch holds against it the next tick. Speeds
+--- are relative to the chassis.
 --- @param Inertia number
 function Output.New(Inertia)
 	local Object = Body.New(Inertia)
@@ -45,7 +45,7 @@ function Output:Observe(Omega, DeltaTime)
 	self.AppliedImpulse = 0
 end
 
---- Skipped steps made no prediction, so the next reading teaches nothing, while the load it held still holds.
+--- Skipped steps made no prediction, so nothing is learned from the next reading. The load is kept.
 function Output:Wake()
 	self.Predicted = false
 end

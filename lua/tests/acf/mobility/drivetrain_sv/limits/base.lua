@@ -18,8 +18,8 @@ local function Drawing( ... )
     return Limits.Base.New( Body, Clutches ), Clutches
 end
 
--- A still shaft back-driven through a lossy clutch by a fast heavy wheel, what it draws held by a negative limit;
--- Preset solves the clutch the right way round from the start, rather than turning it after the first solve
+-- A still shaft back-driven through a lossy clutch by a fast heavy wheel, its draw held by a negative limit.
+-- Preset marks the clutch back-driven from the start, so no solve has to turn it
 local function BackDriven( Preset )
     local System = Drivetrain.System.New()
     local Shaft  = System:AddBody( Drivetrain.Body.New( 1 ) )

@@ -10,8 +10,8 @@ Classes.DefineClass("ACF.EngineTypes.Radial", "ACF.EngineTypes.BaseEngineType", 
 	CLASS.Pumping     = 0.8
 	CLASS.PistonSpeed = 14 -- Long-stroke and slow-revving
 
-	-- Supercharged aero radials from the 7 L Warner Scarab to the 55 L R-3350: boost grows with size, and the
-	-- light air-cooled construction is why they weigh a third of a road engine per litre
+	-- Supercharged aero radials from the 7 L Warner Scarab to the 55 L R-3350: boost grows with size, and their
+	-- light air-cooled construction weighs less per litre than a road engine
 	CLASS.TorqueLaw   = { 48.0, 1.211 }
 	CLASS.MassLaw     = { 19.9, 0.986 }
 	CLASS.RedlineLaw  = { 2168, 0.158 }

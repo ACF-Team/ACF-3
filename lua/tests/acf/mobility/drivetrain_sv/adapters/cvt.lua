@@ -2,7 +2,7 @@ local Drivetrain = ACF.Mobility.Drivetrain
 
 local RPM_TO_RADS = ACF.RPMToRadS
 
--- A link from the CVT to an output turning at Speed (rad/s, already through its ratio), engaged, and slipping or not
+-- A link to an output turning at Speed rad/s on the CVT's side of its ratio. Engaged unless Engaged is false
 local function Link( Speed, Slipping, Engaged )
     local Input  = Drivetrain.Body.New( 1 )
     local Output = Drivetrain.Body.New( 1 )

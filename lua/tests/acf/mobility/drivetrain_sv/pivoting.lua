@@ -2,8 +2,8 @@ local Drivetrain = ACF.Mobility.Drivetrain
 
 local DT = 1 / 66
 
--- A shaft through a light gearbox to two wheels that flipping every clutch at once each round goes round in
--- circles on
+-- A shaft through a light gearbox to two wheels, set up so flipping every clutch at once each round would
+-- cycle without end
 local function Cycler( Dense )
     local System = Drivetrain.System.New()
     local Shaft  = System:AddBody( Drivetrain.Body.New( 0.91 ) )
@@ -63,8 +63,7 @@ return {
                     local Clutch2 = System.Clutches[2]
                     local Clutch3 = System.Clutches[3]
 
-                    -- The two held clutches sit at capacity and still slip the way their impulse pushes
-                    -- against
+                    -- The first two are held at capacity and still slip the way their impulse resists
                     expect( Clutch1.Saturated ).to.beTrue()
                     expect( Clutch1.Impulse ).to.aboutEqual( -Clutch1.MaxImpulse, 1e-9 )
                     expect( Slips[1] ).to.beLessThan( 0 )
@@ -98,7 +97,7 @@ return {
                 Over.Impulse     = -5 -- Solved past its capacity in the last round
                 Released.Impulse = 2  -- Let go by the last flip, which no round solved again
                 Within.Impulse   = 1
-                Fixed.Impulse    = 5  -- A limit's, kept as it was fixed
+                Fixed.Impulse    = 5  -- Set by a limit, so Project leaves it
                 Fixed.Fixed      = true
 
                 Drivetrain.Pivoting.Project( Clutches, Bound )

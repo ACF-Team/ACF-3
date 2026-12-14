@@ -912,7 +912,7 @@ e2function number entity:acfFuel()
 	return Round(Fuel, 2)
 end
 
--- Returns the amount of fuel in an ACF fuel tank or linked to an engine as a percentage of capacity
+-- Returns the amount of fuel in an ACF fuel tank or linked to an engine as a fraction of capacity, 0 to 1
 e2function number entity:acfFuelLevel()
 	if not IsACFEntity(this) then return 0 end
 	if RestrictInfo(self, this) then return 0 end

@@ -1,5 +1,5 @@
--- Engines are families of layouts sized by displacement or rated power: every hand-written engine class
--- maps to the layout, size and engine type it was, so old dupes spawn the same engine with the fitted stats.
+-- Maps each hand-written engine class of older versions to the layout, size (displacement in L or rated power
+-- in kW) and engine type it was, so old dupes spawn that engine with the stats its engine type gives it.
 local LEGACY = {
 	["ACF.Engines.0.25-I1"] = { Layout = "ACF.Engines.I1", Displacement = 0.25, EngineType = "ACF.EngineTypes.GenericPetrol" }, -- 250cc Single Cylinder
 	["ACF.Engines.0.5-I1"] = { Layout = "ACF.Engines.I1", Displacement = 0.50, EngineType = "ACF.EngineTypes.GenericPetrol" }, -- 500cc Single Cylinder
@@ -102,8 +102,8 @@ local LEGACY = {
 	["ACF.Engines.Turbine-Small-Trans"] = { Layout = "ACF.Engines.GT-T", Power = 128, EngineType = "ACF.EngineTypes.Turbine" }, -- Small Transaxial Gas Turbine
 }
 
---- The engine a hand-written one became, as an Engine user var, for saves and user code (E2, Starfall) still
---- naming one by its class ("ACF.Engines.5.7-V8") or old ID ("5.7-V8"); nil for anything else.
+--- The Engine user var a hand-written engine became, from its class ("ACF.Engines.5.7-V8") or old ID ("5.7-V8")
+--- as old saves and Starfall chips name it. Nil for anything else.
 --- @param Engine any # The name, or an Engine user var ({ Type = name })
 --- @return table|nil
 function ACF.ConvertLegacyEngine(Engine)
@@ -137,7 +137,7 @@ ACF.Entities.RegisterCompatPatch("acf_engine", 2026111101, function(Data)
 	local UserData  = Data.ACF_UserData
 	local Converted = ACF.ConvertLegacyEngine(UserData and UserData.Engine)
 
-	if not Converted then return end -- Already a layout, or nothing we know; the field's default takes over
+	if not Converted then return end -- Already a layout, or unknown and left to the field's default
 
 	UserData.Engine = Converted
 end)

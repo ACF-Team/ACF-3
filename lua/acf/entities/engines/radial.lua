@@ -16,7 +16,7 @@ do -- Radial 7
 		CLASS.Name       = "Radial 7"
 		CLASS.Order      = 1
 		CLASS.Cylinders  = 7
-		CLASS.MassFactor = 0.6 -- For a type not built as one of these, a diesel radial stays an aero engine
+		CLASS.MassFactor = 0.6 -- Lightens a diesel radial, still an aero engine; the Radial type ignores it
 		CLASS.Model      = { Model = "models/engines/radial7m.mdl", Footprint = 0.963, Volume = 0.3295, FOV = 105 }
 		CLASS.Sounds     = {
 			{ Size = 3.80, Sound = "acf_base/engines/r7_petrolsmall.wav", Sounds = { GenericDiesel = "acf_base/engines/r7_petrolmedium.wav", Radial = "acf_base/engines/r7_petrolsmall.wav" } },

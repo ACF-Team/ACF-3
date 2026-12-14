@@ -22,7 +22,7 @@ return {
                 }
             end,
             GetChildren = function() return {} end,
-            -- Not part of a contraption, so it keeps its own count
+            -- No contraption, so the mass fields above are read from the entity itself
             CFW_GetContraption = function() return nil end,
             GetAncestor = function() return State.Ent end, -- For simplicity's sake, we'll pretend the ent's ancestor is itself
         }

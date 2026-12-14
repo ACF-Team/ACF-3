@@ -2,7 +2,7 @@ local ACF       = ACF
 local Classes   = ACF.Classes
 
 -- Weight
-local Gear3SW = 95 -- About 7 N·m per kg, between the ZF 8HP70 and Allison's 1000-4000 series
+local Gear3SW = 95 -- About 7 Nm per kg, between the ZF 8HP70 and Allison's 1000-4000 series
 
 -- Torque Rating
 local Gear3ST = 662
@@ -27,7 +27,7 @@ end
 Classes.DefineClass("ACF.Gearboxes.Auto", "ACF.Gearboxes.BaseGearbox", function(CLASS)
 	CLASS.Name			= "Automatic"
 	CLASS.Efficiency	= 0.93 -- Its hydraulic pump and planetary gearsets lose more than a manual's
-	-- Its own shifting, over a manual's
+	-- Costs more than a manual for shifting itself
 	CLASS.Cost			= { Base = 1, PerGear = 0.15, PerKNm = 0.6, Exponent = 0.5 }
 	CLASS.DrivetrainAdapter = "Automatic"
 	CLASS.CreateMenu	= ACF.AutomaticGearboxMenu

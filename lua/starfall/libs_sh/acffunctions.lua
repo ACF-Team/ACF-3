@@ -394,8 +394,8 @@ function acf_library.getEngineClassSpecs(id)
 	return GetSpecs("ACF.Engines.BaseEngine", id, IsGroup, "Invalid engine class ID, not found.")
 end
 
---- Returns the specifications of an ACF engine layout. Engines are sized when spawned, so these carry no size
---- or the stats that come with it; an old engine ID (e.g. "5.7-V8") gives the layout it became.
+--- Returns the specifications of an ACF engine layout. Engines are sized when spawned, so these hold no size
+--- or size-dependent stats. An old engine ID (e.g. "5.7-V8") gives the layout it became.
 -- @param string id The ID of the engine layout you want to get the information from
 -- @shared
 -- @return table The specifications of the engine layout
@@ -450,8 +450,8 @@ end
 --===============================================================================================--
 
 if SERVER then
-	-- Chips written for the hand-written engines name one by its old ID or class, which now spawns as the
-	-- layout and size it became
+	-- Chips written for the hand-written engines name one by its old ID or class. It spawns as the layout and
+	-- size it became.
 	local function ConvertLegacyEngine(Data)
 		Data.Engine = ACF.ConvertLegacyEngine(Data.Engine) or Data.Engine
 	end
@@ -516,7 +516,7 @@ if SERVER then
 		return CreateEntity(pos, ang, data, "acf_gun", "Weapon")
 	end
 
-	--- Deprecated. ACF no longer multiplies engine torque, so this always returns 1.
+	--- Deprecated. ACF does not multiply engine torque, so this always returns 1.
 	-- @server
 	-- @return number 1
 	function acf_library.getTorqueMult()
@@ -1613,7 +1613,7 @@ if SERVER then
 
 	--- Sets the brakes for an ACF gearbox
 	-- @server
-	-- @param number brake The brake torque on each wheel, in N·m
+	-- @param number brake The brake torque on each wheel, in Nm
 	function ents_methods:acfBrake(brake)
 		CheckType(self, ents_metatable)
 		CheckLuaType(brake, TYPE_NUMBER)
@@ -1630,7 +1630,7 @@ if SERVER then
 
 	--- Sets the left brakes for an ACF gearbox
 	-- @server
-	-- @param number brake The brake torque on each wheel, in N·m
+	-- @param number brake The brake torque on each wheel, in Nm
 	function ents_methods:acfBrakeLeft(brake)
 		CheckType(self, ents_metatable)
 		CheckLuaType(brake, TYPE_NUMBER)
@@ -1647,7 +1647,7 @@ if SERVER then
 
 	--- Sets the right brakes for an ACF gearbox
 	-- @server
-	-- @param number brake The brake torque on each wheel, in N·m
+	-- @param number brake The brake torque on each wheel, in Nm
 	function ents_methods:acfBrakeRight(brake)
 		CheckType(self, ents_metatable)
 		CheckLuaType(brake, TYPE_NUMBER)
@@ -1806,7 +1806,7 @@ if SERVER then
 		return math.Round(Fuel, 2)
 	end
 
-	--- Returns the amount of fuel in an ACF fuel tank or linked to an engine as a percentage of capacity
+	--- Returns the amount of fuel in an ACF fuel tank or linked to an engine as a fraction of capacity, 0 to 1
 	-- @server
 	-- @return number The fuel percentage
 	function ents_methods:acfFuelLevel()
@@ -1849,11 +1849,11 @@ if SERVER then
 		if RestrictInfo(This) then return 0 end
 		if not This.GetConsumption then return 0 end
 
-		return This.FuelUsage or 0 -- What its drivetrain burned this tick, already per minute
+		return This.FuelUsage or 0 -- Last tick's burn rate, already per minute
 	end
 
-	--- Returns the peak fuel consumption in liters per minute or kilowatts of an engine at peak power, for
-	--- the current fuel type the engine is using
+	--- Returns the fuel consumption of an engine at peak power, for the fuel type it is currently using: liters
+	--- per minute, or kWh per minute from a battery
 	-- @server
 	-- @return number The peak fuel consumption
 	function ents_methods:acfPeakFuelUse()

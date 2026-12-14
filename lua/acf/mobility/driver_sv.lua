@@ -7,9 +7,8 @@ Mobility.Driver = Driver
 local Clamp         = math.Clamp
 local IsEntityValid = ACF.Optimizations.IsEntityValid
 
---- The baseplate's driver modifier, which scales the torque reaching wheels and effectors. Whatever turns
---- them shows the requirement while it is cut; anything else, such as a gearbox feeding another, is left
---- alone.
+--- The baseplate's driver modifier, which scales the torque reaching wheels and effectors. Only what turns
+--- them itself flags the driver requirement while the modifier is below 1.
 --- @param Entity entity # A gearbox, or an engine turning wheels without one
 --- @param TurnsWheels boolean # Whether it turns wheels or effectors itself
 --- @return number

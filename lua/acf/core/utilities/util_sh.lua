@@ -212,7 +212,7 @@ do -- Mobility functions
 	end
 
 	--- @param Class table The gearbox's group class, which carries its Cost
-	--- @param Rating number Torque rating, N·m
+	--- @param Rating number Torque rating, Nm
 	--- @param Gears number Forward gears
 	--- @return number
 	function ACF.GetGearboxCost(Class, Rating, Gears)

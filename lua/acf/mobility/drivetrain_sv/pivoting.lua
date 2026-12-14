@@ -8,12 +8,9 @@ Drivetrain.Pivoting = Pivoting
 
 local abs = math.abs
 
--- Relative, how far past its capacity an impulse may land before the clutch saturates
-local TOLERANCE  = 1e-12
--- Relative to the clutch's speeds, a reversal this small is rounding, not a push too hard
-local NOISE      = 1e-12
--- Rounds flipping everything may fail to shrink the violations before only one flips at a time
-local MAX_STALLS = 3
+local TOLERANCE  = 1e-12 -- Relative overshoot of its capacity before a locked clutch counts as slipping
+local NOISE      = 1e-12 -- Relative to the clutch's speeds. A slip reversal smaller than this is rounding
+local MAX_STALLS = 3     -- Rounds without fewer violations before only one clutch is flipped per round
 
 --- @param State table
 function Pivoting.Begin(State)
@@ -22,8 +19,8 @@ function Pivoting.Begin(State)
 	State.Single = false
 end
 
---- Flips every clutch that has to while that keeps cutting their number, then only the first, which cannot go
---- round in circles when the answer is unique.
+--- Flips every violating clutch between locked and slipping while that keeps reducing the violations, then
+--- only the first one each round, which cannot cycle when the answer is unique.
 --- @param State table
 --- @param Clutches table
 --- @param Free table
@@ -43,7 +40,7 @@ function Pivoting.Settle(State, Clutches, Free, Bound, After, Wants)
 		if Free[C] then
 			Flip = abs(Clutch.Impulse) > Clutch.MaxImpulse * (1 + TOLERANCE)
 		elseif Bound[C] then
-			-- Positive impulse lowers the slip, so a held clutch that leaves it reversed is pushing too hard
+			-- Positive impulse lowers the slip, so a clutch at capacity that reverses it pushes too hard
 			local Slip  = After[C]
 			local Noise = 0
 
@@ -94,9 +91,8 @@ function Pivoting.Settle(State, Clutches, Free, Bound, After, Wants)
 	return true
 end
 
---- For when the rounds run out before the flips settle: what was solved last is kept within every clutch's
---- capacity, and each one left at it is held there, so nothing past its capacity is committed or taken for a
---- lock.
+--- For when the rounds run out. Clamps every impulse to its clutch's capacity and marks those at capacity as
+--- slipping, so nothing over capacity is committed or read as locked.
 --- @param Clutches table
 --- @param Bound table
 function Pivoting.Project(Clutches, Bound)

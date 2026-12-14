@@ -125,7 +125,7 @@ do -- MARK: Core restrictions
 end
 
 do -- MARK: Parenting restrictions
-	-- Any parent or constraint will do, what matters is that the engine belongs to a contraption
+	-- Any parent or constraint that puts the engine in a contraption will do
 	Register("engine_parent", {
 		Title  = "Parenting Issue",
 		Detail = "Must be part of a contraption.",

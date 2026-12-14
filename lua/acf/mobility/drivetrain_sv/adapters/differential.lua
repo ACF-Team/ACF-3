@@ -13,12 +13,12 @@ Differential.__index  = Differential
 local abs  = math.abs
 local huge = math.huge
 
--- kg·m², as light as a gearbox's own shaft, so neither side carries a flywheel of its own
+-- kg*m^2. As light as a gearbox's own shaft, so the sides add no flywheel
 local SIDE_INERTIA = 1e-4
 local MIN_RATIO    = Drivetrain.MinRatio
 
---- Each side's outputs hang off its own side shaft, so with an open differential a side left disengaged takes
---- the drive from both. A clutch between the sides limits their slip in proportion to the torque passing
+--- Each side's outputs hang off that side's own shaft. Open, a side with nothing engaged spins free and takes
+--- the drive from the other. A clutch between the sides limits their slip in proportion to the torque passing
 --- through, or locks them.
 --- @param Entity entity
 --- @param Input table
@@ -45,8 +45,8 @@ function Differential:GetSideBody(Side)
 	return Side == 0 and self.Left or self.Right
 end
 
---- Its sides already turn at the carrier's speed, so an output only takes its direction; its clutch holds the
---- same torque.
+--- Its side shafts already turn at output speed, so a link's ratio is only its sign. Its capacity is the
+--- rating as torque on the output side.
 function Differential:SetLink(Record, Operational, Rating, Efficiency)
 	local EntTbl     = self.EntTbl
 	local Clutch     = Record.Clutch
@@ -74,9 +74,8 @@ function Differential:PreStep(DeltaTime)
 	if EntTbl.DiffLocked or Slip <= 0 then
 		self.Locker.Capacity = huge
 	else
-		-- Torque sensing, as a real limited slip is: it may move (1 - slip) of each side's half of what the
-		-- carrier passed last tick, a fixed torque bias of (2 - slip) / slip whatever the engine's size next
-		-- to the rating
+		-- Torque sensing, like a real limited slip. It may move (1 - Slip) of each side's half of what the
+		-- carrier passed last tick, which is a torque bias of (2 - Slip) / Slip at any torque.
 		self.Locker.Capacity = (1 - Slip) * 0.5 * abs(Carrier.Impulse) / DeltaTime
 	end
 

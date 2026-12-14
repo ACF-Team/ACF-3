@@ -11,10 +11,10 @@ Direct.__index   = Direct
 
 local VECTOR   = FindMetaTable("Vector")
 local huge     = math.huge
-local Reaction = Vector() -- Each engine sums into it in turn
+local Reaction = Vector() -- Scratch, reused by each engine in turn
 
---- An engine's crank coupled to the wheels on it with no gears or clutch between, as a solid shaft. A wrecked
---- engine turns nothing, but still brakes them.
+--- An engine's crank coupled straight to its wheels, with no gears or clutch between. A wrecked engine turns
+--- nothing but still brakes them.
 --- @param Entity entity
 --- @param Train table
 function Direct.New(Entity, Train)
@@ -48,8 +48,8 @@ function Direct:AddLink(Clutch, Link, Target, Sign)
 	Shafts[#Shafts + 1] = { Clutch = Clutch, Link = Link, Target = Target }
 end
 
---- What it turns sets each shaft as it does a gearbox's, so wheels take the driver and the mass ratio from
---- the engine.
+--- Each wheel adjusts its shaft as it does a gearbox's link, reading the driver modifier and brakes from the
+--- engine.
 function Direct:PreStep()
 	local EntTbl = self.EntTbl
 
@@ -67,7 +67,7 @@ function Direct:PreStep()
 	end
 end
 
---- Its engine sorts itself; the coupling has nothing to skip.
+--- Nothing to register. Its engine does that itself.
 function Direct:Enroll() end
 
 function Direct:IsResting()

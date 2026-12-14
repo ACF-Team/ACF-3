@@ -21,7 +21,7 @@ Classes.DefineClass("ACF.EngineTypes.Turbine", "ACF.EngineTypes.BaseEngineType",
 	CLASS.Limit       = 13000 -- rpm, the power turbine's governed maximum, which its rev limiter holds
 	CLASS.Idle        = 1800
 	CLASS.GearedMass  = 0.8 -- kg per kW
-	CLASS.GearRatio   = 3.25 -- Of a geared output, so it turns like the ground turbines always have
+	CLASS.GearRatio   = 3.25 -- Of a geared output, 13000 rpm down to 4000
 
 	local BEARINGS = 0.003 -- Of peak torque, so a switched off rotor comes to a stop
 	-- Of peak torque at the limiter; rotor drag grows with the square of speed, so little of it is felt in

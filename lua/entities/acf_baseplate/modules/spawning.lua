@@ -56,7 +56,7 @@ function ENT:ACF_PostSpawn(Owner, _, _, ClientData)
 		local BPTypeInst = IsValid(Baseplate) and Baseplate:ACF_GetUserVar("BaseplateType")
 		if not BPTypeInst or not BPTypeInst.PhysicsCollide then return end
 
-		-- A crash is the hull or its wheels hitting, not every prop welded near
+		-- Only the baseplate and its linked wheels count for crashes, not props welded near them
 		local Physical, _, _ = Con.GetEnts(Baseplate, true)
 		for Ent in pairs(Physical) do
 			if not IsValid(Ent) then continue end

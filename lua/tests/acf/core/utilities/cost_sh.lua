@@ -1,6 +1,6 @@
 local Classes = ACF.Classes
 
--- kW per m^3 of an engine's box at a power, growing with it as P ^ Growth, as turbines do
+-- m^3 of an engine's box at a power, its kW per m^3 growing with power as P ^ Growth, as turbines do
 local function Volume( Power, Growth )
     return Power / ( ACF.EngineDensityRef * ( Power / ACF.EnginePowerRef ) ^ Growth )
 end

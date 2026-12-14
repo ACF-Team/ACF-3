@@ -25,8 +25,8 @@ function Electric.New(Entity, Shaft, Friction)
 	return Object
 end
 
---- An electric motor: its throttle is signed, so it drives either way, and its friction clutch is its
---- regenerative brake.
+--- An electric motor runs whenever it is switched on. Its throttle is signed, so it drives either way, and
+--- its friction clutch is also its regenerative brake.
 function Electric:UpdateState()
 	local Active = self.EntTbl.Active
 
@@ -51,7 +51,7 @@ function Electric:GetStarter()
 	return 0
 end
 
--- Its windings and inverter lose with the square of the current, so of the torque, whatever its speed
+-- W lost in its windings and inverter. Grows with the square of the current, so of the torque, at any speed
 local function GetCopper(EntTbl, Torque)
 	local Type  = EntTbl.TypeData
 	local Rated = EntTbl.PeakTorqueHeld
@@ -59,9 +59,8 @@ local function GetCopper(EntTbl, Torque)
 	return (Type and Type.CopperLoss or 0) * EntTbl.PeakPower * 1e3 * (Torque / Rated) ^ 2
 end
 
---- What it draws is the work its torque does, plus the losses it pays to do it: holding torque at a
---- standstill still costs its copper loss, and torque against the way it turns comes back as charge, as an
---- inverter regenerates.
+--- It draws the work its torque does plus its losses. Holding torque at a standstill still costs the copper
+--- loss, and torque against the way it turns comes back as charge.
 --- @param EntTbl table
 --- @param Throttle number
 --- @param Omega number
@@ -113,8 +112,8 @@ local function FindChargeTank(self, EntTbl)
 	return false
 end
 
---- Regenerating, it brakes as hard as it could drive at that speed, down to where its copper loss would eat
---- what it recovers, so it fades out towards a standstill; with nowhere to put the charge, it coasts.
+--- Regenerating, it brakes with up to the torque it could drive with at that speed, capped where its copper
+--- loss would eat what it recovers, so it fades out near a standstill. With no battery to charge, it coasts.
 function Electric:GetHold(Omega, Throttle)
 	local EntTbl = self.EntTbl
 	local Hold   = Engine.GetHold(self, Omega, Throttle)
@@ -132,7 +131,7 @@ function Electric:GetHold(Omega, Throttle)
 		Charge = Regen * EntTbl.PeakTorque
 			* ACF.GetTorque(EntTbl.TorqueCurve, Speed / (EntTbl.LimitRPM * RPM_TO_RADS))
 
-		-- Recovers its copper loss and no more
+		-- Above this torque the copper loss exceeds what is recovered
 		if Copper > 0 then Charge = min(Charge, Speed * Rated * Rated / Copper) end
 	end
 
@@ -143,8 +142,8 @@ function Electric:GetHold(Omega, Throttle)
 	return Hold + Charge
 end
 
---- Heard by the current through it, which goes with its torque, driving or regenerating, and not with the
---- throttle, so a flat battery falls quiet. Switched off it is silent, as nothing drives its windings.
+--- Its load follows its current, which goes with its torque, driving or regenerating. The throttle alone
+--- doesn't count, so a flat battery is quiet. Switched off it is silent.
 --- @param EntTbl table
 --- @return number # rpm
 --- @return number # Load
@@ -166,8 +165,8 @@ function Electric:PostStep(DeltaTime)
 
 	if Brake == 0 or not IsValid(Tank) then return end
 
-	-- What it brakes with adds to the current its drive already draws, so the copper it costs is the
-	-- difference
+	-- Regen torque adds to the current the drive already draws, so its copper loss is the difference between
+	-- the two
 	local Omega  = self.Shaft.Omega
 	local Drive  = self.Combustion
 	local Total  = Drive - (Omega < 0 and -Brake or Brake)

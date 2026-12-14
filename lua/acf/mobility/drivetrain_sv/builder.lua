@@ -1,9 +1,9 @@
 local ACF        = ACF
 local Drivetrain = ACF.Mobility.Drivetrain
 
--- kg·m², ACF gearboxes have none; seen through a big reduction even this little adds up
+-- kg*m^2. ACF gearboxes have no inertia. Kept tiny, as a big reduction multiplies it
 local GEARBOX_INERTIA = 1e-4
--- An effector absorbs its load without ever turning, an engine block holds its shaft, a brake its wheel
+-- kg*m^2, for bodies that never turn: an effector's load, an engine's block, a brake
 local SINK_INERTIA    = 1e15
 local RPM_TO_RADS     = ACF.RPMToRadS
 
@@ -11,8 +11,8 @@ local Collect, BuildShafts, BuildOutputs
 
 local function ByIndex(A, B) return A:EntIndex() < B:EntIndex() end
 
--- Speeds kept on the entities seed the rebuilt bodies, so one that went non-finite would otherwise come back
--- with every rebuild, even with a new engine
+-- Speeds stored on the entities seed the rebuilt bodies, so a NaN or infinite one would come back with every
+-- rebuild
 local function IsFinite(Value) return Value == Value and Value ~= math.huge and Value ~= -math.huge end
 
 local function SortedKeys(Set)
@@ -47,8 +47,8 @@ do -- MARK: Collecting
 	end
 
 	-- Every engine and gearbox reachable through mobility links, running or not. Everything that turns the
-	-- same wheel joins one train, so the wheel is one body all of it pushes on; two trains would each take
-	-- the other's push for the ground's.
+	-- same wheel joins one drivetrain. Two drivetrains on one wheel would each take the other's push for the
+	-- ground's.
 	function Collect(Root)
 		local Seen      = { [Root] = true }
 		local Stack     = { Root }
@@ -128,7 +128,7 @@ do -- MARK: Shafts
 		local Body               = System:AddBody(Drivetrain.Body.New(0))
 		local Engines, Gearboxes = JoinShaft(Engine, ShaftOf, Body)
 		local RPM                = 0
-		-- Tables of the engines that can stall, which a launch clutch keeps from it
+		-- Entity tables of the engines that can stall, for the launch clutch
 		local Stalling           = {}
 
 		for _, Member in ipairs(Engines) do
@@ -217,8 +217,8 @@ do -- MARK: Outputs
 		Adapter:AttachBrake(System:AddClutch(Drivetrain.Brake.New(Block, Adapter.Body)))
 	end
 
-	-- One adapter per wheel, however many things turn it; the first to reach it measures its spin against its
-	-- own chassis
+	-- One adapter per wheel, however many things turn it. Its spin is measured relative to the first one to
+	-- reach it.
 	local function GetWheel(Wheel, Axis, Reference, WheelOf, Train, System, Adapters)
 		local Adapter = WheelOf[Wheel]
 
@@ -254,8 +254,8 @@ do -- MARK: Outputs
 		end
 	end
 
-	-- Effectors read an engine's speed, so each gearbox gets the shaft that reaches it first, the same one
-	-- every build
+	-- Effectors read an engine's speed. Each gearbox gets the shaft that reaches it first, the same one on
+	-- every build.
 	local function FindFeeds(Shafts)
 		local FeedOf = {}
 		local Queue  = {}
@@ -301,8 +301,8 @@ do -- MARK: Outputs
 		end
 	end
 
-	-- ShaftBody is nil for an engine that doesn't work, which only brakes them, as a wrecked gearbox still
-	-- brakes its wheels
+	-- ShaftBody is nil for an engine that doesn't work. Its wheels are then only braked, as a wrecked
+	-- gearbox's are.
 	local function AddCrankWheels(Direct, ShaftBody, Engine, WheelOf, Train, System, Adapters)
 		local Links = Engine.ACF_LiveData.Wheels
 
@@ -355,12 +355,12 @@ do -- MARK: Outputs
 
 		AddDirect(Engines, ShaftOf, WheelOf, Train, System, Adapters)
 
-		-- Last, so they see their wheels first
+		-- Last, so their wheels are stepped first
 		for _, Gearbox in ipairs(Gearboxes) do Adapters[#Adapters + 1] = Boxes[Gearbox] end
 	end
 end
 
---- Marks every engine and gearbox it reaches with the result, which is how Invalidate finds it.
+--- Stores the result on every engine and gearbox it reaches, where Invalidate finds it.
 --- @param Root entity
 --- @return table
 function Drivetrain.Build(Root)

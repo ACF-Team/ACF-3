@@ -12,14 +12,12 @@ local abs      = math.abs
 local max      = math.max
 local huge     = math.huge
 
--- Per clutch; flipping one clutch a round can take more rounds than flipping them all
-local MAX_ROUNDS = 4
-local DEPENDENT  = 1e-12 -- Relative to its own column, below it a clutch has no pivot of its own
--- Relative to its terms, what a clutch without a pivot may leave of its lock for it to repeat others
-local CONSISTENT = 1e-9
+local MAX_ROUNDS = 4     -- Solve rounds per clutch. Flipping one clutch a round takes more than flipping all
+local DEPENDENT  = 1e-12 -- Relative to its column's largest entry. Below it a clutch has no pivot of its own
+local CONSISTENT = 1e-9  -- Relative to its terms. A clutch without a pivot and less residual repeats others
 local IMMOVABLE  = Drivetrain.ImmovableInertia
 
---- Exact for any layout, so a light gearbox driving several heavy wheels holds them together in one step.
+--- Solves all clutches at once, for any layout, so a light gearbox holds heavy wheels together in one step.
 --- @param Bodies table
 --- @param Clutches table
 function Solver.New(Bodies, Clutches)
@@ -47,7 +45,7 @@ function Solver.New(Bodies, Clutches)
 
 		if Members[1] then
 			local Size  = #Members
-			local Cells = {} -- Flat Size², the coupling cell each pair of members adds to
+			local Cells = {} -- Flat Size * Size: the Influence cell each pair of members adds to
 
 			for P = 1, Size do
 				for Q = 1, Size do
@@ -77,7 +75,7 @@ function Solver.New(Bodies, Clutches)
 		Clutches  = Clutches,
 		Count     = Count,
 		Groups    = Groups,
-		Influence = Influence, -- Count² flat: change in one clutch's slip per unit impulse through another
+		Influence = Influence, -- Flat Count * Count: change in one clutch's slip per unit impulse in another
 		Touched   = Touched, -- The only cells that are ever nonzero
 		Slip      = {},
 		Bound     = {},
@@ -89,7 +87,7 @@ function Solver.New(Bodies, Clutches)
 		Size      = 0,
 		Matrix    = {},
 		Rhs       = {},
-		Limit     = {}, -- Per free clutch this round: its capacity, for when it can only hold
+		Limit     = {}, -- Per free clutch this round: its capacity, used when Eliminate blocks it
 		Blocked   = {},
 	}, Solver)
 end
@@ -106,11 +104,11 @@ do -- MARK: Linear algebra
 	end
 
 	local MinPivot = {} -- Per column, reused across calls
-	-- Per row: the size of what went into its right-hand side, which cancels to nothing when it repeats
+	-- Per row: magnitude of the terms in its right-hand side, to tell a zero residual from rounding
 	local RhsScale = {}
 	local Skipped  = {} -- Rows whose column had no pivot, reused across calls
 
-	-- Zeroed rather than left behind, as a row without a pivot may later move into a later column's place
+	-- The eliminated entry is zeroed, as a skipped row may later be swapped into a later column's place
 	local function Reduce(Matrix, Rhs, Size, Base, Col, Row, Diag)
 		local RowBase = (Row - 1) * Size
 		local Factor  = Matrix[RowBase + Col] / Diag
@@ -126,12 +124,13 @@ do -- MARK: Linear algebra
 		RhsScale[Row]         = RhsScale[Row] + abs(Factor) * RhsScale[Col]
 	end
 
-	-- Gaussian elimination with partial pivoting, in place; the solution is left in Rhs. A clutch without a
-	-- pivot of its own either repeats others, as one in parallel does, and is given nothing so they carry it,
-	-- or it closes a loop of locks that disagree, such as two immovable outputs at different speeds, and
-	-- could only hold with an endless push: it is held at its Limit against the slip instead, and marked
-	-- Blocked. Pivots are judged against the clutch's own column, as one behind a big reduction has a tiny
-	-- pivot next to a light gearbox's, yet repeats nothing. A row left without a pivot can still hold a later
+	-- Gaussian elimination with partial pivoting, in place. The solution is left in Rhs.
+	-- A clutch without a pivot of its own depends on the others. If it only repeats them, as one in parallel
+	-- does, it gets no impulse and they carry it. If it closes a loop of locks that disagree, such as two
+	-- immovable outputs at different speeds, no finite impulse holds it: it is set to its Limit against the
+	-- slip and marked Blocked.
+	-- Pivots are judged against the clutch's own column, as a clutch behind a big reduction has a tiny pivot
+	-- next to a light gearbox's yet depends on nothing. A row left without a pivot may still hold a later
 	-- column's only one, so it stays a candidate.
 	function Solver.Eliminate(Matrix, Rhs, Size, Limit, Blocked)
 		local SkippedCount = 0
@@ -164,8 +163,8 @@ do -- MARK: Linear algebra
 
 			if Best > MinPivot[Col] then
 				if Pivot ~= Col then
-					-- From a skipped row above, every column is swapped, as the row that moves up there is
-					-- read from its place on
+					-- A skipped row sits above Col, where back substitution also reads the columns before
+					-- Col, so every column is swapped
 					SwapRows(Matrix, Rhs, Size, Col, Pivot, FromSkipped and 1 or Col)
 
 					RhsScale[Col], RhsScale[Pivot] = RhsScale[Pivot], RhsScale[Col]
@@ -205,10 +204,10 @@ do -- MARK: Linear algebra
 			else
 				local Held = Limit[Row]
 
-				-- A rigid one has no capacity to hold at, so it gives way to the rest of the loop
+				-- A rigid clutch has no capacity to hold at, so it gets no impulse
 				if Held == huge then Held = 0 end
 
-				-- A pivot this small is negative, as every clutch's own is
+				-- A clutch's own pivot is negative, so its impulse opposes the residual
 				Rhs[Row]     = Sum > 0 and -Held or Held
 				Blocked[Row] = true
 			end
@@ -234,9 +233,9 @@ do -- MARK: Solving
 
 			Slip[I] = Clutch:GetSlip() + Clutch.Bias
 
-			-- A clutch that slipped last tick most likely still does, so solving starts with it held at its
-			-- capacity again; one a limit already fixed keeps what it was fixed at, and one made rigid since,
-			-- as a differential locked while its limited slip slipped, has no capacity to start from
+			-- A clutch that slipped last tick most likely still does, so it starts at its capacity again. One
+			-- a limit fixed keeps its impulse. One made rigid since, such as a differential locked while it
+			-- slipped, has no capacity to start at.
 			if Bound[I] and BoundSign[I] and Clutch.MaxImpulse > 0 and Clutch.MaxImpulse < huge
 				and not Clutch.Fixed then
 				Clutch.Impulse = BoundSign[I] * Clutch.MaxImpulse
@@ -275,7 +274,7 @@ do -- MARK: Solving
 			end
 		end
 
-		-- A compliant clutch gives way in proportion to what it carries, so its lock has slip to spare
+		-- A compliant clutch's lock allows slip in proportion to its impulse
 		for I = 1, Count do
 			local Softness = Clutches[I].Softness
 
@@ -287,8 +286,8 @@ do -- MARK: Solving
 		end
 	end
 
-	-- Locks every clutch that is neither held at its capacity nor fixed by a limit, against the impulses of
-	-- those that are
+	-- Solves the lock of every clutch that is neither at its capacity nor fixed by a limit, given the
+	-- impulses of those that are
 	local function SolveFree(self)
 		local Clutches = self.Clutches
 		local Count    = self.Count
@@ -319,8 +318,8 @@ do -- MARK: Solving
 
 		if Size == 0 then return end
 
-		-- Of a loop of locks that can't all hold, the last is left without a pivot to slip, so one that can't
-		-- slip goes first
+		-- In a loop of locks that can't all hold, the last one eliminated is the one left to slip, so rigid
+		-- clutches go first
 		for P = 2, Size do
 			local I = Free[P]
 
@@ -359,14 +358,14 @@ do -- MARK: Solving
 
 			Clutches[I].Impulse = Rhs[P]
 
-			if Blocked[P] then -- Held from here on, so the pivoting checks it pushes the right way
+			if Blocked[P] then -- Counts as at capacity from here, so Pivoting checks it pushes the right way
 				Bound[I]  = true
 				IsFree[I] = false
 			end
 		end
 	end
 
-	-- Each held clutch's slip once this round's impulses are in, for the pivoting to judge
+	-- The slip of each clutch at capacity once this round's impulses are in, for Pivoting to judge
 	local function Settle(self)
 		local Clutches = self.Clutches
 		local Count    = self.Count
@@ -389,7 +388,7 @@ do -- MARK: Solving
 		return Pivoting.Settle(self, Clutches, self.IsFree, Bound, After, self.Wants)
 	end
 
-	--- Keeps whatever the limits fixed since the last call.
+	--- Clutches the limits fixed since Prepare keep their impulses.
 	function Solver:Solve()
 		local Clutches  = self.Clutches
 		local Bound     = self.Bound

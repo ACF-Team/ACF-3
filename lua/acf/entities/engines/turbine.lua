@@ -43,7 +43,7 @@ do -- Transaxial Gas Turbine
 			{ Size = 591, Sound = "acf_base/engines/turbine_large.wav", Sounds = { Turbine = "acf_base/engines/turbine_large.wav" } },
 		}
 
-		-- Down to the old small geared one, up to the Abrams' AGT1500
+		-- Down to the legacy small geared turbine it converts, up to the Abrams' AGT1500
 		MENU_FIELD("Number", "Power", { Min = 116, Max = 1120, Default = 272, Decimals = 0 })
 	end)
 end

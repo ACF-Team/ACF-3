@@ -21,7 +21,7 @@ Clutch.Windup    = 0
 Clutch.Softness  = 0
 Clutch.Bias      = 0
 
--- Lossless unless given an efficiency, and driving its output until found driven by it
+-- Lossless unless given an efficiency. Taken as driving its output until Orient finds otherwise
 Clutch.Multiplier = 1
 Clutch.Efficiency = 1
 Clutch.Backdriven = false
@@ -38,12 +38,11 @@ function Clutch.New(Input, Output, Ratio, Multiplier, Capacity)
 	return setmetatable({
 		Input          = Input,
 		Output         = Output,
-		Ratio          = Ratio, -- Output speed over input speed, signed, as legacy gear ratios are
-		-- Torque multiplier at the output either way, such as a wheel's mass ratio
-		Multiplier     = Multiplier,
+		Ratio          = Ratio, -- Output speed over input speed, signed
+		Multiplier     = Multiplier, -- Torque multiplier at the output, such as a wheel's mass ratio
 		Gain           = Multiplier,
-		Capacity       = Capacity, -- At the input, already scaled by engagement
-		OutputCapacity = huge, -- N·m reaching the output, such as the rating of a gearbox it feeds
+		Capacity       = Capacity, -- Nm at the input, already scaled by engagement
+		OutputCapacity = huge, -- Nm reaching the output, such as the rating of a gearbox it feeds
 		Impulse        = 0,
 		MaxImpulse     = 0,
 		Saturated      = false,
@@ -51,16 +50,16 @@ function Clutch.New(Input, Output, Ratio, Multiplier, Capacity)
 	}, Clutch)
 end
 
---- Locked, the output hangs off a damped spring, as on a halfshaft and tyre, so the input doesn't follow its
---- every jolt. The rate comes from the output's own inertia, so any wheel rings at the same frequency, and an
---- immovable one stays rigid.
+--- While locked, the output hangs off a damped spring, like a halfshaft and tire, so the input doesn't follow
+--- its every jolt. The spring rate scales with the output's inertia, so every wheel rings at the same
+--- frequency. An immovable output stays rigid.
 --- @param Frequency number
 --- @param Damping number
 function Clutch:SetCompliance(Frequency, Damping)
 	self.Frequency = Frequency
 	self.Damping   = Damping
 
-	-- Made rigid again: Prepare no longer sets these, so nothing it wound up may linger
+	-- Prepare stops setting these once rigid, so they are cleared here
 	if Frequency == 0 then
 		self.Softness = 0
 		self.Bias     = 0
@@ -68,7 +67,7 @@ function Clutch:SetCompliance(Frequency, Damping)
 	end
 end
 
--- How far the output's speed moves per unit of impulse; zero when it can't move
+-- Output speed change per unit of impulse. Zero when it can't move
 local function GetMobility(self)
 	local Inertia = self.Output.Inertia
 
@@ -93,8 +92,8 @@ function Clutch:Prepare(DeltaTime)
 
 	if Frequency == 0 then return end
 
-	-- Solved implicitly, so stable at any rate: locked, slip and impulse trade off by Softness, and the
-	-- windup biases it
+	-- Implicit spring and damper, stable at any tick rate. While locked, Softness trades slip against impulse
+	-- and Bias adds the windup's pull.
 	local Step     = DeltaTime * Frequency
 	local Damping2 = 2 * self.Damping
 
@@ -102,8 +101,8 @@ function Clutch:Prepare(DeltaTime)
 	self.Bias     = Frequency * self.Windup / (Step + Damping2)
 end
 
---- Once the impulses are in: a locked clutch winds up by its slip, and one slipping carries its torque in the
---- spring.
+--- Runs after the impulses are committed. A locked clutch winds up by its slip, a slipping one is set to the
+--- windup that carries its torque, and an open one unwinds.
 function Clutch:Wind(DeltaTime)
 	local Frequency = self.Frequency
 
@@ -122,8 +121,7 @@ function Clutch:IsActive()
 	return self.MaxImpulse > 0
 end
 
---- Once solved, a lossy clutch learns which way the power went through its gears, from the input side, where
---- they mesh.
+--- After a solve, a lossy clutch checks which way power flowed through it, measured at its input.
 --- @return boolean # Whether that differs from what it was solved as, so the tick has to be solved again
 function Clutch:Orient()
 	if self.Efficiency == 1 then return false end
@@ -154,9 +152,9 @@ function Clutch:GetSlip()
 end
 
 -- MARK: Terminals
--- The bodies a clutch touches, as the solver sees them: how each one's speed moves the slip, and how its
--- speed moves per unit of impulse, times its inertia. Clutches touching more bodies, as a differential's
--- carrier, override these.
+-- The bodies a clutch touches, as the solver sees them. Sense is how a body's speed moves the slip. Effect is
+-- its speed change per unit of impulse, times its inertia. Clutches touching more bodies, like a
+-- differential, override these.
 Clutch.Terminals = 2
 
 function Clutch:GetBody(Terminal)
@@ -187,10 +185,9 @@ function Clutch:Commit()
 end
 
 -- MARK: Brake
--- A brake from a block that never turns into a wheel. It stops what the wheel turns with and what the
--- drivetrain puts into it, but not the load it learned from the ground: with nothing on the chassis taking
--- the reaction, countering that ahead of time drives the vehicle the other way. What the ground does is still
--- stopped once the wheel turns with it.
+-- A clutch from a block that never turns to a wheel. It stops the wheel's own speed and what the drivetrain
+-- puts into it. It does not counter the load learned from the ground ahead of time, which would push the
+-- vehicle the other way. The ground's push is still stopped once it shows as wheel speed.
 local Brake = Drivetrain.Brake or setmetatable({}, { __index = Clutch })
 
 Drivetrain.Brake = Brake

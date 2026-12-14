@@ -24,7 +24,7 @@ function ENT:GetUnitMass()
 	return self.UnitMass or 1
 end
 
---- Units of its contents that weigh on it: what it holds, unless a subtype weighs the same full or empty.
+--- Units of contents its mass counts. A subtype that weighs the same full or empty returns its capacity.
 function ENT:GetWeighedAmount(SelfTbl)
 	return SelfTbl.Amount
 end
@@ -100,7 +100,7 @@ function ENT:CanConsume(SelfTbl)
 	return SelfTbl.Amount > 0
 end
 
---- Whether it has room for what something hands back, such as a motor's regenerative braking.
+--- Whether it can take energy back, such as from a motor's regenerative braking.
 function ENT:CanCharge()
 	if not ACF.IsOperational(self) then return false end
 	if not self.Active then return false end

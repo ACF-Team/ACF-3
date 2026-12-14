@@ -2,7 +2,7 @@ local ACF       = ACF
 local Classes   = ACF.Classes
 
 -- Weight
-local Gear4SW = 50 -- About 15 N·m per kg, as the six-speed T56 (15.5)
+local Gear4SW = 50 -- About 15 Nm per kg, as the six-speed T56 (15.5)
 
 -- Torque Rating
 local Gear4ST = 735

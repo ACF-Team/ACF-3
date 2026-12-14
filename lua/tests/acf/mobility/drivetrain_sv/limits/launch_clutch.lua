@@ -35,7 +35,7 @@ return {
                 System:Step( DT )
 
                 expect( Shaft.Omega ).to.aboutEqual( BITE, 1e-9 )
-                -- Only what spun above the bite speed
+                -- Only what spun above the bite speed, plus its own torque over the tick
                 expect( Clutch:GetDraw() ).to.aboutEqual( 1.4 * ( 80 - BITE ) + 50 * DT, 1e-9 )
             end
         },

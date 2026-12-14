@@ -6,13 +6,13 @@ do -- MARK: Default damping
 
 	-- What physics made in code starts with: baseplates, Primitive shapes, spherical wheels
 	local VPHYSICS_DEFAULT = 0.1
-	-- A ball socket sets both bodies' linear and angular damping to their linear, at least this
+	-- A ball socket sets both dampings of each body to its linear damping, but at least this
 	local BALL_SOCKET_MIN  = 0.2
 	local TOLERANCE        = 1e-6 -- GetDamping hands back floats
 	-- Seconds a paste's entities count as on a vehicle before their constraints say so
 	local PASTE_WINDOW     = 10
 
-	-- Pasted entity -> until when. Kept off the entities, which would carry it into every later dupe of them
+	-- Pasted entity to the end of its window. Kept off the entities, as a dupe of them would copy it.
 	local Pasted = setmetatable({}, { __mode = "k" })
 
 	local function IsDefault(Value)
@@ -49,9 +49,9 @@ do -- MARK: Default damping
 		return IsAircraft(Con and IsValid(Con.ACF_Baseplate) and Con.ACF_Baseplate or Baseplate)
 	end
 
-	--- Velocity damping slows a body at a rate that grows with its speed, so with the mass ratio it held a
-	--- heavy vehicle far below its power's top speed; rolling resistance and air drag do that job instead, so
-	--- physics drag goes with it. Damping set on purpose, such as a seat's, differs from the default and is kept.
+	--- Velocity damping slows a body at a rate that grows with its speed, so with the mass ratio it holds a
+	--- heavy vehicle far below its power's top speed. Rolling resistance and air drag take its place, so
+	--- physics drag goes too. Damping set on purpose, such as a seat's, differs from the default and is kept.
 	--- @param Entities table # Entities as values, as a paste's created entities are
 	--- @param Baseplate entity? # The vehicle's, where its contraption may not have it yet
 	function Contraption.ClearDefaultDamping(Entities, Baseplate)
@@ -71,7 +71,7 @@ do -- MARK: Default damping
 	end
 
 	--- AdvDupe2 applies each entity's modifiers alongside the paste hooks, so a wheel made spherical after
-	--- the baseplate's hook would get the default back; by the next tick all of them have run.
+	--- the baseplate's hook would get the default back. By the next tick all of them have run.
 	--- @param CreatedEntities table
 	function Contraption.ClearPastedDamping(CreatedEntities)
 		if not CreatedEntities then return end
@@ -80,7 +80,7 @@ do -- MARK: Default damping
 		local Baseplate
 
 		for _, Entity in pairs(CreatedEntities) do
-			-- Before its welds and parents exist, for Primitive below
+			-- Marked before its welds and parents exist, for the Primitive hook below
 			if IsValid(Entity) then
 				Pasted[Entity] = Until
 

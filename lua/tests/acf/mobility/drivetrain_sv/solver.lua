@@ -14,7 +14,7 @@ return {
                 local Wheel  = Drivetrain.Output.New( 20 )
                 local Bodies = { Box, Shaft, Wheel }
 
-                -- The second column's only pivot sits in the first one's row, which had none of its own
+                -- The third column has no pivot, and the fourth's only one sits in the third's row
                 local Clutches = {
                     Drivetrain.Clutch.New( Box, Wheel, 0.2, 1, 1e9 ),
                     Drivetrain.Clutch.New( Box, Shaft, 0.5, 1, 1e9 ),

@@ -2,7 +2,7 @@ local Drivetrain = ACF.Mobility.Drivetrain
 
 local DT = 1 / 66
 
--- An engine driving one wheel through a 10:1 reduction, the wheel allowed up to Most
+-- An engine driving one wheel through a 10:1 reduction, the wheel capped at Most either way
 local function Driven( EngineOmega, Torque, WheelOmega, Most )
     local System = Drivetrain.System.New()
     local Shaft  = System:AddBody( Drivetrain.Body.New( 1.4 ) )
@@ -24,7 +24,7 @@ local function Driven( EngineOmega, Torque, WheelOmega, Most )
     return System, Shaft, Wheel, Clutch
 end
 
--- An engine through a locked differential into two wheels; with Caps, each wheel is allowed only that far
+-- An engine through a locked differential into two wheels. Caps, if given, are each wheel's top speed
 local function Axle( Caps )
     local System = Drivetrain.System.New()
     local Shaft  = System:AddBody( Drivetrain.Body.New( 7.1 ) )
@@ -76,7 +76,7 @@ return {
                 System:Step( DT )
 
                 expect( Wheel.Omega ).to.aboutEqual( 10, 1e-9 )
-                -- Paid only for the push to the cap
+                -- The engine pays only for pushing the wheel up to its cap
                 expect( Shaft.Omega ).to.aboutEqual( 100 + 300 * DT / 1.4 - 0.1 * 10 * 0.1 / 1.4, 1e-9 )
             end
         },
@@ -125,7 +125,7 @@ return {
 
                 local Gain    = FreeA.Omega - 50 -- What each wheel gains uncapped
                 local CapA    = 50 + 0.1 * Gain
-                local CapB    = 50 + 1.5 * Gain -- Clear of the first solve, not of the torque A gives up
+                local CapB    = 50 + 1.5 * Gain -- Above B's uncapped speed, below where the torque A gives up would take it
                 local System, A, B = Axle( { CapA, CapB } )
 
                 System:Step( DT )

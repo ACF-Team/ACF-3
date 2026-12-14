@@ -26,39 +26,36 @@ local huge            = math.huge
 
 local MAX_IMPULSE     = Drivetrain.MaxPhysImpulse
 local IMMOVABLE       = Drivetrain.ImmovableInertia
-local MIN_INERTIA     = 1e-3   -- kg·m², keeps a degenerate physics object solvable
--- Steps between inertia reads; a prop's mass rarely changes, and the observer covers the gap
+local MIN_INERTIA     = 1e-3   -- kg*m^2. Keeps a degenerate physics object solvable
+-- Steps between inertia reads. A prop's mass rarely changes, and the learned load covers the gap
 local INERTIA_TICKS   = 66
--- rad/s; a wheel's tyre slips and grips faster than this, so the engine stops following it
+-- rad/s (4 Hz). Tire stick-slip is faster than this, so the engine doesn't follow it
 local SHAFT_FREQUENCY = 2 * math.pi * 4
 local SHAFT_DAMPING   = 1      -- Critical, so the shaft gives without ringing
--- rad/s; any push wakes a prop, so one this small is left out to let a parked vehicle sleep
+-- rad/s. Any push wakes a prop, so a smaller change of speed is skipped and a parked vehicle can sleep
 local MIN_PUSH        = 1e-3
--- Of physics' angular velocity limit; past the limit it knocks the prop's whole spin back to this
-local SPIN_SHARE      = 0.9
+local SPIN_SHARE      = 0.9    -- Share of physics' angular velocity limit a wheel is driven up to
 local CAP_REFRESH     = 1      -- s between reads of the limit, which an addon may change at any time
--- rad/s; slower than this a parked tyre only jitters on its contact, which stopping it dead each tick would
--- keep going
+-- rad/s. Slower than this a parked tire only jitters on its contact, and gets no rolling resistance
 local ROLL_STILL      = 0.2
-local ROLL_FULL       = 0.4    -- rad/s; rolling resistance fades in up to here, so there is no step
+local ROLL_FULL       = 0.4    -- rad/s. Rolling resistance fades in from ROLL_STILL to here
 local MAX_GRIP        = 1      -- Physics caps a contact's friction here, however grippy its two surfaces
--- rad/s against the ground; slower than this a tyre grips either way, as static friction does
+-- rad/s of slip over the ground. Below it the ground may hold a tire either way, as static friction does
 local SLIP_BAND       = 0.3
 local INCH_TO_METER   = ACF.InchToMeter
--- deg; under this on every axis an AdvBallsocket keeps two props turning together (0/0 still swings ~6)
+-- deg. An AdvBallsocket with less range than this on every axis locks two props together
 local LOCKED_RANGE    = 1
--- Props locked to one wheel, so a contraption locked together some other way isn't walked whole
-local MAX_GROUP       = 64
--- s a wheel's claim on a locked prop holds without it walking again, which it does every INERTIA_TICKS
+local MAX_GROUP       = 64     -- Most props locked to one wheel, in case a whole contraption is locked up
+-- s a wheel's claim on a locked prop lasts unless renewed, which happens every INERTIA_TICKS
 local CLAIM_LIFE      = 3
 local EMPTY           = {}
--- Locked prop to the wheel that pushes it, across every drivetrain
+-- Locked prop to the wheel adapter that pushes it, across all drivetrains
 local OwnerOf         = setmetatable({}, { __mode = "kv" })
 local ClaimedAt       = setmetatable({}, { __mode = "k" })
 local Push            = Vector()
 local SpinCap         = huge
 local CapRead         = -huge
-local Found           = {} -- Scratch for RefreshGroup, which never runs inside itself
+local Found           = {} -- Scratch for RefreshGroup
 local Queue           = {}
 
 local function GetAxialInertia(Phys, Axis)
@@ -68,7 +65,7 @@ local function GetAxialInertia(Phys, Axis)
 		MIN_INERTIA)
 end
 
--- m, half the widest the prop's box spans across its axle
+-- m. Half the widest span of the prop's bounding box across its axle
 local function GetRadius(Entity, Axis)
 	local Size = ENTITY.OBBMaxs(Entity) - ENTITY.OBBMins(Entity)
 	local Span = max(Size.x * (1 - abs(Axis.x)), Size.y * (1 - abs(Axis.y)), Size.z * (1 - abs(Axis.z)))
@@ -76,7 +73,7 @@ local function GetRadius(Entity, Axis)
 	return 0.5 * Span * ACF.InchToMeter
 end
 
--- deg/s, the most a prop may spin about anything, read only now and then as it makes a new table every time
+-- deg/s. The most a wheel may spin about any axis. Read every CAP_REFRESH, as each read makes a new table
 local function GetSpinCap()
 	local Now = Clock.CurTime
 
@@ -88,7 +85,7 @@ local function GetSpinCap()
 	return SpinCap
 end
 
--- The wheel's own surface, as it can't know the ground's; a grippier tyre still helps on a slippery ground
+-- Friction of the wheel's own surface, as the ground's is not known
 local function GetGrip(Phys)
 	local Data = util.GetSurfaceData(util.GetSurfaceIndex(PHYSOBJ.GetMaterial(Phys)))
 
@@ -97,7 +94,7 @@ end
 
 Wheel.GetGrip = GetGrip -- A vehicle's estimates read its tires the same way
 
--- A welded prop turns nothing over the ground, so whatever holds it is no tyre's grip
+-- A welded prop doesn't roll on the ground, so what holds it is not a tire's grip
 local function IsWelded(Entity)
 	for _, Constraint in pairs(Entity.Constraints or EMPTY) do
 		if IsValid(Constraint) and Constraint.Type == "Weld" then return true end
@@ -113,8 +110,8 @@ local function IsLocked(Constraint)
 		and abs((tonumber(Constraint.zmax) or 0) - (tonumber(Constraint.zmin) or 0)) < LOCKED_RANGE
 end
 
--- One wheel pushes a locked prop, whichever drivetrain it is on; a claim lapses once its wheel's drivetrain
--- is rebuilt or it stops walking, so a removed or relinked wheel hands its props on
+-- Only one wheel pushes a locked prop, across all drivetrains. A claim lapses once its wheel's drivetrain is
+-- rebuilt or it stops being renewed, so a removed or relinked wheel gives up its props.
 local function ClaimedByOther(Prop, Wheel)
 	local Owner = OwnerOf[Prop]
 
@@ -122,10 +119,10 @@ local function ClaimedByOther(Prop, Wheel)
 		and Clock.CurTime - ClaimedAt[Prop] < CLAIM_LIFE
 end
 
--- Unlinked props locked to the wheel through AdvBallsockets, in a chain or all to it, turn with it as one
--- body, as a track's road wheels do with its sprocket: pushed alone, the wheel leaves them to follow through
--- the constraints a tick late, and a braked track rolls down a slope. A wheel something drives has its own
--- adapter, and the chassis and ACF parts aren't wheels.
+-- Finds the unlinked props locked to the wheel through AdvBallsockets, directly or in a chain. They turn with
+-- it as one body, as a track's road wheels do with its sprocket. Pushed alone, the wheel would leave them to
+-- follow through the constraints a tick late, and a braked track would roll down a slope. Driven wheels have
+-- their own adapter, and the chassis, parented props and ACF entities are left out.
 local function RefreshGroup(self)
 	local Reference = self.Reference
 	local Chassis   = IsValid(Reference) and ENTITY.GetAncestor(Reference)
@@ -178,8 +175,7 @@ local function RefreshGroup(self)
 	self.GroupInertia = Sum
 end
 
--- Making the prop spherical or editing a Primitive gives it a new physics object, which takes over from the
--- old one
+-- Making the prop spherical or editing a Primitive gives it a new physics object, which is picked up here
 local function Rebind(self)
 	local Entity = self.Entity
 	local Phys   = IsValid(Entity) and ENTITY.GetPhysicsObject(Entity)
@@ -204,8 +200,8 @@ function Wheel.New(Entity, Axis, Reference, Train)
 
 	if not IsPhysObjValid(Phys) then return end
 
-	-- Physics drag can zero a light prop's spin in one tick, and the load learned from that miss grows until it
-	-- turns the engine backwards
+	-- Physics drag can zero a light prop's spin in one tick, and the load learned from that miss grows until
+	-- it turns the engine backwards
 	PHYSOBJ.EnableDrag(Phys, false)
 
 	local Inertia = GetAxialInertia(Phys, Axis)
@@ -214,8 +210,8 @@ function Wheel.New(Entity, Axis, Reference, Train)
 	return setmetatable({
 		Entity      = Entity,
 		Phys        = Phys,
-		Axis        = Vector(Axis), -- Local to the prop, from the first gearbox linked to it
-		Reference   = Reference, -- Gearbox whose ancestor the spin is measured against
+		Axis        = Vector(Axis), -- Local to the prop, from the first link to reach it
+		Reference   = Reference, -- Gearbox or engine whose ancestor the spin is measured against
 		Radius      = GetRadius(Entity, Axis),
 		Train       = Train,
 		Body        = Body,
@@ -231,10 +227,8 @@ function Wheel.New(Entity, Axis, Reference, Train)
 		Usable      = false,
 		Held        = false,
 		Pushed      = false,
-		-- Of the push it was asked for, what physics was handed, which its chassis then takes back
-		PushShare   = 1,
-		-- Clutch from a block that never turns, so braking pushes nothing back on the chassis
-		Brake       = false,
+		PushShare   = 1, -- Share of the asked push that physics was handed. Scales the chassis' reaction
+		Brake       = false, -- Clutch from a block that never turns, from AttachBrake
 		Group       = {}, -- Props locked to it, as { Entity, Phys, Inertia }
 		GroupInertia = 0,
 		Roles        = {}, -- Per link: whether its side was engaged, braked, both or neither last tick
@@ -253,17 +247,17 @@ local function ReleaseBrake(self)
 	if not Brake then return end
 
 	Brake.Capacity    = 0
-	Brake.Input.Omega = 0 -- The block never turns; the solver's nudges to it only round
+	Brake.Input.Omega = 0 -- The block never turns. Clears what rounding the solver left on it
 end
 
---- @param Torque number # N·m at the wheel, already scaled by the mass ratio
+--- @param Torque number # Nm at the wheel, already scaled by the mass ratio
 function Wheel:ApplyBrake(Torque)
 	local Brake = self.Brake
 
 	if Brake and self.Usable and Torque > Brake.Capacity then Brake.Capacity = Torque end
 end
 
---- The halfshaft and tyre between a gearbox and its wheel give a little, which keeps tyre stick-slip out of
+--- The halfshaft and tire between a gearbox and its wheel give a little, which keeps tire stick-slip out of
 --- the engine.
 function Wheel:Couple(Clutch)
 	local Clutches = self.SpinCap.Clutches
@@ -273,17 +267,15 @@ function Wheel:Couple(Clutch)
 	Clutch:SetCompliance(SHAFT_FREQUENCY, SHAFT_DAMPING)
 end
 
---- Each gearbox signs the wheel's axis its own way, so its clutch counts the turning with this sign.
+--- Each link may sign the wheel's axis its own way. Its clutch counts the wheel's turning with this sign.
 function Wheel:GetAxisSign(Axis)
 	return VECTOR.Dot(Axis, self.Axis) < 0 and -1 or 1
 end
 
--- Spin about the drive axis relative to the chassis, positive the way positive torque turns it, and the most
--- and least that spin may become, with the axis turned into the world on the way. The prop's own spin dots
--- with the axis in its own frame, so only the chassis' needs the axis in the world. Physics limits the prop's
--- whole spin, so its spin about other axes, as when the chassis turns, takes from what is left about this
--- one. Physics sets the prop's angles from its object after every step, so turning the axis by them gives
--- what asking the object would, for a fraction of what that costs.
+-- Returns the spin about the drive axis relative to the chassis in rad/s, positive the way positive torque
+-- turns it, then the most and least that spin may become. Also fills AxisWorld. Physics limits the prop's
+-- total spin, so spin about other axes, as when the chassis turns, leaves less room about this one. The
+-- entity's angles match its physics object's after every step and are far cheaper to read.
 local function GetSpin(Entity, Phys, Axis, AxisWorld, ChassisSpin)
 	VECTOR.Set(AxisWorld, Axis)
 	VECTOR.Rotate(AxisWorld, ENTITY.GetAngles(Entity))
@@ -297,13 +289,13 @@ local function GetSpin(Entity, Phys, Axis, AxisWorld, ChassisSpin)
 	return -rad(Own - Carried), rad(Room + Carried), -rad(Room - Carried)
 end
 
--- The ground can only hold back a tyre that slips over it, and by no more than its grip. A tyre's contact springs
--- back within a tick, and learned as a load that would have the drivetrain push the wheel along its slip, which
--- with two axles on one gearbox locks them turning against each other.
+-- Clamps the learned load to what the ground can do: no more than the tire's grip, and only against the way
+-- it slips. A tire's contact springs back within a tick. Learned as a load, that would have the drivetrain
+-- push the wheel along its slip, and two axles on one gearbox would lock against each other.
 local function LimitLoad(self, Body, Spin, AxisWorld)
 	local Most     = self.Grip * self.WheelLoad * self.Radius
 	local Velocity = PHYSOBJ.GetVelocity(self.Phys)
-	-- Along up x axle, the way a positive spin rolls it
+	-- Ground speed along up cross axle, the way a positive spin rolls it, as rad/s at the tire
 	local Ground   = (AxisWorld.x * Velocity.y - AxisWorld.y * Velocity.x) * INCH_TO_METER / self.Radius
 	local Slip     = Spin - Ground
 	local Lo, Hi   = -Most, Most
@@ -318,30 +310,30 @@ function Wheel:PreStep(DeltaTime)
 	local Phys   = self.Phys
 	local Body   = self.Body
 
-	-- A physics object rebuilt or removed under it errors here, which is caught for nothing, where checking
-	-- it first costs twice what reading it does
+	-- A physics object rebuilt or removed errors here. Catching that is free, and checking it first would
+	-- cost twice the read.
 	local Live, Moving = pcall(IsMotionEnabled, Phys)
 
 	if not Live then Phys, Live, Moving = Rebind(self) end
 
 	local Brake = self.Brake
 
-	self.Braked = Brake and Brake.Capacity > 0 or false -- Gearboxes set this tick's after the wheel steps
+	self.Braked = Brake and Brake.Capacity > 0 or false -- Last tick's. Gearboxes set it after the wheel steps
 
 	ReleaseBrake(self)
 
 	local Free    = Live and Moving and IsValid(Entity) and not IsValid(ENTITY.GetParent(Entity))
 	local Chassis = Free and ENTITY.GetAncestor(self.Reference)
 
-	self.Usable = Free and Chassis ~= Entity -- Carrying what drives it, it can't turn against it
+	self.Usable = Free and Chassis ~= Entity -- A wheel that carries its own driver can't turn against it
 
 	if not self.Usable then
-		Body:Reset(Body.Omega) -- No prediction was made, so the next reading teaches nothing
+		Body:Reset(Body.Omega) -- No prediction is made, so nothing is learned from the next reading
 
 		return
 	end
 
-	-- The prop hasn't moved by the time the push goes in, so PostStep reuses it
+	-- PostStep reuses it, as the prop hasn't moved by then
 	local AxisWorld = self.AxisWorld or Vector()
 	local SpinCap   = self.SpinCap
 
@@ -353,8 +345,8 @@ function Wheel:PreStep(DeltaTime)
 	SpinCap.MaxOmega = Most
 	SpinCap.MinOmega = Least
 
-	-- A player's grip sets its spin and outmatches the drivetrain, so it holds like a weld and teaches no
-	-- load
+	-- A player holding it sets its spin and overpowers the drivetrain, so it is solved as immovable and no
+	-- load is learned
 	if self.Held then
 		Body.Inertia = IMMOVABLE
 		Body:Reset(Spin)
@@ -365,11 +357,11 @@ function Wheel:PreStep(DeltaTime)
 	if self.InertiaAge <= 0 then
 		self.Inertia    = GetAxialInertia(Phys, self.Axis)
 		self.Radius     = GetRadius(Entity, self.Axis) -- Making it spherical after linking changes it too
-		self.Grip       = GetGrip(Phys) -- The material tool changes it without telling anyone
+		self.Grip       = GetGrip(Phys) -- The material tool changes it without notice
 		self.Welded     = IsWelded(Entity)
 		self.InertiaAge = INERTIA_TICKS
 
-		RefreshGroup(self) -- Constraints change without telling anyone, and rarely
+		RefreshGroup(self) -- Constraints change rarely and without notice
 	end
 
 	self.InertiaAge = self.InertiaAge - 1
@@ -378,25 +370,25 @@ function Wheel:PreStep(DeltaTime)
 
 	Body:Observe(Spin, DeltaTime)
 
-	-- Parked, the drivetrain only holds the wheel. Holding against the ground's push ahead of time, as driving
-	-- does, would rock the vehicle on that hold.
+	-- Parked, the drivetrain only holds the wheel. Countering the ground's push ahead of time, as it does
+	-- when driving, would rock the vehicle.
 	if self.Train.Parked then
 		Body.Load = 0
 
 		return
 	end
 
-	-- Nothing bears on a propeller or a welded prop the way the ground does on a tyre, and a track touches the
-	-- ground through the road wheels locked to it, not through this wheel's own radius and contact. A braked tyre
-	-- holding its vehicle on a slope is turned a little within each tick by what it holds, which reads as slip the
-	-- way a spring-back does, but is the ground's real push.
+	-- The grip limit only fits a tire on the ground. A propeller or a welded prop has no such contact, and a
+	-- track touches the ground through the road wheels locked to this wheel. A braked tire holding its
+	-- vehicle on a slope is turned a little each tick by what it holds. That reads as slip but is the
+	-- ground's real push.
 	if self.WheelLoad > 0 and not self.Welded and not self.Group[1] and not self.Braked then
 		LimitLoad(self, Body, Spin, AxisWorld)
 	end
 end
 
---- Asleep and out of every running engine's reach, there's nothing to read: it holds still where it lies, and
---- the next real reading learns nothing from the gap. A clutch that engages this tick still finds it at rest.
+--- For a wheel asleep and out of every running engine's reach. Nothing is read: it is taken as still, and
+--- nothing is learned from the next real reading. A clutch that engages this tick finds it at rest.
 function Wheel:StepAsleep()
 	local Body    = self.Body
 	local SpinCap = self.SpinCap
@@ -411,25 +403,23 @@ function Wheel:StepAsleep()
 	self.Held        = false
 end
 
--- Engaged, braked, both or neither, from what the link's side is set to this tick
+-- 0 neither, 1 engaged, 2 braked, 3 both, from what the link's side is set to this tick
 local function GetRole(Clutch, SourceTbl, Link)
 	local Brake = Link.Side == 0 and SourceTbl.LBrake or SourceTbl.RBrake
 
 	return (Clutch.Capacity > 0 and 1 or 0) + (Brake and Brake > 0 and not SourceTbl.Disabled and 2 or 0)
 end
 
---- A braked wheel stays in gear, as only a clutch takes it out; the driver and the vehicle's mass ratio scale
---- its push and its engine braking alike. The gearbox's brake on the link's side is a torque, scaled by the
---- mass ratio as a push is, so it stops the vehicle as it would one of its full mass; an illegal gearbox
---- brakes nothing, a wrecked one still does.
+--- The driver modifier and the vehicle's mass ratio scale its drive and its engine braking alike. A braked
+--- wheel stays in gear. The brake on the link's side is a torque, scaled by the mass ratio like the drive, so
+--- it stops the vehicle as it would one of its full mass. A disabled gearbox brakes nothing.
 function Wheel:AdjustClutch(Clutch, GearboxTbl, Link)
 	local MassRatio = self.Train.MassRatio
 
 	if not self.Usable then Clutch.Capacity = 0 end
 
-	-- When the side swaps between driving and being held, as brake steering does with every change of
-	-- direction, the ground's answer flips with it: the load learned before is about the new one's size the
-	-- other way round, so it starts again from none rather than being unlearned first
+	-- When a side swaps between driving and braking, as brake steering does on every change of direction, the
+	-- ground's push reverses. The learned load then points the wrong way, so it starts again from zero.
 	local Roles = self.Roles
 
 	local Role = GetRole(Clutch, GearboxTbl, Link)
@@ -444,8 +434,8 @@ function Wheel:AdjustClutch(Clutch, GearboxTbl, Link)
 	self:AdjustBrake(GearboxTbl, Link)
 end
 
---- The brake on the link's side of what drives it, also from something that no longer drives it, such as a
---- wreck.
+--- Applies the brake set on the link's side of its driver. Also called for one that no longer drives, such as
+--- a wreck.
 --- @param SourceTbl table # The gearbox's or engine's table
 --- @param Link table
 function Wheel:AdjustBrake(SourceTbl, Link)
@@ -454,9 +444,9 @@ function Wheel:AdjustBrake(SourceTbl, Link)
 	if Brake and Brake > 0 and not SourceTbl.Disabled then self:ApplyBrake(Brake * self.Train.MassRatio) end
 end
 
---- What turns a wheel pushes back on the chassis that carries its gearbox, about the same world axis.
+--- Adds the reaction to a clutch's push on this wheel, about the wheel's world axis.
 --- @param Clutch table
---- @param Sum vector # deg·kg·m²/s
+--- @param Sum vector # deg*kg*m^2/s
 function Wheel:AddReaction(Clutch, Sum)
 	if not self.Pushed then return end
 
@@ -471,7 +461,7 @@ function Wheel:AddReaction(Clutch, Sum)
 	Sum.z = Sum.z + Axis.z * Impulse
 end
 
---- Asleep, physics found it still, and frozen or parented, the drivetrain can't turn it.
+--- At rest when asleep, where physics found it still, or when frozen or gone, where nothing can turn it.
 function Wheel:IsResting()
 	local Phys = self.Phys
 
@@ -495,12 +485,12 @@ function Wheel:HoldsSpeed()
 	return true
 end
 
--- The ground's own moment against a rolling tyre or track, so the chassis takes no reaction; it stops the
--- wheel at most. Only a tyre that rolls has any, so a parked wheel is left alone and physics can put it to
--- sleep. It opposes how the wheel turns now with what the drivetrain put in, not the turning its learned load
--- is expected to add: a braked wheel held still on a slope is predicted to roll down, and resisting that
--- would push it up the slope. Nor does it oppose more than it was read turning, as a wheel fixed to its chassis
--- never turns however hard it is driven, and resisting that would spin the whole vehicle.
+-- Rolling resistance is the ground's moment on a rolling tire or track, so it acts on the wheel alone and at
+-- most stops it. A wheel slower than ROLL_STILL gets none, so a parked one can sleep.
+-- It opposes the wheel's speed with the drivetrain's push in, but without what the learned load is predicted
+-- to add: a braked wheel held on a slope is predicted to roll down, and resisting that would push it up the
+-- slope. It never opposes more speed than was read, as a wheel fixed to its chassis never turns however hard
+-- it is driven, and resisting that would spin the whole vehicle.
 local function GetRollingImpulse(self, Body, DeltaTime)
 	local Coefficient = ACF.RollingResistance
 
@@ -527,7 +517,7 @@ function Wheel:PostStep(DeltaTime)
 	local Usable  = self.Usable and not self.Held
 	local Impulse = Usable and Body.AppliedImpulse + GetRollingImpulse(self, Body, DeltaTime) or 0
 
-	-- Its chassis takes the same push or none of it
+	-- AddReaction reads this, so the chassis takes a reaction only when the wheel was pushed
 	self.Pushed = Usable and abs(Impulse) >= MIN_PUSH * Body.Inertia
 
 	if not self.Pushed then return end
@@ -548,8 +538,8 @@ function Wheel:PostStep(DeltaTime)
 		return
 	end
 
-	-- Locked together, each takes its share of the push about the same axle, so all of them change speed
-	-- alike at once
+	-- Each locked prop takes a share of the push in proportion to its inertia, about the same axis, so they
+	-- all change speed together
 	local Share   = Turn / (self.Inertia + self.GroupInertia)
 	local Applied = Clamp(Share * self.Inertia, -MAX_IMPULSE, MAX_IMPULSE)
 
@@ -560,8 +550,7 @@ function Wheel:PostStep(DeltaTime)
 	for I = 1, #Group do
 		local Member = Group[I]
 
-		-- Taken by another wheel while this one slept, or removed since the last look, it misses its share
-		-- until the next
+		-- A member another wheel claimed, or one removed since the last refresh, gets no push until the next
 		if OwnerOf[Member.Entity] == self then
 			local Part = Clamp(Share * Member.Inertia, -MAX_IMPULSE, MAX_IMPULSE)
 

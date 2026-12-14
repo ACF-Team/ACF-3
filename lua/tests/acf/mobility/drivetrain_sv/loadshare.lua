@@ -2,7 +2,7 @@ local Drivetrain = ACF.Mobility.Drivetrain
 
 local DT = 1 / 66
 
--- One light gearbox driving two heavy wheels, locked on a first step so the next one knows they held together
+-- One light gearbox driving two heavy wheels, stepped once so load sharing knows which clutches held
 local function Axle( RatioB, CapacityA )
     local System = Drivetrain.System.New()
     local Shaft  = System:AddBody( Drivetrain.Body.New( 7.1 ) )

@@ -12,14 +12,13 @@ local huge = math.huge
 local max  = math.max
 local min  = math.min
 
--- Share of idle a launch clutch bites at, so the engine pulls away on more than its idle torque
+-- Bite speed as a multiple of idle, so the engine pulls away on more than its idle torque
 local BITE_SHARE  = 1.5
 local RPM_TO_RADS = ACF.RPMToRadS
 local IMMOVABLE   = ACF.Mobility.Drivetrain.ImmovableInertia
 
---- A centrifugal clutch, as automatics have: what it feeds takes only what the engine spins above its bite
---- speed, so it slips to hold the engine there instead of stalling it. Limited by the speed itself, it would
---- make torque from nothing.
+--- A centrifugal clutch. Its feeds may only draw the momentum the shaft has above its bite speed, so they
+--- slip and hold the engine there instead of stalling it.
 --- @param Shaft table
 --- @param Clutches table
 --- @param BiteOmega number
@@ -34,11 +33,11 @@ function LaunchClutch.New(Shaft, Clutches, BiteOmega)
 	return setmetatable(Object, LaunchClutch)
 end
 
---- Bites above the idle of the engines switched on: only an engine that can stall needs one, so a motor
---- driving on its own, as a hybrid's does with its engine off, pulls away from standstill.
+--- Bites above the highest idle among the given engines that are switched on. With all of them off there is
+--- no limit, so a motor driving alone, as in a hybrid with its engine off, pulls away from standstill.
 --- @param Shaft table
 --- @param Clutches table
---- @param Engines table # Entity tables of the engines on the shaft
+--- @param Engines table # Entity tables of the engines on the shaft that can stall
 function LaunchClutch.ForEngines(Shaft, Clutches, Engines)
 	local Object = LaunchClutch.New(Shaft, Clutches, 0)
 
@@ -47,8 +46,7 @@ function LaunchClutch.ForEngines(Shaft, Clutches, Engines)
 	return Object
 end
 
---- The clutches on each body its feeds touch, to tell where a solve leaves those bodies before it is
---- committed.
+--- Indexes the clutches on each body, to work out where a solve leaves a body before it is committed.
 --- @param Clutches table # Every clutch in the system
 function LaunchClutch:Attach(Clutches)
 	local Touching = {}
@@ -66,7 +64,7 @@ function LaunchClutch:Attach(Clutches)
 	self.Touching = Touching
 end
 
--- A body's speed once the impulses just solved are in, as committing them will set it
+-- A body's speed once the solved impulses are committed
 local function Settled(self, Body)
 	if Body.Inertia >= IMMOVABLE then return Body.Omega end
 
@@ -86,9 +84,9 @@ local function Settled(self, Body)
 	return Body.Omega + Delta / Body.Inertia
 end
 
--- Below the bite speed it lets nothing through that drives the way the shaft turns. With a single feed that
--- would, the feed is held at nothing before the solve rather than solved, found pulling and solved again:
--- holding it is what the limit would end up doing, which the check after the solve confirms.
+-- Below the bite speed nothing may draw from the shaft in the direction it turns. A single feed that would is
+-- fixed at zero before the solve, which saves solving it, finding it over the limit and solving again.
+-- Restrict confirms afterwards that it would have pulled.
 local function Pin(self, Omega)
 	local Sign = Omega >= 0 and self.Upper == 0 and 1 or Omega < 0 and self.Lower == 0 and -1
 
@@ -101,14 +99,14 @@ local function Pin(self, Omega)
 		local Clutch = Clutches[I]
 
 		if Clutch.MaxImpulse > 0 then
-			-- Several share what the limit allows, so they are solved and then scaled to it
+			-- Several feeds share the limit, so they are solved first and scaled to it by Restrict
 			if Feed then return end
 
 			Feed = Clutch
 		end
 	end
 
-	-- The engine side ahead of the feed is what makes it pull; behind, it is driven and stays free
+	-- The feed draws only while the shaft leads its output. When the output leads, it stays free
 	if not Feed or Sign * (Feed:GetSlip() + Feed.Bias) <= 0 then return end
 
 	Feed.Fixed   = true
@@ -137,8 +135,7 @@ function LaunchClutch:Prepare()
 	local Bite  = self.BiteOmega
 	local Omega = Shaft.Omega
 
-	-- Either way round, it holds back only what drives the way the shaft turns; the wheels may always spin it
-	-- faster
+	-- Only draw in the direction the shaft turns is limited. The wheels may always spin it faster.
 	if Bite <= 0 then
 		self.Upper = huge
 		self.Lower = -huge
@@ -155,9 +152,8 @@ function LaunchClutch:Prepare()
 	if Bite > 0 then Pin(self, Omega) end
 end
 
---- After the first solve, a pinned feed stays held only if it would still have pulled with everything else
---- solved: its own impulse, added back, has the sign of the slip the rest leaves it. Otherwise it is let go
---- and solved again.
+--- After the first solve, a pinned feed stays fixed only if the slip the rest of the solve leaves across it
+--- would still make it pull. Otherwise it is released and the tick solved again.
 --- @return boolean # Whether it held any clutch back
 function LaunchClutch:Restrict()
 	local Feed = self.Pinned

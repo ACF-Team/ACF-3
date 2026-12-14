@@ -136,7 +136,7 @@ return {
                 for _ = 2, 60 do
                     System:Step( DT )
 
-                    -- Critically damped: the slip briefly reverses as it unwinds
+                    -- Critically damped: the slip reverses to unwind it, but the windup never crosses zero
                     expect( Clutch.Windup ).to.beGreaterThan( -1e-9 )
                 end
 
@@ -200,7 +200,7 @@ return {
 
                 expect( Clutch.Backdriven ).to.beTrue()
                 expect( Clutch.Gain ).to.aboutEqual( 1 / 0.87, 1e-12 )
-                expect( Lost ).to.beGreaterThan( Work ) -- The engine's friction plus the gearbox's own losses
+                expect( Lost ).to.beGreaterThan( Work ) -- Lost is the friction's work plus the clutch's own losses
             end
         },
         {

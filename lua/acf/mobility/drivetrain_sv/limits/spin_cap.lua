@@ -13,14 +13,14 @@ local huge = math.huge
 local max  = math.max
 local min  = math.min
 
---- Physics throws away spin past its angular velocity limit, so a push past it would vanish while its
---- reaction on the chassis stays; what turns an output only takes it as far as its owner's range allows, and
---- the drivetrain slips instead.
+--- Physics discards spin past its angular velocity limit, so torque pushing an output past it would be lost
+--- while its reaction on the chassis stays. Clutches may only take an output to the edge of the range its
+--- owner sets, and slip beyond that.
 --- @param Body table
 function SpinCap.New(Body)
 	local Object = Base.New(Body, {})
 
-	-- rad/s, relative to the chassis like the body's own speed, set by the output every tick
+	-- rad/s relative to the chassis, like the body's own speed. Set by the output's owner every tick
 	Object.MaxOmega = huge
 	Object.MinOmega = -huge
 

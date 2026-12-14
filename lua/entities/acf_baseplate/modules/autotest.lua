@@ -317,9 +317,8 @@ RegisterTest("Links", "Engines, Fuel and Gearboxes", "Links/Drivetrain", Severit
     for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_gearbox, {"GearboxOut", "Wheels", "Effectors"})) do table.insert(Faults, {Ent = e, Msg = "Gearbox missing Output link"}) end
     return #Faults == 0, Faults
 end, function(Env)
-    -- Unlinked engines and tanks pair up among themselves first, so tanks split between engines on purpose
-    -- stay as they are; only what is still unlinked after that takes any it can. A refused link is silent, so
-    -- every pair is tried
+    -- Lone engines and tanks link to each other first, so tanks already split between engines stay as they
+    -- are. Whatever is still unlinked then tries every partner, since a refused link fails silently.
     local Classes     = Env.Contraption.entsbyclass
     local Engines     = Classes.acf_engine or {}
     local Tanks       = Classes.acf_fueltank or {}

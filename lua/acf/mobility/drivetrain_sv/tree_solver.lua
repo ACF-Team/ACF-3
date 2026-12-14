@@ -11,15 +11,14 @@ local Pivoting  = Drivetrain.Pivoting
 local IMMOVABLE = Drivetrain.ImmovableInertia
 local huge      = math.huge
 
-local MAX_ROUNDS = 4    -- Per clutch, as the dense solver allows
--- A clutch that barely moves its output leaves the output's speed to pin its input instead
-local MIN_GAIN   = 1e-9
+local MAX_ROUNDS = 4    -- Solve rounds per clutch, as in the dense solver
+local MIN_GAIN   = 1e-9 -- A clutch with no more gain can't move its output, and is left to the dense solver
 
 -- Set when a junction found nothing to divide by, so the tick is left to the dense solver
 local Degenerate = false
 
--- The one plain clutch from a differential's left side to its right, which locks or limits them; nil unless
--- there's exactly that one between them, as the junction solves it together with the carrier
+-- Index of the plain clutch from a differential's left side to its right, which locks or limits it. Nil
+-- unless there is exactly one, running left to right.
 local function FindLocker(Clutches, Carrier)
 	local Left, Right = Carrier.Output, Carrier.Right
 	local Found
@@ -39,18 +38,18 @@ local function FindLocker(Clutches, Carrier)
 	return Found
 end
 
---- Most drivetrains are trees, so two passes do instead of a matrix: going up, each subtree shrinks to the
---- impulse its link to the parent needs per unit of the parent's speed; coming down, every speed and impulse
---- follows. A differential and the locker between its sides make one junction: its input's child, with both
---- sides hanging off it.
+--- Most drivetrains are trees, which two passes solve without a matrix. Going up, each subtree is reduced to
+--- the inertia and momentum it adds to its parent. Coming down, every speed and impulse follows. A
+--- differential and the locker between its sides form one junction: a child of its input, with both sides
+--- below it.
 --- @param Bodies table
 --- @param Clutches table
---- @return table? # nil for a loop, or a differential entered from a side, left to the dense solver
+--- @return table? # nil for a layout left to the dense solver: a loop, or a differential entered from a side
 function TreeSolver.New(Bodies, Clutches)
 	local Index      = {}
 	local Adjacent   = {}
-	local Junctions  = {} -- Per differential's carrier: its sides and its locker
-	local InJunction = {} -- Per locker: its carrier, as the junction solves it rather than the tree
+	local Junctions  = {} -- Per differential (its carrier clutch): its sides and its locker
+	local InJunction = {} -- Per locker: its carrier. The junction solves it, so it is no edge of the tree
 
 	for I, Body in ipairs(Bodies) do
 		Index[Body]  = I
@@ -106,8 +105,8 @@ function TreeSolver.New(Bodies, Clutches)
 		Order[#Order + 1] = Other
 	end
 
-	-- Hangs whatever a clutch or junction leads to off the body it was reached from; false where that makes
-	-- no tree
+	-- Hangs what a clutch or junction leads to below the body it was reached from. False where that makes no
+	-- tree.
 	local function Attach(B, C)
 		local Junction = Junctions[C]
 
@@ -195,7 +194,7 @@ function TreeSolver.New(Bodies, Clutches)
 		AddInertia  = {},
 		AddMomentum = {},
 		Speed       = {}, -- Per body: speed once this round's impulses are in
-		After       = {}, -- Per held clutch: its slip once this round's impulses are in
+		After       = {}, -- Per clutch at capacity: its slip once this round's impulses are in
 		Wants       = {},
 		RigidParent = {}, -- Per body, for finding immovable bodies rigidly tied together
 		RigidSeen   = {},
@@ -216,15 +215,15 @@ do -- MARK: Solving
 		return Clutch.MaxImpulse == huge and Clutch.Softness == 0 and not Clutch.Fixed
 	end
 
-	-- Two immovable bodies tied by clutches that can neither slip nor give, at different speeds, need an
-	-- endless push to lock; the dense solver gives way there instead. Any clutch that can slip is held at its
-	-- capacity by the pivoting.
+	-- Whether two immovable bodies are tied by clutches that can neither slip nor give. At different speeds
+	-- no finite impulse locks them, which only the dense solver handles. A clutch that can slip is no
+	-- problem, as Pivoting holds it at its capacity.
 	local function RigidlyJoined(self)
 		local Bodies   = self.Bodies
 		local Clutches = self.Clutches
 		local Touches  = 0
 
-		-- Brake blocks and engine blocks are immovable too, but only ever held by clutches that slip
+		-- Brake and engine blocks are immovable too, but the clutches on them can slip
 		for C = 1, self.Count do
 			local Clutch = Clutches[C]
 
@@ -250,7 +249,7 @@ do -- MARK: Solving
 				local Terms = self.TermIndex[C]
 				local In    = FindRoot(Parent, Terms[1])
 
-				-- A differential's sides join only through its input, at the least
+				-- A differential's sides are joined through its input
 				for Terminal = 2, #Terms do Parent[FindRoot(Parent, Terms[Terminal])] = In end
 			end
 		end
@@ -270,7 +269,7 @@ do -- MARK: Solving
 		return Joined
 	end
 
-	--- Leaves ticks this solver can't take to the dense one.
+	--- Decides whether the dense solver takes this tick.
 	function TreeSolver:Prepare()
 		local Clutches  = self.Clutches
 		local Bound     = self.Bound
@@ -280,8 +279,8 @@ do -- MARK: Solving
 		for C = 1, self.Count do
 			local Clutch = Clutches[C]
 
-			-- One a limit already fixed keeps what it was fixed at; one made rigid since, as a locked
-			-- differential, starts free
+			-- A clutch that slipped last tick starts at its capacity again. One a limit fixed keeps its
+			-- impulse. One made rigid since, such as a locked differential, starts free.
 			if Bound[C] and Clutch.MaxImpulse > 0 and Clutch.MaxImpulse < huge and not Clutch.Fixed then
 				Clutch.Impulse = BoundSign[C] * Clutch.MaxImpulse
 			else
@@ -306,19 +305,19 @@ do -- MARK: Solving
 		return -Clutch.Ratio, 1 / Clutch.Ratio, Clutch.Gain
 	end
 
-	-- A compliant clutch's give and windup, as speed the child may lag the parent's lead by; slip counts the
-	-- other way round, and in the input's frame, when the child is the input
+	-- A compliant clutch's softness and bias as seen from the child. With the child as the input, slip has
+	-- the opposite sign and is in the input's frame.
 	local function Compliance(Clutch, ChildIsOutput)
 		local Sense = ChildIsOutput and 1 or -Clutch.Ratio
 
 		return Clutch.Softness / Sense, Clutch.Bias / Sense
 	end
 
-	-- The impulses that hold whichever of a junction's carrier (P) and locker (Q) are free, given each of
-	-- its three sides (input, left, right) as a mobility and the speed it would turn at untouched. One side
-	-- may instead be given a speed (mobility 0, speed 0, Given 1), and P and Q then come as a constant plus a
-	-- share of that speed. Expanded so each side's speed carries its own weight and the divisor is a sum, as
-	-- an immovable side next to a light one would otherwise cancel nearly all of it.
+	-- The impulses that lock whichever of a junction's carrier (P) and locker (Q) are free. Each of its three
+	-- sides (input 0, left L, right R) is given as a mobility M and the speed V it would turn at untouched.
+	-- One side's speed may be left unknown instead (M 0, V 0, G 1). P and Q then come out as a constant (Pc,
+	-- Qc) plus a multiple (Ps, Qs) of that speed. The formulas are expanded so the divisor is a sum, as a
+	-- difference would cancel with an immovable side next to a light one.
 	local function SolveJunction(Carrier, Locker, CF, KF, M0, V0, G0, ML, VL, GL, MR, VR, GR)
 		local Ratio, Gain, Sc, Bc = Carrier.Ratio, Carrier.Gain, Carrier.Softness, Carrier.Bias
 		local Rk, Gk, Sk, Bk      = Locker.Ratio, Locker.Gain, Locker.Softness, Locker.Bias
@@ -362,10 +361,10 @@ do -- MARK: Solving
 		return 0, 0, 0, 0
 	end
 
-	-- What the rest of a junction looks like from each of its sides: the impulse it puts on that side, as a
-	-- constant less a share of the side's speed. SolveJunction with that side's speed given, worked out for
-	-- both sides at once, with the terms the given side zeroes left out and the rest added in the same order,
-	-- so it comes out exactly the same.
+	-- What the rest of a junction looks like from each side: the impulse it puts on that side, as a constant
+	-- minus a multiple of the side's speed. This is SolveJunction with that side's speed unknown, done for
+	-- both sides at once. Terms the unknown side zeroes are left out and the rest are added in the same
+	-- order, so the results match exactly.
 	local function SideViews(Carrier, Locker, CF, KF, M0, V0, ML, VL, MR, VR, Half)
 		local Ratio, Gain, Sc, Bc = Carrier.Ratio, Carrier.Gain, Carrier.Softness, Carrier.Bias
 		local Rk, Gk, Sk, Bk      = Locker.Ratio, Locker.Gain, Locker.Softness, Locker.Bias
@@ -375,12 +374,12 @@ do -- MARK: Solving
 			local Lead  = Ratio * V0 + Bc
 			local SG    = 0.25 * Gain * (1 + Rk)
 
-			-- Left given: everything from the right
+			-- Left unknown: only the right side's terms remain
 			local SidesL = 0.25 * Gain * MR
 			local YL     = Gk * MR + Sk
 			local DetL   = Rigid * YL + SidesL * Sk
 
-			-- Right given: everything from the left
+			-- Right unknown: only the left side's terms remain
 			local SidesR = 0.25 * Gain * ML
 			local YR     = Rk * Rk * ML + Sk
 			local DetR   = Rigid * YR + SidesR * Sk
@@ -423,8 +422,7 @@ do -- MARK: Solving
 		return -(Rk * ((-VR + Bk) / YL)), Rk * (Rk / YL), Gk * ((Rk * VL + Bk) / YR), -(Gk * (-1 / YR))
 	end
 
-	-- Going up: with its carrier free, a junction adds both sides' subtrees to its input, through whatever
-	-- the locker holds
+	-- Going up: a junction with a free carrier adds both sides' subtrees to its input
 	local function JunctionUp(self, C)
 		local Junction   = self.Junctions[C]
 		local Clutches   = self.Clutches
@@ -442,8 +440,8 @@ do -- MARK: Solving
 		self.AddMomentum[C] = -Carrier.Ratio * Pc
 	end
 
-	-- Coming down: the junction's impulses between its input's side and both of its own, then each side's
-	-- speed and what the rest of the junction looks like from it
+	-- Coming down: the junction's impulses, then each side's speed and what the rest of the junction looks
+	-- like from it
 	local function JunctionDown(self, C, SideInertia, SideMomentum)
 		local Junction    = self.Junctions[C]
 		local Clutches    = self.Clutches
@@ -508,10 +506,10 @@ do -- MARK: Solving
 			/ (ParentShare - Through)
 	end
 
-	-- Locks every free clutch against the impulses of the rest. Going up, each locked subtree becomes one
-	-- inertia and momentum; coming down, each clutch is solved between everything on either side of it, as a
-	-- speed difference over the two sides' summed mobility, so an immovable output only adds its tiny
-	-- mobility instead of a huge inertia to cancel.
+	-- Solves the lock of every free clutch, given the impulses of the rest. Going up, each locked subtree
+	-- becomes one inertia and momentum. Coming down, each clutch is solved as the speed difference between
+	-- everything on either side of it, over the two sides' summed mobility. An immovable output then adds a
+	-- tiny mobility, where a huge inertia would cancel the rest.
 	local function Pass(self)
 		local Bodies      = self.Bodies
 		local Clutches    = self.Clutches
@@ -588,8 +586,7 @@ do -- MARK: Solving
 			local B = Order[K]
 			local C = ParentEdge[B]
 
-			-- The root of a locked group, or a body nothing locks; a junction's sides were set coming down to
-			-- it
+			-- The root of a locked group, or a body nothing locks. JunctionDown set a junction's sides.
 			if C == 0 or not Free[C] and not Junctions[C] then
 				OutInertia[B], OutMomentum[B] = 0, 0
 				Speed[B] = UpMomentum[B] / UpInertia[B]
@@ -604,7 +601,7 @@ do -- MARK: Solving
 				local Junction = Junctions[D]
 
 				if Free[D] or Junction then
-					-- Summed afresh, as subtracting a heavy sibling would cancel
+					-- Summed without D each time, as subtracting a heavy sibling from a total would cancel
 					local SideInertia, SideMomentum = OwnInertia, OwnMomentum
 
 					for _, E in ipairs(Kids) do
@@ -624,7 +621,7 @@ do -- MARK: Solving
 		end
 	end
 
-	-- Each held clutch's slip once this round's impulses are in, for the pivoting to judge
+	-- The slip of each clutch at capacity once this round's impulses are in, for Pivoting to judge
 	local function Settle(self)
 		local Clutches  = self.Clutches
 		local Bound     = self.Bound
@@ -649,7 +646,7 @@ do -- MARK: Solving
 		return Pivoting.Settle(self, Clutches, self.Free, Bound, After, self.Wants)
 	end
 
-	--- Keeps whatever the limits fixed since the last call.
+	--- Clutches the limits fixed since Prepare keep their impulses.
 	function TreeSolver:Solve()
 		if self.UseFallback then return self.Fallback:Solve() end
 
@@ -670,8 +667,8 @@ do -- MARK: Solving
 			if not Settle(self) then Settled = true break end
 		end
 
-		if Degenerate then -- Rare enough that this tick is simply solved again the general way
-			-- The dense solver warm starts from the signs, which have to be those the rounds so far held at
+		if Degenerate then -- Rare, so the tick is solved again by the dense solver
+			-- It warm starts from BoundSign, which is brought up to date with the rounds so far
 			for C = 1, self.Count do
 				if Bound[C] then BoundSign[C] = Clutches[C].Impulse < 0 and -1 or 1 end
 			end

@@ -215,8 +215,6 @@ local function Build(Menu, Contexts)
 
 	local Bound -- The instance the layout's controls edit
 
-	-- The layout's controls: what it burns, how big it is, and for a turbine whether its output is geared
-	-- down
 	local function BuildOptions(Layout)
 		Options:ClearAll()
 

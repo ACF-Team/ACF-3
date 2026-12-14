@@ -12,7 +12,7 @@ local min = math.min
 
 local RPM_TO_RADS = ACF.RPMToRadS
 
---- Its clutch drains the load it asks for into a still sink.
+--- Its clutch drains the load the effector asks for into a sink that never turns.
 --- @param Entity entity
 --- @param Clutch table
 --- @param Train table
@@ -40,7 +40,7 @@ function Effector:AdjustClutch(Clutch)
 	end
 
 	local Ratio = abs(Clutch.Ratio)
-	local Load  = Entity:Calc(Ratio * abs(Clutch.Input.Omega) / RPM_TO_RADS) -- N·m at the effector
+	local Load  = Entity:Calc(Ratio * abs(Clutch.Input.Omega) / RPM_TO_RADS) -- Nm at the effector
 
 	Clutch.Capacity = min(Clutch.Capacity, Load * Ratio)
 end
@@ -48,7 +48,7 @@ end
 --- It pushes the vehicle through its own Act, so the chassis takes no reaction from the gearbox.
 function Effector:AddReaction() end
 
---- Driven only, it has nothing to sort itself into, and nothing to brake.
+--- Nothing to register. It can't drive, and nothing brakes it.
 function Effector:Enroll() end
 
 function Effector:HoldsAwake()
@@ -73,7 +73,7 @@ function Effector:PostStep(DeltaTime)
 
 	local Feed = self.Feed
 
-	-- Its thrust follows the engine's speed, rather than its own shaft's
+	-- The last argument is the engine's rpm, not its own shaft's
 	Entity:Act(Clutch.Gain * Clutch.Impulse / DeltaTime, DeltaTime, self.Train.MassRatio,
 		Feed and Feed.Omega / RPM_TO_RADS or 0)
 end

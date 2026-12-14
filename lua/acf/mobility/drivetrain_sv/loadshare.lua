@@ -11,11 +11,11 @@ local max = math.max
 
 local IMMOVABLE = Drivetrain.ImmovableInertia
 
---- Outputs locked together and held by the ground turn at one speed however the torque is split, so only the
---- group's total load shows; a split among them is one the drivetrain made itself, which the observer
---- relearns, so it grows: the axles fight, and a split across the sides steers the vehicle. Each takes the
---- share of the total that turns it with the rest; a real difference in grip shows as slip, which the windup
---- of its compliant clutch carries.
+--- Outputs locked together and held by the ground turn at one speed however torque is split between them, so
+--- only the group's total load can be observed. A split in their learned loads is the drivetrain's own doing
+--- and feeds back until axles fight each other or the vehicle steers. So each output gets the share of the
+--- total that turns it in step with the rest. A real difference in grip shows as slip, which the windup of
+--- its compliant clutch carries.
 --- @param Bodies table
 --- @param Clutches table
 function LoadShare.New(Bodies, Clutches)
@@ -25,8 +25,7 @@ function LoadShare.New(Bodies, Clutches)
 
 	for I, Body in ipairs(Bodies) do Index[Body] = I end
 
-	-- Which bodies each clutch joins, input first, found once rather than looked up every tick. One touching
-	-- a body outside these has no group to join it to.
+	-- The bodies each clutch joins, input first, indexed once. One touching a body not in Bodies is left out.
 	for _, Clutch in ipairs(Clutches) do
 		local Terms = {}
 
@@ -76,7 +75,7 @@ local function Find(Parent, Ratio, Gain, I)
 	return I, R, G
 end
 
--- Joins B's group to A's, Ratio and Gain as on a clutch from A to B; whether they were apart
+-- Joins B's group to A's, with Ratio and Gain as on a clutch from A to B. Returns whether they were apart
 local function Join(Parent, Ratios, Gains, A, B, Ratio, Gain)
 	local RootA, RatioA, GainA = Find(Parent, Ratios, Gains, A)
 	local RootB, RatioB, GainB = Find(Parent, Ratios, Gains, B)
@@ -90,8 +89,7 @@ local function Join(Parent, Ratios, Gains, A, B, Ratio, Gain)
 	return true
 end
 
--- Clutches that held locked on the last tick join their bodies; this runs before they are prepared for the
--- next one
+-- Whether a clutch held locked last tick. Only valid before it is prepared for the next one.
 local function HeldLocked(Clutch)
 	return Clutch.MaxImpulse > 0 and not Clutch.Saturated and Clutch.Gain > 0
 end
@@ -109,8 +107,8 @@ function LoadShare:Group()
 		Gain[I]   = 1
 	end
 
-	-- A differential joins both sides to its carrier whether or not they turn together: its locker splits the
-	-- torque between them by its own slip, which loads split between them by the observer would fight
+	-- A differential joins both sides to its carrier even when they turn apart. Its locker splits torque
+	-- between them by its own slip, which loads learned per side would fight.
 	for I = 1, #Joins do
 		local Clutch = Joins[I]
 
@@ -137,7 +135,7 @@ function LoadShare:Apply()
 	local Count   = #Bodies
 	local Learned = 0
 
-	-- Only outputs that made a prediction have learned anything; a reset one has no load to share
+	-- Only outputs that made a prediction have a learned load to share
 	for I = 1, Count do
 		if Bodies[I].Predicted then Learned = Learned + 1 end
 	end
@@ -166,8 +164,8 @@ function LoadShare:Apply()
 		end
 	end
 
-	-- In proportion to its inertia and speed, its load turns it exactly as the rest turn, so the loads alone
-	-- move no torque between them, and together they still put the whole total on the root
+	-- A load in proportion to its inertia and speed ratio turns each output in step with the rest, so the
+	-- loads move no torque between them. They still sum to the group's total.
 	for I = 1, Count do
 		local Body = Bodies[I]
 
@@ -181,16 +179,15 @@ function LoadShare:Apply()
 	end
 end
 
--- A compliant clutch that held locked carries torque in its windup, on an output that can turn
+-- A compliant clutch that held locked on an output that can turn carries torque in its windup
 local function IsWound(Clutch)
 	return Clutch.Frequency > 0 and HeldLocked(Clutch) and Clutch.Output.Inertia < IMMOVABLE
 end
 
---- A drivetrain no engine turns only holds its outputs. Torque their clutches wound up against each other, as
---- the two sides of a locked axle do through the ground, would push them every tick for nothing and keep a
---- parked vehicle awake, so what opposes within a group is let go. What they hold the same way stays where it
---- is: that is each wheel holding the vehicle by its own grip, which sharing it out would take from the one
---- that has it.
+--- For a parked drivetrain. Clutches in a locked group can be wound up against each other, as the two sides
+--- of a locked axle are through the ground. That torque would push the wheels every tick and keep the vehicle
+--- awake, so opposing windup within a group is cancelled. Windup in the same direction is each wheel holding
+--- the vehicle by its own grip, and stays where it is.
 function LoadShare:Settle()
 	local Joins    = self.Joins
 	local Joined   = self.Joined
@@ -209,7 +206,7 @@ function LoadShare:Settle()
 		Backward[I] = 0
 	end
 
-	-- A clutch is as stiff as its output is heavy, so its windup times that inertia is the torque it holds
+	-- Spring rate scales with output inertia, so windup times inertia stands for the torque held
 	for I = 1, #Joins do
 		local Clutch = Joins[I]
 
@@ -229,7 +226,7 @@ function LoadShare:Settle()
 		end
 	end
 
-	-- The lesser way is spent against as much of the greater, which keeps the rest, so the group's total stays
+	-- The smaller direction cancels as much of the larger, leaving the group's net torque unchanged
 	for I = 1, #Joins do
 		local Root = RootOf[I]
 

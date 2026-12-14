@@ -92,8 +92,8 @@ do -- MARK: Physical mass reach
 	local min = math.min
 	local max = math.max
 
-	-- A box's eight corners, as its mins (0) or maxs (1) on each axis; turned into the vehicle's frame, they
-	-- bound the box there
+	-- A box's eight corners, 0 picking its mins and 1 its maxs on an axis. In the vehicle's frame they bound
+	-- the box there.
 	local CORNERS = {
 		{ 0, 0, 0 }, { 1, 0, 0 }, { 0, 1, 0 }, { 1, 1, 0 },
 		{ 0, 0, 1 }, { 1, 0, 1 }, { 0, 1, 1 }, { 1, 1, 1 },
@@ -114,9 +114,8 @@ do -- MARK: Physical mass reach
 	local MIN_REACH = 40
 
 	--- The box, in the baseplate's frame, around the baseplate and the linked wheels on it, grown on every
-	--- side by the widest wheel: road wheels, idlers and wheels slaved to a sprocket sit within it, while
-	--- mass dragged on a long chain doesn't, as it would add to the mass ratio without the vehicle having to
-	--- move it.
+	--- side by the largest wheel. Road wheels, idlers and wheels slaved to a sprocket sit within it. Mass
+	--- dragged on a long chain doesn't, as it would add to the mass ratio without the vehicle having to move it.
 	--- @return Entity?, Vector, Vector # No baseplate, no box: a world-aligned one would grow and shrink as the vehicle turns
 	local function GetReach(Core)
 		local Frame = GetFrame(Core)
@@ -135,8 +134,8 @@ do -- MARK: Physical mass reach
 			end
 		end
 
-		-- Capped by the vehicle's own size, or a huge prop linked as a wheel would reach over everything
-		-- around it
+		-- At most half the baseplate's longest side, or a huge prop linked as a wheel would reach over
+		-- everything around it
 		Margin = max(min(Margin, Longest * 0.5), MIN_REACH)
 
 		local Grow     = Vector(Margin, Margin, Margin)
@@ -162,8 +161,8 @@ do -- MARK: Physical mass reach
 		return Frame, Mins - Grow, Maxs + Grow
 	end
 
-	-- Constrained rather than merely in the set, as a set handed in directly needn't be a contraption; never
-	-- parented, as a parented prop has no physics of its own
+	-- Constrained, as a set handed in directly needn't be a contraption. Not parented, as a parented prop
+	-- has no physics of its own.
 	local function IsWithinReach(Ent, Frame, Mins, Maxs)
 		if IsValid(Ent:GetParent()) or not Contraption.HasConstraints(Ent) then return false end
 
@@ -354,8 +353,7 @@ function Contraption.CalcMassRatioFromContraption(Con, Tally)
 
 	local TotMass = Con.totalMass or PhysMass
 
-	-- Kept on the contraption, where KE shoves and rolling resistance read them, rather than on each of its
-	-- parts
+	-- Kept on the contraption for KE shoves, air drag and the drivetrain to read
 	Con.ACF_PhysicalMass = PhysMass
 	Con.ACF_TotalMass    = TotMass
 	Con.ACF_MassTime     = Time
@@ -381,7 +379,7 @@ end
 local MASS_PERIOD = 10
 
 do -- MARK: Recount on change
-	-- Fresh for MASS_PERIOD only while nothing is welded on, parented, merged or split off
+	-- A part added, removed, parented or unparented, or a merge or split, ends MASS_PERIOD early
 	local function Stale(Con)
 		if Con then Con.ACF_MassTime = nil end
 	end
@@ -410,8 +408,8 @@ local function SetRatio(Con, PhysMass, TotMass)
 	end
 end
 
---- Recounts the entity's contraption unless it was counted recently: running engines and KE shoves both ask,
---- and one count serves them all.
+--- Recounts the entity's contraption unless it was counted within MASS_PERIOD, so its many callers share
+--- one count.
 --- @return table # What holds the count (ACF_PhysicalMass, ACF_TotalMass): the contraption, or the entity without one
 function Contraption.UpdateMassRatio(Ent)
 	local Holder = Ent:CFW_GetContraption() or Ent
@@ -431,7 +429,7 @@ function Contraption.CalcMassRatio(Ent, Tally)
 
 	local Power, Fuel, PhysN, ParN, ConN, OthN, TotMass, PhysMass = Contraption.CalcMassRatioFromContraption(PseudoCon, Tally)
 
-	-- Only a real contraption has engines to hand the ratio to, a pseudo one may be any selection of entities
+	-- Only a real contraption has engines to hand the ratio to. A pseudo one may be any selection of entities.
 	if Con then SetRatio(Con, Con.ACF_PhysicalMass, Con.ACF_TotalMass) end
 
 	if not Con then -- Its own count, as there's no contraption to keep it

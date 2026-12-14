@@ -100,8 +100,6 @@ local function CountSelected(Player)
 	return N
 end
 
--- Tells the client how many entities it currently has selected, so the tool's instruction HUD can
--- switch between "spawn" and "link" guidance. Sent whenever the selection changes.
 -- A gearbox or an engine, either of which turns the wheels linked to it about an axis they share
 local function DrivesWheels(Entity)
 	return Entity.IsACFGearbox or Entity.IsACFEngine
@@ -121,6 +119,8 @@ local function HasDriverSelected(Player)
 	return next(GetSelectedDrivers(Player)) ~= nil
 end
 
+-- Tells the client how many entities it currently has selected, so the tool's instruction HUD can
+-- switch between "spawn" and "link" guidance. Sent whenever the selection changes.
 local function SendLinkState(Player)
 	if not IsValid(Player) then return end
 
@@ -185,7 +185,7 @@ local function LinkEntities(Player, Target)
 	local Action = OnKey and "unlink" or "link"
 	local Done, Failed = 0, {}
 	local DriverDone   = 0 -- Only what drives a wheel cares about its torque axis
-	local LinkedDriver, Unlinked -- The first of them that took the link, and the wheels that lost what drove them
+	local LinkedDriver, Unlinked -- The first of them that took the link, and the wheels unlinked from one
 
 	-- Alt defines the wheel's torque axis from where the player faces, before linking so the link is built with it
 	local Axis, Sign, PrevAxis, PrevSign

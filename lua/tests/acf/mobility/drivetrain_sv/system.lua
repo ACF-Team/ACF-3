@@ -13,7 +13,7 @@ local function TwoStages( DownstreamCapacity, WheelInertia )
     local Gearbox = System:AddBody( Drivetrain.Body.New( 0.05 ) )
     local Wheel   = System:AddBody( Drivetrain.Output.New( 20 ) )
 
-    -- Out of order on purpose
+    -- Downstream first, so nothing may rely on the order clutches are added in
     System:AddClutch( Drivetrain.Clutch.New( Gearbox, Wheel, 0.2, 1, DownstreamCapacity ) )
     System:AddClutch( Drivetrain.Clutch.New( Shaft, Gearbox, 0.5, 1, 1e9 ) )
 
@@ -175,7 +175,7 @@ return {
                 B.Omega     = 10
                 System:Finalize()
 
-                -- A tree, which hands this tick over
+                -- A tree, so the tree solver is picked, and it hands this tick to the dense one
                 expect( getmetatable( System.Solver ) ).to.equal( Drivetrain.TreeSolver )
 
                 System:Step( DT )

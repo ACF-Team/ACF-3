@@ -3,7 +3,7 @@ local ACF       = ACF
 local Classes   = ACF.Classes
 
 -- Weight
-local GearCVTSW = 105 -- Below an automatic's torque per kg, as belt CVTs top out near 400 N·m
+local GearCVTSW = 105 -- Below an automatic's torque per kg, as belt CVTs top out near 400 Nm
 
 -- Torque Rating
 local GearCVTST = 700
@@ -18,7 +18,7 @@ end
 
 Classes.DefineClass("ACF.Gearboxes.CVT", "ACF.Gearboxes.BaseGearbox", function(CLASS)
 	CLASS.Name		= "CVT"
-	-- Linear in rating: any engine speed at any road speed, and big ones are rare for good reason
+	-- Linear in rating, as it gives any engine speed at any road speed and big ones are rare
 	CLASS.Cost		= { Base = 2, PerGear = 0, PerKNm = 1.5, Exponent = 1 }
 	CLASS.DrivetrainAdapter = "CVT"
 	CLASS.Efficiency = 0.87 -- The belt and its clamping pump cost more than an automatic's locked-up gearsets

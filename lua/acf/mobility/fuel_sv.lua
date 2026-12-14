@@ -25,13 +25,13 @@ function Fuel.Notify(Tank)
 	end
 end
 
--- Scalable entities are parented once the paste is done, so until then the parent they were saved with waits here
+-- Scalable entities are parented once the paste is done and keep their saved parent in ParentEnt until then
 local function PastedParent(Entity)
 	return Entity.ParentEnt or Entity:GetParent()
 end
 
---- Links an engine with no fuel links to the tanks pasted with it on its parent: saves from when engines drew
---- from the tanks sharing their parent have none.
+--- Links an engine pasted without fuel links to the tanks pasted with it on the same parent. Saves from when
+--- engines drew from the tanks sharing their parent have no fuel links.
 --- @param Engine entity
 --- @param CreatedEntities table # The paste's entities
 function Fuel.LinkPasted(Engine, CreatedEntities)
@@ -53,7 +53,7 @@ function Fuel.LinkPasted(Engine, CreatedEntities)
 		if not IsValid(Parent) then return end
 
 		for _, Tank in ipairs(Tanks) do
-			if IsValid(Tank) and PastedParent(Tank) == Parent then Engine:Link(Tank) end -- Refuses other fuels
+			if IsValid(Tank) and PastedParent(Tank) == Parent then Engine:Link(Tank) end -- Refuses incompatible fuel types
 		end
 	end)
 end

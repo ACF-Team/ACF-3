@@ -18,7 +18,7 @@ function Automatic.New(Entity, Input, Train)
 	return setmetatable(Gearbox.New(Entity, Input, Train), Automatic)
 end
 
---- It shifts by itself from the vehicle's speed, so its gearing can move on any tick.
+--- Updated every tick, in gear or not.
 function Automatic:UpdateGearing(Entity, EntTbl)
 	EntTbl.UpdateGearing(Entity, self.Input.Omega / RPM_TO_RADS, nil, EntTbl)
 end

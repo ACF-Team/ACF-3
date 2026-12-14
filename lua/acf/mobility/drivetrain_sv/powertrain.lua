@@ -7,7 +7,7 @@ local Powertrain = Drivetrain.Powertrain or {}
 Drivetrain.Powertrain = Powertrain
 Powertrain.__index    = Powertrain
 
-Drivetrain.MaxPhysImpulse = 500000 -- deg·kg·m²/s, the most physics is handed in one tick
+Drivetrain.MaxPhysImpulse = 500000 -- deg*kg*m^2/s. The most physics is handed in one tick
 
 local ENTITY         = FindMetaTable("Entity")
 local PHYSOBJ        = FindMetaTable("PhysObj")
@@ -18,11 +18,11 @@ local TickInterval   = engine.TickInterval
 local TickCount      = engine.TickCount
 local min            = math.min
 
-local MAX_STEP = 0.2 -- s, a longer hitch is not integrated in one go
+local MAX_STEP = 0.2 -- s. A longer hitch is stepped as this long
 local huge     = math.huge
 
---- Adapters step engines, each gearbox's wheels and effectors, wheels an engine drives with their direct
---- adapters, then the gearboxes, so gearboxes see their wheels before setting clutches.
+--- Adapters are stepped in order: engines, each gearbox's wheels and effectors, wheels an engine drives
+--- directly, then the gearboxes, which need their wheels read before they set clutches.
 --- @param System table
 --- @param Adapters table
 --- @param Engines table
@@ -33,7 +33,7 @@ function Powertrain.New(System, Adapters, Engines)
 		Engines     = Engines,
 		Stale       = false,
 		Resting     = false,
-		Parked      = false, -- Whether it has engines and none of them runs, found every step
+		Parked      = false, -- Has engines, and every one is off and still. Updated every step
 		MassRatio   = 1,
 		Steps       = 0,
 		Shafts      = {}, -- Engine shaft bodies, whose speeds carry over between ticks
@@ -45,7 +45,7 @@ function Powertrain.New(System, Adapters, Engines)
 		PhysStep    = -1,
 		LastStep     = false,
 		LastTick     = false,
-		-- Set up on the first look for adapters that may skip, for finding what the running engines reach
+		-- Built by Survey on the first FindQuiet
 		Links        = false,
 		Sources      = false,
 		Wheels       = false,
@@ -57,7 +57,7 @@ function Powertrain.New(System, Adapters, Engines)
 		Running      = false,
 		QuietAny     = false,
 		QuietKnown   = false,
-		-- What the gearboxes put on ReactionPhys this step, applied once they all have
+		-- Sum of the gearboxes' reactions on ReactionPhys this step
 		Reaction     = Vector(),
 		ReactionPhys = false,
 	}, Powertrain)
@@ -67,16 +67,16 @@ local function Clear(Table)
 	for Key in pairs(Table) do Table[Key] = nil end
 end
 
--- A drivetrain with no engine, braking only, takes its contraption's count; without one it is a test stand,
--- as a lone engine is, and its wheels move only themselves
+-- A drivetrain with no engine only brakes, and uses its contraption's mass ratio. Without a contraption its
+-- wheels move only themselves, so the ratio is 1.
 local function GetLooseMassRatio(Root)
 	if not IsValid(Root) or not ENTITY.CFW_GetContraption(Root) then return 1 end
 
 	return ACF.Contraption.UpdateMassRatio(Root).ACF_MassRatio or 1
 end
 
--- Once per drivetrain: per body the clutches on it, the engines that may drive, and the wheels and gearboxes
--- that may skip
+-- Once per drivetrain: the clutches on each body, the engines that may drive, and the wheels and gearboxes
+-- that may skip steps
 local function Survey(self)
 	local Links, Sources, Wheels, Boxes = {}, {}, {}, {}
 
@@ -98,8 +98,8 @@ local function Survey(self)
 	self.QuietAny, self.QuietKnown        = false, false
 end
 
--- Whether a clutch engaged or let go, or an engine started or stopped, since the reach was last found; notes
--- it as it is
+-- Whether a clutch engaged or released, or an engine started or stopped, since Reach last ran. Records the
+-- current state.
 local function HasChanged(self)
 	local Clutches = self.System.Clutches
 	local Sources  = self.Sources
@@ -128,9 +128,8 @@ local function HasChanged(self)
 	return Changed
 end
 
--- Physics sleeps a body only together with everything constrained to it, so only a wheel in its chassis'
--- contraption is sure to be still while the chassis sleeps; one hung off something else, as a test stand's
--- flywheel, may be spinning
+-- Physics sleeps a body only together with everything constrained to it, so a wheel in the chassis'
+-- contraption is still while the chassis sleeps. A wheel outside it may be spinning.
 local function SleepsWithChassis(Wheel, Chassis)
 	local Entity = Wheel.Entity
 
@@ -154,7 +153,7 @@ local function DrivesAwake(Box, Quiet)
 	return false
 end
 
--- Every body a running engine reaches through an engaged clutch, and the wheels and gearboxes left out of it
+-- Finds every body a running engine reaches through an engaged clutch. Wheels and gearboxes outside are quiet
 local function Reach(self, Chassis)
 	local Links   = self.Links
 	local Sources = self.Sources
@@ -205,7 +204,7 @@ local function Reach(self, Chassis)
 		local Wheel = Wheels[I]
 
 		if not Reached[Wheel.Body] then
-			-- Read at least once, so a clutch engaging later still pushes it the right way
+			-- Must be read once before it may skip, so a clutch engaging later pushes it the right way
 			if not Wheel.AxisWorld then
 				Pending = true
 			elseif SleepsWithChassis(Wheel, Chassis) then
@@ -219,7 +218,7 @@ local function Reach(self, Chassis)
 		local Box = Boxes[I]
 
 		if not Box:IsReached(Reached) and not DrivesAwake(Box, Quiet) then
-			-- Set up at least once, so its clutches hold what it last set them to
+			-- Must step once before it may skip, so its clutches hold what it last set
 			if Box.Operational ~= nil then
 				Quiet[Box] = true
 				Any        = true
@@ -233,10 +232,9 @@ local function Reach(self, Chassis)
 	self.QuietKnown = not Pending
 end
 
---- Wheels and gearboxes no running engine reaches through a clutch engaged last tick, while their chassis
---- sleeps, have nothing to read or pass on, so they skip the step until something reaches or wakes them.
---- Physics sleeps a chassis together with everything constrained to it, so its sleep is the one check a tick;
---- what the engines reach is only found again when an engine or clutch changes.
+--- While the chassis sleeps, wheels and gearboxes no running engine reaches through an engaged clutch have
+--- nothing to read or pass on, and skip their step. The chassis' sleep is the only check each tick. What the
+--- engines reach is found again only when an engine or clutch changes.
 --- @return table? # Adapter to true, or nil when none can skip
 function Powertrain:FindQuiet()
 	if not self.Boxes then Survey(self) end
@@ -255,7 +253,7 @@ function Powertrain:FindQuiet()
 	return self.QuietAny and self.Quiet or nil
 end
 
---- A chassis' physics object, kept between steps as every fetch makes a new one, and checked once a step as
+--- A chassis' physics object, cached between steps as every fetch makes a new one. Validated once a step, as
 --- that check costs more than most physics calls.
 --- @return physobj? # nil without a valid one
 function Powertrain:GetChassisPhys(Chassis)
@@ -284,7 +282,7 @@ function Powertrain:GetChassisSpin(Chassis)
 
 	local Spin = Phys and PHYSOBJ.GetAngleVelocity(Phys) or false
 
-	-- Physics keeps them in step, and asking it costs far more
+	-- The entity's angles match its physics object's, and are far cheaper to read
 	if Spin then VECTOR.Rotate(Spin, ENTITY.GetAngles(Chassis)) end
 
 	self.SpinChassis = Chassis
@@ -294,10 +292,9 @@ function Powertrain:GetChassisSpin(Chassis)
 	return Spin or nil
 end
 
---- Every gearbox's reaction on one chassis goes in as one push, as each push costs more than the sum it
---- saves.
+--- Sums every gearbox's reaction on one chassis, to apply it in one physics call.
 --- @param Phys physobj
---- @param Torque vector # deg·kg·m²/s, world
+--- @param Torque vector # deg*kg*m^2/s, world
 function Powertrain:AddReaction(Phys, Torque)
 	if self.ReactionPhys ~= Phys then self:ApplyReaction() end
 
@@ -319,8 +316,7 @@ function Powertrain:ApplyReaction()
 	VECTOR.Zero(Reaction)
 end
 
--- With every engine off and still, the drivetrain can only hold its wheels where they stand. One without
--- engines holds nothing.
+-- Whether every engine is off and still, so the drivetrain can only hold its wheels. False without engines.
 local function IsParked(self)
 	local Sources = self.Sources
 
@@ -331,8 +327,7 @@ local function IsParked(self)
 	return Sources[1] ~= nil
 end
 
---- With every engine off and still and every wheel asleep, there's nothing to step until something wakes a
---- wheel.
+--- With every engine off and still and every wheel asleep, there is nothing to step until a wheel wakes.
 function Powertrain:IsResting()
 	local Adapters = self.Adapters
 
@@ -345,7 +340,7 @@ end
 
 function Powertrain:Step(Now)
 	local Tick      = TickCount()
-	-- Not stepped for ticks, as a train that only brakes isn't
+	-- Ticks went by without a step. A drivetrain with no engine only steps while it brakes
 	local Resumed   = self.LastTick and Tick - self.LastTick > 1
 	local DeltaTime = self.LastStep and not Resumed and min(Now - self.LastStep, MAX_STEP) or TickInterval()
 	local Engines   = self.Engines
@@ -369,8 +364,8 @@ function Powertrain:Step(Now)
 		return
 	end
 
-	-- Nothing was integrated over the gap, so it is one tick on from where it stopped, and no reading is
-	-- compared with a prediction from before it
+	-- Nothing was integrated over the gap, so this step is one tick long and no reading is compared with a
+	-- prediction from before it
 	if self.Resting or Resumed then
 		local Bodies = self.System.Bodies
 
@@ -408,8 +403,8 @@ function Powertrain:Step(Now)
 		if Omega ~= Omega or Omega == huge or Omega == -huge then Finite = false end
 	end
 
-	-- Nothing of a tick gone non-finite reaches physics or the entities, and the rebuild starts from their
-	-- last speeds
+	-- A tick that went NaN or infinite reaches neither physics nor the entities. The rebuild starts from
+	-- their last speeds.
 	if not Finite then
 		self.Stale = true
 
@@ -425,8 +420,8 @@ function Powertrain:Step(Now)
 	self:ApplyReaction()
 end
 
---- A build marks every engine and gearbox it reaches, so a change on either end of a link rebuilds whatever
---- spans it.
+--- Marks an entity's drivetrain for a rebuild. A build tags every engine and gearbox it reaches, so a change
+--- on either end of a link rebuilds what spans it.
 --- @param Entity entity
 --- @param Other entity?
 function Drivetrain.Invalidate(Entity, Other)
@@ -434,12 +429,12 @@ function Drivetrain.Invalidate(Entity, Other)
 	local Con   = Entity:CFW_GetContraption()
 
 	if Train then Train.Stale = true end
-	-- A link changes which wheels, and so what around them, count as physical
+	-- A link changes which wheels count as physical, so the mass ratio is recounted
 	if Con then Con.ACF_MassTime = nil end
 	if Other then Drivetrain.Invalidate(Other) end
 end
 
---- Once per tick, however many of its engines think; a braking gearbox with no engine runs its own.
+--- Steps the drivetrain once a tick, however many engines call. A braking gearbox with no engine calls too.
 --- @param Engine entity # Or a gearbox
 --- @param EngineTbl table
 function Drivetrain.Run(Engine, EngineTbl)
@@ -454,6 +449,6 @@ function Drivetrain.Run(Engine, EngineTbl)
 	Current:Step(Now)
 end
 
--- Only engines that work are built in, and damage stops or starts them without a link or their state changing
+-- Only working engines are built in, and damage changes that without changing a link
 hook.Add("ACF_OnEntityDestroyed", "ACF Drivetrain", Drivetrain.Invalidate)
 hook.Add("ACF_OnEntityRestored", "ACF Drivetrain", Drivetrain.Invalidate)

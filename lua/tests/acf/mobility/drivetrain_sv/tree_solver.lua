@@ -16,8 +16,8 @@ local function StepBoth( Build )
     return Tree, Dense
 end
 
--- Engine shaft -> light gearbox -> two light side boxes -> a heavy wheel each, plus an effector chain to an
--- immovable prop
+-- An engine shaft through a light gearbox and two light side boxes to a heavy wheel each, plus an effector
+-- chain to an immovable prop
 local function Vehicle( FeedRating )
     local System = Drivetrain.System.New()
     local Shaft  = System:AddBody( Drivetrain.Body.New( 1.4 ) )
@@ -52,9 +52,9 @@ local function Vehicle( FeedRating )
     return System, { A = A, B = B, Prop = Prop }
 end
 
--- Engine shaft -> gearbox -> differential with its locker -> a wheel per side shaft; Options: Locker capacity
--- (0 open, huge locked), Heavy for an immovable prop on each side, Soft for compliant wheels, Load to hold
--- the left wheel back
+-- An engine shaft through a gearbox into a differential with its locker, a wheel per side shaft. Options:
+-- Locker capacity (0 open, huge locked), Heavy for an immovable prop on each side, Soft for compliant wheels,
+-- Load to hold the left wheel back
 local function Axle( Options )
     local System  = Drivetrain.System.New()
     local Shaft   = System:AddBody( Drivetrain.Body.New( 7.1 ) )
@@ -91,9 +91,9 @@ local function Axle( Options )
     return System
 end
 
--- Engine shaft -> light gearbox -> wheel, with a brake from a block that never turns; the brake is the
--- block's clutch to the wheel, so its block hangs below the wheel as an input. Options: Brake (N·m), Load on
--- the wheel, Soft for a compliant wheel
+-- An engine shaft through a light gearbox to a wheel, braked from a block that never turns. The brake is the
+-- block's clutch to the wheel, so the block hangs below the wheel as that clutch's input. Options: Brake (Nm),
+-- Load on the wheel, Soft for a compliant wheel
 local function Braked( Options )
     local System = Drivetrain.System.New()
     local Shaft  = System:AddBody( Drivetrain.Body.New( 1.4 ) )
@@ -121,7 +121,7 @@ local function Braked( Options )
     return System, Brake, Wheel
 end
 
--- A wheel first, so it is the root and every clutch above it hangs off it by its input
+-- The wheel comes first, so it is the tree's root and the box and shaft hang below it as their clutches' inputs
 local function Upside( Soft )
     local System = Drivetrain.System.New()
     local Wheel  = System:AddBody( Drivetrain.Output.New( 20 ) )

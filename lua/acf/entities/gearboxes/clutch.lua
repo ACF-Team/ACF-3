@@ -2,7 +2,7 @@ local ACF       = ACF
 local Classes   = ACF.Classes
 
 -- Weight
-local CSW = 55 -- Heavy-duty 430 mm truck clutches hold 2,000-3,200 N·m at 46-53 kg
+local CSW = 55 -- Heavy-duty 430 mm truck clutches hold 2,000-3,200 Nm at 46-53 kg
 
 -- Torque Rating
 local CST = 3000

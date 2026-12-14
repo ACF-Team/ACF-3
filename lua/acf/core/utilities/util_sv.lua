@@ -1119,7 +1119,7 @@ do
 			local Gearboxes = Entity.ACF_Gearboxes or EMPTY
 			local Engines   = Entity.ACF_Engines or EMPTY
 			if not next(Gearboxes) and not next(Engines) then return false end
-			-- Ensure everything driving it has no constraints on it and none of it is disabled by ACF
+			-- Everything driving it must be unconstrained and not disabled by ACF
 			if not AreDriversFree(Gearboxes) or not AreDriversFree(Engines) then return false end
 		end
 

@@ -16,7 +16,7 @@ local function SizeField( Layout )
     return Classes.GetTypeFieldByName( Layout, "Displacement" ) or Classes.GetTypeFieldByName( Layout, "Power" )
 end
 
--- Smallest and largest axis of a model scale; an electric motor's is stretched along its shaft, a Vector
+-- Smallest and largest axis of a model scale. An electric motor's is a Vector, shortened along its shaft
 local function Extents( Scale )
     if isnumber( Scale ) then return Scale, Scale end
 
@@ -83,7 +83,7 @@ return {
                             expect( Stats.RPM.Idle ).to.beGreaterThan( -1 )
                             local Smallest, Largest = Extents( Stats.Scale )
 
-                            -- A small motor is short along its shaft, a seventh of its model
+                            -- The smallest motor is about a seventh of its model's length along its shaft
                             expect( Smallest ).to.beGreaterThan( 0.1 )
                             expect( Largest ).to.beLessThan( 2.5 )
                             expect( type( Stats.Model ) ).to.equal( "string" )
@@ -130,7 +130,7 @@ return {
                     local Layout = Classes.GetTypeByName( Want[1] )
                     local Stats  = Make( Layout, Want[2], Want[3] ):GetStats()
 
-                    -- The LS3 is the fit's worst, 21% under it
+                    -- The LS3 is the fit's worst: its scaled model comes out 21% larger
                     expect( Stats.Scale * Layout.Model.Footprint ).to.aboutEqual( Want[4], 0.25 * Want[4] )
                 end
             end

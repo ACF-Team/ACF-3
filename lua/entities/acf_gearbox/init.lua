@@ -25,7 +25,7 @@ local max         	 = math.max
 local sqrt        	 = math.sqrt
 local MaxDistance 	 = ACF.MobilityLinkDistance * ACF.MobilityLinkDistance
 local ANGLE_MARGIN   = 0.8 -- Share of the driveshaft angle limit past which a link is about to break
--- N·m on each wheel, past what locks a heavy tank's wheels; a cap keeps wired garbage finite
+-- Nm on each wheel, more than locks a heavy tank's wheels, so it only caps bad wire input
 local MAX_BRAKE      = 1e6
 
 local ENTITY         = FindMetaTable("Entity")
@@ -241,7 +241,7 @@ do -- Spawn and Update functions -----------------------
 		end
 	end
 
-	-- Torque and brakes skip parented wheels, frozen ones and one the gearbox is parented to, frozen wheels only count
+	-- Torque and brakes skip wheels that are parented, frozen or carrying the gearbox. Frozen wheels are only flagged
 	-- while the vehicle itself moves, since whole vehicles are usually frozen while they are built
 	local function CheckWheels(Entity)
 		local Unusable
@@ -308,10 +308,9 @@ do -- Spawn and Update functions -----------------------
 		Entity:SetRequirement("driveshaft_angle", not Bent, Bent and { Links = Bent, Limit = ACF.MaxDriveshaftAngle })
 	end
 
-	local OVERSIZED = 1.1 -- Rating over the most that can ever reach it past which a gearbox is far too big
+	local OVERSIZED = 1.1 -- A rating this many times the most torque that can reach it is far too big
 
-	-- Rechecked by the clock, as the engines and gearboxes ahead decide it and changing them never touches
-	-- this one
+	-- Run on the gearbox's timer, since changes to the engines and gearboxes feeding it don't notify it
 	local function CheckSizing(Entity)
 		local Rating = Entity.MaxTorque
 		local Most   = Sizing.GetMostInput(Entity)
@@ -338,7 +337,7 @@ do -- Spawn and Update functions -----------------------
 		ACF.Hints.Set(Entity, "gearbox_oversized", Over, Data)
 	end
 
-	-- By the clock for the same reason, and as the vehicle's mass changes without telling it
+	-- On the timer for the same reason, and because mass changes don't notify it either
 	local function UpdateWheelEstimate(Entity)
 		local Estimate = Estimates.ForGearbox(Entity)
 
@@ -532,7 +531,7 @@ do -- Inputs -------------------------------------------
 
 		Entity.DiffLocked = Value ~= 0
 
-		Entity:UpdateLinkHints() -- A locked differential no longer loses its drive to a side linked to nothing
+		Entity:UpdateLinkHints() -- A locked differential doesn't lose its drive to a side linked to nothing
 	end)
 
 	ACF.AddInputAction("acf_gearbox", "Brake", function(Entity, Value)
@@ -583,8 +582,8 @@ do -- Inputs -------------------------------------------
 		Entity.ShiftScale = Clamp(Value, 0.1, 1.5)
 	end)
 
-	-- Any input may move its gearing or clutches, which its drivetrain otherwise doesn't read again; wrapped
-	-- in the class's own table, so gearboxes that already cached it see this too
+	-- Any input may change its gearing or clutches, which its drivetrain doesn't read again unless flagged.
+	-- Wrapped in the class's own table, so gearboxes that already cached it get this too.
 	for Name, Action in pairs(ACF.GetInputActions("acf_gearbox")) do
 		ACF.AddInputAction("acf_gearbox", Name, function(Entity, Value)
 			Action(Entity, Value)
@@ -892,8 +891,8 @@ do -- Gear Shifting ------------------------------------
 end ----------------------------------------------------
 
 do -- Movement -----------------------------------------
-	-- ACF.Mobility.Drivetrain decides the torque passed; the gearbox keeps its gearing current and reports
-	-- the result
+	-- ACF.Mobility.Drivetrain decides the torque passed. The gearbox keeps its gearing current and records
+	-- the result.
 
 	--- @param InputRPM number
 	--- @param LockedRPM number?
@@ -915,8 +914,8 @@ do -- Movement -----------------------------------------
 				local MinRPM = SelfTbl.MinRPM
 				local Range  = SelfTbl.MaxRPM - MinRPM
 
-				-- The ratio that agrees with the speed it causes, as locked the input only turns as fast as
-				-- the ratio sets; a motor driving it backwards shifts it the same way
+				-- Solves r * (MinRPM + r * Range) = output RPM, so the input runs from MinRPM to MaxRPM as r rises.
+				-- Locked, the input only turns as fast as the ratio sets. A motor driving it backwards shifts it alike.
 				local OutputRPM = abs((LockedRPM or InputRPM) * Gears[1])
 
 				Gears[1] = Clamp((sqrt(MinRPM * MinRPM + 4 * Range * OutputRPM) - MinRPM) / (2 * Range),
@@ -953,7 +952,7 @@ do -- Movement -----------------------------------------
 		return self.RatedEfficiency -- Undamaged, as a gearbox is sized for when it is whole
 	end
 
-	--- Ratio of the gear the torque multiplies most in, steering a double differential aside.
+	--- Ratio of the gear that multiplies torque most, ignoring double differential steering.
 	function ENT:GetLowestRatio()
 		local Gears  = self.Gears
 		local Lowest = math.huge
@@ -1022,10 +1021,9 @@ do -- Movement -----------------------------------------
 end ----------------------------------------------------
 
 do -- Braking ------------------------------------------
-	-- The drivetrain brakes every wheel with the torque set on its side; braking only has to keep it
-	-- stepping. An engine keeps its own going, but a gearbox braking on its own has nothing else to. The
-	-- chain keeps going while braking, so relinking, a paste or a repair can't leave a gearbox reading Brake
-	-- with no brakes working.
+	-- Braking only has to keep the drivetrain stepping, which applies each side's brake torque to its wheels.
+	-- An engine steps its own, but a gearbox without one has nothing else to. The chain runs while Braking is
+	-- set, so relinking, a paste or a repair can't leave Brake set with no brakes working.
 	function ENT_ApplyBrakes(self)
 		local SelfTbl = ENTITY.GetTable(self)
 
@@ -1165,8 +1163,8 @@ do -- Miscellaneous ------------------------------------
 
 	local OUTPUT_FIELDS = { "Wheels", "GearboxOut", "Effectors" }
 
-	-- A differential gives both sides the same torque, so unless its slip or its input locks it a side driving
-	-- nothing takes all of it
+	-- A differential gives both sides the same torque, so a side driving nothing takes all of it unless 0 slip
+	-- or the Lock input locks the differential
 	local function HasEmptySide(Gearbox)
 		local Slip = Gearbox.DiffSlip
 

@@ -16,15 +16,15 @@ local RPM_TO_RADS = ACF.RPMToRadS
 function CVT.New(Entity, Input, Train)
 	local Object = Gearbox.New(Entity, Input, Train)
 
-	Object.HeldOutput = false -- rpm at the output its engaged outputs last set
+	Object.HeldOutput = false -- Output rpm its engaged outputs last set
 
 	return setmetatable(Object, CVT)
 end
 
---- An output that held locked last tick pins its shaft, so while any does only those count: one that slips
---- beside it would set a ratio the shaft doesn't turn at, running the engine past its band. When all of them
---- slip they count: overloaded they turn as slowly as the vehicle does, so the ratio comes down to where they
---- can pull; left out, the engine's speed would keep the ratio too tall to stop the slip.
+--- Input rpm its engaged outputs hold it at. Outputs that held locked last tick set it. One slipping beside
+--- them is left out, as it would set a ratio the shaft doesn't turn at and run the engine out of its band.
+--- When every output slips they all count: they turn as slowly as the vehicle, which brings the ratio down to
+--- where they can pull.
 --- @return number? # nil with no output engaged
 function CVT:GetLockedRPM()
 	local Sum, Count         = 0, 0
@@ -52,9 +52,9 @@ function CVT:GetLockedRPM()
 	return Sum / Count / RPM_TO_RADS
 end
 
---- Its ratio follows the speed it turns at, which its engaged outputs set rather than the engine. With none
---- engaged it keeps the output speed they last set, as a free engine revving up would otherwise shift it tall
---- within a tick or two and leave it there when they engage again.
+--- Its ratio follows the speed its engaged outputs turn it at. With none engaged it keeps the output speed
+--- they last set, as a free engine revving up would otherwise shift it tall and leave it there when they
+--- engage again.
 function CVT:UpdateGearing(Entity, EntTbl)
 	local LockedRPM = self:GetLockedRPM()
 	local Gear      = EntTbl.Gears[1]

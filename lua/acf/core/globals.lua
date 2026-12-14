@@ -173,7 +173,7 @@ do -- ACF global vars
 	-- The deviation of the input direction from the shaft + the output direction from the shaft cannot exceed this
 	ACF.DefineSetting("MaxDriveshaftAngle",   85,    nil, ACF.FloatDataCallback(85, 180, 0), 360)
 
-	-- Server-wide, as any per-vehicle value would just be set to nothing for speed
+	-- Server-wide, as players would set a per-vehicle value to zero for speed
 	ACF.DefineSetting("RollingResistance",    0.06,  "Rolling resistance has been set to %.3f.", ACF.FloatDataCallback(0, 0.3, 3))
 	ACF.DefineSetting("DragCoefficient",      0.3,   "Vehicle drag coefficient has been set to %.2f.", ACF.FloatDataCallback(0, 2, 2))
 
@@ -443,9 +443,9 @@ do -- ACF global vars
 
 	ACF.InitReloadDelay		= 10		-- Delay after spawning that belt feds are loaded
 
-	-- Engine cost grows slower than power, so one big engine costs less than several of the same total, and
-	-- faster with power density, as a compact engine needs less armor around it. Turbines grow denser with
-	-- size, so the density exponent stays under the power exponent's shortfall from 1: a split still costs more
+	-- Engine cost grows slower than power, so one big engine costs less than several of the same total. It
+	-- grows faster with power density, as a compact engine needs less armor around it. Turbines grow denser
+	-- with size, so the density exponent stays under 1 minus the power exponent and a split still costs more.
 	ACF.EngineCostRef      = 23.6 -- At the reference power and density
 	ACF.EnginePowerRef     = 1000 -- kW
 	ACF.EnginePowerExp     = 0.7

@@ -1,12 +1,11 @@
 local ACF     = ACF
 local Classes = ACF.Classes
 
---- Engines come in families (inline, V, radial, ...) of layouts (a cylinder count or an orientation). An
---- instance of a layout is sized by its displacement or rated power and burns what its engine type burns, and
---- every stat players see is computed from those three, so no engine is better than another for having been
---- written up that way.
+--- Engines come in families (inline, V, radial, ...) of layouts (a cylinder count or an orientation). Every
+--- stat of an engine is computed from its layout, engine type and size (displacement or rated power), so none
+--- is better than another for having been written up by hand.
 Classes.DefineClass("ACF.Engines.BaseEngine", function(CLASS)
-	-- What a family may burn; the first is its default
+	-- Engine types a family may use; the first is its default
 	CLASS.EngineTypes = { "ACF.EngineTypes.GenericPetrol", "ACF.EngineTypes.GenericDiesel" }
 	CLASS.Sounds      = {} -- Each recorded for an engine of its size, so the nearest one plays
 	-- Footprint in m by litre, fitted to 13 real engines of 0.4 to 23 L, all within 17%
@@ -41,7 +40,6 @@ Classes.DefineClass("ACF.Engines.BaseEngine", function(CLASS)
 		return false
 	end
 
-	--- The field the engine type sizes an engine by.
 	function CLASS:GetSizeField()
 		return self.EngineType.Scaling
 	end
@@ -50,7 +48,7 @@ Classes.DefineClass("ACF.Engines.BaseEngine", function(CLASS)
 		return self[self:GetSizeField()] or 0
 	end
 
-	--- A family burns only what it was built for, and a layout only comes in the sizes it has models for.
+	--- A family takes only its own engine types, and a layout only the sizes it has models for.
 	function CLASS:VerifyData()
 		local Type = self.EngineType
 

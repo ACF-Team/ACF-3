@@ -52,7 +52,7 @@ function ENT:ACF_UpdateOverlayState(State)
 	if Estimate.Times then State:AddSpeedSlider("Acceleration", Estimate.TopSpeed, unpack(Estimate.Times)) end
 end
 
---- Refreshed by the clock, as its mass and drivetrain change without telling it.
+--- Run on a timer, since changes to the vehicle's mass or drivetrain don't notify the baseplate.
 function ENT:UpdateVehicleEstimate()
 	local Estimate = ACF.Mobility.Estimates.ForVehicle(self)
 

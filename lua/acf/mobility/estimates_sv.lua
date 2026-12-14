@@ -14,15 +14,15 @@ local Round        = math.Round
 local GRAVITY      = 9.81
 local RPM_TO_RADS  = math.pi / 30
 local MS_TO_KMH    = 3.6
-local MAX_GRIP_CLIMB = 45 -- degrees, where a tire's friction, which caps at 1, can't hold any steeper
-local SAMPLES      = 16 -- Even steps up to the top speed that the time to reach is worked out for
+local MAX_GRIP_CLIMB = 45 -- degrees, the steepest slope tire friction holds, as it is capped at 1
+local SAMPLES      = 16 -- Even speed steps up to the top speed, each with its time to reach
 local SUBSTEPS     = 8
-local REACHED      = 0.99 -- Drag only lets a vehicle close in on its top speed, so this share of it counts
+local REACHED      = 0.99 -- A power-limited top speed is only ever approached, so the last step stops at this share
 local PerOutput    = {} -- Gearbox to the torque each of its outputs gets, for one estimate
 local Path         = {}
-local Drive        = {} -- Summed over everything that turns wheels, for one estimate
+local Drive        = {} -- Total torque and largest gear speed, radius and grip over what turns wheels, for one estimate
 
---- m, half the wheel's span across its axle: of a wheel's three sizes the middle one is its diameter.
+--- Radius in m. Of the wheel's three bounding box sizes, the middle one is taken as its diameter.
 --- @param Wheel entity
 --- @return number
 function Estimates.GetWheelRadius(Wheel)
@@ -37,7 +37,7 @@ local function CountOutputs(Gearbox)
 		+ table.Count(Gearbox:ACF_GetUserVar("Effectors"))
 end
 
--- N·m an engine at its peak puts into each gearbox or wheel it drives
+-- Nm an engine at its peak puts into each gearbox or wheel it drives
 local function EngineShare(Engine)
 	local Live  = Engine.ACF_LiveData
 	local Count = table.Count(Live.Gearboxes) + table.Count(Live.Wheels)
@@ -45,13 +45,13 @@ local function EngineShare(Engine)
 	return Count > 0 and Engine.PeakTorque / Count or 0
 end
 
--- N·m each output of a gearbox gets in its lowest gear, its input capped at its rating
+-- Nm each output of a gearbox gets in its lowest gear, its input capped at its rating
 local function GetPerOutput(Gearbox)
 	local Known = PerOutput[Gearbox]
 
 	if Known then return Known end
 
-	PerOutput[Gearbox] = 0 -- A loop of links brings nothing new
+	PerOutput[Gearbox] = 0 -- A loop of links back to this gearbox adds nothing
 
 	local Input = 0
 
@@ -126,7 +126,7 @@ local function SurveyWheels(Wheels)
 	return Count, Radius, Grip
 end
 
--- Adds what turns these wheels to the vehicle's drive: each gets the torque and turns no faster than Spin
+-- Adds these wheels to the vehicle's drive, each getting Torque in Nm and turning at most Spin in rad/s
 local function AddDrive(Wheels, Torque, Spin)
 	local Count, Radius, Grip = SurveyWheels(Wheels)
 
@@ -138,7 +138,7 @@ end
 
 --- What a gearbox gives its own wheels, nil if it drives none or no engine drives it.
 --- @param Gearbox entity
---- @return table|nil # Reduction and TopReduction (engine turns per wheel turn), RedlineSpeed (km/h), WheelTorque (N·m over all its wheels in the lowest gear)
+--- @return table|nil # Reduction and TopReduction (engine turns per wheel turn), RedlineSpeed (km/h in top gear), WheelTorque (Nm over all its wheels in the lowest gear)
 function Estimates.ForGearbox(Gearbox)
 	local Wheels = Gearbox:ACF_GetUserVar("Wheels")
 
@@ -183,7 +183,7 @@ local function PathEfficiency(Entity, IsEngine)
 	return IsEngine and Best or Best * Entity.RatedEfficiency
 end
 
--- m/s where the power reaching the wheels meets rolling resistance and drag: Drag * v³ + Rolling * v = Power
+-- m/s where the power reaching the wheels meets rolling resistance and drag: Drag * v^3 + Rolling * v = Power
 local function SolveSpeed(Power, Rolling, Drag)
 	if Drag <= 0 then return Rolling > 0 and Power / Rolling or math.huge end
 
@@ -195,9 +195,9 @@ local function SolveSpeed(Power, Rolling, Drag)
 	return (A < 0 and -(-A) ^ (1 / 3) or A ^ (1 / 3)) + (B < 0 and -(-B) ^ (1 / 3) or B ^ (1 / 3))
 end
 
--- s to reach each of SAMPLES even steps up to its top speed, on flat ground with every wheel gripping: pushed
--- by the least of what its lowest gear, its tires' grip and its power allow, less rolling resistance and drag.
--- math.huge for a speed it can't push itself to.
+-- s to reach each of SAMPLES even steps up to the top speed on flat ground, pushed by the least of what the
+-- lowest gear, the best tire grip and the power allow, less rolling resistance and drag. math.huge from the
+-- first step it can't reach.
 local function GetTimes(Mass, Force, Power, Rolling, Drag, Speed, Gearing)
 	if Mass <= 0 or Speed <= 0 then return end
 
@@ -215,7 +215,7 @@ local function GetTimes(Mass, Force, Power, Rolling, Drag, Speed, Gearing)
 			Time = Net > 0 and Time + Mass * Step / Net or math.huge
 		end
 
-		Times[Sample] = Round(Time, 1) -- Coarse, as the mass is shown, for the same reason
+		Times[Sample] = Round(Time, 1) -- Coarse like the mass, so burning fuel doesn't refresh the overlay
 		From          = To
 	end
 
@@ -224,7 +224,7 @@ end
 
 --- What moves a vehicle and what holds it back, nil if it has no contraption.
 --- @param Baseplate entity
---- @return table|nil # Mass and PhysicalMass (kg), Rolling (N); with driven wheels also Climb (degrees of slope in the lowest gear), GripCaps (whether grip rather than torque sets it), TopSpeed (km/h), Drag (N at that speed), Gearing (whether the gearing rather than the power sets it), Times (s to reach each even step up to the top speed)
+--- @return table|nil # Mass and PhysicalMass (kg), Rolling (N). With driven wheels also Climb (degrees of slope in the lowest gear), GripCaps (tire grip caps the climb), TopSpeed (km/h), Drag (N at that speed), Gearing (redline in top gear caps the top speed), Times (s to reach each even step up to the top speed)
 function Estimates.ForVehicle(Baseplate)
 	local Con = Baseplate:CFW_GetContraption()
 
@@ -233,9 +233,9 @@ function Estimates.ForVehicle(Baseplate)
 	Contraption.UpdateMassRatio(Baseplate)
 
 	local Mass    = Con.ACF_TotalMass or 0
-	local Rolling = ACF.RollingResistance * Mass * GRAVITY -- On its full mass, as the drivetrain pushes on that
+	local Rolling = ACF.RollingResistance * Mass * GRAVITY -- Parented parts included, as the drivetrain moves them too
 	local Result  = {
-		Mass         = Round(Mass, -1), -- As shown, so burning fuel doesn't refresh the overlay every time
+		Mass         = Round(Mass, -1), -- To 10 kg, so burning fuel doesn't keep refreshing the overlay
 		PhysicalMass = Round(Con.ACF_PhysicalMass or 0, -1),
 		Rolling      = Round(Rolling, -1),
 	}

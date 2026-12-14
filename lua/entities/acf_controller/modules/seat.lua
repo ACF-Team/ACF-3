@@ -50,7 +50,7 @@ local function OnActiveChanged(Controller, Ply, Active)
 		if IsValid(Gearbox) then Gearbox:TriggerInput("Gear", Active and 1 or 0) end
 	end
 
-	-- The gears above went around what the drivetrain last sent, so it sends its state and its gear again
+	-- The gears above bypassed the cache of last sent inputs, so it is cleared to send everything again
 	Controller.LastInputs   = {}
 	Controller.LastGear     = 0
 	Controller.LastTrueGear = 0

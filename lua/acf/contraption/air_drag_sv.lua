@@ -9,7 +9,7 @@ local VECTOR         = FindMetaTable("Vector")
 local TickInterval   = engine.TickInterval
 local abs, max, min  = math.abs, math.max, math.min
 
-local AIR_DENSITY  = 1.225 -- kg/m³, sea level, so a coefficient means what published tables of them mean
+local AIR_DENSITY  = 1.225 -- kg/m^3 at sea level, so published drag coefficients apply
 local MIN_SPEED    = 40    -- u/s, below which drag is a few newtons at most
 local SQUARE_METER = ACF.InchToMeter * ACF.InchToMeter
 
@@ -18,15 +18,15 @@ do -- MARK: Frontal area
 	local GlobalFilter = ACF.GlobalFilter
 	local ceil, floor  = math.ceil, math.floor
 	local CELL         = 4   -- u, about 10 cm
-	local MAX_CELLS    = 256 -- a side, so a huge contraption costs no more to measure than a big one
+	local MAX_CELLS    = 256 -- Cells a side, so a huge contraption costs no more to measure than a big one
 	local Parts        = {}  -- Centre and half extents of each part in the baseplate's frame, six numbers a part
 	local Grid         = {}  -- Cell index to the stamp of the last silhouette that covered it, so it is never cleared
 	local Stamp        = 0
 
-	--- m² covered by the parts seen along one of the baseplate's axes. A silhouette rather than the box around
-	--- them, so a gun turned sideways adds its barrel and not the whole width it reaches across.
+	--- m^2 covered by the parts seen along one of the baseplate's axes. Counts covered cells, so a gun turned
+	--- sideways adds its barrel and not the whole width it reaches across.
 	--- @param Count number
-	--- @param U number # Which of a part's axes runs across the view: 1, 2 or 3
+	--- @param U number # Which of the baseplate's axes runs across the view: 1, 2 or 3
 	--- @param V number
 	--- @return number
 	local function Silhouette(Count, U, V, MinU, SpanU, MinV, SpanV)
@@ -59,7 +59,7 @@ do -- MARK: Frontal area
 		return Covered * Cell * Cell * SQUARE_METER
 	end
 
-	--- Only what shells hit, as visual meshes and holograms are often larger than what they dress or stowed
+	--- Only what shells hit, as visual meshes and holograms are often larger than what they dress, or stowed
 	--- off to one side.
 	--- @param Con table
 	--- @param Baseplate entity
@@ -117,8 +117,8 @@ do -- MARK: Frontal area
 		end
 	end
 
-	--- N of drag on a contraption driving at a speed, seen across its narrower horizontal view, as vehicles are
-	--- longer than they are wide.
+	--- N of drag when driving at Speed, through the smaller horizontal view, as vehicles are longer than they
+	--- are wide.
 	--- @param Con table
 	--- @param Baseplate entity
 	--- @param Speed number m/s
@@ -131,7 +131,7 @@ do -- MARK: Frontal area
 		return 0.5 * AIR_DENSITY * ACF.DragCoefficient * Area * Speed * Speed
 	end
 
-	-- Measured again only once it is built differently, not as its turret turns or parts are shot off
+	-- Remeasured when parts join or split off, not as its turret turns or parts are shot off
 	local function Stale(Con)
 		if Con then Con.ACF_DragAreaX = nil end
 	end
@@ -182,8 +182,8 @@ do -- MARK: Drag
 		local Meters = Speed * InchToMeter
 		local Force  = 0.5 * AIR_DENSITY * Coefficient * Area * Meters * Meters
 
-		-- Scaled by the mass ratio like the drivetrain's push, so parented mass slows down as if it were physical;
-		-- never more than stops the vehicle
+		-- Scaled by the mass ratio like the drivetrain's push, so parented mass slows down as if it were physical.
+		-- Capped at what stops the vehicle.
 		local Impulse = min(Force * DeltaTime * MeterToInch * (Count.ACF_MassRatio or 1), Count.ACF_PhysicalMass * Speed)
 
 		VECTOR.Mul(Velocity, -Impulse / Speed)

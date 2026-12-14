@@ -10,10 +10,10 @@ Base.__index = Base
 local huge = math.huge
 local max  = math.max
 
-local SLACK = 1e-9 -- Relative to what the clutches draw, how far past a limit counts as rounding
+local SLACK = 1e-9 -- Relative to what the clutches draw. An overshoot this small is rounding
 
---- Overdrawn, every clutch pulling the offending way is scaled by the same factor and fixed there, so none of
---- them is starved first and the rest of the drivetrain is solved again against them.
+--- A cap on what clutches may draw from a body in a tick. When they overdraw, every clutch pulling that way
+--- is scaled by the same factor and fixed there, sharing the limit. The rest is solved again around them.
 --- @param Body table
 --- @param Clutches table
 function Base.New(Body, Clutches)
@@ -65,7 +65,7 @@ function Base:Restrict()
 	local Clutches           = self.Clutches
 	local Positive, Negative = Sum(self, Clutches)
 	local Draw               = Positive + Negative
-	-- So clutches already scaled to the limit don't count again by rounding
+	-- So clutches already scaled to the limit don't trip it again through rounding
 	local Slack              = SLACK * (Positive - Negative)
 
 	if Draw <= self.Upper + Slack and Draw >= self.Lower - Slack then return false end

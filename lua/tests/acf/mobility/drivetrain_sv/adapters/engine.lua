@@ -131,7 +131,7 @@ return {
                 local Step, EntTbl, Shaft = Rig( PISTON )
 
                 Shaft.Omega = IDLE
-                Shaft:AddSource( Constant( -15 ) ) -- Half of what its reserve leaves over its losses at idle
+                Shaft:AddSource( Constant( -15 ) ) -- Half the net torque the idle governor can add at idle
 
                 Step( 198 )
 
@@ -147,7 +147,7 @@ return {
                 local Step, EntTbl, Shaft = Rig( PISTON )
 
                 Shaft.Omega = IDLE
-                Shaft:AddSource( Constant( -60 ) ) -- Twice what its reserve leaves, though full throttle would hold it
+                Shaft:AddSource( Constant( -60 ) ) -- Twice what the idle governor can add, though full throttle would hold it
 
                 Step( 198 )
 
@@ -232,7 +232,7 @@ return {
         {
             name = "Switched off and in gear, its friction holds a light push on the wheels",
             func = function()
-                local Step, EntTbl, Shaft, Wheel = Rig( PISTON, { Active = false, Firing = false }, Pushed( 200 ) ) -- 20 at the engine, its friction is 30
+                local Step, EntTbl, Shaft, Wheel = Rig( PISTON, { Active = false, Firing = false }, Pushed( 200 ) ) -- 20 Nm at the engine, under its 30 Nm of friction
 
                 Step( 66 )
 
@@ -364,7 +364,7 @@ return {
                 expect( EntTbl.Cranking ).to.beTrue()
                 expect( EntTbl.Firing ).to.beFalse()
 
-                Step( 397 ) -- One more, as the summed steps land a rounding short of whole
+                Step( 397 ) -- One tick extra, as the summed spool steps land a rounding error short of 1
 
                 expect( EntTbl.Firing ).to.beTrue()
                 expect( EntTbl.Cranking ).to.beFalse()
@@ -584,7 +584,7 @@ return {
 
                 Step()
 
-                -- Just what recovers its copper loss
+                -- Capped where its copper loss would eat all it recovers
                 expect( Friction.Capacity ).to.aboutEqual( 2 * 300 * 300 / ( 0.05 * 120e3 ), 1e-9 )
 
                 Shaft.Omega = 0

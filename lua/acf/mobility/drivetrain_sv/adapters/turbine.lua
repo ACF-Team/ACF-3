@@ -15,28 +15,26 @@ local abs   = math.abs
 local max   = math.max
 local min   = math.min
 
--- s from cold to lit and idling; real ones take tens of seconds, shortened so it is still a choice in a fight
+-- s from cold to idling. A real turbine takes tens of seconds, which would rule out restarting in a fight
 local SPOOL_UP    = 12
 local SPOOL_DOWN  = 10 -- s its gas generator takes to run down once switched off
-local ACCEL_TIME  = 2 -- s, the time constant its gas generator follows a throttle step up with
-local DECEL_TIME  = 1 -- s, down; fuel is cut at once but the gas generator still has to slow
+local ACCEL_TIME  = 2 -- s. Time constant of its gas generator following the throttle up
+local DECEL_TIME  = 1 -- s. The same going down. Fuel is cut at once but the gas generator still has to slow
 -- Throttle its idle fuel flow amounts to at the power turbine, so it creeps in gear without stalling
 local IDLE_FLOW   = 0.1
--- Share of its rated fuel flow it burns just keeping its gas generator turning, as an AGT1500's ~11 of ~110
--- gal/h
+-- Share of its rated fuel flow burned at idle, as an AGT1500's ~11 of ~110 gal/h
 local IDLE_FUEL   = 0.1
 local SETTLED     = 1e-3 -- Below which a gas generator with no fuel counts as stopped
 local REST_OMEGA  = 0.1 -- rad/s below which a switched off turbine counts as stopped
-local RPM_PER_KW  = 9548.8 -- N·m·rpm per kW
+local RPM_PER_KW  = 9548.8 -- Nm * rpm per kW
 
 function Turbine.New(Entity, Shaft, Friction)
 	return setmetatable(Engine.New(Entity, Shaft, Friction), Turbine)
 end
 
---- A gas turbine with a free power turbine: its gas generator keeps itself running at any output speed, so a
---- load can hold the output still but never stall it, and it follows the fuel control with a lag, which is
---- the throttle lag turbines are known for. Switched back on before it ran down, it picks up from where it
---- was.
+--- A gas turbine with a free power turbine. Its gas generator runs at any output speed, so a load can hold
+--- the output still but never stall it. The gas generator follows the throttle with a lag. Switched back on
+--- before it has run down, it picks up from where it was.
 function Turbine:UpdateState(Omega, DeltaTime)
 	local EntTbl  = self.EntTbl
 	local Active  = EntTbl.Active
@@ -66,8 +64,8 @@ function Turbine:GetStarter()
 	return 0
 end
 
---- Its fuel feeds the gas generator, whatever the power turbine turns at, so held still by its load at full
---- throttle it burns as much as flat out; idling, it burns its idle share just to keep itself turning.
+--- Fuel feeds the gas generator whatever the output turns at, so held still at full throttle it burns as much
+--- as flat out. At idle it burns IDLE_FUEL of that.
 --- @param EntTbl table
 --- @param GasGenerator number
 --- @return number # Fuel mass per second, before the fuel's density
@@ -86,8 +84,8 @@ function Turbine.GetPeakFuelRate(EntTbl)
 	return Turbine.GetFuelRate(EntTbl, 1)
 end
 
---- Heard from its gas generator rather than its output, so it whines up as it spools and down as it runs
---- down, and screams at full throttle even with its output held still.
+--- Its sound follows the gas generator: rising as it spools up, falling as it runs down, and loudest at full
+--- throttle even with the output held still.
 --- @param EntTbl table
 --- @return number # rpm, the gas generator's speed mapped onto the output's idle-redline band
 --- @return number # Load

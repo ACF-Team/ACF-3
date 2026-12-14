@@ -7,18 +7,17 @@ local Gearbox    = Adapters.Gearbox or {} -- Its subtypes load first and may hav
 
 Adapters.Gearbox     = Gearbox
 Gearbox.__index      = Gearbox
--- A plain gearbox is fed solidly, so dropping its clutch at idle can stall the engine
-Gearbox.LaunchClutch = false
+Gearbox.LaunchClutch = false -- A plain gearbox engaged at idle can stall the engine
 
 local ENTITY         = FindMetaTable("Entity")
 local VECTOR         = FindMetaTable("Vector")
 local abs            = math.abs
 
 local RPM_TO_RADS = ACF.RPMToRadS
-local Reaction    = Vector() -- Each gearbox sums into it in turn
+local Reaction    = Vector() -- Scratch, reused by each gearbox in turn
 
---- Its rating caps the clutches feeding it, so at its rating it slips at its input while its outputs stay
---- locked together.
+--- Its torque rating caps the clutches feeding it, so past its rating it slips at its input while its outputs
+--- stay locked together.
 --- @param Entity entity
 --- @param Input table
 --- @param Train table
@@ -32,7 +31,7 @@ function Gearbox.New(Entity, Input, Train)
 		Feeds      = {},
 		ShaftFeeds = {},
 		Efficiency = 1,
-		EffHealth  = false, -- What the efficiency was worked out from, as it only changes with damage
+		EffHealth  = false, -- Health the efficiency was worked out from. It only changes with damage
 		EffMax     = false,
 	}, Gearbox)
 end
@@ -62,12 +61,12 @@ function Gearbox:AddFeed(Clutch, FromShaft)
 end
 
 do -- MARK: As an output
-	--- Fed by another gearbox, no more than this one's rating can reach it.
+	--- As another gearbox's output, no more than this one's rating may reach it.
 	function Gearbox:AdjustClutch(Clutch)
 		Clutch.OutputCapacity = self.EntTbl.MaxTorque
 	end
 
-	--- Only what turns the wheels pushes back on the chassis, so a gearbox down the line takes none of it.
+	--- Only a clutch to a wheel reacts on the chassis. One to another gearbox adds nothing.
 	function Gearbox:AddReaction() end
 
 	function Gearbox:HoldsSpeed()
@@ -80,7 +79,7 @@ function Gearbox:GetSideBody()
 	return self.Input
 end
 
---- Only finishing a shift moves a manual gearbox's gearing by itself.
+--- A plain gearbox's gearing only changes by itself while a shift is in progress.
 function Gearbox:UpdateGearing(Entity, EntTbl)
 	if EntTbl.InGear then return end
 
@@ -99,7 +98,7 @@ function Gearbox:SetLink(Record, Operational, Rating, Efficiency)
 	Clutch.Capacity   = Operational and Engagement * Rating or 0
 end
 
--- Its gearing, rating and clutch engagement, set on its links as they stand
+-- Reads its gearing, rating and clutch engagement, and sets them on its links
 local function Recalculate(self, Entity, EntTbl, Operational)
 	local Rating = EntTbl.MaxTorque
 
@@ -124,9 +123,9 @@ local function Recalculate(self, Entity, EntTbl, Operational)
 	end
 end
 
---- Its gearing and clutches change only through its inputs, a shift, damage, its legality or a reconfigure,
---- so they are worked out again only then; every tick each link is just set back to them and handed to what
---- it drives, as a wheel's share changes as it goes.
+--- Its gearing and clutches only change with its inputs, a shift, damage, its legality or a reconfigure, and
+--- are worked out again only then. Every tick each link is reset to them and handed to its target, which may
+--- scale it, as a wheel does.
 --- @return boolean # Whether they were worked out again
 function Gearbox:PreStep()
 	local Entity      = self.Entity
@@ -162,11 +161,10 @@ function Gearbox:PreStep()
 	return Changed
 end
 
---- Out of every running engine's reach on a sleeping chassis, its clutches hold what it last set them to and
---- nothing turns it, so there's nothing to pass on either. A driver's input or a shift still goes in when it
---- comes, so a clutch that engages finds it ready; anything else that changed meanwhile is caught when it
---- steps again, as it compares against what it last worked out.
-Gearbox.QuietPost = true -- Its torque, slip and reaction stay as they were, all of it nothing at rest
+--- Out of every running engine's reach on a sleeping chassis, its clutches hold what it last set and nothing
+--- turns it. An input change or a shift is still applied, so a clutch that engages finds it ready. Anything
+--- else that changed is caught when it steps again, as PreStep compares against what it last worked out.
+Gearbox.QuietPost = true -- PostStep is skipped too. Its torque, slip and reaction are all zero at rest
 
 function Gearbox:StepAsleep(DeltaTime)
 	local EntTbl = self.EntTbl
@@ -174,9 +172,8 @@ function Gearbox:StepAsleep(DeltaTime)
 	if EntTbl.ACF_GearingDirty or not EntTbl.InGear then self:PreStep(DeltaTime) end
 end
 
---- Its body is too light to matter, so whatever it last turned at is picked up again on waking. Sorts itself
---- for the powertrain: a gearbox may skip its step while nothing reaches it, unless its gearing is worked out
---- every tick, as it then follows its speed even at rest.
+--- Registers as a gearbox that may skip its step while no running engine reaches it. One whose gearing is
+--- worked out every tick never skips.
 function Gearbox:Enroll(_, _, Boxes)
 	if not self.Always then Boxes[#Boxes + 1] = self end
 end
@@ -186,7 +183,7 @@ function Gearbox:IsReached(Reached)
 	return Reached[self.Input] == true
 end
 
---- Fed by another gearbox, it brakes nothing of that one's, so it never keeps it stepping.
+--- A gearbox fed by another is not braked by it, so it never keeps it stepping.
 function Gearbox:HoldsAwake()
 	return false
 end
@@ -215,7 +212,7 @@ local function ApplyReaction(Entity, Torque, Train)
 
 	if not BoxPhys then return end
 
-	-- Each wheel's push is capped already, and this mirrors what they were handed
+	-- Not capped here. Each wheel's push already is, and this mirrors what they were handed
 	Train:AddReaction(BoxPhys, Torque)
 end
 

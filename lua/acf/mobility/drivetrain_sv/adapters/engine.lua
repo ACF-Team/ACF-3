@@ -17,9 +17,9 @@ local min      = math.min
 local REV_LIMIT     = 0.99 -- Share of the redline where the rev limiter cuts the throttle
 -- Share of the redline where, with the rev limiter off, its torque has fallen away to nothing
 local OVERREV       = 1.25
-local GOVERNOR_BAND = 0.2  -- Share of idle below it where the idle governor is at full authority
--- The idle governor opens to this many times the throttle the engine idles on with nothing to turn, so it holds
--- idle against small loads but lugs and stalls in a high gear, as a real idle control does
+local GOVERNOR_BAND = 0.2  -- The idle governor is fully open once the engine is this share of idle below idle
+-- The idle governor may open to this many times the throttle the engine idles on unloaded. It holds idle
+-- against small loads but stalls in a high gear, as a real idle control does.
 local IDLE_RESERVE  = 2
 local STALL_SHARE   = 0.5  -- Share of idle below which a piston engine stops firing
 -- Share of idle a piston engine must be turned at to fire, by its starter or its wheels
@@ -107,7 +107,7 @@ function Engine:GetGovernor(Omega)
 	return Clamp((IdleRPM - Omega / RPM_TO_RADS) / (GOVERNOR_BAND * IdleRPM), 0, 1)
 end
 
---- The idle governor's opening, held to what idle control can give.
+--- The idle governor's opening, capped at IdleAuthority.
 function Engine:GetIdleThrottle(Omega)
 	return min(self:GetGovernor(Omega), self.IdleAuthority or 1)
 end
@@ -149,20 +149,19 @@ function Engine:IsBurning()
 	return self.EntTbl.Firing
 end
 
---- What the throttle makes it turn the shaft with, net of its losses as the curve is.
+--- Torque on the shaft at a throttle and speed. Net of its losses, as the torque curve is.
 --- @param EntTbl table
 --- @param Throttle number
 --- @param Omega number
---- @return number # N·m
+--- @return number # Nm
 local function GetDrive(EntTbl, Throttle, Omega)
 	local Limit = EntTbl.LimitRPM * RPM_TO_RADS
 	local Over  = abs(Omega) / Limit - 1
 	local Share = 1
 
-	-- Past its redline it can only brake, unless the rev limiter is off: then it runs out of breath instead,
-	-- as at full throttle its losses are already in the curve and nothing else would stop it revving without
-	-- bound. A governor fades it out over its droop, so a governed engine settles above its limit rather than
-	-- bouncing off a cut.
+	-- Past its redline it makes no torque. With the rev limiter off its torque fades out by OVERREV instead:
+	-- at full throttle its losses are already in the curve, so nothing else would stop it revving. A governor
+	-- fades it out over its droop, so a governed engine settles just above its limit.
 	if Over >= 0 and Throttle * Omega >= 0 then
 		local Droop = EntTbl.GovernorDroop
 
@@ -182,18 +181,17 @@ end
 
 Engine.GetDrive = GetDrive
 
---- Its losses at a speed, all of them, as it would have to overcome them turning itself over.
+--- Its total losses at a speed, which is what turning it over with the throttle closed takes.
 --- @param EntTbl table
 --- @param Omega number
---- @return number # N·m
+--- @return number # Nm
 function Engine.GetLosses(EntTbl, Omega)
 	local Speed = abs(Omega) / (EntTbl.LimitRPM * RPM_TO_RADS)
 
 	return EntTbl.LossConstant + EntTbl.LossLinear * Speed + EntTbl.LossQuadratic * Speed * Speed
 end
 
---- Most of the throttle the idle governor may open: the reserve times the throttle it idles on unloaded, where
---- its drive at idle meets the losses the closed throttle leaves.
+--- The most throttle the idle governor may open: IDLE_RESERVE times what the engine idles on unloaded.
 --- @param EntTbl table
 --- @return number
 function Engine.GetIdleAuthority(EntTbl)
@@ -206,8 +204,8 @@ function Engine.GetIdleAuthority(EntTbl)
 	return min(1, IDLE_RESERVE * Losses / (Drive + Losses))
 end
 
---- Fuel goes on the work the burning does, which is what reaches the shaft plus the losses it pays on the
---- way, so it is linear in throttle and an idling engine burns just what its own friction takes.
+--- Fuel pays for the work combustion does: what reaches the shaft plus the losses on the way. That is linear
+--- in throttle, and an idling engine burns what its own friction takes.
 --- @param EntTbl table
 --- @param Throttle number
 --- @param Omega number
@@ -218,8 +216,8 @@ function Engine.GetFuelRate(EntTbl, Throttle, Omega)
 	return EntTbl.FuelUse * Indicated * abs(Omega) / RPM_TO_RADS
 end
 
---- Its rated consumption is a brake-specific one at peak power, so the indicated work it is charged on is
---- scaled back by the losses it pays there.
+--- Its rated consumption is brake-specific at peak power, while fuel is charged on indicated work. This
+--- scales it back by the losses there.
 --- @param EntTbl table
 --- @return number
 function Engine.GetFuelScale(EntTbl)
@@ -244,8 +242,7 @@ function Engine.RunDry()
 	return false
 end
 
---- How it sounds. A piston engine is heard firing, or chugging as its starter turns it over; stalled it is
---- silent.
+--- A piston engine is heard firing, quieter while its starter turns it over, and not at all when stalled.
 --- @param EntTbl table
 --- @return number # rpm its note follows
 --- @return number # Load, 0 to 1, what it adds to the loudness
@@ -280,7 +277,7 @@ function Engine:PreStep(DeltaTime)
 	local Throttle = self:GetThrottle(Omega)
 
 	self.Throttle         = Throttle
-	EntTbl.FuelThrottle   = Throttle -- What it burns on, governed and cut, rather than the driver's
+	EntTbl.FuelThrottle   = Throttle -- The throttle it burns on, after the governor and rev limiter
 	Friction.Output.Omega = 0
 	Friction.Capacity     = self:GetHold(Omega, Throttle)
 
@@ -298,8 +295,7 @@ function Engine:PostStep()
 	EntTbl.Torque = self.Combustion
 end
 
---- Switched off and stopped, so nothing it drives moves unless something else wakes it.
---- Sorts itself for the powertrain: an engine may drive, so what it reaches can't skip.
+--- Registers as a source: what a running engine reaches can't skip its step.
 function Engine:Enroll(Sources)
 	Sources[#Sources + 1] = self
 end
@@ -308,7 +304,7 @@ function Engine:IsResting()
 	return not self.EntTbl.Active and abs(self.Shaft.Omega) < REST_OMEGA
 end
 
---- Settles the creep left under the rest threshold, which losses that fade with speed would never take out.
+--- Zeroes the creep left below REST_OMEGA, which losses that fade with speed would never take out.
 function Engine:Rest()
 	self.Shaft.Omega   = 0
 	self.EntTbl.FlyRPM = 0

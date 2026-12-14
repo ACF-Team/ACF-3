@@ -7,11 +7,10 @@ local Body       = Drivetrain.Body or {}
 Drivetrain.Body = Body
 Body.__index    = Body
 
--- Units throughout the drivetrain: rad/s, N·m (nominal, as players see it), kg·m², N·m·s.
--- Below this the gear is neutral, a zero ratio would otherwise act as a brake
+-- Units throughout the drivetrain: rad/s, Nm (as players see it), kg*m^2, Nm*s.
+-- A ratio below this is neutral. A zero ratio would otherwise lock the output like a brake.
 Drivetrain.MinRatio         = 1e-9
--- kg·m², sinks and props set that heavy; solved as not moving, as their speed change only rounds
-Drivetrain.ImmovableInertia = 1e9
+Drivetrain.ImmovableInertia = 1e9 -- kg*m^2. A body this heavy is solved as not moving
 
 --- @param Inertia number
 function Body.New(Inertia)
@@ -29,7 +28,7 @@ end
 
 function Body:OnImpulse() end
 
---- After steps were skipped at rest.
+--- Called when stepping resumes after steps were skipped at rest.
 function Body:Wake() end
 
 function Body:Integrate(DeltaTime)

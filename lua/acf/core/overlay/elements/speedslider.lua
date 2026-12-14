@@ -5,11 +5,11 @@ local Overlay = ACF.Overlay
 -- Data slots are as follows:
 --   [1]: Label
 --   [2]: Top speed, km/h
---   Then the seconds to reach each even step up to the top speed, math.huge for one never reached
+--   Then the seconds to reach each of the equal steps up to the top speed, math.huge for one never reached
 local ELEMENT = {}
 
 local FIRST_TIME    = 3 -- Slot of the first step's time
-local GOOD_ACCEL    = 2 -- m/s², from where on the bar is fully green
+local GOOD_ACCEL    = 2 -- m/s^2, at and above which the bar is fully green
 local KMH_TO_MS     = 1 / 3.6
 local SHADES        = 16
 local LABEL_GAP     = 5
@@ -57,7 +57,7 @@ local function GetTime(Slot, Share)
     return From + (To - From) * Part
 end
 
--- m/s² over a step that gains Gained m/s between Last and Time seconds
+-- m/s^2 over a step that gains Gained m/s between Last and Time seconds
 local function GetAccel(Gained, Last, Time)
     if Time == math.huge then return 0 end
     if Time <= Last then return GOOD_ACCEL end -- Too quick to tell apart

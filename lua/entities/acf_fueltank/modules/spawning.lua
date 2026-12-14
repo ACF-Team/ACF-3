@@ -124,7 +124,7 @@ do -- Updating
 		self:ACF_SetEntityName("ACF " .. self.Name)
 		self:UpdateCapacity()
 
-		-- Fuel type or priority may have changed (no-op on a fresh spawn, which has no links yet)
+		-- Fuel type or priority may have changed. A fresh spawn has no links yet.
 		for _, Engine in ipairs(table.GetKeys(self.Engines)) do
 			if not Engine.FuelTypes[self.FuelType] then
 				Engine:Unlink(self)

@@ -9,7 +9,7 @@ System.__index    = System
 
 local huge = math.huge
 
---- Solved together, so every engine, gearbox and wheel on one drivetrain sees the same tick.
+--- One drivetrain's bodies, clutches and limits, solved together each tick.
 function System.New()
 	return setmetatable({
 		Bodies   = {},
@@ -47,9 +47,8 @@ function System:Finalize()
 	end
 end
 
--- Solves a tick may take; a lossy clutch's push rarely changes sign with its gain, so one more is the norm
-local MAX_ORIENTS   = 3
-local MAX_RESTRICTS = 3 -- Rounds of limits per solve; whatever still overshoots is left to physics' own clamp
+local MAX_ORIENTS   = 3 -- Solves per tick, repeated only when a lossy clutch was solved the wrong way round
+local MAX_RESTRICTS = 3 -- Rounds of limits per solve
 
 function System:Solve(DeltaTime)
 	local Clutches = self.Clutches
@@ -62,8 +61,8 @@ function System:Solve(DeltaTime)
 	Solver:Prepare()
 	Solver:Solve()
 
-	-- Whatever the limits fixed, the rest of the drivetrain locks against; that can hand what one wheel was
-	-- held back from to another through a differential, so they are checked again
+	-- Fixing clutches at a limit can shift torque onto others, as through a differential, so the limits are
+	-- checked again
 	for _ = 1, MAX_RESTRICTS do
 		local Restricted = false
 
@@ -85,14 +84,13 @@ function System:Step(DeltaTime, Parked)
 	local Clutches = self.Clutches
 	local Sum      = 0
 
-	-- Before the clutches are prepared, while they still tell which held locked last tick
+	-- Runs before Prepare clears which clutches held locked last tick
 	self.LoadShare:Apply()
 
 	for I = 1, #Bodies do Bodies[I]:Integrate(DeltaTime) end
 
-	-- Losses scale what crosses a clutch the way the power flows, which is only known once solved; a clutch
-	-- solved the wrong way round would hand back what its losses took, so the tick is solved again with it
-	-- turned
+	-- A lossy clutch's gain depends on which way power flows through it, known only once solved. One solved
+	-- the wrong way round would add power, so the tick is solved again with it turned.
 	for _ = 1, MAX_ORIENTS do
 		self:Solve(DeltaTime)
 
@@ -105,7 +103,7 @@ function System:Step(DeltaTime, Parked)
 		if not Turned then break end
 	end
 
-	-- Summed on the way, as one that isn't finite leaves the sum not finite either
+	-- One NaN or infinite impulse makes the sum NaN or infinite
 	for I = 1, #Clutches do
 		local Clutch = Clutches[I]
 

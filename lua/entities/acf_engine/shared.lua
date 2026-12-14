@@ -1,13 +1,12 @@
 DEFINE_BASECLASS("acf_base_scalable")
 
 ACF.Entities.AutoRegister(2026111101, function(CLASS)
-	-- A layout of an engine family, carrying its own size and engine type; the layout clamps both to what it
-	-- comes in.
+	-- A layout of an engine family, with its own size and engine type, both clamped to what the layout offers
 	MENU_FIELD("ACF.Engines.BaseEngine", "Engine", {Title = "#acf.menu.fields.acf_engine.engine", OnlyAllowSubtypes = true, OnlyAllowLeafTypes = true, InstantiateTypeForDefault = "ACF.Engines.V8"})
 	LINKED_ENTITY_ARRAY_FIELD("Gearboxes", {AcceptableClasses = {acf_gearbox = true}})
 	LINKED_ENTITY_ARRAY_FIELD("Cranks",    {AcceptableClasses = {acf_engine = true}})
 	LINKED_ENTITY_ARRAY_FIELD("Wheels")
-	-- Else a pasted engine just won't run
+	-- A failed fuel link would otherwise leave a pasted engine silently unable to run
 	LINKED_ENTITY_ARRAY_FIELD("FuelTanks", {AcceptableClasses = {acf_fueltank = true}, WarnOnLinkFail = true})
 
 	function CLASS:VerifyData()

@@ -10,7 +10,7 @@ local function SetStatsText(GearboxStats)
 	local Mass, Torque, TorqueRating = ACF.GetGearboxStats(Current.Mass, Current.Scale, Current.MaxTorque)
 	local Cost = ACF.FormatCost(ACF.GetGearboxCost(Current.Group, TorqueRating, Current.GearCount))
 
-	-- Nominal, as engine torque is shown. Efficiency comes last, as translations without it ignore it there
+	-- Torque is nominal, as engine torque is shown. Efficiency comes last, so translations without it ignore it.
 	GearboxStats:SetText(StatsText:format(ACF.FormatMass(Mass), TorqueRating, Torque, Cost,
 		math.Round(Current.Efficiency * 100)))
 end
@@ -80,8 +80,8 @@ CreateSubMenu = function(Menu, Entries, UseRealisticRatios, Ctx)
 		Current.Mass      = Data.Mass
 		Current.MaxTorque = Data.MaxTorque
 		Current.Efficiency = Data.Efficiency
-		-- From the saved values: the sliders are set before their handlers exist, and a group may fix its
-		-- count
+		-- From the saved values, as the sliders are set before their handlers exist. A group may fix its gear
+		-- count.
 		Current.Scale     = Ctx:Get("GearboxScale") or 1
 		Current.GearCount = Data.CanSetGears and (Ctx:Get("GearAmount") or 3) or Data.Gears.Max or 3
 

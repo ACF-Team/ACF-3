@@ -185,7 +185,7 @@ return {
                 local Strong, Weak = Effectors( 0 )
 
                 expect( math.abs( Weak.Impulse ) ).to.aboutEqual( Weak.MaxImpulse, Weak.MaxImpulse * 1e-9 )
-                expect( math.abs( Strong.Impulse ) ).to.aboutEqual( math.abs( Weak.Impulse ), math.abs( Weak.Impulse ) * 1e-4 ) -- Less what the slipping side shaft's own inertia takes
+                expect( math.abs( Strong.Impulse ) ).to.aboutEqual( math.abs( Weak.Impulse ), math.abs( Weak.Impulse ) * 1e-4 ) -- Apart from what spins up the slipping side shaft
             end
         },
 

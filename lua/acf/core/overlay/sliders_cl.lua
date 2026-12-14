@@ -10,7 +10,7 @@ local Frame       = 0 -- Frame they were last cleared for a new layout
 local DragTarget, DragLabel
 
 do -- MARK: Shares
-	--- Share of its length a slider is set to, 0 to 1, starting at its end
+	--- Share of its length a slider is set to, 0 to 1. Starts at 1, its end.
 	function Overlay.GetSliderShare(Target, Label)
 		return IsValid(Target) and Target.ACF_OverlaySliders and Target.ACF_OverlaySliders[Label] or 1
 	end

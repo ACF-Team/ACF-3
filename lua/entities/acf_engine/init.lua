@@ -260,13 +260,13 @@ local TimerCreate  = timer.Create
 local TimerRemove  = timer.Remove
 local TickInterval = engine.TickInterval
 
-local MAX_BRAKE    = 1e6 -- N·m on each wheel, as on a gearbox
--- s it takes to fall silent, as a stalled or switched off engine runs down rather than cutting out
+local MAX_BRAKE    = 1e6 -- Nm on each wheel, as on a gearbox
+-- Seconds to fall silent, so a stalled or switched off engine runs down instead of cutting out
 local SOUND_FADE   = 0.4
 -- Volume change worth sending on its own, as at a steady speed only the load changes it
 local VOLUME_DELTA = 0.02
 
--- Only called when the cached tank is unusable, so a linear scan over the (small) linked set is fine
+-- Only called when the cached tank is unusable, so scanning the few linked tanks is fine
 local function FindFuelTank(EngineTbl)
 	local MinPriority = ACF.FuelPriorityMin
 	local Best, BestPriority
@@ -292,7 +292,7 @@ local function BreakLink(Engine, Target, Reason, TargetPos)
 		ACF.Diagnostics.Get("link_broken").Ponder)
 end
 
--- Plane is where the shaft meets the target, nil for a wheel's hub; TargetPos is local to the target
+-- Plane is where the shaft meets the target, nil for a wheel's hub. TargetPos is local to the target.
 local function CheckLink(Engine, Target, Link, Plane, TargetPos)
 	local OutPos = Engine:LocalToWorld(Engine.Out.Pos)
 	local InPos  = Target:LocalToWorld(TargetPos)
@@ -375,7 +375,7 @@ end
 do -- Spawn and Update functions
 	local Classes = ACF.Classes
 
-	-- kg·m² per unit of FlywheelMass, revs as fast as the old per-tick flywheel did at 66.67 tick
+	-- kg*m^2 per unit of FlywheelMass, set so engines rev as fast as the legacy per-tick flywheel at 66.67 tick
 	local FLYWHEEL_INERTIA = 0.45 * math.pi
 
 	--- @param Engine table The stats of a sized engine instance
@@ -472,7 +472,7 @@ do -- Spawn and Update functions
 		self.Spool             = 0
 		self.GasGenerator      = 0
 		self.Regen             = 0
-		self.LBrake            = 0 -- Read by its wheels as a gearbox's is, on the side they're linked to
+		self.LBrake            = 0 -- Read by its wheels as a gearbox's is, all linked on side 0
 		self.RBrake            = 0
 		self.RegenTorque       = 0
 		self.DriverCrewMod     = ACF.CrewFallbackCoef
@@ -492,7 +492,7 @@ do -- Spawn and Update functions
 		self.LastPhysMass      = 0
 		self.revLimiterEnabled = true
 
-		-- ClientData isn't verified yet here; the layout's model unscaled does for the pre-spawn physics,
+		-- ClientData isn't verified yet. The layout's unscaled model does for the pre-spawn physics, and
 		-- PostUpdate sizes it.
 		local Raw    = ClientData.Engine
 		local Layout = Classes.GetSubtypeByName("ACF.Engines.BaseEngine", istable(Raw) and Raw.Type or Raw)
@@ -532,7 +532,7 @@ do -- Spawn and Update functions
 	end
 
 	function ENT:ACF_SetupWireIO(Inputs)
-		-- Unset on the first call of a fresh spawn, which comes before its engine is
+		-- Nil on the first call of a fresh spawn, which comes before its engine is set up
 		local Type = self.TypeData
 
 		if Type and Type.SetupInputs then Type.SetupInputs(self, Inputs) end
@@ -746,7 +746,7 @@ function ENT:UpdateSound(SelfTbl)
 	local Rev    = 0.1 + 0.9 * (RPM / SelfTbl.LimitRPM) ^ 1.5
 	local Volume = Level * (0.25 + Rev * Load * 0.666) * SelfTbl.SoundVolume
 
-	-- Sent as a byte of hundredths; overrun past redline, it would wrap to near silence
+	-- Sent as a byte of hundredths, which would wrap to near silence when overrun past redline
 	Volume = min(Volume, 2.55)
 
 	if SelfTbl.Sound then
@@ -754,7 +754,7 @@ function ENT:UpdateSound(SelfTbl)
 			return
 		end
 
-		-- Held back by the rate limit, it is tried again next tick rather than counted as heard
+		-- When the rate limit holds it back, the last sent values stay, so it is retried next tick
 		if not Sounds.SendAdjustableSound(self, false, Pitch, Volume) then return end
 	else
 		Sounds.CreateAdjustableSound(self, Path, Pitch, Volume)
@@ -799,7 +799,7 @@ hook.Add("cfw.contraption.entityRemoved", "ACF_Engine_ContraptionChecks", functi
 	end
 end)
 
---- Takes a count of its contraption's mass, which every engine on it shares.
+--- Stores its contraption's mass count, which every engine on it shares.
 --- @param PhysMass number # kg the vehicle moves itself
 --- @param TotalMass number # kg
 --- @param Ratio number? # Overrides PhysMass / TotalMass
@@ -831,9 +831,8 @@ local function PerTankUnit(Rate, TankTbl)
 	return TankTbl.IsElectric and Rate or Rate / TankTbl.FuelDensity
 end
 
---- Fuel per second at a throttle and speed, each engine kind reckoning it its own way: Throttle is what it
---- burns on, the governed throttle of a piston engine or the gas generator of a turbine. TankTbl, the tank's
---- table, comes from a caller that already checked the tank this tick.
+--- Fuel per second at a throttle and RPM. Throttle is what the engine type burns on: the governed throttle of
+--- a piston engine, the gas generator of a turbine. Callers that already checked the tank this tick pass TankTbl.
 function ENT:GetConsumption(Throttle, RPM, FuelTank, SelfTbl, TankTbl)
 	SelfTbl = SelfTbl or ENTITY.GetTable(self)
 
@@ -865,7 +864,7 @@ function ENT:Think()
 	local SelfTbl = ENTITY.GetTable(self)
 
 	if not ACF.IsOperational(self, SelfTbl) then
-		-- Built out of its drivetrain, nothing turns it or keeps its state any more
+		-- Left out of its drivetrain, nothing turns it or updates its state any more
 		local RunState = SelfTbl.Firing or SelfTbl.Cranking or SelfTbl.Stalled
 
 		if SelfTbl.FlyRPM ~= 0 or RunState then
@@ -912,7 +911,7 @@ function ENT:Think()
 
 	Drivetrain.Run(self, SelfTbl)
 
-	-- Its drivetrain can disable the engine (e.g. legality issues)
+	-- Its drivetrain can disable the engine, such as for legality
 	if SelfTbl.Disabled then
 		if SelfTbl.Sound then SelfTbl.DestroySound(self) end
 
