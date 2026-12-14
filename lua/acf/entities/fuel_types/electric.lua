@@ -4,6 +4,7 @@ ACF.Classes.DefineClass("ACF.FuelTypes.Electric", "ACF.FuelTypes.FuelType", func
     CLASS.Density    = 2.6 -- kg/L, a Model 3 pack's 416 Wh/L at its 160 Wh/kg
     CLASS.ArmorType  = "LiIon"
     CLASS.IsElectric = true
+    CLASS.FixedMass  = true -- A pack weighs the same charged or flat
 
     function CLASS.ConsumptionText(PeakkW, _, Efficiency)
         local Text = "Peak Energy Consumption :\n%s kW - %s MJ/min"
