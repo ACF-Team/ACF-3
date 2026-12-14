@@ -434,17 +434,16 @@ do -- Spawn and Update functions -----------------------
 
 		CleanupData(self)
 
-		-- A reconfigure can invalidate existing links (no-op on a fresh spawn). Each is redone on the ports
-		-- it joined, as picking them again could turn a link around.
+		-- A reconfigure can invalidate existing links (no-op on a fresh spawn).
 		for _, Engine in ipairs(table.GetKeys(self.Engines)) do self:Unlink(Engine) self:Link(Engine) end
 		for _, Wheel in ipairs(table.GetKeys(self:ACF_GetUserVar("Wheels"))) do
 			self:Unlink(Wheel)
 			self:Link(Wheel)
 		end
-		for _, Box in ipairs(table.GetKeys(self.GearboxIn)) do Box:Unlink(self) Box:LinkOutput(self) end
+		for _, Box in ipairs(table.GetKeys(self.GearboxIn)) do Box:Unlink(self) Box:Link(self) end
 		for _, Box in ipairs(table.GetKeys(self:ACF_GetUserVar("GearboxOut"))) do
 			self:Unlink(Box)
-			self:LinkOutput(Box)
+			self:Link(Box)
 		end
 
 		self:UpdateLinkHints()
@@ -654,9 +653,9 @@ do -- Linking ------------------------------------------
 		return true, "Wheel linked successfully!"
 	end
 
-	-- Loops are allowed: the drivetrain solves them, and gears that disagree bind against each other as real
-	-- ones would
-	local function LinkOutput(Gearbox, Target)
+	-- The gearbox picked first drives the other, from its output into the other's input. Loops are allowed:
+	-- the drivetrain solves them, and gears that disagree bind against each other as real ones would
+	local function LinkGearbox(Gearbox, Target)
 		if Gearbox:ACF_GetUserVar("GearboxOut")[Target] or Target:ACF_GetUserVar("GearboxOut")[Gearbox] then
 			return false, "These gearboxes are already linked to each other!"
 		end
@@ -681,24 +680,6 @@ do -- Linking ------------------------------------------
 		Gearbox:InvalidateClientInfo()
 
 		return true, ("Gearbox linked, the %s drives the %s."):format(Gearbox.Name, Target.Name)
-	end
-
-	--- Links its output into the target's input, whichever way they face; for links whose direction is
-	--- already known.
-	--- @param Target entity
-	function ENT:LinkOutput(Target)
-		return LinkOutput(self, Target)
-	end
-
-	-- The one whose output faces the other's input drives it, whichever was picked first
-	local function LinkGearbox(A, B)
-		if A:ACF_GetUserVar("GearboxOut")[B] or B:ACF_GetUserVar("GearboxOut")[A] then
-			return false, "These gearboxes are already linked to each other!"
-		end
-
-		local Source, Target = Ports.PickGearboxes(A, B)
-
-		return LinkOutput(Source, Target)
 	end
 
 	ACF.RegisterClassLink("acf_gearbox", "prop_physics", LinkWheel)
