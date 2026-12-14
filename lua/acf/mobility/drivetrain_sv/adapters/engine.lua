@@ -231,6 +231,19 @@ function Engine.GetFuelScale(EntTbl)
 	return Drive / (Drive + Engine.GetLosses(EntTbl, Omega))
 end
 
+--- What it burns flat out at peak power, as the menu quotes it.
+--- @param EntTbl table
+--- @return number # Fuel mass per second, before the fuel's density
+function Engine.GetPeakFuelRate(EntTbl)
+	return Engine.GetFuelRate(EntTbl, 1, (EntTbl.PeakPowerRPM or EntTbl.LimitRPM) * RPM_TO_RADS)
+end
+
+--- Called when no tank has anything left for it.
+--- @return boolean # Whether it stays switched on
+function Engine.RunDry()
+	return false
+end
+
 --- How it sounds. A piston engine is heard firing, or chugging as its starter turns it over; stalled it is
 --- silent.
 --- @param EntTbl table

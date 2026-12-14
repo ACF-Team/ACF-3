@@ -826,6 +826,11 @@ function ENT:CalcMassRatio()
 	Contraption.CalcMassRatio(self)
 end
 
+-- A battery is drawn in kWh, any other tank in litres of a fuel with a density
+local function PerTankUnit(Rate, TankTbl)
+	return TankTbl.IsElectric and Rate or Rate / TankTbl.FuelDensity
+end
+
 --- Fuel per second at a throttle and speed, each engine kind reckoning it its own way: Throttle is what it
 --- burns on, the governed throttle of a piston engine or the gas generator of a turbine. TankTbl, the tank's
 --- table, comes from a caller that already checked the tank this tick.
@@ -842,7 +847,7 @@ function ENT:GetConsumption(Throttle, RPM, FuelTank, SelfTbl, TankTbl)
 	local Rate = Drivetrain.Adapters[SelfTbl.DrivetrainAdapter].GetFuelRate(SelfTbl, Throttle,
 		RPM * ACF.RPMToRadS)
 
-	return TankTbl.IsElectric and Rate or Rate / TankTbl.FuelDensity
+	return PerTankUnit(Rate, TankTbl)
 end
 
 --- Fuel per second flat out at peak power, as the menu quotes it.
@@ -851,9 +856,8 @@ function ENT:GetPeakConsumption(FuelTank, SelfTbl)
 	FuelTank = FuelTank or SelfTbl.FuelTank
 	if not IsEntityValid(FuelTank) then return 0 end
 
-	if FuelTank.IsElectric then return SelfTbl.FuelUse * SelfTbl.PeakPower end
-
-	return self:GetConsumption(1, SelfTbl.PeakPowerRPM or SelfTbl.LimitRPM, FuelTank, SelfTbl)
+	return PerTankUnit(Drivetrain.Adapters[SelfTbl.DrivetrainAdapter].GetPeakFuelRate(SelfTbl),
+		ENTITY.GetTable(FuelTank))
 end
 
 
@@ -957,12 +961,7 @@ function ENT:ConsumeFuel(DeltaTime, SelfTbl)
 
 	SelfTbl.FuelUsage = 0
 
-	-- A motor on a flat battery stays switched on without power, so regenerating can charge it again
-	if SelfTbl.IsElectric then
-		SelfTbl.Discharged = true
-
-		return true
-	end
+	if Drivetrain.Adapters[SelfTbl.DrivetrainAdapter].RunDry(SelfTbl) then return true end
 
 	SetActive(self, false, SelfTbl)
 

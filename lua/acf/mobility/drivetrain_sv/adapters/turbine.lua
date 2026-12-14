@@ -82,6 +82,10 @@ function Turbine.GetFuelScale()
 	return 1
 end
 
+function Turbine.GetPeakFuelRate(EntTbl)
+	return Turbine.GetFuelRate(EntTbl, 1)
+end
+
 --- Heard from its gas generator rather than its output, so it whines up as it spools and down as it runs
 --- down, and screams at full throttle even with its output held still.
 --- @param EntTbl table

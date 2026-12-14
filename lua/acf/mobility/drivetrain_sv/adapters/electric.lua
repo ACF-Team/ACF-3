@@ -79,6 +79,18 @@ function Electric.GetFuelScale()
 	return 1
 end
 
+--- Quoted as what its rated power draws, without the losses its running draw adds.
+function Electric.GetPeakFuelRate(EntTbl)
+	return EntTbl.FuelUse * EntTbl.PeakPower
+end
+
+--- A flat battery leaves it switched on without power, so regenerating can charge it again.
+function Electric.RunDry(EntTbl)
+	EntTbl.Discharged = true
+
+	return true
+end
+
 local function CanCharge(Tank)
 	return IsValid(Tank) and Tank:CanCharge()
 end
