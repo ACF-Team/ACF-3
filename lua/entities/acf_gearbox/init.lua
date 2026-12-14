@@ -204,7 +204,7 @@ do -- Spawn and Update functions -----------------------
 		local function BreakLink(Ent, Link, Reason, Extra)
 			Entity:Unlink(Ent)
 			Mobility.BrokenLinks.Add(Entity, Ent, Reason, Link:GetOrigin(), Ent.In and Ent.In.Pos or Vector())
-			Notify.EntityWarning(Ent, "Gearbox to " .. NiceName .. " connection broken", Reason .. "!" .. (Extra or ""),
+			Notify.EntityWarning(Ent, "Gearbox to " .. NiceName .. " connection broken", Reason .. "." .. (Extra or ""),
 				ACF.Diagnostics.Get("link_broken").Ponder)
 		end
 
@@ -359,11 +359,11 @@ do -- Spawn and Update functions -----------------------
 		if self.DualClutch then
 			Inputs[#Inputs + 1] = "Left Clutch (Sets the percentage of power, from 0 to 1, that will not be passed to the left side output.)"
 			Inputs[#Inputs + 1] = "Right Clutch (Sets the percentage of power, from 0 to 1, that will not be passed to the right side output.)"
-			Inputs[#Inputs + 1] = "Left Brake (Sets the brake torque, in N·m, on each left side wheel.)"
-			Inputs[#Inputs + 1] = "Right Brake (Sets the brake torque, in N·m, on each right side wheel.)"
+			Inputs[#Inputs + 1] = "Left Brake (Sets the brake torque, in Nm, on each left side wheel.)"
+			Inputs[#Inputs + 1] = "Right Brake (Sets the brake torque, in Nm, on each right side wheel.)"
 		else
 			Inputs[#Inputs + 1] = "Clutch (Sets the percentage of power, from 0 to 1, that will not be passed to the output.)"
-			Inputs[#Inputs + 1] = "Brake (Sets the brake torque, in N·m, on each wheel.)"
+			Inputs[#Inputs + 1] = "Brake (Sets the brake torque, in Nm, on each wheel.)"
 		end
 	end
 

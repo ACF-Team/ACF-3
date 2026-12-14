@@ -328,8 +328,8 @@ do -- MARK: Mobility requirements
 
 	Register("engine_no_fuel", {
 		Title  = "Fuel tank",
-		Detail = "No fuel tank is linked to this engine",
-		Help   = "Link this engine to a fuel tank holding a fuel it burns, or let the baseplate's auto-test link them.",
+		Detail = "None linked",
+		Help   = "Link this engine to a fuel tank with a compatible fuel type.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
@@ -385,7 +385,7 @@ do -- MARK: Mobility requirements
 			return Name(First.Wheel, "a linked wheel") .. " is " .. First.Reason:lower()
 		end,
 		Help   = "Unparent and unfreeze the marked wheels, attach them with axis or ballsocket constraints instead. "
-			.. "A gearbox can't turn the wheel it is parented to, parent it to the vehicle.",
+			.. "A gearbox can't turn a wheel it's parented to.",
 		Ponder = "acf.tankbasics.suspension",
 	}, {
 		Draw = function(Debug, Entity, Data, Life)

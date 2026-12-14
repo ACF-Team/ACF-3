@@ -11,13 +11,14 @@ local TITLE    = "This contraption was built for the old drivetrain"
 -- Broken into lines by hand, as notices are as wide as their longest line
 local TEXT     = table.concat({
 	"Its engines were converted to the closest current ones.",
-	"Engine torque is no longer multiplied by 2.5, so expect about 2.5x less torque",
-	"at the wheels: move gear reduction into the final drive of the gearboxes",
-	"before the wheels, then resize them as their overlays suggest.",
+	"Engine torque is no longer boosted, so the wheels get far less torque.",
+	"Put more gear reduction in the gearboxes linked to the wheels, then",
+	"resize gearboxes as their overlays suggest.",
 	"AIO Brake Strength is now a percentage of the torque that locks the wheels.",
-	"Differentials start locked.",
-	"Gearbox and engine Brake inputs take Nm per wheel, and acfTorqueMult",
-	"returns 1: chips using either may need changes.",
+	"Differentials start locked to match old behavior, though they can slip now;",
+	"you may want to add slip on differentials if this vehicle steers like a car.",
+	"Brake inputs take Nm per wheel and acfTorqueMult returns 1, so chips using",
+	"either may need changes.",
 }, "\n")
 
 --- Whether an engine was saved before the current drivetrain.

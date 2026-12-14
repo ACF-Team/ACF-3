@@ -288,7 +288,7 @@ end
 local function BreakLink(Engine, Target, Reason, TargetPos)
 	Engine:Unlink(Target)
 	BrokenLinks.Add(Engine, Target, Reason, Engine.Out.Pos, TargetPos)
-	Notify.EntityWarning(Engine, "Engine connection broken", Reason .. "!",
+	Notify.EntityWarning(Engine, "Engine connection broken", Reason .. ".",
 		ACF.Diagnostics.Get("link_broken").Ponder)
 end
 
@@ -324,7 +324,7 @@ local function CheckLinks(Engine)
 		if EnginePos:DistToSqr(Tank:GetPos()) > MaxDistance then
 			Engine:Unlink(Tank)
 			BrokenLinks.Add(Engine, Tank, "Excessive distance", Vector(), Vector())
-			Notify.EntityWarning(Engine, "Fuel link broken", "Excessive distance!",
+			Notify.EntityWarning(Engine, "Fuel link broken", "Excessive distance.",
 				ACF.Diagnostics.Get("link_broken").Ponder)
 		end
 	end

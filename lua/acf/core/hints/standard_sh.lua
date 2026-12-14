@@ -100,45 +100,47 @@ end
 do -- MARK: Fuel hints
 	Register("fueltank_leaking", {
 		Title  = "Leaking",
-		Detail = "This tank is leaking fuel.",
-		Help   = "The leak will seal itself over time, faster the less fuel is left.",
+		Detail = "Leaking fuel.",
+		Help   = "The leak will seal itself over time.",
 	})
 end
 
 do -- MARK: Mobility hints
 	Register("engine_no_gearbox", {
-		Title  = "No Gearbox",
-		Detail = "This engine is not linked to a gearbox.",
-		Help   = "Link the engine to a gearbox.",
+		Title  = "No Output",
+		Detail = "This engine drives nothing.",
+		Help   = "Link the engine to a gearbox, a wheel or another engine.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
 	Register("engine_stalled", {
 		Title  = "Stalled",
-		Detail = "The load on this engine stalled it.",
-		Help   = "Only a CVT or automatic linked directly to the engine slips when stopping. With any other " ..
-			"gearbox, open the clutch or shift to neutral to stop, and pull away in a low gear.",
+		Detail = "Stalled under load.",
+		Help   = "Most gearboxes stall an engine under a heavy load, such as stopping in gear. A CVT or automatic " ..
+			"linked directly to the engine slips instead. With any other gearbox, open the clutch or shift to " ..
+			"neutral to stop.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
 	Register("gearbox_no_input", {
 		Title  = "No Input",
-		Detail = "This gearbox is not linked to an engine or another gearbox.",
+		Detail = "Nothing drives this gearbox.",
 		Help   = "Link an engine or another gearbox to this gearbox.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
 	Register("gearbox_no_output", {
 		Title  = "No Output",
-		Detail = "This gearbox is not linked to any wheels or gearboxes.",
+		Detail = "This gearbox drives nothing.",
 		Help   = "Link this gearbox to wheels or other gearboxes.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
 	Register("differential_empty_side", {
 		Title  = "One Side Unlinked",
-		Detail = "Only one side of this differential is linked, so the unlinked side spins freely and takes the drive.",
-		Help   = "Link both sides, or lock the differential: set its Differential Slip to 0 or use its Lock input.",
+		Detail = "Power is lost to the unlinked side.",
+		Help   = "The unlinked side takes power from the linked one, proportional to Differential Slip. Set " ..
+			"Differential Slip to 0, use the Lock input or link the unlinked side.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
@@ -161,18 +163,18 @@ do -- MARK: Mobility hints
 			return SizingExceeded(Data) .. ", set scale to " .. (Data.Scale or "?") .. "." .. SizingCause(Data)
 		end,
 		Help   = "Increase this gearbox's scale, or move the reduction from the gearboxes before it into this " ..
-			"gearbox or a later one: torque multiplied before a gearbox has to fit within its rating.",
+			"gearbox or a later one.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
 	-- No scale is sufficient here, so the detail leaves the scale out
 	Register("gearbox_undersized_max", {
-		Title  = "Undersized",
+		Title  = "Undersized at Max Scale",
 		Detail = function(Data)
-			return SizingExceeded(Data) .. ", more than the largest scale can take." .. SizingCause(Data)
+			return SizingExceeded(Data) .. " at max scale." .. SizingCause(Data)
 		end,
 		Help   = "Even the largest scale can't take this much torque. Move the reduction from the gearboxes " ..
-			"before it into this gearbox or a later one, or split the load across several gearboxes.",
+			"before it into this gearbox or a later one, or split the load between several gearboxes.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
@@ -181,8 +183,7 @@ do -- MARK: Mobility hints
 		Detail = function(Data)
 			return "Uses " .. (Data.Percent or "?") .. "% of its rating, scale " .. (Data.Scale or "?") .. " is enough."
 		end,
-		Help   = "This gearbox is much bigger than the torque reaching it needs. Lower its scale to save mass " ..
-			"and cost.",
+		Help   = "This gearbox is bigger than it needs to be. Lower its scale to save on mass and cost.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
@@ -211,7 +212,7 @@ do -- MARK: Mobility hints
 
 	Register("controller_no_reverse", {
 		Title  = "No Reverse",
-		Detail = "The main gearbox has no reverse gear.",
+		Detail = "No reverse gear.",
 		Help   = "Give the main gearbox a gear with a negative ratio, or put a gearbox with a negative second " ..
 			"gear, such as a transfer case, between it and the wheels.",
 		Ponder = "acf.tankbasics.baseplates",

@@ -19,7 +19,7 @@ ENT.IsACFEngine = true -- Used by the engine legality restrictions
 ENT.ACF_StaticWireInputs = {
 	"Active (If set to a non-zero value, it'll attempt to start the engine.)",
 	"Throttle (On a range from 0 to 100, defines how much power will be given to the engine. Electric motors take -100 to 100, running backwards below 0.)",
-	"Brake (Sets the brake torque, in N·m, on each wheel linked to its crank.)",
+	"Brake (Sets the brake torque, in Nm, on each wheel linked to its crank.)",
 }
 
 ENT.ACF_StaticWireOutputs = {
@@ -27,7 +27,7 @@ ENT.ACF_StaticWireOutputs = {
 	"Torque (Current torque, in nM, output by the engine.)",
 	"Power (Current power, in kW, output by the engine.)",
 	"Fuel Use (Amount of fuel, in liters per minute, being consumed by the engine.)",
-	"Running (1 while the engine fires, 0 while it's off, cranking or stalled.)",
+	"Running (1 while the engine runs, 0 while it's off, cranking or stalled.)",
 	"Mass (Total mass detected on the vehicle by the engine.)",
 	"Physical Mass (Physical mass detected on the vehicle by the engine.)",
 	"Entity (The engine itself.) [ENTITY]",
