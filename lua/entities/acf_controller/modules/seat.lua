@@ -50,6 +50,11 @@ local function OnActiveChanged(Controller, Ply, Active)
 		if IsValid(Gearbox) then Gearbox:TriggerInput("Gear", Active and 1 or 0) end
 	end
 
+	-- The gears above went around what the drivetrain last sent, so it sends its state and its gear again
+	Controller.LastInputs   = {}
+	Controller.LastGear     = 0
+	Controller.LastTrueGear = 0
+
 	-- Let the player know the controller is active or not
 	net.Start("ACF_Controller_Active")
 	net.WriteUInt(Controller:EntIndex(), MAX_EDICT_BITS)
