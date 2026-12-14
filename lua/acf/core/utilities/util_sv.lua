@@ -782,18 +782,18 @@ do -- Wheel torque axes
 		end
 
 		ACF.UpdateWheelAxes(Wheel)
-		end
+	end
 
-		--- Drops a wheel's defined axis once nothing drives it, as the axis is shared by everything linked to it.
-		--- @param Wheel entity
-		function ACF.ReleaseWheelTorqueAxis(Wheel)
-			if not IsValid(Wheel) or not Wheel.ACF_TorqueAxis then return end
-			if next(Wheel.ACF_Gearboxes or {}) or next(Wheel.ACF_Engines or {}) then return end
+	--- Drops a wheel's defined axis once nothing drives it, as the axis is shared by everything linked to it.
+	--- @param Wheel entity
+	function ACF.ReleaseWheelTorqueAxis(Wheel)
+		if not IsValid(Wheel) or not Wheel.ACF_TorqueAxis then return end
+		if next(Wheel.ACF_Gearboxes or {}) or next(Wheel.ACF_Engines or {}) then return end
 
-			ACF.SetWheelTorqueAxis(Wheel, nil)
-		end
+		ACF.SetWheelTorqueAxis(Wheel, nil)
+	end
 
-		-- A paste can run this before or after the gearboxes relink, so links built first get redone
+	-- A paste can run this before or after the gearboxes relink, so links built first get redone
 	duplicator.RegisterEntityModifier("ACF_TorqueAxis", function(_, Wheel, Data)
 		if not IsValid(Wheel) or not istable(Data) or not ACF.WheelAxes[Data.Axis] then return end
 
