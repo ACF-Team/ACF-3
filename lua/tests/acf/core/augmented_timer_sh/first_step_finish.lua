@@ -1,29 +1,32 @@
 local Ent = { IsValid = function() return true end }
 
+-- Queues timer.Simple calls instead of scheduling them; stubs only last for the case that creates them
+local function QueueTimers( State )
+    State.Queue = {}
+    State.Delays = {}
+
+    stub( timer, "Simple" ).with( function( Delay, Callback )
+        State.Queue[#State.Queue + 1] = Callback
+        State.Delays[#State.Delays + 1] = Delay
+    end )
+
+    State.RunQueue = function()
+        local Queue = State.Queue
+        State.Queue = {}
+
+        for _, Callback in ipairs( Queue ) do Callback() end
+    end
+end
+
 return {
     groupName = "ACF.AugmentedTimer first step",
-
-    beforeEach = function( State )
-        State.Queue = {}
-        State.Delays = {}
-
-        stub( timer, "Simple" ).with( function( Delay, Callback )
-            State.Queue[#State.Queue + 1] = Callback
-            State.Delays[#State.Delays + 1] = Delay
-        end )
-
-        State.RunQueue = function()
-            local Queue = State.Queue
-            State.Queue = {}
-
-            for _, Callback in ipairs( Queue ) do Callback() end
-        end
-    end,
 
     cases = {
         {
             name = "A timer due within a tick does not finish inside its own creation",
             func = function( State )
+                QueueTimers( State )
+
                 local Finishes = 0
 
                 ACF.ProgressTimer( Ent, function() return 1 end, function() Finishes = Finishes + 1 end,
@@ -40,6 +43,8 @@ return {
         {
             name = "A finish that starts the next timer runs once per step instead of recursing",
             func = function( State )
+                QueueTimers( State )
+
                 local Finishes = 0
                 local Start
 
@@ -63,6 +68,8 @@ return {
         {
             name = "A timer longer than a tick still waits for its time",
             func = function( State )
+                QueueTimers( State )
+
                 local Finishes = 0
 
                 ACF.ProgressTimer( Ent, function() return 1 end, function() Finishes = Finishes + 1 end,
