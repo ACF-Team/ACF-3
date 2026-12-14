@@ -135,6 +135,13 @@ do -- MARK: Mobility hints
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
+	Register("differential_empty_side", {
+		Title  = "One Side Unlinked",
+		Detail = "Only one side of this differential is linked, so the unlinked side spins freely and takes the drive.",
+		Help   = "Link both sides, or lock the differential: set its Differential Slip to 0 or use its Lock input.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
 	local function SizingExceeded(Data)
 		return "Rating exceeded by " .. ((Data.Percent or 0) - 100) .. "%"
 	end
