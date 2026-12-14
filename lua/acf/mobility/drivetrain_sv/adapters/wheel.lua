@@ -95,6 +95,8 @@ local function GetGrip(Phys)
 	return min(MAX_GRIP, Data and Data.friction or MAX_GRIP)
 end
 
+Wheel.GetGrip = GetGrip -- A vehicle's estimates read its tires the same way
+
 -- A welded prop turns nothing over the ground, so whatever holds it is no tyre's grip
 local function IsWelded(Entity)
 	for _, Constraint in pairs(Entity.Constraints or EMPTY) do

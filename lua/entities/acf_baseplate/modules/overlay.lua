@@ -45,9 +45,11 @@ function ENT:ACF_UpdateOverlayState(State)
 
 	State:AddKeyValue("Max Climb", Estimate.Climb .. " degrees in the lowest gear" ..
 		(Estimate.GripCaps and ", limited by grip" or ""))
-	State:AddKeyValue("Top Speed", ("About %s km/h, limited by %s"):format(Estimate.TopSpeed,
+	State:AddKeyValue("Theoretical Top Speed", ("About %s km/h, limited by %s"):format(Estimate.TopSpeed,
 		Estimate.Gearing and "gearing at redline" or "drag and rolling resistance"))
 	State:AddKeyValue("Air Drag at Top Speed", ForceText(Estimate.Drag))
+
+	if Estimate.Times then State:AddSpeedSlider("Acceleration", Estimate.TopSpeed, unpack(Estimate.Times)) end
 end
 
 --- Refreshed by the clock, as its mass and drivetrain change without telling it.

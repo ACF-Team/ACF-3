@@ -15,8 +15,12 @@ local GRAVITY      = 9.81
 local RPM_TO_RADS  = math.pi / 30
 local MS_TO_KMH    = 3.6
 local MAX_GRIP_CLIMB = 45 -- degrees, where a tire's friction, which caps at 1, can't hold any steeper
+local SAMPLES      = 16 -- Even steps up to the top speed that the time to reach is worked out for
+local SUBSTEPS     = 8
+local REACHED      = 0.99 -- Drag only lets a vehicle close in on its top speed, so this share of it counts
 local PerOutput    = {} -- Gearbox to the torque each of its outputs gets, for one estimate
 local Path         = {}
+local Drive        = {} -- Summed over everything that turns wheels, for one estimate
 
 --- m, half the wheel's span across its axle: of a wheel's three sizes the middle one is its diameter.
 --- @param Wheel entity
@@ -104,21 +108,32 @@ local function GetGearing(Gearbox)
 	return Low * Gearbox:GetLowestRatio(), Top * Gearbox:GetHighestRatio(), Redline
 end
 
--- Largest radius among the wheels, and the force their torque each makes at its own
-local function WheelForce(Wheels, Torque)
-	local Force, Radius = 0, 0
+-- How many wheels there are, the largest radius and the best grip among them
+local function SurveyWheels(Wheels)
+	local GetGrip = Mobility.Drivetrain.Adapters.Wheel.GetGrip
+	local Count, Radius, Grip = 0, 0, 0
 
 	for Wheel in pairs(Wheels) do
 		if IsValid(Wheel) then
-			local Own = Estimates.GetWheelRadius(Wheel)
+			local Phys = Wheel:GetPhysicsObject()
 
-			if Own > 0 then Force = Force + Torque / Own end
-
-			Radius = max(Radius, Own)
+			Count  = Count + 1
+			Radius = max(Radius, Estimates.GetWheelRadius(Wheel))
+			Grip   = max(Grip, IsValid(Phys) and GetGrip(Phys) or 0)
 		end
 	end
 
-	return Force, Radius
+	return Count, Radius, Grip
+end
+
+-- Adds what turns these wheels to the vehicle's drive: each gets the torque and turns no faster than Spin
+local function AddDrive(Wheels, Torque, Spin)
+	local Count, Radius, Grip = SurveyWheels(Wheels)
+
+	Drive.Torque    = Drive.Torque + Torque * Count
+	Drive.GearSpeed = max(Drive.GearSpeed, Spin * Radius)
+	Drive.Radius    = max(Drive.Radius, Radius)
+	Drive.Grip      = max(Drive.Grip, Grip)
 end
 
 --- What a gearbox gives its own wheels, nil if it drives none or no engine drives it.
@@ -134,7 +149,7 @@ function Estimates.ForGearbox(Gearbox)
 	if not Low or Low <= 0 or Top <= 0 then return end
 
 	local Each       = GetPerOutput(Gearbox)
-	local _, Radius  = WheelForce(Wheels, Each)
+	local _, Radius  = SurveyWheels(Wheels)
 
 	table.Empty(PerOutput)
 
@@ -180,9 +195,36 @@ local function SolveSpeed(Power, Rolling, Drag)
 	return (A < 0 and -(-A) ^ (1 / 3) or A ^ (1 / 3)) + (B < 0 and -(-B) ^ (1 / 3) or B ^ (1 / 3))
 end
 
+-- s to reach each of SAMPLES even steps up to its top speed, on flat ground with every wheel gripping: pushed
+-- by the least of what its lowest gear, its tires' grip and its power allow, less rolling resistance and drag.
+-- math.huge for a speed it can't push itself to.
+local function GetTimes(Mass, Force, Power, Rolling, Drag, Speed, Gearing)
+	if Mass <= 0 or Speed <= 0 then return end
+
+	local Times      = {}
+	local Time, From = 0, 0
+
+	for Sample = 1, SAMPLES do
+		local To   = Speed * (Sample == SAMPLES and not Gearing and REACHED or Sample / SAMPLES)
+		local Step = (To - From) / SUBSTEPS
+
+		for I = 1, SUBSTEPS do
+			local Mid = From + Step * (I - 0.5)
+			local Net = min(Force, Power / Mid) - Rolling - Drag * Mid * Mid
+
+			Time = Net > 0 and Time + Mass * Step / Net or math.huge
+		end
+
+		Times[Sample] = Round(Time, 1) -- Coarse, as the mass is shown, for the same reason
+		From          = To
+	end
+
+	return Times
+end
+
 --- What moves a vehicle and what holds it back, nil if it has no contraption.
 --- @param Baseplate entity
---- @return table|nil # Mass and PhysicalMass (kg), Rolling (N); with driven wheels also Climb (degrees of slope in the lowest gear), GripCaps (whether grip rather than torque sets it), TopSpeed (km/h), Drag (N at that speed), Gearing (whether the gearing rather than the power sets it)
+--- @return table|nil # Mass and PhysicalMass (kg), Rolling (N); with driven wheels also Climb (degrees of slope in the lowest gear), GripCaps (whether grip rather than torque sets it), TopSpeed (km/h), Drag (N at that speed), Gearing (whether the gearing rather than the power sets it), Times (s to reach each even step up to the top speed)
 function Estimates.ForVehicle(Baseplate)
 	local Con = Baseplate:CFW_GetContraption()
 
@@ -198,8 +240,10 @@ function Estimates.ForVehicle(Baseplate)
 		Rolling      = Round(Rolling, -1),
 	}
 
-	local Force, Power, GearSpeed = 0, 0, 0
+	local Power   = 0
 	local Engines = Con.entsbyclass.acf_engine or {}
+
+	Drive.Torque, Drive.GearSpeed, Drive.Radius, Drive.Grip = 0, 0, 0, 0
 
 	for Gearbox in pairs(Con.entsbyclass.acf_gearbox or {}) do
 		local Wheels = Gearbox:ACF_GetUserVar("Wheels")
@@ -207,33 +251,26 @@ function Estimates.ForVehicle(Baseplate)
 		if next(Wheels) then
 			local Low, Top, Redline = GetGearing(Gearbox)
 
-			if Low then
-				local Pull, Radius = WheelForce(Wheels, GetPerOutput(Gearbox))
-
-				Force     = Force + Pull
-				GearSpeed = max(GearSpeed, Redline * RPM_TO_RADS * Top * Radius)
-			end
+			if Low then AddDrive(Wheels, GetPerOutput(Gearbox), Redline * RPM_TO_RADS * Top) end
 		end
 	end
 
 	for Engine in pairs(Engines) do
 		local Live = Engine.ACF_LiveData
 
-		if next(Live.Wheels) then
-			local Pull, Radius = WheelForce(Live.Wheels, EngineShare(Engine))
-
-			Force     = Force + Pull
-			GearSpeed = max(GearSpeed, Engine.LimitRPM * RPM_TO_RADS * Radius)
-		end
+		if next(Live.Wheels) then AddDrive(Live.Wheels, EngineShare(Engine), Engine.LimitRPM * RPM_TO_RADS) end
 
 		Power = Power + Engine.PeakPower * 1000 * PathEfficiency(Engine, true)
 	end
 
 	table.Empty(PerOutput)
 
-	if Force <= 0 then return Result end
+	if Drive.Torque <= 0 or Drive.Radius <= 0 then return Result end
 
-	local Speed = min(SolveSpeed(Power, Rolling, Contraption.GetDrivingDrag(Con, Baseplate, 1)), GearSpeed)
+	local Force     = Drive.Torque / Drive.Radius -- At the largest wheel, where the torque pushes the least
+	local GearSpeed = Drive.GearSpeed
+	local DragAtOne = Contraption.GetDrivingDrag(Con, Baseplate, 1)
+	local Speed     = min(SolveSpeed(Power, Rolling, DragAtOne), GearSpeed)
 
 	-- What's left of the push once rolling resistance is overcome lifts the vehicle up the slope
 	local Spare = Mass > 0 and Force / (Mass * GRAVITY) - ACF.RollingResistance or 0
@@ -245,6 +282,8 @@ function Estimates.ForVehicle(Baseplate)
 	Result.TopSpeed = Round(Speed * MS_TO_KMH)
 	Result.Drag     = Round(Contraption.GetDrivingDrag(Con, Baseplate, Speed), -1)
 	Result.Gearing  = Speed >= GearSpeed
+	Result.Times    = GetTimes(Mass, min(Force, Drive.Grip * Mass * GRAVITY), Power, Rolling, DragAtOne, Speed,
+		Result.Gearing)
 
 	return Result
 end
