@@ -7,6 +7,10 @@ local LoadShare  = Drivetrain.LoadShare or {}
 Drivetrain.LoadShare = LoadShare
 LoadShare.__index    = LoadShare
 
+local max = math.max
+
+local IMMOVABLE = Drivetrain.ImmovableInertia
+
 --- Outputs locked together and held by the ground turn at one speed however the torque is split, so only the
 --- group's total load shows; a split among them is one the drivetrain made itself, which the observer
 --- relearns, so it grows: the axles fight, and a split across the sides steers the vehicle. Each takes the
@@ -52,6 +56,10 @@ function LoadShare.New(Bodies, Clutches)
 		Total         = {}, -- Per root, in its frame: load the outputs put on it
 		Weight        = {}, -- Per root, in its frame: the outputs' inertia
 		Members       = {},
+		WoundRoot     = {}, -- Per clutch this tick: its output's root, or false when it carries no windup
+		WoundTorque   = {}, -- and the torque its windup holds, in the root's frame
+		Forward       = {}, -- Per root, in its frame: windup torque held one way, and the other
+		Backward      = {},
 	}, LoadShare)
 end
 
@@ -168,6 +176,70 @@ function LoadShare:Apply()
 
 			if Members[Root] > 1 and Weight[Root] > 0 then
 				Body.Load = Total[Root] * Body.Inertia * RatioOf[I] / Weight[Root]
+			end
+		end
+	end
+end
+
+-- A compliant clutch that held locked carries torque in its windup, on an output that can turn
+local function IsWound(Clutch)
+	return Clutch.Frequency > 0 and HeldLocked(Clutch) and Clutch.Output.Inertia < IMMOVABLE
+end
+
+--- A drivetrain no engine turns only holds its outputs. Torque their clutches wound up against each other, as
+--- the two sides of a locked axle do through the ground, would push them every tick for nothing and keep a
+--- parked vehicle awake, so what opposes within a group is let go. What they hold the same way stays where it
+--- is: that is each wheel holding the vehicle by its own grip, which sharing it out would take from the one
+--- that has it.
+function LoadShare:Settle()
+	local Joins    = self.Joins
+	local Joined   = self.Joined
+	local Parent   = self.Parent
+	local Ratio    = self.Ratio
+	local Gain     = self.Gain
+	local RootOf   = self.WoundRoot
+	local TorqueOf = self.WoundTorque
+	local Forward  = self.Forward
+	local Backward = self.Backward
+
+	self:Group()
+
+	for I = 1, #self.Bodies do
+		Forward[I]  = 0
+		Backward[I] = 0
+	end
+
+	-- A clutch is as stiff as its output is heavy, so its windup times that inertia is the torque it holds
+	for I = 1, #Joins do
+		local Clutch = Joins[I]
+
+		RootOf[I] = false
+
+		if IsWound(Clutch) then
+			local Root, R, G = Find(Parent, Ratio, Gain, Joined[I][2])
+			local Torque     = Clutch.Output.Inertia * Clutch.Windup * R / G
+
+			RootOf[I], TorqueOf[I] = Root, Torque
+
+			if Torque > 0 then
+				Forward[Root] = Forward[Root] + Torque
+			else
+				Backward[Root] = Backward[Root] - Torque
+			end
+		end
+	end
+
+	-- The lesser way is spent against as much of the greater, which keeps the rest, so the group's total stays
+	for I = 1, #Joins do
+		local Root = RootOf[I]
+
+		if Root then
+			local With, Against = Forward[Root], Backward[Root]
+
+			if TorqueOf[I] <= 0 then With, Against = Against, With end
+
+			if With > 0 and Against > 0 then
+				Joins[I].Windup = Joins[I].Windup * max(With - Against, 0) / With
 			end
 		end
 	end

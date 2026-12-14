@@ -77,8 +77,10 @@ function System:Solve(DeltaTime)
 	end
 end
 
+--- @param DeltaTime number
+--- @param Parked boolean? # No engine turns it, so it only holds its outputs
 --- @return boolean # Whether every impulse it solved is finite
-function System:Step(DeltaTime)
+function System:Step(DeltaTime, Parked)
 	local Bodies   = self.Bodies
 	local Clutches = self.Clutches
 	local Sum      = 0
@@ -113,6 +115,8 @@ function System:Step(DeltaTime)
 	end
 
 	for I = 1, #Clutches do Clutches[I]:Wind(DeltaTime) end
+
+	if Parked then self.LoadShare:Settle() end
 
 	return Sum == Sum and Sum ~= huge and Sum ~= -huge
 end

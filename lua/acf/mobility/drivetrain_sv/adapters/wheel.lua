@@ -378,6 +378,14 @@ function Wheel:PreStep(DeltaTime)
 
 	Body:Observe(Spin, DeltaTime)
 
+	-- Parked, the drivetrain only holds the wheel. Holding against the ground's push ahead of time, as driving
+	-- does, would rock the vehicle on that hold.
+	if self.Train.Parked then
+		Body.Load = 0
+
+		return
+	end
+
 	-- Nothing bears on a propeller or a welded prop the way the ground does on a tyre, and a track touches the
 	-- ground through the road wheels locked to it, not through this wheel's own radius and contact. A braked tyre
 	-- holding its vehicle on a slope is turned a little within each tick by what it holds, which reads as slip the

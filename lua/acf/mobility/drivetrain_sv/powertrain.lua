@@ -33,6 +33,7 @@ function Powertrain.New(System, Adapters, Engines)
 		Engines     = Engines,
 		Stale       = false,
 		Resting     = false,
+		Parked      = false, -- Whether it has engines and none of them runs, found every step
 		MassRatio   = 1,
 		Steps       = 0,
 		Shafts      = {}, -- Engine shaft bodies, whose speeds carry over between ticks
@@ -318,6 +319,18 @@ function Powertrain:ApplyReaction()
 	VECTOR.Zero(Reaction)
 end
 
+-- With every engine off and still, the drivetrain can only hold its wheels where they stand. One without
+-- engines holds nothing.
+local function IsParked(self)
+	local Sources = self.Sources
+
+	for I = 1, #Sources do
+		if not Sources[I]:IsResting() then return false end
+	end
+
+	return Sources[1] ~= nil
+end
+
 --- With every engine off and still and every wheel asleep, there's nothing to step until something wakes a
 --- wheel.
 function Powertrain:IsResting()
@@ -378,13 +391,15 @@ function Powertrain:Step(Now)
 
 	local Quiet = self:FindQuiet()
 
+	self.Parked = IsParked(self)
+
 	for I = 1, #Adapters do
 		local Adapter = Adapters[I]
 
 		if Quiet and Quiet[Adapter] then Adapter:StepAsleep(DeltaTime) else Adapter:PreStep(DeltaTime) end
 	end
 
-	local Finite = self.System:Step(DeltaTime)
+	local Finite = self.System:Step(DeltaTime, self.Parked)
 	local Shafts = self.Shafts
 
 	for I = 1, #Shafts do
