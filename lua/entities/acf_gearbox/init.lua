@@ -846,7 +846,7 @@ do -- Movement -----------------------------------------
 	function ENT:Calc(InputRPM, InputInertia)
 		local SelfTbl = self:GetTable()
 		if not ACF.IsOperational(self, SelfTbl) then return 0 end
-		if SelfTbl.LastActive == Clock.CurTime then return SelfTbl.TorqueOutput end
+		if SelfTbl.LastActive == Clock.CurTime then return SelfTbl.TorqueOutput, SelfTbl.CoupledRPM end
 
 		if SelfTbl.ChangeFinished < Clock.CurTime then
 			SelfTbl.InGear = true
@@ -894,6 +894,10 @@ do -- Movement -----------------------------------------
 
 		if GearRatio == 0 then return 0 end
 
+		-- Input speed implied by the outputs, so the engine can follow them. A declutched output (steering) turns
+		-- this off: the engine then keeps its own speed and can spend it on the driven side.
+		local CoupledSum, CoupledCount, Declutched = 0, 0, false
+
 		for Ent, Link in pairs(SelfTbl.ACF_LiveData.GearboxOut) do
 			local Clutch = Link.Side == 0 and LClutch or RClutch
 
@@ -906,8 +910,16 @@ do -- Movement -----------------------------------------
 					Inertia = InputInertia / GearRatio
 				end
 
-				Link.ReqTq = abs(Ent:Calc(InputRPM * GearRatio, Inertia) * GearRatio) * Clutch
+				local ReqTq, CoupledRPM = Ent:Calc(InputRPM * GearRatio, Inertia)
+				Link.ReqTq = abs(ReqTq * GearRatio) * Clutch
 				TotalReqTq = TotalReqTq + abs(Link.ReqTq)
+
+				if Clutch <= 0 or CoupledRPM == -1 then Declutched = true end
+
+				if CoupledRPM and CoupledRPM > 0 then
+					CoupledSum = CoupledSum + CoupledRPM / abs(GearRatio)
+					CoupledCount = CoupledCount + 1
+				end
 			end
 		end
 
@@ -921,6 +933,22 @@ do -- Movement -----------------------------------------
 				local RPM = CalcWheel(self, Link, Wheel, SelfWorld)
 				local Clutch = Link.Side == 0 and LClutch or RClutch
 				local OnRPM = ((InputRPM > 0 and RPM < InputRPM) or (InputRPM < 0 and RPM > InputRPM))
+
+				if Clutch <= 0 then Declutched = true end
+
+				-- Wheels turning against the drive direction are not coupled
+				if RPM * InputRPM >= 0 then
+					local Multiplier = 1
+
+					if DoubleDiff and SteerRate ~= 0 then
+						Multiplier = Link.Side == 0 and min(0, SteerRate * 2) + 1 or -max(0, SteerRate * 2) + 1
+					end
+
+					if Multiplier > 0 then
+						CoupledSum = CoupledSum + abs(RPM) / Multiplier
+						CoupledCount = CoupledCount + 1
+					end
+				end
 
 				if Clutch > 0 and OnRPM then
 					local Multiplier = 1
@@ -968,10 +996,27 @@ do -- Movement -----------------------------------------
 		SelfTbl.LoadTicks = (SelfTbl.LoadTicks or 0) + 1
 		if TotalReqTq > SelfTbl.MaxTorque then SelfTbl.CappedTicks = (SelfTbl.CappedTicks or 0) + 1 end
 		SelfTbl.TorqueOutput = TorqueOutput
+		local CoupledRPM = CoupledCount > 0 and CoupledSum / CoupledCount or 0
+
+		-- A CVT picks its ratio from the input speed, so solve for the input speed that matches its output speed
+		if SelfTbl.CVT and Gear == 1 and SelfTbl.CVTRatio <= 0 and CoupledRPM > 0 then
+			local MinRPM, MaxRPM = SelfTbl.MinRPM, SelfTbl.MaxRPM
+			local Target = CoupledRPM * abs(GearRatio / SelfTbl.FinalDrive) -- input speed times CVT ratio
+			local Input  = Target / 0.05
+
+			if Input > MinRPM + 0.05 * (MaxRPM - MinRPM) then
+				Input = (MinRPM + (MinRPM * MinRPM + 4 * Target * (MaxRPM - MinRPM)) ^ 0.5) * 0.5
+				if Input > MaxRPM then Input = Target end
+			end
+
+			CoupledRPM = Input
+		end
+
+		SelfTbl.CoupledRPM = Declutched and -1 or CoupledRPM
 
 		self:UpdateOverlay()
 
-		return TorqueOutput
+		return TorqueOutput, SelfTbl.CoupledRPM
 	end
 
 	function ENT:Act(Torque, DeltaTime, MassRatio, FlyRPM)

@@ -632,6 +632,13 @@ function ENT:CalcRPM(SelfTbl)
 
 	local Torque = 0
 
+	-- While the driveline turns faster than idle, the engine turns with it. Wheels that run ahead would otherwise
+	-- go unnoticed and get torque in on/off bursts.
+	local CoupledRPM = SelfTbl.CoupledRPM or 0
+	local Coupled    = Throttle ~= 0 and CoupledRPM > IdleRPM
+
+	if Coupled then FlyRPM = min(max(FlyRPM, CoupledRPM), LimitRPM) end
+
 	if Throttle ~= 0 and FlyRPM < LimitRPM then
 		local Percent = Remap(FlyRPM, IdleRPM, LimitRPM, 0, 1)
 		Torque = Throttle * ACF.GetTorque(SelfTbl.TorqueCurve, Percent) * PeakTorque -- * (FlyRPM < LimitRPM and 1 or 0)
@@ -649,6 +656,11 @@ function ENT:CalcRPM(SelfTbl)
 	-- This is the presently available torque from the engine
 	local TorqueDiff = max(FlyRPM - IdleRPM, 0) * Inertia
 
+	-- Speed picked up from the wheels is not stored energy: hand out no more than the engine itself makes
+	if Coupled then TorqueDiff = min(TorqueDiff, Torque) end
+
+	local Driveline, Declutched = 0, false
+
 	-- The resulting torque output would be 0 when there's no throttle anyways, so we'll just skip the calculations entirely
 	if Throttle ~= 0 then
 		local BoxesTbl = SelfTbl.ACF_LiveData.Gearboxes
@@ -658,8 +670,11 @@ function ENT:CalcRPM(SelfTbl)
 			local EntTable = ENTITY.GetTable(Ent)
 			if not EntTable.Disabled then
 				Boxes = Boxes + 1
-				Link.ReqTq = EntTable.Calc(Ent, FlyRPM, Inertia)
-				TotalReqTq = TotalReqTq + Link.ReqTq
+				local ReqTq, RPM = EntTable.Calc(Ent, FlyRPM, Inertia)
+				Link.ReqTq = ReqTq
+				TotalReqTq = TotalReqTq + ReqTq
+				Driveline = max(Driveline, RPM or 0)
+				if RPM == -1 then Declutched = true end
 			end
 		end
 
@@ -676,6 +691,7 @@ function ENT:CalcRPM(SelfTbl)
 	end
 
 	SelfTbl.FlyRPM = FlyRPM - min(TorqueDiff, TotalReqTq) / Inertia
+	SelfTbl.CoupledRPM = Declutched and 0 or Driveline
 	SelfTbl.LastThink = ClockTime
 
 	SelfTbl.UpdateSound(self, SelfTbl)
