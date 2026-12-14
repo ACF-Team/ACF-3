@@ -581,6 +581,14 @@ function ENT:HasDrive(SelfTbl)
 	return next(Live.Gearboxes) or next(Live.Cranks) or next(Live.Wheels) or false
 end
 
+--- What its positive torque turns a wheel about: its crank.
+--- @return vector
+function ENT:GetDriveDir()
+	local _, Dir = self.Out:ApplyTo(self)
+
+	return Dir
+end
+
 function ENT:UpdateLinkHints()
 	ACF.Hints.Set(self, "engine_no_gearbox", not self:HasDrive())
 end

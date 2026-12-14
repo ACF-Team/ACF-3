@@ -102,32 +102,41 @@ end
 
 -- Tells the client how many entities it currently has selected, so the tool's instruction HUD can
 -- switch between "spawn" and "link" guidance. Sent whenever the selection changes.
-local function GetSelectedGearboxes(Player)
-	local Gearboxes = {}
-
-	for Entity in pairs(GetPlayerEnts(Player)) do
-		if IsValid(Entity) and Entity.IsACFGearbox then Gearboxes[#Gearboxes + 1] = Entity end
-	end
-
-	return Gearboxes
+-- A gearbox or an engine, either of which turns the wheels linked to it about an axis they share
+local function DrivesWheels(Entity)
+	return Entity.IsACFGearbox or Entity.IsACFEngine
 end
 
-local function HasGearboxSelected(Player)
-	return next(GetSelectedGearboxes(Player)) ~= nil
+local function GetSelectedDrivers(Player)
+	local Drivers = {}
+
+	for Entity in pairs(GetPlayerEnts(Player)) do
+		if IsValid(Entity) and DrivesWheels(Entity) then Drivers[#Drivers + 1] = Entity end
+	end
+
+	return Drivers
+end
+
+local function HasDriverSelected(Player)
+	return next(GetSelectedDrivers(Player)) ~= nil
 end
 
 local function SendLinkState(Player)
 	if not IsValid(Player) then return end
 
-	local Gearboxes = GetSelectedGearboxes(Player)
-	local Count     = math.min(#Gearboxes, 255)
+	local Drivers = GetSelectedDrivers(Player)
+	local Count   = math.min(#Drivers, 255)
 
 	net.Start("ACF_MenuLinkState")
 		net.WriteUInt(CountSelected(Player), 16)
-		net.WriteUInt(Count, 8) -- The client's torque axis preview needs the gearboxes themselves
+		net.WriteUInt(Count, 8)
 
+		-- The client's torque axis preview needs each of them and what it turns a wheel about, local to it
 		for I = 1, Count do
-			net.WriteEntity(Gearboxes[I])
+			local Driver = Drivers[I]
+
+			net.WriteEntity(Driver)
+			net.WriteVector(Driver:WorldToLocal(Driver:GetPos() + Driver:GetDriveDir()))
 		end
 	net.Send(Player)
 end
@@ -175,13 +184,13 @@ local function LinkEntities(Player, Target)
 	local AltKey = Player:KeyDown(IN_WALK)
 	local Action = OnKey and "unlink" or "link"
 	local Done, Failed = 0, {}
-	local GearboxDone  = 0 -- Only gearboxes care about the wheel's torque axis
-	local LinkedBox, Unlinked -- The first gearbox that took the link, and the wheels that lost a gearbox
+	local DriverDone   = 0 -- Only what drives a wheel cares about its torque axis
+	local LinkedDriver, Unlinked -- The first of them that took the link, and the wheels that lost what drove them
 
 	-- Alt defines the wheel's torque axis from where the player faces, before linking so the link is built with it
 	local Axis, Sign, PrevAxis, PrevSign
 
-	if not OnKey and AltKey and ACF.CanSetWheelAxis(Target) and HasGearboxSelected(Player) then
+	if not OnKey and AltKey and ACF.CanSetWheelAxis(Target) and HasDriverSelected(Player) then
 		PrevAxis, PrevSign = Target.ACF_TorqueAxis, Target.ACF_TorqueSign
 		Axis, Sign         = ACF.GetWheelAxis(Target, Player:GetAimVector())
 
@@ -195,7 +204,7 @@ local function LinkEntities(Player, Target)
 		local Wheels = Source.ACF_GetUserVar and Source:ACF_GetUserVar("Wheels")
 
 		if Axis and Wheels and Wheels[Target] then
-			Done, GearboxDone, LinkedBox = Done + 1, GearboxDone + 1, LinkedBox or Source
+			Done, DriverDone, LinkedDriver = Done + 1, DriverDone + 1, LinkedDriver or Source
 
 			UnselectEntity(Source, Player)
 
@@ -217,12 +226,12 @@ local function LinkEntities(Player, Target)
 		if Result then
 			Done = Done + 1
 
-			if Source.IsACFGearbox then
-				GearboxDone, LinkedBox = GearboxDone + 1, LinkedBox or Source
+			if DrivesWheels(Source) then
+				DriverDone, LinkedDriver = DriverDone + 1, LinkedDriver or Source
 			end
 
 			-- Either of the pair can be the wheel, depending on which was selected first
-			local Wheel = (Source.IsACFGearbox and Target) or (Target.IsACFGearbox and Source)
+			local Wheel = (DrivesWheels(Source) and Target) or (DrivesWheels(Target) and Source)
 
 			if OnKey and Wheel and ACF.CanSetWheelAxis(Wheel) then
 				Unlinked = Unlinked or {}
@@ -235,14 +244,14 @@ local function LinkEntities(Player, Target)
 		UnselectEntity(Source, Player)
 	end
 
-	-- No gearbox took the link, so the wheel keeps the axis it had
-	if Axis and GearboxDone == 0 then
+	-- Nothing that drives it took the link, so the wheel keeps the axis it had
+	if Axis and DriverDone == 0 then
 		ACF.SetWheelTorqueAxis(Target, PrevAxis, PrevSign)
 
 		Axis = nil
 	end
 
-	-- Here and not in the gearbox's unlink, since a gearbox reconfigure unlinks and relinks its wheels
+	-- Here and not in the entity's unlink, since a gearbox reconfigure unlinks and relinks its wheels
 	for Wheel in pairs(Unlinked or {}) do ACF.ReleaseWheelTorqueAxis(Wheel) end
 
 	if Done > 0 then
@@ -250,7 +259,7 @@ local function LinkEntities(Player, Target)
 
 		if Axis then
 			-- The link applies its own sign, which only follows the facing direction when the axle is too perpendicular to tell
-			local Link = LinkedBox:ACF_GetUserVar("Wheels")[Target]
+			local Link = LinkedDriver:ACF_GetUserVar("Wheels")[Target]
 			local Applied = Link and (Link.Axis[Axis] < 0 and -1 or 1) or Sign
 
 			Suffix = " Torque axis: " .. (Applied < 0 and "-" or "+") .. ACF.WheelAxisName[Axis] .. "."

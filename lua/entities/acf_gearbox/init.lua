@@ -1183,6 +1183,12 @@ do -- Miscellaneous ------------------------------------
 		return Left ~= Right
 	end
 
+	--- What its positive torque turns a wheel about, which all its wheels share.
+	--- @return vector
+	function ENT:GetDriveDir()
+		return self:GetRight()
+	end
+
 	function ENT:UpdateLinkHints()
 		ACF.Hints.Set(self, "gearbox_no_input", not (next(self.Engines) or next(self.GearboxIn)))
 		ACF.Hints.Set(self, "gearbox_no_output", not (next(self:ACF_GetUserVar("Wheels"))

@@ -728,16 +728,6 @@ do -- Wheel torque axes
 
 	local EMPTY = {}
 
-	-- What positive torque turns a wheel about: a gearbox's right, which all its wheels share, or an engine's
-	-- crank
-	local function GetDriveDir(Source)
-		if not Source.IsACFEngine then return Source:GetRight() end
-
-		local _, Dir = Source.Out:ApplyTo(Source)
-
-		return Dir
-	end
-
 	-- Wheel.ACF_TorqueAxis (1-3 for local X/Y/Z) overrides snapping to what drives it
 	function ACF.UpdateWheelAxes(Wheel)
 		local Phys = Wheel:GetPhysicsObject()
@@ -752,7 +742,7 @@ do -- Wheel torque axes
 
 			for _, Links in ipairs(Sources) do
 				for Source in pairs(Links) do
-					local Dir = GetDriveDir(Source)
+					local Dir = Source:GetDriveDir()
 
 					Sum   = Sum + Dir
 					First = First or Dir
@@ -773,7 +763,7 @@ do -- Wheel torque axes
 		for _, Links in ipairs(Sources) do
 			for Source, Link in pairs(Links) do
 				-- Signed per source so positive torque rolls the same way whichever way the wheel faces
-				Link:SetAxis(Axis * ACF.GetAxisSign(World, GetDriveDir(Source),
+				Link:SetAxis(Axis * ACF.GetAxisSign(World, Source:GetDriveDir(),
 					Wheel.ACF_TorqueAxis and Wheel.ACF_TorqueSign))
 
 				Drivetrain.Invalidate(Source) -- A built drivetrain keeps the axis it was built with
