@@ -1,16 +1,20 @@
 local ACF     = ACF
 local Classes = ACF.Classes
 
-Classes.DefineClass("ACF.Engines.Rotary", "ACF.Engines.BaseEngine", function(CLASS)
+Classes.DefineClass("ACF.Engines.Rotary", "ACF.Engines.BaseEngine", function(CLASS, BASE)
 	CLASS.Name            = "Rotary Engine"
 	CLASS.Description     = "#acf.descs.engines.rotary"
 	CLASS.EngineTypes     = { "ACF.EngineTypes.Wankel" }
 	-- Rotor housing across the shaft in m, by litre per rotor; the Curtiss-Wright RC2-75 and Wankel AG
 	-- LCR-407 within 6%
 	CLASS.SizeLaw         = { 0.567, 1 / 3 }
-	CLASS.SizePerCylinder = true -- More rotors only make it longer
 
 	MENU_FIELD("ACF.EngineTypes.BaseEngineType", "EngineType", { OnlyAllowSubtypes = true, InstantiateTypeForDefault = "ACF.EngineTypes.Wankel" })
+
+	--- By the size of one rotor, as more rotors only make it longer.
+	function CLASS:GetFootprint(Size)
+		return BASE.GetFootprint(self, Size / self.Cylinders)
+	end
 end)
 
 do -- 2-Rotor

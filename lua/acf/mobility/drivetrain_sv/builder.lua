@@ -13,7 +13,7 @@ local function ByIndex(A, B) return A:EntIndex() < B:EntIndex() end
 
 -- Speeds stored on the entities seed the rebuilt bodies, so a NaN or infinite one would come back with every
 -- rebuild
-local function IsFinite(Value) return Value == Value and Value ~= math.huge and Value ~= -math.huge end
+local IsFinite = ACF.IsNumberFinite
 
 local function SortedKeys(Set)
 	local List = {}
@@ -37,6 +37,10 @@ do -- MARK: Collecting
 		end
 	end
 
+	local function VisitAll(Seen, Stack, ...)
+		for I = 1, select("#", ...) do Visit(select(I, ...), Seen, Stack) end
+	end
+
 	local function VisitWheels(Wheels, Seen, Stack)
 		for Wheel in pairs(Wheels) do
 			if IsValid(Wheel) then
@@ -50,72 +54,66 @@ do -- MARK: Collecting
 	-- same wheel joins one drivetrain. Two drivetrains on one wheel would each take the other's push for the
 	-- ground's.
 	function Collect(Root)
-		local Seen      = { [Root] = true }
-		local Stack     = { Root }
-		local Engines   = {}
-		local Gearboxes = {}
+		local Seen  = { [Root] = true }
+		local Stack = { Root }
+		local Found = { acf_engine = {}, acf_gearbox = {} }
 
 		while Stack[1] do
 			local Entity = table.remove(Stack)
-			local Live   = Entity.ACF_LiveData
+			local List   = Found[Entity:GetClass()]
 
-			if Entity:GetClass() == "acf_engine" then
-				Engines[#Engines + 1] = Entity
+			List[#List + 1] = Entity
 
-				Visit(Live.Gearboxes, Seen, Stack)
-				Visit(Live.Cranks, Seen, Stack)
-				VisitWheels(Live.Wheels, Seen, Stack)
-			else
-				Gearboxes[#Gearboxes + 1] = Entity
-
-				Visit(Entity.Engines, Seen, Stack)
-				Visit(Entity.GearboxIn, Seen, Stack)
-				Visit(Live.GearboxOut, Seen, Stack)
-				VisitWheels(Live.Wheels, Seen, Stack)
-			end
+			VisitAll(Seen, Stack, Entity:GetDrivetrainLinks())
+			VisitWheels(Entity:GetDrivenWheels(), Seen, Stack)
 		end
 
-		table.sort(Engines, ByIndex)
-		table.sort(Gearboxes, ByIndex)
+		table.sort(Found.acf_engine, ByIndex)
+		table.sort(Found.acf_gearbox, ByIndex)
 
-		return Engines, Gearboxes
+		return Found.acf_engine, Found.acf_gearbox
 	end
 end
 
 do -- MARK: Shafts
-	local function Join(Other, ShaftOf, Body, Stack)
-		if IsValid(Other) and ACF.IsOperational(Other) and not ShaftOf[Other] then
-			ShaftOf[Other]    = Body
+	local function Join(Other, Joined, Stack, Accept)
+		if IsValid(Other) and not Joined[Other] and (not Accept or Accept(Other)) then
+			Joined[Other]     = true
 			Stack[#Stack + 1] = Other
 		end
 	end
 
-	-- Engines driving a common gearbox's input, or joined crank to crank, turn as one rigid body, running or
-	-- not
-	local function JoinShaft(Engine, ShaftOf, Body)
+	--- Engines driving a common gearbox's input, or joined crank to crank, turn as one rigid body, running or
+	--- not.
+	--- @param Engine entity
+	--- @param Joined table # Keyed by the engines already on a shaft, which those found are added to
+	--- @param Accept function? # Whether another engine joins. Without it every valid one does
+	--- @return table # The shaft's engines, sorted by entity index
+	--- @return table # The gearboxes they drive, sorted the same
+	function Drivetrain.GetShaft(Engine, Joined, Accept)
 		local Stack     = { Engine }
 		local Engines   = {}
 		local Gearboxes = {}
 		local Seen      = {}
 
-		ShaftOf[Engine] = Body
+		Joined[Engine] = true
 
 		while Stack[1] do
 			local Member = table.remove(Stack)
+			local Live   = Member.ACF_LiveData
 
 			Engines[#Engines + 1] = Member
-			Body.Inertia          = Body.Inertia + Member.Inertia
 
-			for Gearbox in pairs(Member.ACF_LiveData.Gearboxes) do
+			for Gearbox in pairs(Live.Gearboxes) do
 				if IsValid(Gearbox) and not Seen[Gearbox] then
 					Seen[Gearbox]             = true
 					Gearboxes[#Gearboxes + 1] = Gearbox
 
-					for Other in pairs(Gearbox.Engines) do Join(Other, ShaftOf, Body, Stack) end
+					for Other in pairs(Gearbox.Engines) do Join(Other, Joined, Stack, Accept) end
 				end
 			end
 
-			for Other in pairs(Member.ACF_LiveData.Cranks) do Join(Other, ShaftOf, Body, Stack) end
+			for Other in pairs(Live.Cranks) do Join(Other, Joined, Stack, Accept) end
 		end
 
 		table.sort(Engines, ByIndex)
@@ -126,19 +124,15 @@ do -- MARK: Shafts
 
 	local function NewShaft(Engine, ShaftOf, System)
 		local Body               = System:AddBody(Drivetrain.Body.New(0))
-		local Engines, Gearboxes = JoinShaft(Engine, ShaftOf, Body)
+		local Engines, Gearboxes = Drivetrain.GetShaft(Engine, ShaftOf, ACF.IsOperational)
 		local RPM                = 0
-		-- Entity tables of the engines that can stall, for the launch clutch
-		local Stalling           = {}
 
 		for _, Member in ipairs(Engines) do
 			if not IsFinite(Member.FlyRPM) then Member.FlyRPM = 0 end
 
-			RPM = RPM + Member.FlyRPM
-
-			if Drivetrain.Adapters[Member.DrivetrainAdapter].CanStall then
-				Stalling[#Stalling + 1] = Member:GetTable()
-			end
+			ShaftOf[Member] = Body
+			Body.Inertia    = Body.Inertia + Member.Inertia
+			RPM             = RPM + Member.FlyRPM
 		end
 
 		Body.Omega = RPM / #Engines * RPM_TO_RADS
@@ -146,7 +140,7 @@ do -- MARK: Shafts
 		return {
 			Body        = Body,
 			Engines     = Engines,
-			Stalling    = Stalling,
+			Stalling    = {}, -- Adapters of its engines that can stall, for the launch clutch
 			Gearboxes   = Gearboxes,
 			LaunchFeeds = {},
 		}
@@ -193,13 +187,13 @@ do -- MARK: Outputs
 
 				Box:AddFeed(Clutch, true)
 
-				if Box.LaunchClutch then Shaft.LaunchFeeds[#Shaft.LaunchFeeds + 1] = Clutch end
+				if Box.Class.LaunchClutch then Shaft.LaunchFeeds[#Shaft.LaunchFeeds + 1] = Clutch end
 			end
 		end
 	end
 
 	local function AddGearboxes(Box, BodyOf, Boxes, System)
-		local Links = Box.Entity.ACF_LiveData.GearboxOut
+		local Links = Box.Entity:GetDrivenGearboxes()
 
 		for _, Target in ipairs(SortedKeys(Links)) do
 			local Link   = Links[Target]
@@ -238,18 +232,23 @@ do -- MARK: Outputs
 		return Adapter
 	end
 
-	local function AddWheels(Box, WheelOf, Train, System, Adapters)
-		local Links = Box.Entity.ACF_LiveData.Wheels
+	-- A driver that can turn nothing has no body to couple them to, and only brakes them
+	local function AddWheels(Driver, WheelOf, Train, System, Adapters)
+		local Entity = Driver.Entity
+		local Links  = Entity:GetDrivenWheels()
 
 		for _, Wheel in ipairs(SortedKeys(Links)) do
 			local Link    = Links[Wheel]
-			local Adapter = GetWheel(Wheel, Link.Axis, Box.Entity, WheelOf, Train, System, Adapters)
+			local Adapter = GetWheel(Wheel, Link.Axis, Entity, WheelOf, Train, System, Adapters)
+			local Body    = Adapter and Driver:GetSideBody(Link.Side)
 
-			if Adapter then
-				local Clutch = AddClutch(System, Box:GetSideBody(Link.Side), Adapter.Body)
+			if Body then
+				local Clutch = AddClutch(System, Body, Adapter.Body)
 
 				Adapter:Couple(Clutch)
-				Box:AddLink(Clutch, Link, Adapter, Adapter:GetAxisSign(Link.Axis))
+				Driver:AddLink(Clutch, Link, Adapter, Adapter:GetAxisSign(Link.Axis))
+			elseif Adapter then
+				Driver:AddBrake(Adapter)
 			end
 		end
 	end
@@ -275,7 +274,7 @@ do -- MARK: Outputs
 
 			Head = Head + 1
 
-			for _, Target in ipairs(SortedKeys(Gearbox.ACF_LiveData.GearboxOut)) do
+			for _, Target in ipairs(SortedKeys(Gearbox:GetDrivenGearboxes())) do
 				if not FeedOf[Target] then
 					FeedOf[Target]    = FeedOf[Gearbox]
 					Queue[#Queue + 1] = Target
@@ -287,7 +286,7 @@ do -- MARK: Outputs
 	end
 
 	local function AddEffectors(Box, Feed, Train, System, Adapters)
-		local Links = Box.Entity.ACF_LiveData.Effectors
+		local Links = Box.Entity:GetDrivenEffectors()
 
 		for _, Effector in ipairs(SortedKeys(Links)) do
 			local Link    = Links[Effector]
@@ -301,32 +300,13 @@ do -- MARK: Outputs
 		end
 	end
 
-	-- ShaftBody is nil for an engine that doesn't work. Its wheels are then only braked, as a wrecked
-	-- gearbox's are.
-	local function AddCrankWheels(Direct, ShaftBody, Engine, WheelOf, Train, System, Adapters)
-		local Links = Engine.ACF_LiveData.Wheels
-
-		for _, Wheel in ipairs(SortedKeys(Links)) do
-			local Link    = Links[Wheel]
-			local Adapter = GetWheel(Wheel, Link.Axis, Engine, WheelOf, Train, System, Adapters)
-
-			if Adapter and ShaftBody then
-				local Clutch = AddClutch(System, ShaftBody, Adapter.Body)
-
-				Adapter:Couple(Clutch)
-				Direct:AddLink(Clutch, Link, Adapter, Adapter:GetAxisSign(Link.Axis))
-			elseif Adapter then
-				Direct:AddBrake(Link, Adapter)
-			end
-		end
-	end
-
+	-- A wrecked or disabled engine is on no shaft. Wrecked, it still brakes its wheels, as a gearbox does
 	local function AddDirect(Engines, ShaftOf, WheelOf, Train, System, Adapters)
 		for _, Engine in ipairs(Engines) do
-			if next(Engine.ACF_LiveData.Wheels) then
-				local Direct = Drivetrain.Adapters.Direct.New(Engine, Train)
+			if next(Engine:GetDrivenWheels()) then
+				local Direct = Drivetrain.Adapters.Direct.New(Engine, ShaftOf[Engine], Train)
 
-				AddCrankWheels(Direct, ShaftOf[Engine], Engine, WheelOf, Train, System, Adapters)
+				AddWheels(Direct, WheelOf, Train, System, Adapters)
 
 				Adapters[#Adapters + 1] = Direct
 			end
@@ -339,8 +319,7 @@ do -- MARK: Outputs
 		local FeedOf  = FindFeeds(Shafts)
 
 		for _, Gearbox in ipairs(Gearboxes) do
-			Boxes[Gearbox] = Drivetrain.Adapters[Gearbox.ClassData.DrivetrainAdapter].New(Gearbox,
-				BodyOf[Gearbox], Train, System)
+			Boxes[Gearbox] = Drivetrain.Adapters.Gearbox.New(Gearbox, BodyOf[Gearbox], Train, System)
 		end
 
 		AddDriveshafts(Shafts, BodyOf, Boxes, System)
@@ -369,21 +348,23 @@ function Drivetrain.Build(Root)
 	local ShaftOf, Shafts, BodyOf = BuildShafts(Engines, Gearboxes, System)
 	local Adapters                = {}
 	local Members                 = {}
-	local Train                   = Drivetrain.Powertrain.New(System, Adapters, Members)
+	local Bodies                  = {}
 
-	Train.Root = Root
+	for I, Shaft in ipairs(Shafts) do Bodies[I] = Shaft.Body end
 
-	for I, Shaft in ipairs(Shafts) do Train.Shafts[I] = Shaft.Body end
+	local Train = Drivetrain.Powertrain.New(Root, System, Adapters, Members, Bodies)
 
 	for _, Shaft in ipairs(Shafts) do
 		for _, Engine in ipairs(Shaft.Engines) do
 			local Block    = System:AddBody(Drivetrain.Body.New(SINK_INERTIA))
 			local Friction = System:AddClutch(Drivetrain.Clutch.New(Shaft.Body, Block, 1, 1, 0))
 
-			local Adapter  = Drivetrain.Adapters[Engine.DrivetrainAdapter]
+			local Adapter  = Drivetrain.Adapters.Engine.New(Engine, Shaft.Body, Friction)
 
 			Members[#Members + 1]   = Engine:GetTable()
-			Adapters[#Adapters + 1] = Adapter.New(Engine, Shaft.Body, Friction)
+			Adapters[#Adapters + 1] = Adapter
+
+			if Adapter.Type.CanStall then Shaft.Stalling[#Shaft.Stalling + 1] = Adapter end
 		end
 	end
 

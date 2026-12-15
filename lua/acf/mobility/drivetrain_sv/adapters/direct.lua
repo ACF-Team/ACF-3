@@ -2,84 +2,55 @@ jit.off(true, true) -- Short loops once a tick, where recording traces costs mor
 
 local ACF      = ACF
 local Adapters = ACF.Mobility.Drivetrain.Adapters
-local Gearbox  = Adapters.Gearbox or {} -- Filled in by gearbox.lua, which loads after this
-local Direct   = Adapters.Direct or {}
+local Direct   = setmetatable(Adapters.Direct or {}, { __index = Adapters.BaseDriver })
 
-Adapters.Gearbox = Gearbox
-Adapters.Direct  = Direct
-Direct.__index   = Direct
-
-local VECTOR   = FindMetaTable("Vector")
-local huge     = math.huge
-local Reaction = Vector() -- Scratch, reused by each engine in turn
+Adapters.Direct = Direct
+Direct.__index  = Direct
 
 --- An engine's crank coupled straight to its wheels, with no gears or clutch between. A wrecked engine turns
---- nothing but still brakes them.
+--- nothing but still brakes them. Its engine registers as the source, so this enrolls nowhere.
 --- @param Entity entity
+--- @param Shaft table? # nil for an engine that doesn't work
 --- @param Train table
-function Direct.New(Entity, Train)
+function Direct.New(Entity, Shaft, Train)
 	return setmetatable({
 		Entity = Entity,
 		EntTbl = Entity:GetTable(),
+		Shaft  = Shaft,
 		Train  = Train,
-		Shafts = {},
+		Links  = {},
 		Brakes = {},
 	}, Direct)
 end
 
---- A wheel it only brakes.
---- @param Link table
---- @param Target table
-function Direct:AddBrake(Link, Target)
+function Direct:GetSideBody()
+	return self.Shaft
+end
+
+function Direct:AddBrake(Target)
 	local Brakes = self.Brakes
 
-	Brakes[#Brakes + 1] = { Link = Link, Target = Target }
+	Brakes[#Brakes + 1] = Target
 end
 
---- @param Clutch table
---- @param Link table
---- @param Target table
---- @param Sign number
 function Direct:AddLink(Clutch, Link, Target, Sign)
-	local Shafts = self.Shafts
+	Clutch.Ratio = Sign -- Nothing gears it
 
-	Clutch.Ratio = Sign
-
-	Shafts[#Shafts + 1] = { Clutch = Clutch, Link = Link, Target = Target }
+	Adapters.BaseDriver.AddLink(self, Clutch, Link, Target, Sign)
 end
 
---- Each wheel adjusts its shaft as it does a gearbox's link, reading the driver modifier and brakes from the
---- engine.
+--- Each wheel adjusts its clutch as it does a gearbox's, with the engine's driver modifier and brake.
 function Direct:PreStep()
 	local EntTbl = self.EntTbl
+	local Brake  = EntTbl.Disabled and 0 or EntTbl.Brake
 
-	for _, Shaft in ipairs(self.Shafts) do
-		local Clutch = Shaft.Clutch
+	self:AdjustLinks(EntTbl.DriverCrewMod, Brake, Brake)
 
-		Clutch.Multiplier = 1
-		Clutch.Capacity   = huge
-
-		Shaft.Target:AdjustClutch(Clutch, EntTbl, Shaft.Link)
+	for _, Braked in ipairs(self.Brakes) do
+		Braked:AdjustBrake(Brake)
 	end
-
-	for _, Brake in ipairs(self.Brakes) do
-		Brake.Target:AdjustBrake(EntTbl, Brake.Link)
-	end
-end
-
---- Nothing to register. Its engine does that itself.
-function Direct:Enroll() end
-
-function Direct:IsResting()
-	return true
 end
 
 function Direct:PostStep()
-	VECTOR.Zero(Reaction)
-
-	for _, Shaft in ipairs(self.Shafts) do
-		Shaft.Target:AddReaction(Shaft.Clutch, Reaction)
-	end
-
-	Gearbox.ApplyReaction(self.Entity, Reaction, self.Train)
+	self:React()
 end

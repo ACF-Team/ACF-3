@@ -6,15 +6,35 @@ local Pivoting   = Drivetrain.Pivoting or {}
 
 Drivetrain.Pivoting = Pivoting
 
-local abs = math.abs
+local abs  = math.abs
+local huge = math.huge
 
 local TOLERANCE  = 1e-12 -- Relative overshoot of its capacity before a locked clutch counts as slipping
 local NOISE      = 1e-12 -- Relative to the clutch's speeds. A slip reversal smaller than this is rounding
 local MAX_STALLS = 3     -- Rounds without fewer violations before only one clutch is flipped per round
 
+--- Before each solve. A clutch that ended the last one slipping most likely still does, so it starts at its
+--- capacity again. One a limit fixed keeps its impulse. One made rigid since, such as a differential locked
+--- while it slipped, has no capacity to start at.
+--- @param Clutches table
+--- @param Bound table # Whether each clutch ended the last solve at its capacity
+--- @param BoundSign table # Which way it pushed there
+function Pivoting.WarmStart(Clutches, Bound, BoundSign)
+	for C = 1, #Clutches do
+		local Clutch = Clutches[C]
+		local Max    = Clutch.MaxImpulse
+
+		if Bound[C] and BoundSign[C] and Max > 0 and Max < huge and not Clutch.Fixed then
+			Clutch.Impulse = BoundSign[C] * Max
+		else
+			Bound[C] = false
+		end
+	end
+end
+
 --- @param State table
 function Pivoting.Begin(State)
-	State.Best   = math.huge
+	State.Best   = huge
 	State.Stalls = 0
 	State.Single = false
 end
@@ -104,5 +124,20 @@ function Pivoting.Project(Clutches, Bound)
 			Clutch.Impulse = Clutch.Impulse > 0 and Max or -Max
 			Bound[C]       = true
 		end
+	end
+end
+
+--- After a solve: marks every clutch at its capacity or fixed by a limit as slipping, and keeps which way it
+--- pushed for the next warm start.
+--- @param Clutches table
+--- @param Bound table
+--- @param BoundSign table
+function Pivoting.Finish(Clutches, Bound, BoundSign)
+	for C = 1, #Clutches do
+		local Clutch = Clutches[C]
+
+		Clutch.Saturated = Bound[C] or Clutch.Fixed
+
+		if Bound[C] then BoundSign[C] = Clutch.Impulse < 0 and -1 or 1 end
 	end
 end

@@ -25,6 +25,10 @@ function Base.New(Body, Clutches)
 	}, Base)
 end
 
+--- Called once the system is complete, for a limit that needs to know what else is in it.
+--- @param System table
+function Base:Attach() end
+
 --- Sets Upper and Lower for this tick, overridden by every limit.
 function Base:Prepare() end
 

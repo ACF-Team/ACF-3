@@ -2,54 +2,34 @@ jit.off(true, true) -- Short loops once a tick, where recording traces costs mor
 
 local ACF      = ACF
 local Adapters = ACF.Mobility.Drivetrain.Adapters
-local Engine   = Adapters.Engine or {}
+local Engine   = setmetatable(Adapters.Engine or {}, { __index = Adapters.Base })
 
 Adapters.Engine = Engine
 Engine.__index  = Engine
-Engine.CanStall = true -- So its shaft gets a launch clutch
 
-local Remap    = math.Remap
-local Clamp    = math.Clamp
-local abs      = math.abs
-local max      = math.max
-local min      = math.min
+local RPM_TO_RADS = ACF.RPMToRadS
 
-local REV_LIMIT     = 0.99 -- Share of the redline where the rev limiter cuts the throttle
--- Share of the redline where, with the rev limiter off, its torque has fallen away to nothing
-local OVERREV       = 1.25
-local GOVERNOR_BAND = 0.2  -- The idle governor is fully open once the engine is this share of idle below idle
--- The idle governor may open to this many times the throttle the engine idles on unloaded. It holds idle
--- against small loads but stalls in a high gear, as a real idle control does.
-local IDLE_RESERVE  = 2
-local STALL_SHARE   = 0.5  -- Share of idle below which a piston engine stops firing
--- Share of idle a piston engine must be turned at to fire, by its starter or its wheels
-local CATCH_SHARE   = 0.6
-local STARTER_SHARE = 0.3  -- Starter torque, as a share of peak torque
-local CRANK_TIME    = 2    -- s a starter cranks before giving up
-local RESTART_DELAY = 1    -- s a stalled engine waits before cranking again while still switched on
-local REST_OMEGA    = 0.1  -- rad/s below which a switched off engine counts as stopped
-local CRANK_LEVEL   = 0.6  -- Loudness of an engine being turned over by its starter, against one firing
-local RPM_TO_RADS   = ACF.RPMToRadS
-
---- A piston engine. Its friction clutch holds the shaft to the engine block by the losses that don't grow
---- with speed, so the vehicle can roll against it or be held by it. Other engine kinds inherit from it and
---- override what differs.
+--- An engine on its shaft. How it runs there is its engine type's to say, which this asks every tick. Its
+--- friction clutch holds the shaft to the engine block by the losses that don't grow with speed, so the
+--- vehicle can roll against it or be held by it.
 --- @param Entity entity
 --- @param Shaft table
 --- @param Friction table
 function Engine.New(Entity, Shaft, Friction)
+	local EntTbl = Entity:GetTable()
 	local Object = setmetatable({
 		Entity     = Entity,
-		EntTbl     = Entity:GetTable(),
+		EntTbl     = EntTbl,
+		Type       = EntTbl.TypeData,
 		Shaft      = Shaft,
 		Friction   = Friction,
 		Throttle   = 0,
-		Combustion = 0,
+		Drive      = 0,
 	}, Engine)
 
 	Shaft:AddSource(Object)
 
-	Object.IdleAuthority = Engine.GetIdleAuthority(Object.EntTbl)
+	Object.Type:OnBuilt(EntTbl)
 
 	return Object
 end
@@ -65,234 +45,46 @@ function Engine:SetState(Firing, Cranking)
 	self.Entity:OnRunStateChanged()
 end
 
---- Firing, cranking or stalled, from the speed the shaft starts the tick at. A stalled engine left switched
---- on cranks again by itself, and turning it past its catch speed, as rolling the vehicle in gear does, makes
---- it fire without the starter.
-function Engine:UpdateState(Omega, DeltaTime)
-	local EntTbl    = self.EntTbl
-	local Firing    = EntTbl.Firing
-	local Cranking  = EntTbl.Cranking
-	local IdleOmega = EntTbl.IdleRPM * RPM_TO_RADS
-
-	if not EntTbl.Active then
-		Firing   = false
-		Cranking = false
-	elseif Firing then
-		if Omega < STALL_SHARE * IdleOmega then
-			Firing = false
-
-			EntTbl.StarterClock = 0
-		end
-	elseif Omega >= CATCH_SHARE * IdleOmega then
-		Firing   = true
-		Cranking = false
-	else
-		local Clock = EntTbl.StarterClock + DeltaTime
-
-		if Clock >= (Cranking and CRANK_TIME or RESTART_DELAY) then
-			Cranking = not Cranking
-			Clock    = 0
-		end
-
-		EntTbl.StarterClock = Clock
-	end
-
-	self:SetState(Firing, Cranking)
-end
-
---- Share of throttle the idle governor opens at this speed.
-function Engine:GetGovernor(Omega)
-	local IdleRPM = self.EntTbl.IdleRPM
-
-	return Clamp((IdleRPM - Omega / RPM_TO_RADS) / (GOVERNOR_BAND * IdleRPM), 0, 1)
-end
-
---- The idle governor's opening, capped at IdleAuthority.
-function Engine:GetIdleThrottle(Omega)
-	return min(self:GetGovernor(Omega), self.IdleAuthority or 1)
-end
-
---- The driver's throttle, opened by the idle governor and cut by the rev limiter. A governed engine isn't
---- cut: its governor fades the torque past the limit instead, in GetDrive.
-function Engine:GetThrottle(Omega)
-	local EntTbl     = self.EntTbl
-	local RevLimited = false
-	local Throttle   = 0
-
-	if EntTbl.GovernorDroop then
-		EntTbl.RevLimited = Omega > EntTbl.LimitRPM * RPM_TO_RADS
-
-		return EntTbl.Firing and max(EntTbl.Throttle, self:GetIdleThrottle(Omega)) or 0
-	end
-
-	if EntTbl.Firing then
-		RevLimited = EntTbl.revLimiterEnabled and Omega > REV_LIMIT * EntTbl.LimitRPM * RPM_TO_RADS
-		Throttle   = RevLimited and 0 or max(EntTbl.Throttle, self:GetIdleThrottle(Omega))
-	end
-
-	EntTbl.RevLimited = RevLimited
-
-	return Throttle
-end
-
-function Engine:GetStarter()
-	return self.EntTbl.Cranking and STARTER_SHARE * self.EntTbl.PeakTorqueHeld or 0
-end
-
---- Torque its friction clutch holds against the block. Full throttle leaves none, as the torque curve is net
---- of friction.
-function Engine:GetHold(_, Throttle)
-	return (1 - abs(Throttle)) * self.EntTbl.LossConstant
-end
-
-function Engine:IsBurning()
-	return self.EntTbl.Firing
-end
-
---- Torque on the shaft at a throttle and speed. Net of its losses, as the torque curve is.
---- @param EntTbl table
---- @param Throttle number
---- @param Omega number
---- @return number # Nm
-local function GetDrive(EntTbl, Throttle, Omega)
-	local Limit = EntTbl.LimitRPM * RPM_TO_RADS
-	local Over  = abs(Omega) / Limit - 1
-	local Share = 1
-
-	-- Past its redline it makes no torque. With the rev limiter off its torque fades out by OVERREV instead:
-	-- at full throttle its losses are already in the curve, so nothing else would stop it revving. A governor
-	-- fades it out over its droop, so a governed engine settles just above its limit.
-	if Over >= 0 and Throttle * Omega >= 0 then
-		local Droop = EntTbl.GovernorDroop
-
-		if EntTbl.revLimiterEnabled and not Droop then
-			Share = 0
-		else
-			Share = max(1 - Over / (EntTbl.revLimiterEnabled and Droop or OVERREV - 1), 0)
-		end
-	end
-
-	if Throttle == 0 or Share == 0 then return 0 end
-
-	local Position = Remap(abs(Omega), EntTbl.IdleRPM * RPM_TO_RADS, Limit, 0, 1)
-
-	return Share * Throttle * EntTbl.PeakTorque * ACF.GetTorque(EntTbl.TorqueCurve, Position)
-end
-
-Engine.GetDrive = GetDrive
-
---- Its total losses at a speed, which is what turning it over with the throttle closed takes.
---- @param EntTbl table
---- @param Omega number
---- @return number # Nm
-function Engine.GetLosses(EntTbl, Omega)
-	local Speed = abs(Omega) / (EntTbl.LimitRPM * RPM_TO_RADS)
-
-	return EntTbl.LossConstant + EntTbl.LossLinear * Speed + EntTbl.LossQuadratic * Speed * Speed
-end
-
---- The most throttle the idle governor may open: IDLE_RESERVE times what the engine idles on unloaded.
---- @param EntTbl table
---- @return number
-function Engine.GetIdleAuthority(EntTbl)
-	local Omega  = EntTbl.IdleRPM * RPM_TO_RADS
-	local Drive  = GetDrive(EntTbl, 1, Omega)
-	local Losses = Engine.GetLosses(EntTbl, Omega)
-
-	if Drive + Losses <= 0 then return 1 end
-
-	return min(1, IDLE_RESERVE * Losses / (Drive + Losses))
-end
-
---- Fuel pays for the work combustion does: what reaches the shaft plus the losses on the way. That is linear
---- in throttle, and an idling engine burns what its own friction takes.
---- @param EntTbl table
---- @param Throttle number
---- @param Omega number
---- @return number # Fuel mass per second, before the fuel's density
-function Engine.GetFuelRate(EntTbl, Throttle, Omega)
-	local Indicated = abs(GetDrive(EntTbl, Throttle, Omega)) + abs(Throttle) * Engine.GetLosses(EntTbl, Omega)
-
-	return EntTbl.FuelUse * Indicated * abs(Omega) / RPM_TO_RADS
-end
-
---- Its rated consumption is brake-specific at peak power, while fuel is charged on indicated work. This
---- scales it back by the losses there.
---- @param EntTbl table
---- @return number
-function Engine.GetFuelScale(EntTbl)
-	local Omega = (EntTbl.PeakPowerRPM or EntTbl.LimitRPM) * RPM_TO_RADS
-	local Drive = GetDrive(EntTbl, 1, Omega)
-
-	if Drive <= 0 then return 1 end
-
-	return Drive / (Drive + Engine.GetLosses(EntTbl, Omega))
-end
-
---- What it burns flat out at peak power, as the menu quotes it.
---- @param EntTbl table
---- @return number # Fuel mass per second, before the fuel's density
-function Engine.GetPeakFuelRate(EntTbl)
-	return Engine.GetFuelRate(EntTbl, 1, (EntTbl.PeakPowerRPM or EntTbl.LimitRPM) * RPM_TO_RADS)
-end
-
---- Called when no tank has anything left for it.
---- @return boolean # Whether it stays switched on
-function Engine.RunDry()
-	return false
-end
-
---- A piston engine is heard firing, quieter while its starter turns it over, and not at all when stalled.
---- @param EntTbl table
---- @return number # rpm its note follows
---- @return number # Load, 0 to 1, what it adds to the loudness
---- @return number # Level, 0 to 1, how loud it is overall
-function Engine.GetSound(EntTbl)
-	local Firing = EntTbl.Firing
-
-	return abs(EntTbl.FlyRPM), Firing and abs(EntTbl.Throttle) or 0,
-		Firing and 1 or EntTbl.Cranking and CRANK_LEVEL or 0
-end
-
 function Engine:GetTorque(Omega)
-	local EntTbl   = self.EntTbl
-	local Throttle = self.Throttle
-	local Speed    = Omega / (EntTbl.LimitRPM * RPM_TO_RADS)
-	local Drive    = GetDrive(EntTbl, Throttle, Omega)
+	local Torque, Drive = self.Type:GetShaftTorque(self.EntTbl, self.Throttle, Omega)
 
-	self.Combustion = Drive
+	self.Drive = Drive
 
-	return Drive + self:GetStarter()
-		- (1 - abs(Throttle)) * (EntTbl.LossLinear * Speed + EntTbl.LossQuadratic * Speed * abs(Speed))
+	return Torque
 end
 
 function Engine:PreStep(DeltaTime)
 	local Entity   = self.Entity
 	local EntTbl   = self.EntTbl
+	local Type     = self.Type
 	local Friction = self.Friction
 	local Omega    = self.Shaft.Omega
 
-	self:UpdateState(Omega, DeltaTime)
+	self:SetState(Type:UpdateState(EntTbl, Omega, DeltaTime))
 
-	local Throttle = self:GetThrottle(Omega)
+	local Throttle = Type:GetThrottle(EntTbl, Omega)
 
 	self.Throttle         = Throttle
 	EntTbl.FuelThrottle   = Throttle -- The throttle it burns on, after the governor and rev limiter
 	Friction.Output.Omega = 0
-	Friction.Capacity     = self:GetHold(Omega, Throttle)
+	Friction.Capacity     = Type:GetHold(EntTbl, Omega, Throttle)
 
-	if self:IsBurning() then
+	if Type:IsBurning(EntTbl) then
 		EntTbl.ConsumeFuel(Entity, DeltaTime, EntTbl) -- Can switch the engine off
 	else
 		EntTbl.FuelUsage = 0
 	end
 end
 
-function Engine:PostStep()
+function Engine:PostStep(DeltaTime)
 	local EntTbl = self.EntTbl
+	local Omega  = self.Shaft.Omega
+	local Drive  = self.Drive
 
-	EntTbl.FlyRPM = self.Shaft.Omega / RPM_TO_RADS
-	EntTbl.Torque = self.Combustion
+	EntTbl.FlyRPM = Omega / RPM_TO_RADS
+	EntTbl.Torque = Drive
+
+	self.Type:PostStep(EntTbl, Omega, Drive, self.Friction.Impulse, DeltaTime)
 end
 
 --- Registers as a source: what a running engine reaches can't skip its step.
@@ -300,11 +92,22 @@ function Engine:Enroll(Sources)
 	Sources[#Sources + 1] = self
 end
 
-function Engine:IsResting()
-	return not self.EntTbl.Active and abs(self.Shaft.Omega) < REST_OMEGA
+function Engine:GetShaft()
+	return self.Shaft
 end
 
---- Zeroes the creep left below REST_OMEGA, which losses that fade with speed would never take out.
+--- @return number # rpm it idles at, 0 while it is switched off
+function Engine:GetIdle()
+	local EntTbl = self.EntTbl
+
+	return EntTbl.Active and EntTbl.IdleRPM or 0
+end
+
+function Engine:IsResting()
+	return self.Type:IsResting(self.EntTbl, self.Shaft.Omega)
+end
+
+--- Zeroes the creep left once it counts as stopped, which losses that fade with speed would never take out.
 function Engine:Rest()
 	self.Shaft.Omega   = 0
 	self.EntTbl.FlyRPM = 0

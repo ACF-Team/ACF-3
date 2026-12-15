@@ -37,7 +37,7 @@ function ENT:ACF_UpdateOverlayState(State)
 	State:AddKeyValue("Mass", ("%s total, %s physical (%s%%)"):format(ACF.FormatMass(Mass), ACF.FormatMass(Physical),
 		Mass > 0 and math.Round(Physical / Mass * 100) or 100))
 
-	if TypeName == "ACF.Baseplates.Aircraft" then return end -- The ground figures mean nothing in the air
+	if BaseplateType.Flies then return end -- The ground figures mean nothing in the air
 
 	State:AddKeyValue("Rolling Resistance", ForceText(Estimate.Rolling))
 

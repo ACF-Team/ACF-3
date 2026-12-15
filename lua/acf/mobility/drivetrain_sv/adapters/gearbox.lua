@@ -3,47 +3,43 @@ jit.off(true, true) -- Short loops once a tick, where recording traces costs mor
 local ACF        = ACF
 local Drivetrain = ACF.Mobility.Drivetrain
 local Adapters   = Drivetrain.Adapters
-local Gearbox    = Adapters.Gearbox or {} -- Its subtypes load first and may have made it already
+local Gearbox    = setmetatable(Adapters.Gearbox or {}, { __index = Adapters.BaseDriver })
 
-Adapters.Gearbox     = Gearbox
-Gearbox.__index      = Gearbox
-Gearbox.LaunchClutch = false -- A plain gearbox engaged at idle can stall the engine
+Adapters.Gearbox = Gearbox
+Gearbox.__index  = Gearbox
 
-local ENTITY         = FindMetaTable("Entity")
-local VECTOR         = FindMetaTable("Vector")
-local abs            = math.abs
-
+local abs         = math.abs
 local RPM_TO_RADS = ACF.RPMToRadS
-local Reaction    = Vector() -- Scratch, reused by each gearbox in turn
 
---- Its torque rating caps the clutches feeding it, so past its rating it slips at its input while its outputs
---- stay locked together.
+--- Binds a gearbox to its input and links. What kind of gearbox it is decides the rest, through its class. Its
+--- torque rating caps the clutches feeding it, so past its rating it slips at its input while its outputs stay
+--- locked together.
 --- @param Entity entity
 --- @param Input table
 --- @param Train table
-function Gearbox.New(Entity, Input, Train)
-	return setmetatable({
-		Entity     = Entity,
-		EntTbl     = Entity:GetTable(),
-		Input      = Input,
-		Train      = Train,
-		Links      = {},
-		Feeds      = {},
-		ShaftFeeds = {},
-		Efficiency = 1,
-		EffHealth  = false, -- Health the efficiency was worked out from. It only changes with damage
-		EffMax     = false,
+--- @param System table
+function Gearbox.New(Entity, Input, Train, System)
+	local EntTbl = Entity:GetTable()
+	local Class  = EntTbl.ClassData
+	local Object = setmetatable({
+		Entity       = Entity,
+		EntTbl       = EntTbl,
+		Class        = Class,
+		Input        = Input,
+		Train        = Train,
+		Links        = {},
+		Feeds        = {},
+		ShaftFeeds   = {},
+		ShiftsItself = Class.ShiftsItself, -- Its gearing is then worked out every tick
+		Efficiency   = 1,
+		EffHealth    = false, -- Health the efficiency was worked out from. It only changes with damage
+		EffMax       = false,
+		-- Rating, gearing and Operational are left for its first step to set
 	}, Gearbox)
-end
 
---- @param Clutch table
---- @param Link table
---- @param Target table
---- @param Sign number?
-function Gearbox:AddLink(Clutch, Link, Target, Sign)
-	local Links = self.Links
+	Class:OnBuilt(Object, System)
 
-	Links[#Links + 1] = { Clutch = Clutch, Link = Link, Target = Target, Sign = Sign or 1 }
+	return Object
 end
 
 --- @param Clutch table
@@ -61,54 +57,66 @@ function Gearbox:AddFeed(Clutch, FromShaft)
 end
 
 do -- MARK: As an output
+	-- As another gearbox's output it puts nothing on the chassis, which only a clutch to a wheel does.
+	-- Its driver doesn't brake it either, so it never keeps that driver stepping.
+
 	--- As another gearbox's output, no more than this one's rating may reach it.
 	function Gearbox:AdjustClutch(Clutch)
 		Clutch.OutputCapacity = self.EntTbl.MaxTorque
 	end
-
-	--- Only a clutch to a wheel reacts on the chassis. One to another gearbox adds nothing.
-	function Gearbox:AddReaction() end
 
 	function Gearbox:HoldsSpeed()
 		return true
 	end
 end
 
---- In a plain gearbox both sides (0 left, 1 right) hang off its input.
-function Gearbox:GetSideBody()
-	return self.Input
+function Gearbox:GetSideBody(Side)
+	return self.Class:GetSideBody(self, Side)
 end
 
---- A plain gearbox's gearing only changes by itself while a shift is in progress.
-function Gearbox:UpdateGearing(Entity, EntTbl)
-	if EntTbl.InGear then return end
+--- Input rpm its engaged outputs hold it at. Outputs that held locked last tick set it. One slipping beside
+--- them is left out, as it would set a ratio the shaft doesn't turn at and run the engine out of its band.
+--- When every output slips they all count: they turn as slowly as the vehicle, which brings the ratio down to
+--- where they can pull.
+--- @return number? # nil with no output engaged
+function Gearbox:GetLockedRPM()
+	local Sum, Count         = 0, 0
+	local SlipSum, SlipCount = 0, 0
 
-	EntTbl.UpdateGearing(Entity, self.Input.Omega / RPM_TO_RADS, nil, EntTbl)
-end
+	for _, Record in ipairs(self.Links) do
+		local Clutch = Record.Clutch
 
-function Gearbox:SetLink(Record, Operational, Rating, Efficiency)
-	local EntTbl     = self.EntTbl
-	local Clutch     = Record.Clutch
-	local Side       = Record.Link.Side
-	local Engagement = Side == 0 and EntTbl.LClutch or EntTbl.RClutch
+		if Clutch:IsActive() and Record.Target:HoldsSpeed() then
+			local Speed = Clutch.Output.Omega / Clutch.Ratio
 
-	Clutch.Ratio      = (Side == 0 and self.LeftRatio or self.RightRatio) * Record.Sign
-	Clutch.Multiplier = 1
-	Clutch.Efficiency = Efficiency
-	Clutch.Capacity   = Operational and Engagement * Rating or 0
+			if Clutch.Saturated then
+				SlipSum   = SlipSum + Speed
+				SlipCount = SlipCount + 1
+			else
+				Sum   = Sum + Speed
+				Count = Count + 1
+			end
+		end
+	end
+
+	if Count == 0 then Sum, Count = SlipSum, SlipCount end
+	if Count == 0 then return end
+
+	return Sum / Count / RPM_TO_RADS
 end
 
 -- Reads its gearing, rating and clutch engagement, and sets them on its links
 local function Recalculate(self, Entity, EntTbl, Operational)
+	local Class  = self.Class
 	local Rating = EntTbl.MaxTorque
 
-	self:UpdateGearing(Entity, EntTbl)
+	Class:UpdateGearing(self, Entity, EntTbl)
 
 	self.Operational = Operational
 	self.Rating      = Rating
 	self.GearRatio   = EntTbl.GearRatio -- After the gearing update, as finishing a shift sets it
-	self.LeftRatio   = EntTbl.GetSideRatio(Entity, 0, EntTbl)
-	self.RightRatio  = EntTbl.GetSideRatio(Entity, 1, EntTbl)
+	self.LeftRatio   = Class:GetSideRatio(EntTbl, 0)
+	self.RightRatio  = Class:GetSideRatio(EntTbl, 1)
 
 	for _, Clutch in ipairs(self.ShaftFeeds) do
 		Clutch.Ratio      = 1
@@ -117,7 +125,7 @@ local function Recalculate(self, Entity, EntTbl, Operational)
 	end
 
 	for _, Record in ipairs(self.Links) do
-		self:SetLink(Record, Operational, Rating, self.Efficiency)
+		Class:SetLink(self, Record, Operational, Rating, self.Efficiency)
 
 		Record.Capacity = Record.Clutch.Capacity
 	end
@@ -126,13 +134,13 @@ end
 --- Its gearing and clutches only change with its inputs, a shift, damage, its legality or a reconfigure, and
 --- are worked out again only then. Every tick each link is reset to them and handed to its target, which may
 --- scale it, as a wheel does.
---- @return boolean # Whether they were worked out again
-function Gearbox:PreStep()
+--- @param DeltaTime number
+function Gearbox:PreStep(DeltaTime)
 	local Entity      = self.Entity
 	local EntTbl      = self.EntTbl
 	local Operational = ACF.IsOperational(Entity, EntTbl)
 	local Health      = EntTbl.ACF
-	local Changed     = self.Always or EntTbl.ACF_GearingDirty or not EntTbl.InGear
+	local Changed     = self.ShiftsItself or EntTbl.ACF_GearingDirty or not EntTbl.InGear
 		or Operational ~= self.Operational
 		or EntTbl.GearRatio ~= self.GearRatio or EntTbl.MaxTorque ~= self.Rating
 
@@ -149,16 +157,11 @@ function Gearbox:PreStep()
 		Recalculate(self, Entity, EntTbl, Operational)
 	end
 
-	for _, Record in ipairs(self.Links) do
-		local Clutch = Record.Clutch
+	local Disabled = EntTbl.Disabled
 
-		Clutch.Multiplier = 1
-		Clutch.Capacity   = Record.Capacity
+	self:AdjustLinks(EntTbl.DriverCrewMod, Disabled and 0 or EntTbl.LBrake, Disabled and 0 or EntTbl.RBrake)
 
-		Record.Target:AdjustClutch(Clutch, EntTbl, Record.Link)
-	end
-
-	return Changed
+	self.Class:PreStep(self, Changed, DeltaTime)
 end
 
 --- Out of every running engine's reach on a sleeping chassis, its clutches hold what it last set and nothing
@@ -175,62 +178,39 @@ end
 --- Registers as a gearbox that may skip its step while no running engine reaches it. One whose gearing is
 --- worked out every tick never skips.
 function Gearbox:Enroll(_, _, Boxes)
-	if not self.Always then Boxes[#Boxes + 1] = self end
+	if not self.ShiftsItself then Boxes[#Boxes + 1] = self end
 end
 
---- @param Reached table # Bodies a running engine reaches
-function Gearbox:IsReached(Reached)
-	return Reached[self.Input] == true
-end
+-- It brakes its wheels as it steps, so it can't skip while one of them doesn't
+local function DrivesAwake(self, Quiet)
+	local Records = self.Links
 
---- A gearbox fed by another is not braked by it, so it never keeps it stepping.
-function Gearbox:HoldsAwake()
+	for I = 1, #Records do
+		if Records[I].Target:HoldsAwake(Quiet) then return true end
+	end
+
 	return false
 end
 
-function Gearbox:IsResting()
+function Gearbox:CanGoQuiet(Reached, Quiet)
+	if self.Class:IsReached(self, Reached) or DrivesAwake(self, Quiet) then return false end
+	if self.Operational == nil then return end -- Must step once first, so its clutches hold what it last set
+
 	return true
 end
-
---- Impulse drawn from the input this tick, in the input's frame.
-function Gearbox:GetDraw()
-	local Draw = 0
-
-	for _, Record in ipairs(self.Links) do Draw = Draw + Record.Clutch:GetDraw() end
-
-	return Draw
-end
-
--- The chassis takes exactly the opposite of what the gearbox puts into its wheels, so a vehicle can't turn
--- itself
-local function ApplyReaction(Entity, Torque, Train)
-	local Length = VECTOR.Length(Torque)
-
-	if Length == 0 then return end
-
-	local BoxPhys = Train:GetChassisPhys(ENTITY.GetAncestor(Entity))
-
-	if not BoxPhys then return end
-
-	-- Not capped here. Each wheel's push already is, and this mirrors what they were handed
-	Train:AddReaction(BoxPhys, Torque)
-end
-
-Gearbox.ApplyReaction = ApplyReaction -- Engines turning wheels themselves react the same way
 
 function Gearbox:PostStep(DeltaTime)
 	local Entity    = self.Entity
 	local EntTbl    = self.EntTbl
+	local Class     = self.Class
 	local Capped    = false
 	local LeftSlip  = false
 	local RightSlip = false
 
-	VECTOR.Zero(Reaction)
+	Class:PostStep(self)
 
 	for _, Record in ipairs(self.Links) do
 		local Clutch = Record.Clutch
-
-		Record.Target:AddReaction(Clutch, Reaction)
 
 		if Clutch.Saturated and Clutch:IsActive() then
 			if Record.Link.Side == 0 then LeftSlip = true else RightSlip = true end
@@ -241,9 +221,9 @@ function Gearbox:PostStep(DeltaTime)
 		if Clutch.Saturated then Capped = true end
 	end
 
-	ApplyReaction(Entity, Reaction, self.Train)
+	self:React()
 
 	EntTbl.ACF_InputOmega = self.Input.Omega -- Carried over when the drivetrain is rebuilt
 
-	EntTbl.RecordTorque(Entity, abs(self:GetDraw()) / DeltaTime, Capped, LeftSlip, RightSlip, EntTbl)
+	EntTbl.RecordTorque(Entity, abs(Class:GetDraw(self)) / DeltaTime, Capped, LeftSlip, RightSlip, EntTbl)
 end

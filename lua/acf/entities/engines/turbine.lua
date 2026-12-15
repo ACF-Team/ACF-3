@@ -1,7 +1,7 @@
 local ACF     = ACF
 local Classes = ACF.Classes
 
-Classes.DefineClass("ACF.Engines.Turbine", "ACF.Engines.BaseEngine", function(CLASS)
+Classes.DefineClass("ACF.Engines.Turbine", "ACF.Engines.BaseEngine", function(CLASS, BASE)
 	CLASS.Name        = "Gas Turbine"
 	CLASS.Description = "#acf.descs.engines.turbine"
 	CLASS.EngineTypes = { "ACF.EngineTypes.Turbine" }
@@ -13,6 +13,18 @@ Classes.DefineClass("ACF.Engines.Turbine", "ACF.Engines.BaseEngine", function(CL
 
 	MENU_FIELD("ACF.EngineTypes.BaseEngineType", "EngineType", { OnlyAllowSubtypes = true, InstantiateTypeForDefault = "ACF.EngineTypes.Turbine" })
 	MENU_FIELD("Boolean", "Geared", { Default = false })
+
+	function CLASS:GetFootprint(Size)
+		return BASE.GetFootprint(self, Size) * (self.Geared and self.SizeFactor or 1)
+	end
+
+	function CLASS:GetName(Size)
+		return ("%d kW %s%s"):format(Size, self.Name, self.Geared and " (Geared)" or "")
+	end
+
+	function CLASS:GetStatsKey()
+		return BASE.GetStatsKey(self) .. (self.Geared and "|Geared" or "")
+	end
 end)
 
 do -- Gas Turbine

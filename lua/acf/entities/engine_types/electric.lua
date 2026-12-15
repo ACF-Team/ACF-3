@@ -1,6 +1,8 @@
+jit.off(true, true) -- Short loops once a tick, where recording traces costs more than it saves
+
 local ACF         = ACF
 local Classes     = ACF.Classes
-Classes.DefineClass("ACF.EngineTypes.Electric", "ACF.EngineTypes.BaseEngineType", function(CLASS)
+Classes.DefineClass("ACF.EngineTypes.Electric", "ACF.EngineTypes.BaseEngineType", function(CLASS, BASE)
 	CLASS.Name        = "Generic Electric Engine"
 	CLASS.ShortName   = "Electric Motor"
 	CLASS.TorqueScale = 0.5
@@ -9,8 +11,7 @@ Classes.DefineClass("ACF.EngineTypes.Electric", "ACF.EngineTypes.BaseEngineType"
 	CLASS.Scaling     = "Power" -- Continuous rating, as ACF has no heat to limit a peak rating by
 	CLASS.Fuel        = { ["ACF.FuelTypes.Electric"] = true }
 
-	CLASS.DrivetrainAdapter = "Electric"
-	CLASS.MinThrottle       = -100 -- Reverses its current to run backwards
+	CLASS.MinThrottle = -100 -- Reverses its current to run backwards
 
 	-- Fitted to liquid-cooled traction motors with published continuous ratings, from car motors to bus and
 	-- truck direct drives. Their size, and so their mass, goes by the torque they hold; their speed is no
@@ -60,16 +61,11 @@ Classes.DefineClass("ACF.EngineTypes.Electric", "ACF.EngineTypes.BaseEngineType"
 	end
 
 	function CLASS.CalculateFuelUsage()
-		return ACF.FuelRate / 3600 -- kWh per kJ. The drivetrain adapter adds its losses to the draw
+		return ACF.FuelRate / 3600 -- kWh per kJ. GetFuelRate adds its losses to the draw
 	end
 
-	function CLASS:GetTorque(Size, Layout, Engine)
-		local Redline = self:GetRedline(Size, Layout, Engine)
-		local Probe   = { Torque = 1, TorqueCurve = self.TorqueCurve, RPM = { Idle = 0, Limit = Redline } }
-
-		ACF.AddEnginePerformanceData(Probe)
-
-		return Size / Probe.PeakPower
+	function CLASS:GetTorque(Size)
+		return self:GetTorqueForPower(Size, 0, self:GetRedline(Size))
 	end
 
 	function CLASS:GetMass(Size)
@@ -98,5 +94,169 @@ Classes.DefineClass("ACF.EngineTypes.Electric", "ACF.EngineTypes.BaseEngineType"
 
 	function CLASS.SetupInputs(_, Inputs)
 		Inputs[#Inputs + 1] = "Regen (On a range from 0 to 100, how hard the motor brakes by charging its battery.)"
+	end
+
+	if SERVER then -- MARK: Running
+		-- An electric motor runs whenever it is switched on. Its throttle is signed, so it drives either way,
+		-- and its friction clutch is also its regenerative brake.
+
+		local IsValid     = IsValid
+		local abs         = math.abs
+		local min         = math.min
+		local Clamp       = math.Clamp
+		local RPM_TO_RADS = ACF.RPMToRadS
+
+		CLASS.CanStall = false -- Full torque from standstill
+
+		function CLASS:InitState(EntTbl)
+			EntTbl.Regen       = EntTbl.Regen or 0
+			EntTbl.RegenTorque = EntTbl.RegenTorque or 0
+		end
+
+		function CLASS:OnBuilt(EntTbl)
+			EntTbl.ChargeShare = 0 -- Share of what its friction clutch holds that charges
+			EntTbl.ChargeTank  = false -- The battery it charges
+		end
+
+		function CLASS:UpdateState(EntTbl)
+			return EntTbl.Active, false
+		end
+
+		--- A flat battery leaves it switched on but powerless, so it can still charge. Driving and
+		--- regenerating share one current, so regen takes its share of the torque first and the throttle gets
+		--- what is left.
+		function CLASS:GetThrottle(EntTbl)
+
+			if not EntTbl.Active or EntTbl.Discharged then return 0 end
+
+			local Left = 1 - EntTbl.Regen
+
+			return Clamp(EntTbl.Throttle, -Left, Left)
+		end
+
+		function CLASS:GetStarter()
+			return 0
+		end
+
+		--- W lost in its windings and inverter. Grows with the square of the current, so of the torque, at any
+		--- speed.
+		function CLASS:GetCopperLoss(EntTbl, Torque)
+			return self.CopperLoss * EntTbl.PeakPower * 1e3 * (Torque / EntTbl.PeakTorqueHeld) ^ 2
+		end
+
+		--- It draws the work its torque does plus its losses. Holding torque at a standstill still costs the
+		--- copper loss, and torque against the way it turns comes back as charge.
+		--- @param EntTbl table
+		--- @param Throttle number
+		--- @param Omega number
+		--- @return number # kWh per second before the fuel rate, negative while charging
+		function CLASS:GetFuelRate(EntTbl, Throttle, Omega)
+			local Drive = self:GetDrive(EntTbl, Throttle, Omega)
+			local Power = Drive * Omega + abs(Throttle) * self:GetLossTorque(EntTbl, Omega) * abs(Omega)
+				+ self:GetCopperLoss(EntTbl, Drive)
+
+			return EntTbl.FuelUse * Power * 1e-3
+		end
+
+		--- Its draw is worked out from the losses it has, so it needs no scaling.
+		function CLASS:GetFuelScale()
+			return 1
+		end
+
+		--- Quoted as what its rated power draws, without the losses its running draw adds.
+		function CLASS:GetPeakFuelRate(EntTbl)
+			return EntTbl.FuelUse * EntTbl.PeakPower
+		end
+
+		--- A flat battery leaves it switched on without power, so regenerating can charge it again.
+		function CLASS:RunDry(EntTbl)
+			EntTbl.Discharged = true
+
+			return true
+		end
+
+		local function CanCharge(Tank)
+			return IsValid(Tank) and Tank:CanCharge()
+		end
+
+		-- The battery it last charged, or the one it draws from, or any other linked one with room left
+		local function FindChargeTank(EntTbl)
+			local Tank = EntTbl.ChargeTank
+
+			-- Unless that battery was unlinked since
+			if CanCharge(Tank) and EntTbl.ACF_LiveData.FuelTanks[Tank] then return Tank end
+
+			Tank = EntTbl.FuelTank
+
+			if CanCharge(Tank) then return Tank end
+
+			for Other in pairs(EntTbl.ACF_LiveData.FuelTanks) do
+				if CanCharge(Other) then return Other end
+			end
+
+			return false
+		end
+
+		--- Regenerating, it brakes with up to the torque it could drive with at that speed, capped where its
+		--- copper loss would eat what it recovers, so it fades out near a standstill. With no battery to
+		--- charge, it coasts.
+		function CLASS:GetHold(EntTbl, Omega, Throttle)
+			local Hold   = BASE.GetHold(self, EntTbl, Omega, Throttle)
+			local Regen  = EntTbl.Regen
+			local Charge = 0
+			local Tank   = false
+
+			if Regen ~= 0 and EntTbl.Active then Tank = FindChargeTank(EntTbl) end
+
+			if Tank then
+				local Rated  = EntTbl.PeakTorqueHeld
+				local Copper = self:GetCopperLoss(EntTbl, Rated)
+				local Speed  = abs(Omega)
+
+				Charge = Regen * EntTbl.PeakTorque
+					* ACF.GetTorque(EntTbl.TorqueCurve, Speed / (EntTbl.LimitRPM * RPM_TO_RADS))
+
+				-- Above this torque the copper loss exceeds what is recovered
+				if Copper > 0 then Charge = min(Charge, Speed * Rated * Rated / Copper) end
+			end
+
+			EntTbl.ChargeTank  = Tank
+			-- Its bearings brake it too, but charge nothing
+			EntTbl.ChargeShare = Charge > 0 and Charge / (Hold + Charge) or 0
+
+			return Hold + Charge
+		end
+
+		--- Its load follows its current, which goes with its torque, driving or regenerating. The throttle
+		--- alone doesn't count, so a flat battery is quiet. Switched off it is silent.
+		--- @param EntTbl table
+		--- @return number # rpm
+		--- @return number # Load
+		--- @return number # Level
+		function CLASS:GetSound(EntTbl)
+			local Torque = abs(EntTbl.Torque) + EntTbl.RegenTorque
+
+			return abs(EntTbl.FlyRPM), min(Torque / EntTbl.PeakTorqueHeld, 1), EntTbl.Active and 1 or 0
+		end
+
+		--- Charges its battery with what it braked by regenerating.
+		function CLASS:PostStep(EntTbl, Omega, Drive, Held, DeltaTime)
+			local Tank  = EntTbl.ChargeTank
+			local Brake = abs(Held * EntTbl.ChargeShare) / DeltaTime
+
+			EntTbl.RegenTorque = Brake
+
+			if Brake == 0 or not IsValid(Tank) then return end
+
+			-- Regen and the drive share one current, so regen pays only the copper loss their combined torque
+			-- adds to the drive's own
+			local Total  = Drive - (Omega < 0 and -Brake or Brake)
+			local Copper = self:GetCopperLoss(EntTbl, Total) - self:GetCopperLoss(EntTbl, Drive)
+			local Charge = EntTbl.FuelUse * (Brake * abs(Omega) - Copper) * DeltaTime * 1e-3
+
+			Tank:Consume(-Charge)
+
+			EntTbl.FuelUsage = EntTbl.FuelUsage - 60 * Charge / DeltaTime
+		end
 	end
 end)

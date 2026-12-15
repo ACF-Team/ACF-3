@@ -11,6 +11,7 @@ Body.__index    = Body
 -- A ratio below this is neutral. A zero ratio would otherwise lock the output like a brake.
 Drivetrain.MinRatio         = 1e-9
 Drivetrain.ImmovableInertia = 1e9 -- kg*m^2. A body this heavy is solved as not moving
+Drivetrain.MaxPhysImpulse   = 500000 -- deg*kg*m^2/s. The most physics is handed about one axis in a tick
 
 --- @param Inertia number
 function Body.New(Inertia)
@@ -25,6 +26,9 @@ end
 function Body:AddSource(Source)
 	self.Sources[#self.Sources + 1] = Source
 end
+
+Body.Load      = 0     -- Nm. Only an output learns one
+Body.Predicted = false -- Only an output is read back from physics
 
 function Body:OnImpulse() end
 

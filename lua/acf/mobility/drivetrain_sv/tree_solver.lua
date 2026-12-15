@@ -20,7 +20,7 @@ local Degenerate = false
 -- Index of the plain clutch from a differential's left side to its right, which locks or limits it. Nil
 -- unless there is exactly one, running left to right.
 local function FindLocker(Clutches, Carrier)
-	local Left, Right = Carrier.Output, Carrier.Right
+	local Left, Right = Carrier:GetBody(2), Carrier:GetBody(3)
 	local Found
 
 	for K, Clutch in ipairs(Clutches) do
@@ -58,7 +58,7 @@ function TreeSolver.New(Bodies, Clutches)
 
 	for C, Clutch in ipairs(Clutches) do
 		if Clutch.Terminals == 3 then
-			local In, Left, Right = Index[Clutch.Input], Index[Clutch.Output], Index[Clutch.Right]
+			local In, Left, Right = Index[Clutch:GetBody(1)], Index[Clutch:GetBody(2)], Index[Clutch:GetBody(3)]
 			local Locker          = FindLocker(Clutches, Clutch)
 
 			if not In or not Left or not Right or not Locker or InJunction[Locker] then return end
@@ -271,21 +271,13 @@ do -- MARK: Solving
 
 	--- Decides whether the dense solver takes this tick.
 	function TreeSolver:Prepare()
-		local Clutches  = self.Clutches
-		local Bound     = self.Bound
-		local BoundSign = self.BoundSign
-		local Fallback  = false
+		local Clutches = self.Clutches
+		local Fallback = false
+
+		Pivoting.WarmStart(Clutches, self.Bound, self.BoundSign)
 
 		for C = 1, self.Count do
 			local Clutch = Clutches[C]
-
-			-- A clutch that slipped last tick starts at its capacity again. One a limit fixed keeps its
-			-- impulse. One made rigid since, such as a locked differential, starts free.
-			if Bound[C] and Clutch.MaxImpulse > 0 and Clutch.MaxImpulse < huge and not Clutch.Fixed then
-				Clutch.Impulse = BoundSign[C] * Clutch.MaxImpulse
-			else
-				Bound[C] = false
-			end
 
 			if Clutch.MaxImpulse > 0 and Clutch.Gain <= MIN_GAIN then Fallback = true end
 		end
@@ -668,10 +660,8 @@ do -- MARK: Solving
 		end
 
 		if Degenerate then -- Rare, so the tick is solved again by the dense solver
-			-- It warm starts from BoundSign, which is brought up to date with the rounds so far
-			for C = 1, self.Count do
-				if Bound[C] then BoundSign[C] = Clutches[C].Impulse < 0 and -1 or 1 end
-			end
+			-- It warm starts from the rounds so far
+			Pivoting.Finish(Clutches, Bound, BoundSign)
 
 			self.Fallback:Prepare()
 
@@ -680,12 +670,6 @@ do -- MARK: Solving
 
 		if not Settled then Pivoting.Project(Clutches, Bound) end
 
-		for C = 1, self.Count do
-			local Clutch = Clutches[C]
-
-			Clutch.Saturated = Bound[C] or Clutch.Fixed
-
-			if Bound[C] then BoundSign[C] = Clutch.Impulse < 0 and -1 or 1 end
-		end
+		Pivoting.Finish(Clutches, Bound, BoundSign)
 	end
 end

@@ -1,4 +1,8 @@
 local Drivetrain = ACF.Mobility.Drivetrain
+local Classes    = ACF.Classes
+local Piston     = Classes.GetTypeByName( "ACF.EngineTypes.BaseEngineType" )
+local Turbine    = Classes.GetTypeByName( "ACF.EngineTypes.Turbine" )
+local Electric   = Classes.GetTypeByName( "ACF.EngineTypes.Electric" )
 
 local DT        = 1 / 66
 local IDLE      = 800 * ACF.RPMToRadS
@@ -15,19 +19,21 @@ local PISTON = {
 }
 
 local TURBINE = {
-    Adapter = "Turbine", IdleRPM = 1800, LimitRPM = 12000, PeakTorque = 300, PeakTorqueHeld = 300,
+    IdleRPM = 1800, LimitRPM = 12000, PeakTorque = 300, PeakTorqueHeld = 300,
     TorqueCurve = { 1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1 }, LossConstant = 1, LossLinear = 0, LossQuadratic = 6, Spool = 1, GasGenerator = 1,
 }
 
 local ELECTRIC = {
-    Adapter = "Electric", IdleRPM = 0, LimitRPM = 10000, PeakTorque = 300, PeakTorqueHeld = 300, TorqueCurve = { 1, 0.5, 0 },
-    LossConstant = 0, LossLinear = 0, LossQuadratic = 0, FuelUse = 1e-3, PeakPower = 120, TypeData = { CopperLoss = 0.05 },
+    IdleRPM = 0, LimitRPM = 10000, PeakTorque = 300, PeakTorqueHeld = 300, TorqueCurve = { 1, 0.5, 0 },
+    LossConstant = 0, LossLinear = 0, LossQuadratic = 0, FuelUse = 1e-3, PeakPower = 120,
 }
+
+local TYPES = { [PISTON] = Piston, [TURBINE] = Turbine, [ELECTRIC] = Electric }
 
 -- One engine on its own shaft, held to its block by its friction clutch; Load adds whatever it drives
 local function Rig( Kind, Fields, Load )
     local EntTbl = {
-        Adapter = "Engine", Active = true, Firing = true, Cranking = false, StarterClock = 0, Spool = 0, GasGenerator = 0, Regen = 0,
+        TypeData = TYPES[Kind], Active = true, Firing = true, Cranking = false, StarterClock = 0, Spool = 0, GasGenerator = 0, Regen = 0,
         revLimiterEnabled = true, Throttle = 0, FuelUsage = 0, ACF_LiveData = { FuelTanks = {} },
         ConsumeFuel = function() return true end,
     }
@@ -40,7 +46,7 @@ local function Rig( Kind, Fields, Load )
     local Shaft    = System:AddBody( Drivetrain.Body.New( 0.35 ) )
     local Block    = System:AddBody( Drivetrain.Body.New( 1e15 ) )
     local Friction = System:AddClutch( Drivetrain.Clutch.New( Shaft, Block, 1, 1, 0 ) )
-    local Engine   = Drivetrain.Adapters[EntTbl.Adapter].New( Entity, Shaft, Friction )
+    local Engine   = Drivetrain.Adapters.Engine.New( Entity, Shaft, Friction )
     local Output   = Load and Load( System, Shaft )
 
     System:Finalize()
@@ -102,7 +108,7 @@ end
 
 -- Drains its battery by what it draws, as the engine entity does
 local function DrawsFrom( _, _, EntTbl )
-    EntTbl.FuelTank:Consume( Drivetrain.Adapters.Electric.GetFuelRate( EntTbl, EntTbl.FuelThrottle, ( EntTbl.FlyRPM or 0 ) * ACF.RPMToRadS ) * DT )
+    EntTbl.FuelTank:Consume( Electric:GetFuelRate( EntTbl, EntTbl.FuelThrottle, ( EntTbl.FlyRPM or 0 ) * ACF.RPMToRadS ) * DT )
 
     return true
 end
@@ -338,7 +344,7 @@ return {
 
                 expect( EntTbl.Firing ).to.beTrue()
                 expect( Shaft.Omega ).to.aboutEqual( 0, 1e-6 )
-                expect( Engine.Combustion ).to.aboutEqual( 0.1 * 300, 0.5 )
+                expect( Engine.Drive ).to.aboutEqual( 0.1 * 300, 0.5 )
             end
         },
 
@@ -349,7 +355,7 @@ return {
 
                 Step( 132 )
 
-                expect( Engine.Combustion ).to.aboutEqual( 0.633 * 300, 3 )
+                expect( Engine.Drive ).to.aboutEqual( 0.633 * 300, 3 )
             end
         },
 
@@ -378,11 +384,11 @@ return {
 
                 Step()
 
-                expect( Engine.Combustion ).to.beGreaterThan( 0.9 * 300 )
+                expect( Engine.Drive ).to.beGreaterThan( 0.9 * 300 )
 
                 Step( 197 )
 
-                expect( Engine.Combustion ).to.beLessThan( 0.06 * 300 )
+                expect( Engine.Drive ).to.beLessThan( 0.06 * 300 )
                 expect( EntTbl.Spool ).to.aboutEqual( 0.7, 0.01 )
             end
         },
@@ -512,21 +518,19 @@ return {
         {
             name = "A piston engine burns in proportion to its throttle, and nothing with it cut",
             func = function()
-                local Adapter = Drivetrain.Adapters.Engine
                 local EntTbl  = table.Copy( PISTON )
                 local Omega   = 3000 * ACF.RPMToRadS
 
                 EntTbl.FuelUse = 1
 
-                expect( Adapter.GetFuelRate( EntTbl, 0.5, Omega ) ).to.aboutEqual( 0.5 * Adapter.GetFuelRate( EntTbl, 1, Omega ), 1e-9 )
-                expect( Adapter.GetFuelRate( EntTbl, 0, Omega ) ).to.equal( 0 )
+                expect( Piston:GetFuelRate( EntTbl, 0.5, Omega ) ).to.aboutEqual( 0.5 * Piston:GetFuelRate( EntTbl, 1, Omega ), 1e-9 )
+                expect( Piston:GetFuelRate( EntTbl, 0, Omega ) ).to.equal( 0 )
             end
         },
 
         {
             name = "Flat out at peak power, a piston engine burns its rated consumption on what reaches the shaft",
             func = function()
-                local Adapter = Drivetrain.Adapters.Engine
                 local EntTbl  = table.Copy( PISTON )
                 local RPM     = 4500
                 local Brake   = 300 * ACF.GetTorque( PISTON.TorqueCurve, ( RPM - 800 ) / ( 6000 - 800 ) )
@@ -534,9 +538,9 @@ return {
                 EntTbl.PeakPowerRPM = RPM
                 EntTbl.LossLinear   = 20
                 EntTbl.FuelUse      = 1
-                EntTbl.FuelUse      = Adapter.GetFuelScale( EntTbl )
+                EntTbl.FuelUse      = Piston:GetFuelScale( EntTbl )
 
-                expect( Adapter.GetFuelRate( EntTbl, 1, RPM * ACF.RPMToRadS ) ).to.aboutEqual( Brake * RPM, 1e-6 )
+                expect( Piston:GetFuelRate( EntTbl, 1, RPM * ACF.RPMToRadS ) ).to.aboutEqual( Brake * RPM, 1e-6 )
             end
         },
 
@@ -551,14 +555,13 @@ return {
 
                 local RPM = Shaft.Omega / ACF.RPMToRadS
 
-                expect( Drivetrain.Adapters.Engine.GetFuelRate( EntTbl, EntTbl.FuelThrottle, Shaft.Omega ) ).to.aboutEqual( 30 * RPM, 0.02 * 30 * RPM )
+                expect( Piston:GetFuelRate( EntTbl, EntTbl.FuelThrottle, Shaft.Omega ) ).to.aboutEqual( 30 * RPM, 0.02 * 30 * RPM )
             end
         },
 
         {
             name = "A turbine burns on its gas generator, whatever its output turns at",
             func = function()
-                local Adapter = Drivetrain.Adapters.Turbine
                 local EntTbl  = table.Copy( TURBINE )
 
                 EntTbl.FuelUse   = 1
@@ -567,11 +570,11 @@ return {
                 local Full = 100 * 9548.8
 
                 -- Held still by its load
-                expect( Adapter.GetFuelRate( EntTbl, 1, 0 ) ).to.aboutEqual( Full, 1e-6 )
-                expect( Adapter.GetFuelRate( EntTbl, 1, 12000 * ACF.RPMToRadS ) ).to.aboutEqual( Full, 1e-6 )
-                expect( Adapter.GetFuelRate( EntTbl, 0.1, 0 ) ).to.aboutEqual( 0.1 * Full, 1e-6 ) -- Idling
+                expect( Turbine:GetFuelRate( EntTbl, 1, 0 ) ).to.aboutEqual( Full, 1e-6 )
+                expect( Turbine:GetFuelRate( EntTbl, 1, 12000 * ACF.RPMToRadS ) ).to.aboutEqual( Full, 1e-6 )
+                expect( Turbine:GetFuelRate( EntTbl, 0.1, 0 ) ).to.aboutEqual( 0.1 * Full, 1e-6 ) -- Idling
                 -- Its gas generator still has to turn
-                expect( Adapter.GetFuelRate( EntTbl, 0, 0 ) ).to.aboutEqual( 0.1 * Full, 1e-6 )
+                expect( Turbine:GetFuelRate( EntTbl, 0, 0 ) ).to.aboutEqual( 0.1 * Full, 1e-6 )
             end
         },
 
@@ -585,7 +588,7 @@ return {
                 Step()
 
                 -- Capped where its copper loss would eat all it recovers
-                expect( Friction.Capacity ).to.aboutEqual( 2 * 300 * 300 / ( 0.05 * 120e3 ), 1e-9 )
+                expect( Friction.Capacity ).to.aboutEqual( 2 * 300 * 300 / ( Electric.CopperLoss * 120e3 ), 1e-9 )
 
                 Shaft.Omega = 0
 
@@ -600,7 +603,7 @@ return {
             func = function()
                 local EntTbl = table.Copy( ELECTRIC )
 
-                expect( Drivetrain.Adapters.Electric.GetFuelRate( EntTbl, 1, 0 ) ).to.aboutEqual( 1e-3 * 0.05 * 120, 1e-12 )
+                expect( Electric:GetFuelRate( EntTbl, 1, 0 ) ).to.aboutEqual( 1e-3 * Electric.CopperLoss * 120, 1e-12 )
             end
         },
 
@@ -609,7 +612,7 @@ return {
             func = function()
                 local EntTbl = table.Copy( ELECTRIC )
 
-                expect( Drivetrain.Adapters.Electric.GetFuelRate( EntTbl, -1, 300 ) ).to.beLessThan( 0 )
+                expect( Electric:GetFuelRate( EntTbl, -1, 300 ) ).to.beLessThan( 0 )
             end
         },
 
@@ -644,7 +647,7 @@ return {
 
                 Step( 5 )
 
-                expect( Motor.Combustion ).to.equal( 0 )
+                expect( Motor.Drive ).to.equal( 0 )
                 expect( Shaft.Omega ).to.beLessThan( 300 )
                 expect( Tank.Amount ).to.beGreaterThan( 0 )
             end

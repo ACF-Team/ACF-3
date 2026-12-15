@@ -26,7 +26,7 @@ function LaunchClutch.New(Shaft, Clutches, BiteOmega)
 	local Object = Base.New(Shaft, Clutches)
 
 	Object.BiteOmega = BiteOmega
-	Object.Touching  = {} -- Per body, the clutches on it, from Attach
+	Object.Touching  = false -- Per body, the clutches on it, from Attach
 	Object.Pinned    = false
 	Object.Sign      = 0
 
@@ -37,7 +37,7 @@ end
 --- no limit, so a motor driving alone, as in a hybrid with its engine off, pulls away from standstill.
 --- @param Shaft table
 --- @param Clutches table
---- @param Engines table # Entity tables of the engines on the shaft that can stall
+--- @param Engines table # Adapters of the engines on the shaft that can stall
 function LaunchClutch.ForEngines(Shaft, Clutches, Engines)
 	local Object = LaunchClutch.New(Shaft, Clutches, 0)
 
@@ -46,22 +46,9 @@ function LaunchClutch.ForEngines(Shaft, Clutches, Engines)
 	return Object
 end
 
---- Indexes the clutches on each body, to work out where a solve leaves a body before it is committed.
---- @param Clutches table # Every clutch in the system
-function LaunchClutch:Attach(Clutches)
-	local Touching = {}
-
-	for _, Clutch in ipairs(Clutches) do
-		for Terminal = 1, Clutch.Terminals do
-			local Body = Clutch:GetBody(Terminal)
-			local List = Touching[Body] or {}
-
-			List[#List + 1] = Clutch
-			Touching[Body]  = List
-		end
-	end
-
-	self.Touching = Touching
+--- Takes the clutches on each body, to work out where a solve leaves a body before it is committed.
+function LaunchClutch:Attach(System)
+	self.Touching = System.Touching
 end
 
 -- A body's speed once the solved impulses are committed
@@ -123,9 +110,9 @@ function LaunchClutch:Prepare()
 		local Idle = 0
 
 		for I = 1, #Engines do
-			local EntTbl = Engines[I]
+			local Own = Engines[I]:GetIdle()
 
-			if EntTbl.Active and EntTbl.IdleRPM > Idle then Idle = EntTbl.IdleRPM end
+			if Own > Idle then Idle = Own end
 		end
 
 		self.BiteOmega = BITE_SHARE * Idle * RPM_TO_RADS

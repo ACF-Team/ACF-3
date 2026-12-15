@@ -206,5 +206,5 @@ function Brake:Prepare(DeltaTime)
 	local Output = self.Output
 
 	-- Locks the wheel to where its learned load alone takes it
-	self.Bias = (Output.Load or 0) * DeltaTime / Output.Inertia
+	self.Bias = Output.Load * DeltaTime / Output.Inertia
 end

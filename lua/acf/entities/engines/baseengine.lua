@@ -10,8 +10,6 @@ Classes.DefineClass("ACF.Engines.BaseEngine", function(CLASS)
 	CLASS.Sounds      = {} -- Each recorded for an engine of its size, so the nearest one plays
 	-- Footprint in m by litre, fitted to 13 real engines of 0.4 to 23 L, all within 17%
 	CLASS.SizeLaw     = { 0.540, 0.270 }
-	-- Of the fitted footprint, for a geared variant that carries more than the engines it was fitted to
-	CLASS.SizeFactor  = 1
 
 	MENU_FIELD("ACF.EngineTypes.BaseEngineType", "EngineType", { OnlyAllowSubtypes = true, InstantiateTypeForDefault = "ACF.EngineTypes.GenericPetrol" })
 
@@ -70,14 +68,17 @@ Classes.DefineClass("ACF.Engines.BaseEngine", function(CLASS)
 		end
 	end
 
-	--- The layout's one model, scaled until its footprint (the geometric mean of its two largest extents)
-	--- matches a real engine's of this size. Only the two largest, as the models leave out the manifolds and
-	--- accessories that widen real ones.
-	function CLASS:GetScale(Size)
+	--- @return number # m, the geometric mean of a real engine's two largest extents at this size
+	function CLASS:GetFootprint(Size)
 		local Law = self.SizeLaw
-		local Per = self.SizePerCylinder and Size / self.Cylinders or Size
 
-		return Law[1] * Per ^ Law[2] * (self.Geared and self.SizeFactor or 1) / self.Model.Footprint
+		return Law[1] * Size ^ Law[2]
+	end
+
+	--- The layout's one model, scaled until its footprint matches a real engine's of this size. Only the two
+	--- largest extents count, as the models leave out the manifolds and accessories that widen real ones.
+	function CLASS:GetScale(Size)
+		return self:GetFootprint(Size) / self.Model.Footprint
 	end
 
 	function CLASS:PickSound(Size)
@@ -94,43 +95,40 @@ Classes.DefineClass("ACF.Engines.BaseEngine", function(CLASS)
 		return Best
 	end
 
-	function CLASS:GetName(Stats)
-		if Stats.Power then
-			return ("%d kW %s%s"):format(Stats.Power, self.Name, Stats.Geared and " (Geared)" or "")
-		end
-
-		return ("%sL %s %s"):format(Stats.Displacement, self.Name, Stats.EngineType.ShortName)
+	function CLASS:GetName(Size)
+		return ("%sL %s %s"):format(Size, self.Name, self.EngineType.ShortName)
 	end
 
-	--- Everything the entity, menu and E2 read about an engine, computed from its layout, type and size and
-	--- kept until one of them changes.
+	--- What its stats follow from. They are kept until it changes.
+	function CLASS:GetStatsKey()
+		return GetTypeFQN(self.EngineType) .. "|" .. self:GetSize()
+	end
+
+	--- Everything the entity, menu and E2 read about an engine, computed from its layout, type and size.
 	function CLASS:GetStats()
-		local Type = self.EngineType
-		local Size = self:GetSize()
-		local Key  = GetTypeFQN(Type) .. "|" .. Size .. "|" .. tostring(self.Geared)
+		local Key = self:GetStatsKey()
 
 		if self.StatsKey == Key then return self.Stats end
 
+		local Type         = self.EngineType
+		local Size         = self:GetSize()
 		local Model        = self.Model
 		local Entry        = self:PickSound(Size)
-		local Redline      = math.Round(Type:GetRedline(Size, self, self), -1)
+		local Redline      = math.Round(Type:GetRedline(Size, self), -1)
 		local TypeFQN      = GetTypeFQN(Type)
 		local Stats        = {
 			Layout       = Classes.GetTypeName(self:GetType()),
 			Type         = TypeFQN,
 			EngineType   = Type,
-			Geared       = self.Geared or false,
-			Displacement = Type.Scaling == "Displacement" and Size or nil,
-			Power        = Type.Scaling == "Power" and Size or nil,
 			Cylinders    = self.Cylinders,
 			Model        = Model.Model,
 			Scale        = self:GetScale(Size),
 			Preview      = { FOV = Model.FOV },
 			Sound        = Entry.Sounds[Classes.FullyQualifiedNameToUnqualifiedName(TypeFQN)] or Entry.Sound,
 			Pitch        = (Entry.Size / Size) ^ (1 / 6), -- Bigger engines of a kind sound deeper
-			Torque       = math.Round(Type:GetTorque(Size, self, self)),
-			Mass         = math.Round(Type:GetMass(Size, self, self)),
-			FlywheelMass = Type:GetFlywheel(Size, self, self),
+			Torque       = math.Round(Type:GetTorque(Size, self)),
+			Mass         = math.Round(Type:GetMass(Size, self)),
+			FlywheelMass = Type:GetFlywheel(Size, self),
 			TorqueCurve  = Type.TorqueCurve,
 			Fuel         = Type.Fuel,
 			IsElectric   = Type.IsElectric,
@@ -138,7 +136,9 @@ Classes.DefineClass("ACF.Engines.BaseEngine", function(CLASS)
 			RPM          = { Idle = math.Round(Type:GetIdle(Redline, self), -1), Limit = Redline },
 		}
 
-		Stats.Name   = self:GetName(Stats)
+		Stats[self:GetSizeField()] = Size -- Displacement in L or Power in kW, whichever its type goes by
+		Stats.Name                 = self:GetName(Size)
+
 		local Scale = Stats.Scale
 
 		-- m^3 of its box, which its cost goes by

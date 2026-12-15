@@ -222,26 +222,16 @@ do -- MARK: Solving
 		local Influence = self.Influence
 		local Touched   = self.Touched
 		local Slip      = self.Slip
-		local Bound     = self.Bound
-		local BoundSign = self.BoundSign
 		local Groups    = self.Groups
 
 		for I = 1, #Touched do Influence[Touched[I]] = 0 end
+
+		Pivoting.WarmStart(Clutches, self.Bound, self.BoundSign)
 
 		for I = 1, Count do
 			local Clutch = Clutches[I]
 
 			Slip[I] = Clutch:GetSlip() + Clutch.Bias
-
-			-- A clutch that slipped last tick most likely still does, so it starts at its capacity again. One
-			-- a limit fixed keeps its impulse. One made rigid since, such as a differential locked while it
-			-- slipped, has no capacity to start at.
-			if Bound[I] and BoundSign[I] and Clutch.MaxImpulse > 0 and Clutch.MaxImpulse < huge
-				and not Clutch.Fixed then
-				Clutch.Impulse = BoundSign[I] * Clutch.MaxImpulse
-			else
-				Bound[I] = false
-			end
 		end
 
 		for G = 1, #Groups do
@@ -390,11 +380,9 @@ do -- MARK: Solving
 
 	--- Clutches the limits fixed since Prepare keep their impulses.
 	function Solver:Solve()
-		local Clutches  = self.Clutches
-		local Bound     = self.Bound
-		local BoundSign = self.BoundSign
-
-		local Settled = false
+		local Clutches = self.Clutches
+		local Bound    = self.Bound
+		local Settled  = false
 
 		Pivoting.Begin(self)
 
@@ -406,12 +394,6 @@ do -- MARK: Solving
 
 		if not Settled then Pivoting.Project(Clutches, Bound) end
 
-		for I = 1, self.Count do
-			local Clutch = Clutches[I]
-
-			Clutch.Saturated = Bound[I] or Clutch.Fixed
-
-			if Bound[I] then BoundSign[I] = Clutch.Impulse < 0 and -1 or 1 end
-		end
+		Pivoting.Finish(Clutches, Bound, self.BoundSign)
 	end
 end

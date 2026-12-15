@@ -36,7 +36,7 @@ do -- MARK: Default damping
 	local function IsAircraft(Baseplate)
 		local Type = IsValid(Baseplate) and Baseplate:ACF_GetUserVar("BaseplateType")
 
-		return Type and ACF.Classes.GetTypeName(Type:GetType()) == "ACF.Baseplates.Aircraft" or false
+		return Type and Type.Flies or false
 	end
 
 	-- Aircraft builders set their own drag. A joining baseplate isn't its contraption's yet, and a paste's
@@ -52,21 +52,27 @@ do -- MARK: Default damping
 	--- Velocity damping slows a body at a rate that grows with its speed, so with the mass ratio it holds a
 	--- heavy vehicle far below its power's top speed. Rolling resistance and air drag take its place, so
 	--- physics drag goes too. Damping set on purpose, such as a seat's, differs from the default and is kept.
-	--- @param Entities table # Entities as values, as a paste's created entities are
+	--- @param Entity entity
 	--- @param Baseplate entity? # The vehicle's, where its contraption may not have it yet
+	function Contraption.ClearEntityDamping(Entity, Baseplate)
+		local Phys = IsValid(Entity) and Entity:GetPhysicsObject()
+
+		if not IsValid(Phys) then return end
+
+		local Linear, Angular = Phys:GetDamping()
+
+		if IsDefault(Linear) or IsDefault(Angular) then
+			Phys:SetDamping(IsDefault(Linear) and 0 or Linear, IsDefault(Angular) and 0 or Angular)
+		end
+
+		if Phys:IsDragEnabled() and not KeepsDrag(Entity, Baseplate) then Phys:EnableDrag(false) end
+	end
+
+	--- @param Entities table # Entities as values, as a paste's created entities are
+	--- @param Baseplate entity?
 	function Contraption.ClearDefaultDamping(Entities, Baseplate)
 		for _, Entity in pairs(Entities) do
-			local Phys = IsValid(Entity) and Entity:GetPhysicsObject()
-
-			if IsValid(Phys) then
-				local Linear, Angular = Phys:GetDamping()
-
-				if IsDefault(Linear) or IsDefault(Angular) then
-					Phys:SetDamping(IsDefault(Linear) and 0 or Linear, IsDefault(Angular) and 0 or Angular)
-				end
-
-				if Phys:IsDragEnabled() and not KeepsDrag(Entity, Baseplate) then Phys:EnableDrag(false) end
-			end
+			Contraption.ClearEntityDamping(Entity, Baseplate)
 		end
 	end
 
@@ -97,14 +103,14 @@ do -- MARK: Default damping
 		if Entity:GetClass() == "acf_baseplate" then
 			Contraption.ClearDefaultDamping(table.GetKeys(Con.ents), Entity)
 		elseif IsValid(Con.ACF_Baseplate) then
-			Contraption.ClearDefaultDamping({ Entity }, Con.ACF_Baseplate)
+			Contraption.ClearEntityDamping(Entity, Con.ACF_Baseplate)
 		end
 	end)
 
 	-- Resizing an ACF entity makes it a new physics object
 	hook.Add("ACF_OnUpdateEntity", "ACF Clear Default Damping", function(_, Entity)
 		timer.Simple(0, function() -- This runs before the update resizes it
-			if IsOnVehicle(Entity) then Contraption.ClearDefaultDamping({ Entity }) end
+			if IsOnVehicle(Entity) then Contraption.ClearEntityDamping(Entity) end
 		end)
 	end)
 
@@ -113,7 +119,7 @@ do -- MARK: Default damping
 		-- Not on Primitive_PostRebuildPhysics: the rebuild only puts its constraints and parent back after that,
 		-- so the prop wouldn't be found on its vehicle yet
 		timer.Simple(0, function()
-			if IsOnVehicle(Entity) then Contraption.ClearDefaultDamping({ Entity }) end
+			if IsOnVehicle(Entity) then Contraption.ClearEntityDamping(Entity) end
 		end)
 	end)
 

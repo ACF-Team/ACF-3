@@ -2,7 +2,7 @@ jit.off(true, true) -- Short loops once a tick, where recording traces costs mor
 
 local ACF      = ACF
 local Adapters = ACF.Mobility.Drivetrain.Adapters
-local Effector = Adapters.Effector or {}
+local Effector = setmetatable(Adapters.Effector or {}, { __index = Adapters.Base })
 
 Adapters.Effector = Effector
 Effector.__index  = Effector
@@ -12,7 +12,9 @@ local min = math.min
 
 local RPM_TO_RADS = ACF.RPMToRadS
 
---- Its clutch drains the load the effector asks for into a sink that never turns.
+--- Its clutch drains the load the effector asks for into a sink that never turns, so it can't hold its gearbox
+--- at any speed. It pushes the vehicle through its own Act, so the chassis takes no reaction from the gearbox.
+--- It can't drive and nothing brakes it, so it enrolls nowhere and only acts while its gearbox turns.
 --- @param Entity entity
 --- @param Clutch table
 --- @param Train table
@@ -43,26 +45,6 @@ function Effector:AdjustClutch(Clutch)
 	local Load  = Entity:Calc(Ratio * abs(Clutch.Input.Omega) / RPM_TO_RADS) -- Nm at the effector
 
 	Clutch.Capacity = min(Clutch.Capacity, Load * Ratio)
-end
-
---- It pushes the vehicle through its own Act, so the chassis takes no reaction from the gearbox.
-function Effector:AddReaction() end
-
---- Nothing to register. It can't drive, and nothing brakes it.
-function Effector:Enroll() end
-
-function Effector:HoldsAwake()
-	return false
-end
-
---- It only pushes while its gearbox turns.
-function Effector:IsResting()
-	return true
-end
-
---- Its sink never turns, so it can't hold its gearbox at any speed.
-function Effector:HoldsSpeed()
-	return false
 end
 
 function Effector:PostStep(DeltaTime)

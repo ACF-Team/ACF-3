@@ -11,29 +11,18 @@ local floor = math.floor
 local Round = math.Round
 local Clamp = math.Clamp
 local Seen  = {}
-local Stack = {}
 local Path  = {}
 
--- Engines driving a common gearbox or joined crank to crank turn as one shaft, so any of them can push its
--- torque into anything on it. Sums the peak torque of every engine sharing a shaft with those on Stack.
-local function SumShafts()
-	local Total = 0
+-- Engines on one shaft turn as one, so any of them can push its torque into anything on it. Sums the peak
+-- torque of every engine sharing a shaft with those driving the gearbox.
+local function GetShaftTorque(Gearbox)
+	local GetShaft = Mobility.Drivetrain.GetShaft
+	local Total    = 0
 
-	while Stack[1] do
-		local Engine = table.remove(Stack)
-
+	for Engine in pairs(Gearbox.Engines) do
 		if IsValid(Engine) and not Seen[Engine] then
-			Seen[Engine] = true
-			Total        = Total + (Engine.PeakTorqueHeld or Engine.PeakTorque or 0)
-
-			local Live = Engine.ACF_LiveData
-
-			for Other in pairs(Live.Cranks) do Stack[#Stack + 1] = Other end
-
-			for Box in pairs(Live.Gearboxes) do
-				if IsValid(Box) then
-					for Other in pairs(Box.Engines) do Stack[#Stack + 1] = Other end
-				end
+			for _, Member in ipairs(GetShaft(Engine, Seen)) do
+				Total = Total + Member.PeakTorqueHeld
 			end
 		end
 	end
@@ -43,10 +32,18 @@ local function SumShafts()
 	return Total
 end
 
-local function GetShaftTorque(Gearbox)
-	for Engine in pairs(Gearbox.Engines) do Stack[#Stack + 1] = Engine end
+--- @param Gearbox entity
+--- @param Input number # Nm reaching its input, which its rating caps
+--- @return number # Nm it passes on in its lowest gear, 0 in neutral
+--- @return number # How many times it multiplies torque there, losses included
+function Sizing.GetLowGearOutput(Gearbox, Input)
+	local Ratio = Gearbox:GetLowestRatio()
 
-	return SumShafts()
+	if Ratio <= Mobility.Drivetrain.MinRatio then return 0, 0 end
+
+	local Efficiency = Gearbox:GetRatedEfficiency()
+
+	return min(Input, Gearbox.MaxTorque) * Efficiency / Ratio, Efficiency / Ratio
 end
 
 --- Most torque that can reach a gearbox's input: every engine on its shaft at peak and every gearbox ahead in
@@ -63,11 +60,8 @@ function Sizing.GetMostInput(Gearbox)
 	local Total = next(Gearbox.Engines) and GetShaftTorque(Gearbox) or 0
 
 	for Source in pairs(Gearbox.GearboxIn) do
-		local Ratio = IsValid(Source) and Source:GetLowestRatio() or 0
-
-		if Ratio > Mobility.Drivetrain.MinRatio then
-			Total = Total + min(Sizing.GetMostInput(Source), Source.MaxTorque)
-				* Source:GetRatedEfficiency() / Ratio
+		if IsValid(Source) then
+			Total = Total + Sizing.GetLowGearOutput(Source, Sizing.GetMostInput(Source))
 		end
 	end
 
@@ -84,11 +78,8 @@ function Sizing.GetMultiplier(Gearbox)
 	local Best, BestTorque, BestMult = nil, 0, nil
 
 	for Source in pairs(Gearbox.GearboxIn) do
-		local Ratio = IsValid(Source) and Source:GetLowestRatio() or 0
-
-		if Ratio > Mobility.Drivetrain.MinRatio then
-			local Mult   = Source:GetRatedEfficiency() / Ratio
-			local Torque = min(Sizing.GetMostInput(Source), Source.MaxTorque) * Mult
+		if IsValid(Source) then
+			local Torque, Mult = Sizing.GetLowGearOutput(Source, Sizing.GetMostInput(Source))
 
 			if Mult > 1 and Torque > BestTorque then Best, BestTorque, BestMult = Source, Torque, Mult end
 		end
@@ -106,7 +97,7 @@ end
 function Sizing.GetScaleFor(Gearbox, Torque)
 	local Exponent = ACF.GearboxTorqueScale
 	local MaxSize  = ACF.GearboxMaxSize
-	local Base     = Gearbox.BaseTorque or Gearbox.MaxTorque / Gearbox.ScaleMult ^ Exponent
+	local Base     = Gearbox.BaseTorque
 	local Scale    = Clamp(floor((Torque / Base) ^ (1 / Exponent) * 100) / 100, ACF.GearboxMinSize, MaxSize)
 	local _, _, Rating = ACF.GetGearboxStats(0, Scale, Base)
 

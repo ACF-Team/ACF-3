@@ -19,9 +19,13 @@ Classes.DefineClass("ACF.Engines.Electric", "ACF.Engines.BaseEngine", function(C
 	function CLASS:GetScale(Size)
 		local Model   = self.Model
 		local Stretch = self.Aspect / Model.Aspect
-		local Scale   = (self.EngineType:GetMass(Size, self, self) / self.BoxDensity / Model.Volume / Stretch) ^ (1 / 3)
+		local Scale   = (self.EngineType:GetMass(Size, self) / self.BoxDensity / Model.Volume / Stretch) ^ (1 / 3)
 
 		return Vector(Scale * Stretch, Scale, Scale)
+	end
+
+	function CLASS:GetName(Size)
+		return ("%d kW %s"):format(Size, self.Name)
 	end
 end)
 

@@ -2,7 +2,7 @@ local Drivetrain = ACF.Mobility.Drivetrain
 
 local RPM_TO_RADS = ACF.RPMToRadS
 
--- A link to an output turning at Speed rad/s on the CVT's side of its ratio. Engaged unless Engaged is false
+-- A link to an output turning at Speed rad/s on the gearbox's side of its ratio. Engaged unless Engaged is false
 local function Link( Speed, Slipping, Engaged )
     local Input  = Drivetrain.Body.New( 1 )
     local Output = Drivetrain.Body.New( 1 )
@@ -16,15 +16,15 @@ local function Link( Speed, Slipping, Engaged )
 end
 
 local function LockedRPM( ... )
-    return Drivetrain.Adapters.CVT.GetLockedRPM( { Links = { ... } } )
+    return Drivetrain.Adapters.Gearbox.GetLockedRPM( { Links = { ... } } )
 end
 
 return {
-    groupName = "ACF.Mobility.Drivetrain CVT",
+    groupName = "ACF.Mobility.Drivetrain Gearbox",
 
     cases = {
         {
-            name = "With one output locked and another slipping, its ratio follows the locked one, which pins its shaft",
+            name = "With one output locked and another slipping, a CVT's ratio follows the locked one, which pins its shaft",
             func = function()
                 expect( LockedRPM( Link( 50 ), Link( 30, true ) ) ).to.aboutEqual( 50 / RPM_TO_RADS, 1e-6 )
             end

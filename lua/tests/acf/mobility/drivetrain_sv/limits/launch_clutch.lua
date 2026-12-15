@@ -4,6 +4,11 @@ local DT     = 1 / 66
 local BITE   = 78
 local IMMOVABLE = 1e12 -- An output too heavy to move, such as a prop set to a huge inertia
 
+-- An engine on the shaft, idling at Idle rpm while switched on
+local function Idling( Idle )
+    return { GetIdle = function() return Idle end }
+end
+
 local function Loaded( EngineOmega, Torque, LoadOmega, Engines )
     local System = Drivetrain.System.New()
     local Shaft  = System:AddBody( Drivetrain.Body.New( 1.4 ) )
@@ -78,7 +83,7 @@ return {
         {
             name = "With no engine switched on that can stall, it holds nothing back",
             func = function()
-                local System, Shaft = Loaded( 50, 50, 0, { { Active = false, IdleRPM = 800 }, { Active = true, IdleRPM = 0 } } )
+                local System, Shaft = Loaded( 50, 50, 0, { Idling( 0 ), Idling( 0 ) } )
 
                 System:Step( DT )
 
@@ -89,7 +94,7 @@ return {
         {
             name = "An engine switched on bites above its idle",
             func = function()
-                local System, Shaft = Loaded( 200, 0, 0, { { Active = true, IdleRPM = 800 }, { Active = true, IdleRPM = 0 } } )
+                local System, Shaft = Loaded( 200, 0, 0, { Idling( 800 ), Idling( 0 ) } )
 
                 System:Step( DT )
 

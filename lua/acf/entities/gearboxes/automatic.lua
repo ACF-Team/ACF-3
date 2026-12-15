@@ -1,3 +1,5 @@
+jit.off(true, true) -- Short loops once a tick, where recording traces costs more than it saves
+
 local ACF       = ACF
 local Classes   = ACF.Classes
 
@@ -29,7 +31,7 @@ Classes.DefineClass("ACF.Gearboxes.Auto", "ACF.Gearboxes.BaseGearbox", function(
 	CLASS.Efficiency	= 0.93 -- Its hydraulic pump and planetary gearsets lose more than a manual's
 	-- Costs more than a manual for shifting itself
 	CLASS.Cost			= { Base = 1, PerGear = 0.15, PerKNm = 0.6, Exponent = 0.5 }
-	CLASS.DrivetrainAdapter = "Automatic"
+	CLASS.ShiftsItself	= true -- From the vehicle's speed
 	CLASS.CreateMenu	= ACF.AutomaticGearboxMenu
 	CLASS.CanSetGears 	= true
 	CLASS.Gears 		= {
@@ -103,6 +105,9 @@ Classes.DefineClass("ACF.Gearboxes.Auto", "ACF.Gearboxes.BaseGearbox", function(
 		Gearbox.Drive      = nil
 		Gearbox.Hold       = nil
 	end
+	function CLASS:GetReverseRatio(Gearbox) -- Reverse puts it in the gear after its last
+		return Gearbox.Gears[Gearbox.GearCount]
+	end
 	CLASS.WriteGearOverlay = function(Gearbox, State)
 		local GearText  = ", Upshift @ %s kph / %s mph"
 		local Points    = Gearbox.ShiftPoints
@@ -118,6 +123,34 @@ Classes.DefineClass("ACF.Gearboxes.Auto", "ACF.Gearboxes.BaseGearbox", function(
 
 		local Reverse = ACF.ConvertGearRatio(Gears[Gearbox.GearCount], Gearbox.GearboxRealisticRatio)
 		State:AddGearRatio("Reverse Gear", Reverse, "", not Gearbox.GearboxRealisticRatio, true)
+	end
+
+	if SERVER then -- MARK: Drivetrain
+		local ENTITY = FindMetaTable("Entity")
+
+		CLASS.LaunchClutch = true -- As a torque converter would, so it pulls away and stops without stalling
+
+		--- In drive it shifts by the vehicle's speed, whatever its input turns at.
+		function CLASS:UpdateGearing(Adapter, Entity, EntTbl)
+			EntTbl.UpdateShift(Entity, EntTbl)
+
+			if EntTbl.Drive ~= 1 or not EntTbl.InGear then return end
+
+			local Phys = Adapter.Train:GetChassisPhys(ENTITY.GetAncestor(Entity))
+
+			if not Phys then return end
+
+			local Gear   = EntTbl.Gear
+			local Points = EntTbl.ShiftPoints
+			local Scale  = EntTbl.ShiftScale
+			local Speed  = Phys:GetVelocity():Length()
+
+			if not EntTbl.Hold and Gear ~= EntTbl.MaxGear and Speed > Points[Gear] * Scale then
+				Entity:ChangeGear(Gear + 1)
+			elseif Speed < Points[Gear - 1] * Scale then
+				Entity:ChangeGear(Gear - 1)
+			end
+		end
 	end
 end)
 

@@ -15,6 +15,7 @@ function System.New()
 		Bodies   = {},
 		Clutches = {},
 		Limits   = {},
+		Touching = {}, -- Per body, the clutches on it, from Finalize
 	}, System)
 end
 
@@ -42,8 +43,20 @@ function System:Finalize()
 		or Drivetrain.Solver.New(self.Bodies, self.Clutches)
 	self.LoadShare = Drivetrain.LoadShare.New(self.Bodies, self.Clutches)
 
+	local Touching = self.Touching
+
+	for _, Clutch in ipairs(self.Clutches) do
+		for Terminal = 1, Clutch.Terminals do
+			local Body = Clutch:GetBody(Terminal)
+			local List = Touching[Body] or {}
+
+			List[#List + 1] = Clutch
+			Touching[Body]  = List
+		end
+	end
+
 	for _, Limit in ipairs(self.Limits) do
-		if Limit.Attach then Limit:Attach(self.Clutches) end
+		Limit:Attach(self)
 	end
 end
 
