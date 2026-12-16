@@ -134,6 +134,8 @@ Classes.DefineClass("ACF.Gearboxes.Differential", "ACF.Gearboxes.BaseGearbox", f
 		end
 
 		function CLASS:WriteStateOverlay(Gearbox, State)
+			if not Gearbox.DiffSlip then return end -- Torn down, as its removal unlinks it after OnLast
+
 			State:AddKeyValue("Differential", DiffText(Gearbox))
 		end
 	end
