@@ -146,8 +146,9 @@ local function Upside( Soft )
     return System
 end
 
--- Two copies stepped apart, one with the dense solver, compared every tick
-local function MatchesDense( Build, Ticks )
+-- Two copies stepped apart, one with the dense solver, compared every tick. expect only exists inside a case,
+-- so the case hands it over
+local function MatchesDense( expect, Build, Ticks )
     local Tree, Dense = Build(), Build()
 
     Dense.Solver = Drivetrain.Solver.New( Dense.Bodies, Dense.Clutches )
@@ -345,7 +346,7 @@ return {
                 }
 
                 for _, Options in ipairs( Cases ) do
-                    MatchesDense( function() return Braked( Options ) end, 30 )
+                    MatchesDense( expect, function() return Braked( Options ) end, 30 )
                 end
             end
         },
@@ -373,7 +374,7 @@ return {
             name = "Clutches reached from their output, with a reversing ratio, losses and compliance, give the dense solver's impulses",
             func = function()
                 for _, Soft in ipairs( { false, true } ) do
-                    MatchesDense( function() return Upside( Soft ) end, 30 )
+                    MatchesDense( expect, function() return Upside( Soft ) end, 30 )
                 end
             end
         },
