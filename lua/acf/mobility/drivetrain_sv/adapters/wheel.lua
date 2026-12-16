@@ -16,6 +16,7 @@ local PHYSOBJ         = FindMetaTable("PhysObj")
 local VECTOR          = FindMetaTable("Vector")
 local IsPhysObjValid  = ACF.Optimizations.IsPhysObjValid
 local IsMotionEnabled = PHYSOBJ.IsMotionEnabled
+local IsAsleep        = PHYSOBJ.IsAsleep
 local Clock           = ACF.Utilities.Clock
 local Clamp           = math.Clamp
 local rad             = math.rad
@@ -340,10 +341,19 @@ end
 function Wheel:IsResting()
 	local Phys = self.Phys
 
-	if not IsPhysObjValid(Phys) then Phys = Rebind(self) end
+	-- Asked of every wheel on every tick a vehicle stands switched off. As in PreStep, the error stands in for
+	-- a validity check, which costs twice the read.
+	local Live, Asleep = pcall(IsAsleep, Phys)
 
-	return not IsValid(self.Entity) or not IsPhysObjValid(Phys) or PHYSOBJ.IsAsleep(Phys)
-		or not PHYSOBJ.IsMotionEnabled(Phys)
+	if not Live then
+		Phys, Live = Rebind(self)
+
+		if not Live then return true end
+
+		Asleep = IsAsleep(Phys)
+	end
+
+	return Asleep or not IsMotionEnabled(Phys)
 end
 
 function Wheel:Enroll(_, Wheels)
