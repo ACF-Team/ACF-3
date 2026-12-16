@@ -176,6 +176,25 @@ do -- MARK: Outputs
 		return System:AddClutch(Drivetrain.Clutch.New(Input, Output, 0, 1, 0))
 	end
 
+	-- A drivetrain is solved as a tree. A link that would close a loop, or join two differentials by their
+	-- sides, is left out and noted for its driver's hint. Links come in entity order, so every build leaves
+	-- out the same one.
+	local function AddLink(System, Driver, Input, Output, Target)
+		local Clutches = System.Clutches
+		local Clutch   = AddClutch(System, Input, Output)
+
+		if Drivetrain.TreeSolver.New(System.Bodies, Clutches) then return Clutch end
+
+		local Train   = Driver.Train
+		local Dropped = Train.Dropped or {}
+		local Targets = Dropped[Driver.Entity] or {}
+
+		Clutches[#Clutches]    = nil
+		Targets[#Targets + 1]  = Target
+		Dropped[Driver.Entity] = Targets
+		Train.Dropped          = Dropped
+	end
+
 	local function AddDriveshafts(Shafts, BodyOf, Boxes, System)
 		for _, Shaft in ipairs(Shafts) do
 			for _, Gearbox in ipairs(Shaft.Gearboxes) do
@@ -197,10 +216,12 @@ do -- MARK: Outputs
 
 		for _, Target in ipairs(SortedKeys(Links)) do
 			local Link   = Links[Target]
-			local Clutch = AddClutch(System, Box:GetSideBody(Link.Side), BodyOf[Target])
+			local Clutch = AddLink(System, Box, Box:GetSideBody(Link.Side), BodyOf[Target], Target)
 
-			Box:AddLink(Clutch, Link, Boxes[Target])
-			Boxes[Target]:AddFeed(Clutch, false)
+			if Clutch then
+				Box:AddLink(Clutch, Link, Boxes[Target])
+				Boxes[Target]:AddFeed(Clutch, false)
+			end
 		end
 	end
 
@@ -232,7 +253,8 @@ do -- MARK: Outputs
 		return Adapter
 	end
 
-	-- A driver that can turn nothing has no body to couple them to, and only brakes them
+	-- A driver that can turn nothing has no body to couple them to, and only brakes them. So does one whose
+	-- link was left out.
 	local function AddWheels(Driver, WheelOf, Train, System, Adapters)
 		local Entity = Driver.Entity
 		local Links  = Entity:GetDrivenWheels()
@@ -241,10 +263,9 @@ do -- MARK: Outputs
 			local Link    = Links[Wheel]
 			local Adapter = GetWheel(Wheel, Link.Axis, Entity, WheelOf, Train, System, Adapters)
 			local Body    = Adapter and Driver:GetSideBody(Link.Side)
+			local Clutch  = Body and AddLink(System, Driver, Body, Adapter.Body, Wheel)
 
-			if Body then
-				local Clutch = AddClutch(System, Body, Adapter.Body)
-
+			if Clutch then
 				Adapter:Couple(Clutch)
 				Driver:AddLink(Clutch, Link, Adapter, Adapter:GetAxisSign(Link.Axis))
 			elseif Adapter then
@@ -339,10 +360,18 @@ do -- MARK: Outputs
 	end
 end
 
---- Stores the result on every engine and gearbox it reaches, where Invalidate finds it.
---- @param Root entity
---- @return table
-function Drivetrain.Build(Root)
+-- Tags an engine or gearbox with its drivetrain, and shows or clears the hint for a link left out
+local function Enroll(Entity, Train)
+	local Targets = Train.Dropped and Train.Dropped[Entity]
+	local Target  = Targets and Targets[1] or nil
+
+	Entity.ACF_Powertrain = Train
+
+	ACF.Hints.Set(Entity, "drivetrain_link_ignored", Target ~= nil, Target and { Target = Target })
+end
+
+-- A drivetrain short of its solver, with nothing stored on its entities
+local function Assemble(Root)
 	local Engines, Gearboxes      = Collect(Root)
 	local System                  = Drivetrain.System.New()
 	local ShaftOf, Shafts, BodyOf = BuildShafts(Engines, Gearboxes, System)
@@ -378,10 +407,73 @@ function Drivetrain.Build(Root)
 		end
 	end
 
-	System:Finalize()
+	return Train, Engines, Gearboxes
+end
 
-	for _, Engine in ipairs(Engines) do Engine.ACF_Powertrain = Train end
-	for _, Gearbox in ipairs(Gearboxes) do Gearbox.ACF_Powertrain = Train end
+--- Stores the result on every engine and gearbox it reaches, where Invalidate finds it.
+--- @param Root entity
+--- @return table
+function Drivetrain.Build(Root)
+	local Before                    = Root.ACF_Powertrain
+	local Hinted                    = Before and Before.Dropped
+	local Train, Engines, Gearboxes = Assemble(Root)
+
+	Train.System:Finalize()
+
+	for _, Engine in ipairs(Engines) do Enroll(Engine, Train) end
+	for _, Gearbox in ipairs(Gearboxes) do Enroll(Gearbox, Train) end
+
+	if not Hinted then return Train end
+
+	-- Drivers the last build hinted that this one no longer reaches
+	for Entity in pairs(Hinted) do
+		if IsValid(Entity) and Entity.ACF_Powertrain ~= Train then
+			ACF.Hints.Set(Entity, "drivetrain_link_ignored", false)
+		end
+	end
 
 	return Train
+end
+
+do -- MARK: Linking
+	local REFUSED = "Cannot link: it would close a loop, or join two differentials by their sides."
+
+	-- Whether the drivetrain a driver is on already leaves its link to a target out
+	local function IsLeftOut(Driver, Target)
+		local Train   = Driver.ACF_Powertrain
+		local Targets = Train and Train.Dropped and Train.Dropped[Driver]
+
+		return Targets and table.HasValue(Targets, Target) or false
+	end
+
+	local function IsAllLeftOut(Driver, Targets)
+		for _, Target in ipairs(Targets) do
+			if not IsLeftOut(Driver, Target) then return false end
+		end
+
+		return true
+	end
+
+	--- Ends a link function. The link just made is taken off again when a build would have to leave a link
+	--- out for it.
+	--- @param Source entity # The engine or gearbox it was made from
+	--- @param Target entity
+	--- @param Message string # What it reports when the link stays
+	--- @return boolean # Whether the link stays
+	--- @return string
+	function Drivetrain.ConfirmLink(Source, Target, Message)
+		local Dropped = Assemble(Source).Dropped
+
+		if not Dropped then return true, Message end
+
+		for Driver, Targets in pairs(Dropped) do
+			if not IsAllLeftOut(Driver, Targets) then
+				Source:Unlink(Target)
+
+				return false, REFUSED
+			end
+		end
+
+		return true, Message
+	end
 end

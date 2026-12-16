@@ -3,17 +3,46 @@ local Drivetrain = ACF.Mobility.Drivetrain
 local DT     = 1 / 66
 local IMMOVABLE = 1e12 -- An output too heavy to move, such as a prop set to a huge inertia
 
--- Steps one copy with the solver it chose and an identical copy with the dense solver
-local function StepBoth( Build )
-    local Tree  = Build()
-    local Dense = Build()
+-- Checks a stepped system's impulses against what makes them right, clutch by clutch. One within its capacity
+-- is left with no slip but what its compliance gives. One at its capacity resists the slip it is left with.
+-- An open one passes nothing, and one a limit holds is left out. expect only exists inside a case, so the
+-- case hands it over.
+local function IsSolved( expect, System )
+    for _, Clutch in ipairs( System.Clutches ) do
+        local Max     = Clutch.MaxImpulse
+        local Impulse = Clutch.Impulse
+        local Slip    = Clutch.Bias - Clutch.Softness * Impulse
+        -- Slip is judged against the speeds involved, and against 1 rad/s for a system near rest
+        local Scale   = math.abs( Clutch.Bias ) + math.abs( Clutch.Softness * Impulse ) + 1
 
-    Dense.Solver = Drivetrain.Solver.New( Dense.Bodies, Dense.Clutches )
+        for Terminal = 1, Clutch.Terminals do
+            local Part = Clutch:GetSense( Terminal ) * Clutch:GetBody( Terminal ).Omega
 
-    Tree:Step( DT )
-    Dense:Step( DT )
+            Slip  = Slip + Part
+            Scale = Scale + math.abs( Part )
+        end
 
-    return Tree, Dense
+        if Max == 0 then
+            expect( Impulse ).to.equal( 0 )
+        elseif Clutch.Saturated and not Clutch.Fixed then
+            expect( math.abs( Impulse ) ).to.aboutEqual( Max, Max * 1e-9 )
+            expect( ( Impulse > 0 and Slip or -Slip ) / Scale ).to.beGreaterThan( -1e-6 )
+        elseif not Clutch.Fixed then
+            expect( math.abs( Impulse ) <= Max * ( 1 + 1e-9 ) ).to.beTrue()
+            expect( math.abs( Slip ) / Scale ).to.beLessThan( 1e-6 )
+        end
+    end
+end
+
+-- Steps a system tick after tick, checking each one
+local function StaysSolved( expect, Build, Ticks )
+    local System = Build()
+
+    for _ = 1, Ticks do
+        expect( System:Step( DT ) ).to.beTrue()
+
+        IsSolved( expect, System )
+    end
 end
 
 -- An engine shaft through a light gearbox and two light side boxes to a heavy wheel each, plus an effector
@@ -146,30 +175,48 @@ local function Upside( Soft )
     return System
 end
 
--- Two copies stepped apart, one with the dense solver, compared every tick. expect only exists inside a case,
--- so the case hands it over
-local function MatchesDense( expect, Build, Ticks )
-    local Tree, Dense = Build(), Build()
+-- An engine shaft through a gearbox into a differential, with a second engine on a gearbox behind its right
+-- side. Options: Locker capacity, BehindFirst to list the second engine's shaft before the first
+local function TwoEngines( Options )
+    local System = Drivetrain.System.New()
+    local Behind = Drivetrain.Body.New( 0.9 )
 
-    Dense.Solver = Drivetrain.Solver.New( Dense.Bodies, Dense.Clutches )
+    if Options.BehindFirst then System:AddBody( Behind ) end
 
-    expect( getmetatable( Tree.Solver ) ).to.equal( Drivetrain.TreeSolver )
+    local Shaft = System:AddBody( Drivetrain.Body.New( 1.4 ) )
 
-    for _ = 1, Ticks do
-        Tree:Step( DT )
-        Dense:Step( DT )
+    if not Options.BehindFirst then System:AddBody( Behind ) end
 
-        expect( Tree.Solver.UseFallback ).to.beFalse()
+    local Box   = System:AddBody( Drivetrain.Body.New( 1e-4 ) )
+    local Left  = System:AddBody( Drivetrain.Body.New( 1e-4 ) )
+    local Right = System:AddBody( Drivetrain.Body.New( 1e-4 ) )
+    local Rear  = System:AddBody( Drivetrain.Body.New( 1e-4 ) )
+    local A     = System:AddBody( Drivetrain.Output.New( 20 ) )
+    local B     = System:AddBody( Drivetrain.Output.New( 15 ) )
 
-        for I, Clutch in ipairs( Dense.Clutches ) do
-            local Max   = Clutch.MaxImpulse
-            local Scale = math.max( math.abs( Clutch.Impulse ), Max == math.huge and 0 or Max * 1e-6, 1e-9 )
+    Shaft:AddSource( { GetTorque = function() return 300 end } )
+    Behind:AddSource( { GetTorque = function() return 150 end } )
 
-            expect( math.abs( Tree.Clutches[I].Impulse - Clutch.Impulse ) / Scale ).to.beLessThan( 1e-6 )
-        end
-    end
+    System:AddClutch( Drivetrain.Clutch.New( Shaft, Box, 0.5, 1, 6000 ) )
+    System:AddClutch( Drivetrain.Differential.New( Box, Left, Right, 0.25, math.huge ) )
+    System:AddClutch( Drivetrain.Clutch.New( Left, Right, 1, 1, Options.Locker ) )
+    System:AddClutch( Drivetrain.Clutch.New( Left, A, 1, 0.3, 1e9 ) )
+    System:AddClutch( Drivetrain.Clutch.New( Right, Rear, 1, 1, 6000 ) )
+    System:AddClutch( Drivetrain.Clutch.New( Rear, B, -0.5, 0.3, 1e9 ) )
+    System:AddClutch( Drivetrain.Clutch.New( Behind, Rear, 0.4, 1, 4000 ) )
 
-    return Tree
+    Shaft.Omega  = 200
+    Behind.Omega = 80
+    Box.Omega    = 100
+    Left.Omega   = 25
+    Right.Omega  = 25
+    Rear.Omega   = 25
+    A.Omega      = 20
+    B.Omega      = -10
+
+    System:Finalize()
+
+    return System
 end
 
 return {
@@ -177,16 +224,14 @@ return {
 
     cases = {
         {
-            name = "A drivetrain without loops is solved as a tree",
+            name = "A drivetrain without loops is a tree",
             func = function()
-                local System = Vehicle()
-
-                expect( getmetatable( System.Solver ) ).to.equal( Drivetrain.TreeSolver )
+                expect( Vehicle().Solver ~= nil ).to.beTrue()
             end
         },
 
         {
-            name = "Two paths to one wheel, or a differential without its locker, are left to the dense solver",
+            name = "Two paths to one wheel, or a differential without its locker, are no tree",
             func = function()
                 local Bodies = {
                     Drivetrain.Body.New( 1 ),
@@ -211,14 +256,47 @@ return {
         },
 
         {
-            name = "A differential with its locker is solved as a tree",
+            name = "A differential with its locker is a tree",
             func = function()
-                expect( getmetatable( Axle( { Locker = 0 } ).Solver ) ).to.equal( Drivetrain.TreeSolver )
+                expect( Axle( { Locker = 0 } ).Solver ~= nil ).to.beTrue()
             end
         },
 
         {
-            name = "Behind a differential it gives the dense solver's impulses, open, limited, locked, immovable or compliant",
+            name = "It solves an engine behind a differential's side, whichever engine comes first",
+            func = function()
+                for _, Locker in ipairs( { 0, 300, math.huge } ) do
+                    for _, BehindFirst in ipairs( { false, true } ) do
+                        StaysSolved( expect, function()
+                            return TwoEngines( { Locker = Locker, BehindFirst = BehindFirst } )
+                        end, 30 )
+                    end
+                end
+            end
+        },
+
+        {
+            name = "Two differentials joined side to side are no tree",
+            func = function()
+                local Bodies = {}
+
+                for I = 1, 7 do Bodies[I] = Drivetrain.Body.New( 1 ) end
+
+                local Joined = {
+                    Drivetrain.Differential.New( Bodies[1], Bodies[2], Bodies[3], 1, 100 ),
+                    Drivetrain.Clutch.New( Bodies[2], Bodies[3], 1, 1, 0 ),
+                    Drivetrain.Differential.New( Bodies[4], Bodies[5], Bodies[6], 1, 100 ),
+                    Drivetrain.Clutch.New( Bodies[5], Bodies[6], 1, 1, 0 ),
+                    Drivetrain.Clutch.New( Bodies[3], Bodies[7], 1, 1, 100 ),
+                    Drivetrain.Clutch.New( Bodies[6], Bodies[7], 1, 1, 100 ),
+                }
+
+                expect( Drivetrain.TreeSolver.New( Bodies, Joined ) ).to.equal( nil )
+            end
+        },
+
+        {
+            name = "It solves a differential open, limited, locked, immovable or compliant",
             func = function()
                 local Cases = {
                     { Locker = 0 }, { Locker = 300 }, { Locker = math.huge },
@@ -227,65 +305,31 @@ return {
                     { Locker = 300, Soft = true }, { Locker = math.huge, Soft = true, Load = -20000 },
                 }
 
-                -- Each solve is replayed through the dense solver from the very same state, as two copies
-                -- stepped apart drift by their rounding once a locked differential ties everything together
                 for _, Options in ipairs( Cases ) do
-                    local System   = Axle( Options )
-                    local Tree     = System.Solver
-                    local Dense    = Drivetrain.Solver.New( System.Bodies, System.Clutches )
-                    local Clutches = System.Clutches
-                    local Solve    = Tree.Solve
-                    local Start, Held, Ours = {}, {}, {}
-
-                    Dense.BoundSign = Tree.BoundSign
-
-                    Tree.Solve = function( Self )
-                        for I, Clutch in ipairs( Clutches ) do Start[I], Held[I] = Clutch.Impulse, Self.Bound[I] end
-
-                        Solve( Self )
-
-                        expect( Self.UseFallback ).to.beFalse()
-
-                        for I, Clutch in ipairs( Clutches ) do
-                            Ours[I]         = Clutch.Impulse
-                            Clutch.Impulse  = Start[I]
-                            Dense.Bound[I]  = Held[I]
-                        end
-
-                        Dense:Prepare()
-
-                        for I, Clutch in ipairs( Clutches ) do Clutch.Impulse, Dense.Bound[I] = Start[I], Held[I] end
-
-                        Drivetrain.Solver.Solve( Dense )
-
-                        for I, Clutch in ipairs( Clutches ) do
-                            local Max   = Clutch.MaxImpulse
-                            local Scale = math.max( math.abs( Clutch.Impulse ), math.abs( Ours[I] ), Max == math.huge and 0 or Max * 1e-6, 1e-9 )
-
-                            expect( math.abs( Ours[I] - Clutch.Impulse ) / Scale ).to.beLessThan( 1e-6 )
-
-                            Clutch.Impulse   = Ours[I]
-                            Clutch.Saturated = Self.Bound[I] or Clutch.Fixed
-                        end
-                    end
-
-                    for _ = 1, 30 do System:Step( DT ) end
+                    StaysSolved( expect, function() return Axle( Options ) end, 30 )
                 end
             end
         },
 
         {
-            name = "Its impulses are the dense solver's, immovable prop and launch clutch included",
+            name = "A differential with nothing to divide by leaves the step unsolved",
+            func = function()
+                local System = Axle( { Locker = math.huge } )
+
+                -- A locker that turns the sides against each other, where the carrier turns them together
+                System.Clutches[3].Ratio = -1
+
+                expect( System:Solve( DT ) ).to.beFalse()
+                expect( System:Step( DT ) ).to.beFalse()
+            end
+        },
+
+        {
+            name = "It solves a vehicle, immovable prop and launch clutch included",
             func = function()
                 -- Free, held at its rating, and held by the idle floor
                 for _, Rating in ipairs( { 6000, 50, 1e9 } ) do
-                    local Tree, Dense = StepBoth( function() return Vehicle( Rating ) end )
-
-                    for I, Clutch in ipairs( Dense.Clutches ) do
-                        local Scale = math.max( math.abs( Clutch.Impulse ), Clutch.MaxImpulse * 1e-6, 1e-9 )
-
-                        expect( math.abs( Tree.Clutches[I].Impulse - Clutch.Impulse ) / Scale ).to.beLessThan( 1e-6 )
-                    end
+                    StaysSolved( expect, function() return Vehicle( Rating ) end, 1 )
                 end
             end
         },
@@ -305,7 +349,7 @@ return {
         },
 
         {
-            name = "With compliant wheels it still gives the dense solver's impulses, tick after tick",
+            name = "It solves compliant wheels tick after tick",
             func = function()
                 for _, Rating in ipairs( { 6000, 50, 1e9 } ) do
                     local function Build()
@@ -317,28 +361,13 @@ return {
                         return System
                     end
 
-                    local Tree, Dense = Build(), Build()
-
-                    Dense.Solver = Drivetrain.Solver.New( Dense.Bodies, Dense.Clutches )
-
-                    for _ = 1, 30 do -- Long enough for the windup to build and bias each lock
-                        Tree:Step( DT )
-                        Dense:Step( DT )
-
-                        expect( Tree.Solver.UseFallback ).to.beFalse()
-
-                        for I, Clutch in ipairs( Dense.Clutches ) do
-                            local Scale = math.max( math.abs( Clutch.Impulse ), Clutch.MaxImpulse * 1e-6, 1e-9 )
-
-                            expect( math.abs( Tree.Clutches[I].Impulse - Clutch.Impulse ) / Scale ).to.beLessThan( 1e-6 )
-                        end
-                    end
+                    StaysSolved( expect, Build, 30 ) -- Long enough for the windup to build and bias each lock
                 end
             end
         },
 
         {
-            name = "A brake gives the dense solver's impulses, released, slipping or holding, loaded or compliant",
+            name = "It solves a brake released, slipping or holding, loaded or compliant",
             func = function()
                 local Cases = {
                     { Brake = 0 }, { Brake = 50 }, { Brake = 1e6 },
@@ -346,7 +375,7 @@ return {
                 }
 
                 for _, Options in ipairs( Cases ) do
-                    MatchesDense( expect, function() return Braked( Options ) end, 30 )
+                    StaysSolved( expect, function() return Braked( Options ) end, 30 )
                 end
             end
         },
@@ -371,35 +400,11 @@ return {
         },
 
         {
-            name = "Clutches reached from their output, with a reversing ratio, losses and compliance, give the dense solver's impulses",
+            name = "It solves clutches reached from their output, with a reversing ratio, losses and compliance",
             func = function()
                 for _, Soft in ipairs( { false, true } ) do
-                    MatchesDense( expect, function() return Upside( Soft ) end, 30 )
+                    StaysSolved( expect, function() return Upside( Soft ) end, 30 )
                 end
-            end
-        },
-        {
-            name = "A clutch that barely moves its output leaves the tick to the dense solver, which solves it the same",
-            func = function()
-                local function Faint()
-                    local System = Drivetrain.System.New()
-                    local Shaft  = System:AddBody( Drivetrain.Body.New( 1.4 ) )
-                    local Wheel  = System:AddBody( Drivetrain.Output.New( 20 ) )
-
-                    Shaft:AddSource( { GetTorque = function() return 300 end } )
-                    System:AddClutch( Drivetrain.Clutch.New( Shaft, Wheel, 0.5, 1e-12, 1e9 ) )
-
-                    Shaft.Omega = 100
-
-                    System:Finalize()
-
-                    return System
-                end
-
-                local Tree, Dense = StepBoth( Faint )
-
-                expect( Tree.Solver.UseFallback ).to.beTrue()
-                expect( Tree.Clutches[1].Impulse ).to.aboutEqual( Dense.Clutches[1].Impulse, 1e-12 )
             end
         },
     }

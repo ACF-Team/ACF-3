@@ -64,11 +64,10 @@ do -- Linking ------------------------------------------
 		Gearbox:UpdateLinkHints()
 		Gearbox:InvalidateClientInfo()
 
-		return true, "Wheel linked successfully!"
+		return Drivetrain.ConfirmLink(Gearbox, Wheel, "Wheel linked successfully!")
 	end
 
-	-- The gearbox picked first drives the other, from its output into the other's input. Loops are allowed:
-	-- the drivetrain solves them, and gears that disagree bind against each other as real ones would
+	-- The gearbox picked first drives the other, from its output into the other's input
 	local function LinkGearbox(Gearbox, Target)
 		if Gearbox:ACF_GetUserVar("GearboxOut")[Target] or Target:ACF_GetUserVar("GearboxOut")[Gearbox] then
 			return false, "These gearboxes are already linked to each other!"
@@ -93,7 +92,8 @@ do -- Linking ------------------------------------------
 		Target:UpdateLinkHints()
 		Gearbox:InvalidateClientInfo()
 
-		return true, ("Gearbox linked, the %s drives the %s."):format(Gearbox.Name, Target.Name)
+		return Drivetrain.ConfirmLink(Gearbox, Target,
+			("Gearbox linked, the %s drives the %s."):format(Gearbox.Name, Target.Name))
 	end
 
 	ACF.RegisterClassLink("acf_gearbox", "prop_physics", LinkWheel)

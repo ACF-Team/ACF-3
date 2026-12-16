@@ -71,7 +71,7 @@ do -- MARK: Linking
 		Mobility.BrokenLinks.Clear(Engine, Gearbox)
 		Refresh(Engine, Gearbox)
 
-		return true, "Engine linked successfully!"
+		return Drivetrain.ConfirmLink(Engine, Gearbox, "Engine linked successfully!")
 	end
 
 	-- Two cranks joined end to end turn as one shaft, without a gearbox between them
@@ -94,7 +94,7 @@ do -- MARK: Linking
 		Mobility.BrokenLinks.Clear(Other, Engine) -- Either engine's check may have broken it before
 		Refresh(Engine, Other)
 
-		return true, "Engines linked, their cranks turn as one."
+		return Drivetrain.ConfirmLink(Engine, Other, "Engines linked, their cranks turn as one.")
 	end
 
 	-- A wheel on its crank turns with it, as a hub motor's does
@@ -125,7 +125,7 @@ do -- MARK: Linking
 		ACF.UpdateWheelAxes(Wheel)
 		Refresh(Engine, Wheel)
 
-		return true, "Wheel linked successfully!"
+		return Drivetrain.ConfirmLink(Engine, Wheel, "Wheel linked successfully!")
 	end
 
 	-- A fuel link carries no torque, so only the fuel and the distance between them matter

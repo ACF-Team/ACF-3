@@ -32,7 +32,7 @@ return {
 
     cases = {
         {
-            name = "A crank turns its wheel one to one, the way the link counts it, with nothing between to slip",
+            name = "A crank turns its wheel one to one, the way the link counts it, with a capacity no engine reaches",
             func = function()
                 local Shaft  = Drivetrain.Body.New( 1 )
                 local Direct = Crank( { DriverCrewMod = 0.8, Brake = 0 }, Shaft )
@@ -45,7 +45,7 @@ return {
 
                 expect( Direct:GetSideBody( 0 ) ).to.equal( Shaft )
                 expect( Clutch.Ratio ).to.equal( -1 )
-                expect( Target.Capacity ).to.equal( math.huge )
+                expect( Target.Capacity ).to.equal( 1e9 )
                 expect( Target.Multiplier ).to.equal( 1 )
                 expect( Target.CrewMod ).to.equal( 0.8 )
             end

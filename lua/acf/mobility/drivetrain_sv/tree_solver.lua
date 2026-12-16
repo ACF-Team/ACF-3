@@ -7,14 +7,11 @@ local TreeSolver = Drivetrain.TreeSolver or {}
 Drivetrain.TreeSolver = TreeSolver
 TreeSolver.__index    = TreeSolver
 
-local Pivoting  = Drivetrain.Pivoting
-local IMMOVABLE = Drivetrain.ImmovableInertia
-local huge      = math.huge
+local Pivoting = Drivetrain.Pivoting
 
-local MAX_ROUNDS = 4    -- Solve rounds per clutch, as in the dense solver
-local MIN_GAIN   = 1e-9 -- A clutch with no more gain can't move its output, and is left to the dense solver
+local MAX_ROUNDS = 4 -- Solve rounds per clutch, as Pivoting may flip only one clutch a round
 
--- Set when a junction found nothing to divide by, so the tick is left to the dense solver
+-- Set when a junction found nothing to divide by, which leaves the tick unsolved
 local Degenerate = false
 
 -- Index of the plain clutch from a differential's left side to its right, which locks or limits it. Nil
@@ -38,13 +35,48 @@ local function FindLocker(Clutches, Carrier)
 	return Found
 end
 
---- Most drivetrains are trees, which two passes solve without a matrix. Going up, each subtree is reduced to
+-- Adds the bodies a clutch touches to a search, once each
+local function Reach(Clutch, Index, Seen, Stack)
+	for Terminal = 1, Clutch.Terminals do
+		local Other = Index[Clutch:GetBody(Terminal)]
+
+		if not Seen[Other] then
+			Seen[Other]       = true
+			Stack[#Stack + 1] = Other
+		end
+	end
+end
+
+-- Every body reached from a differential's sides without crossing it. Rooted at one of these, the walk would
+-- enter that differential from a side.
+local function FindBehind(Clutches, Index, Adjacent, Junctions)
+	local Behind = {}
+
+	for C, Junction in pairs(Junctions) do
+		local Seen  = { [Junction.Left] = true, [Junction.Right] = true }
+		local Stack = { Junction.Left, Junction.Right }
+
+		while Stack[1] do
+			local B = table.remove(Stack)
+
+			Behind[B] = true
+
+			for _, D in ipairs(Adjacent[B]) do
+				if D ~= C then Reach(Clutches[D], Index, Seen, Stack) end
+			end
+		end
+	end
+
+	return Behind
+end
+
+--- A drivetrain is a tree, which two passes solve without a matrix. Going up, each subtree is reduced to
 --- the inertia and momentum it adds to its parent. Coming down, every speed and impulse follows. A
 --- differential and the locker between its sides form one junction: a child of its input, with both sides
 --- below it.
 --- @param Bodies table
 --- @param Clutches table
---- @return table? # nil for a layout left to the dense solver: a loop, or a differential entered from a side
+--- @return table? # nil for a layout that is no tree, such as a loop or differentials joined side to side
 function TreeSolver.New(Bodies, Clutches)
 	local Index      = {}
 	local Adjacent   = {}
@@ -131,9 +163,11 @@ function TreeSolver.New(Bodies, Clutches)
 		return true
 	end
 
-	-- Bodies come shafts first, so engines become the roots
+	local Behind = FindBehind(Clutches, Index, Adjacent, Junctions)
+
+	-- Bodies come shafts first, so engines become the roots, except one behind a differential's side
 	for Root = 1, #Bodies do
-		if not Visited[Root] then
+		if not Visited[Root] and not Behind[Root] then
 			Visit(Root, 0, false)
 
 			local Head = #Order
@@ -149,6 +183,8 @@ function TreeSolver.New(Bodies, Clutches)
 			end
 		end
 	end
+
+	if #Order < #Bodies then return end -- Every body left is behind some differential
 
 	local TermIndex, ChildOf = {}, {}
 
@@ -166,8 +202,6 @@ function TreeSolver.New(Bodies, Clutches)
 		if C ~= 0 and not Junctions[C] then ChildOf[C] = B end
 	end
 
-	local Fallback = Drivetrain.Solver.New(Bodies, Clutches)
-
 	return setmetatable({
 		Bodies      = Bodies,
 		Clutches    = Clutches,
@@ -179,10 +213,8 @@ function TreeSolver.New(Bodies, Clutches)
 		TermIndex   = TermIndex, -- Per clutch: the bodies it touches, by terminal
 		ChildOf     = ChildOf,
 		Junctions   = Junctions,
-		Fallback    = Fallback,
-		Bound       = Fallback.Bound, -- Shared, so either solver warm starts from the other's last tick
-		BoundSign   = Fallback.BoundSign,
-		UseFallback = false,
+		Bound       = {}, -- Per clutch: whether the last solve left it at capacity, and which way it pushed
+		BoundSign   = {},
 		Free        = {},
 		Fixed       = {}, -- Per body: impulse from the clutches not solved this round
 		UpInertia   = {}, -- Per body: its locked subtree as one inertia and momentum, in its own frame
@@ -196,97 +228,12 @@ function TreeSolver.New(Bodies, Clutches)
 		Speed       = {}, -- Per body: speed once this round's impulses are in
 		After       = {}, -- Per clutch at capacity: its slip once this round's impulses are in
 		Wants       = {},
-		RigidParent = {}, -- Per body, for finding immovable bodies rigidly tied together
-		RigidSeen   = {},
 	}, TreeSolver)
 end
 
 do -- MARK: Solving
-	local function FindRoot(Parent, B)
-		while Parent[B] ~= B do
-			Parent[B] = Parent[Parent[B]]
-			B         = Parent[B]
-		end
-
-		return B
-	end
-
-	local function IsRigid(Clutch)
-		return Clutch.MaxImpulse == huge and Clutch.Softness == 0 and not Clutch.Fixed
-	end
-
-	-- Whether two immovable bodies are tied by clutches that can neither slip nor give. At different speeds
-	-- no finite impulse locks them, which only the dense solver handles. A clutch that can slip is no
-	-- problem, as Pivoting holds it at its capacity.
-	local function RigidlyJoined(self)
-		local Bodies   = self.Bodies
-		local Clutches = self.Clutches
-		local Touches  = 0
-
-		-- Brake and engine blocks are immovable too, but the clutches on them can slip
-		for C = 1, self.Count do
-			local Clutch = Clutches[C]
-
-			if IsRigid(Clutch) then
-				for Terminal = 1, Clutch.Terminals do
-					if Clutch:GetBody(Terminal).Inertia >= IMMOVABLE then Touches = Touches + 1 end
-				end
-			end
-		end
-
-		if Touches < 2 then return false end
-
-		local Parent = self.RigidParent
-		local Seen   = self.RigidSeen
-		local Joined = false
-
-		for B = 1, #Bodies do Parent[B] = B end
-
-		for C = 1, self.Count do
-			local Clutch = Clutches[C]
-
-			if IsRigid(Clutch) then
-				local Terms = self.TermIndex[C]
-				local In    = FindRoot(Parent, Terms[1])
-
-				-- A differential's sides are joined through its input
-				for Terminal = 2, #Terms do Parent[FindRoot(Parent, Terms[Terminal])] = In end
-			end
-		end
-
-		for B = 1, #Bodies do
-			if Bodies[B].Inertia >= IMMOVABLE then
-				local Root = FindRoot(Parent, B)
-
-				if Seen[Root] then Joined = true end
-
-				Seen[Root] = true
-			end
-		end
-
-		for B = 1, #Bodies do Seen[B] = nil end
-
-		return Joined
-	end
-
-	--- Decides whether the dense solver takes this tick.
 	function TreeSolver:Prepare()
-		local Clutches = self.Clutches
-		local Fallback = false
-
-		Pivoting.WarmStart(Clutches, self.Bound, self.BoundSign)
-
-		for C = 1, self.Count do
-			local Clutch = Clutches[C]
-
-			if Clutch.MaxImpulse > 0 and Clutch.Gain <= MIN_GAIN then Fallback = true end
-		end
-
-		if not Fallback and RigidlyJoined(self) then Fallback = true end
-
-		self.UseFallback = Fallback
-
-		if Fallback then self.Fallback:Prepare() end
+		Pivoting.WarmStart(self.Clutches, self.Bound, self.BoundSign)
 	end
 
 	-- A clutch seen from the child end: the child's share of its impulse, the child's speed per unit of the
@@ -639,9 +586,8 @@ do -- MARK: Solving
 	end
 
 	--- Clutches the limits fixed since Prepare keep their impulses.
+	--- @return boolean # False when a junction had nothing to divide by, which leaves the impulses unsolved
 	function TreeSolver:Solve()
-		if self.UseFallback then return self.Fallback:Solve() end
-
 		local Clutches  = self.Clutches
 		local Bound     = self.Bound
 		local BoundSign = self.BoundSign
@@ -655,21 +601,14 @@ do -- MARK: Solving
 		for _ = 1, MAX_ROUNDS * self.Count + MAX_ROUNDS do
 			Pass(self)
 
-			if Degenerate then break end
+			if Degenerate then return false end
 			if not Settle(self) then Settled = true break end
-		end
-
-		if Degenerate then -- Rare, so the tick is solved again by the dense solver
-			-- It warm starts from the rounds so far
-			Pivoting.Finish(Clutches, Bound, BoundSign)
-
-			self.Fallback:Prepare()
-
-			return self.Fallback:Solve()
 		end
 
 		if not Settled then Pivoting.Project(Clutches, Bound) end
 
 		Pivoting.Finish(Clutches, Bound, BoundSign)
+
+		return true
 	end
 end

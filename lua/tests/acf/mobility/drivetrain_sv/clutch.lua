@@ -129,7 +129,6 @@ return {
 
                 System:Step( DT )
 
-                expect( System.Solver.UseFallback ).to.beFalse() -- The tree solver takes compliance itself
                 -- Not closed at once, as a rigid lock would
                 expect( Clutch:GetSlip() ).to.beGreaterThan( 0.05 * First )
 

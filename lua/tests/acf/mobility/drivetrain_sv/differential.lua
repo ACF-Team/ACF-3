@@ -116,23 +116,19 @@ return {
         },
 
         {
-            name = "Locked while its limited slip slips, it locks the sides together the next tick, with either solver",
+            name = "Locked while its limited slip slips, it locks the sides together the next tick",
             func = function()
-                for _, Dense in ipairs( { false, true } ) do
-                    local System, A, B, Locker = Axle( 500 )
+                local System, A, B, Locker = Axle( 500 )
 
-                    if Dense then System.Solver = Drivetrain.Solver.New( System.Bodies, System.Clutches ) end
+                System:Step( DT )
 
-                    System:Step( DT )
+                expect( Locker.Saturated ).to.beTrue()
 
-                    expect( Locker.Saturated ).to.beTrue()
+                Locker.Capacity = math.huge
 
-                    Locker.Capacity = math.huge
+                System:Step( DT )
 
-                    System:Step( DT )
-
-                    expect( A.Omega - B.Omega ).to.aboutEqual( 0, 1e-6 ) -- Fails on NaN too
-                end
+                expect( A.Omega - B.Omega ).to.aboutEqual( 0, 1e-6 ) -- Fails on NaN too
             end
         },
 

@@ -134,58 +134,28 @@ return {
         },
 
         {
-            name = "Two paths to one wheel lock it together without either blowing up",
-            func = function()
-                local System = Drivetrain.System.New()
-                local Shaft  = System:AddBody( Drivetrain.Body.New( 1.4 ) )
-                local A      = System:AddBody( Drivetrain.Body.New( 1e-4 ) )
-                local B      = System:AddBody( Drivetrain.Body.New( 1e-4 ) )
-                local Wheel  = System:AddBody( Drivetrain.Output.New( 20 ) )
-
-                System:AddClutch( Drivetrain.Clutch.New( Shaft, A, 0.5, 1, 1e9 ) )
-                System:AddClutch( Drivetrain.Clutch.New( Shaft, B, 0.5, 1, 1e9 ) )
-                System:AddClutch( Drivetrain.Clutch.New( A, Wheel, 0.2, 1, 1e9 ) )
-                System:AddClutch( Drivetrain.Clutch.New( B, Wheel, 0.2, 1, 1e9 ) )
-
-                Shaft.Omega = 100
-                A.Omega     = 50
-                B.Omega     = 50
-                System:Finalize()
-                System:Step( DT )
-
-                for _, Clutch in ipairs( System.Clutches ) do
-                    expect( math.abs( Clutch.Impulse ) ).to.beLessThan( 1e6 )
-                    expect( Clutch:GetSlip() ).to.aboutEqual( 0, 1e-6 )
-                end
-            end
-        },
-
-        {
-            name = "Locked rigidly to two immovable props turning apart, the shaft takes one's speed instead of blowing up",
+            name = "Locked to two immovable props turning apart, the shaft takes one's speed and slips on the other",
             func = function()
                 local System = Drivetrain.System.New()
                 local Shaft  = System:AddBody( Drivetrain.Body.New( 1.4 ) )
                 local A      = System:AddBody( Drivetrain.Output.New( IMMOVABLE ) )
                 local B      = System:AddBody( Drivetrain.Output.New( IMMOVABLE ) )
 
-                System:AddClutch( Drivetrain.Clutch.New( Shaft, A, 1, 1, math.huge ) )
-                System:AddClutch( Drivetrain.Clutch.New( Shaft, B, 1, 1, math.huge ) )
+                local ToA = System:AddClutch( Drivetrain.Clutch.New( Shaft, A, 1, 1, 1e5 ) )
+                local ToB = System:AddClutch( Drivetrain.Clutch.New( Shaft, B, 1, 1, 1e5 ) )
 
                 Shaft.Omega = 100
                 B.Omega     = 10
                 System:Finalize()
 
-                -- A tree, so the tree solver is picked, and it hands this tick to the dense one
-                expect( getmetatable( System.Solver ) ).to.equal( Drivetrain.TreeSolver )
+                expect( System:Step( DT ) ).to.beTrue()
 
-                System:Step( DT )
-
-                expect( System.Solver.UseFallback ).to.beTrue()
-                expect( math.min( math.abs( Shaft.Omega - A.Omega ), math.abs( Shaft.Omega - B.Omega ) ) ).to.beLessThan( 1e-6 )
-
-                for _, Clutch in ipairs( System.Clutches ) do
-                    expect( math.abs( Clutch.Impulse ) ).to.beLessThan( 1e6 )
-                end
+                -- Locked to A instead, A's clutch would need more than its capacity: the shaft's momentum and
+                -- B's full push
+                expect( Shaft.Omega - B.Omega ).to.aboutEqual( 0, 1e-6 )
+                expect( ToB.Saturated ).to.beFalse()
+                expect( ToA.Saturated ).to.beTrue()
+                expect( ToA.Impulse ).to.aboutEqual( ToA.MaxImpulse, ToA.MaxImpulse * 1e-9 )
             end
         },
 

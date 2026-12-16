@@ -4,7 +4,7 @@ local DT = 1 / 66
 
 -- A shaft through a light gearbox to two wheels, set up so flipping every clutch at once each round would
 -- cycle without end
-local function Cycler( Dense )
+local function Cycler()
     local System = Drivetrain.System.New()
     local Shaft  = System:AddBody( Drivetrain.Body.New( 0.91 ) )
     local Box    = System:AddBody( Drivetrain.Body.New( 1e-4 ) )
@@ -20,8 +20,6 @@ local function Cycler( Dense )
     System:AddClutch( Drivetrain.Clutch.New( Box, A, 0.5756, 1.114, 4.18 ) )
     System:AddClutch( Drivetrain.Clutch.New( Box, B, 0.2913, 0.355, 1984 ) )
     System:Finalize()
-
-    if Dense then System.Solver = Drivetrain.Solver.New( System.Bodies, System.Clutches ) end
 
     for _, Clutch in ipairs( System.Clutches ) do Clutch:Prepare( DT ) end
 
@@ -54,28 +52,26 @@ return {
 
     cases = {
         {
-            name = "Clutches that flipping all at once cycles on still settle, with either solver",
+            name = "Clutches that flipping all at once cycles on still settle",
             func = function()
-                for _, Dense in ipairs( { false, true } ) do
-                    local System  = Cycler( Dense )
-                    local Slips   = SlipsAfter( System )
-                    local Clutch1 = System.Clutches[1]
-                    local Clutch2 = System.Clutches[2]
-                    local Clutch3 = System.Clutches[3]
+                local System  = Cycler()
+                local Slips   = SlipsAfter( System )
+                local Clutch1 = System.Clutches[1]
+                local Clutch2 = System.Clutches[2]
+                local Clutch3 = System.Clutches[3]
 
-                    -- The first two are held at capacity and still slip the way their impulse resists
-                    expect( Clutch1.Saturated ).to.beTrue()
-                    expect( Clutch1.Impulse ).to.aboutEqual( -Clutch1.MaxImpulse, 1e-9 )
-                    expect( Slips[1] ).to.beLessThan( 0 )
-                    expect( Clutch2.Saturated ).to.beTrue()
-                    expect( Clutch2.Impulse ).to.aboutEqual( -Clutch2.MaxImpulse, 1e-9 )
-                    expect( Slips[2] ).to.beLessThan( 0 )
+                -- The first two are held at capacity and still slip the way their impulse resists
+                expect( Clutch1.Saturated ).to.beTrue()
+                expect( Clutch1.Impulse ).to.aboutEqual( -Clutch1.MaxImpulse, 1e-9 )
+                expect( Slips[1] ).to.beLessThan( 0 )
+                expect( Clutch2.Saturated ).to.beTrue()
+                expect( Clutch2.Impulse ).to.aboutEqual( -Clutch2.MaxImpulse, 1e-9 )
+                expect( Slips[2] ).to.beLessThan( 0 )
 
-                    -- The third locks within its capacity
-                    expect( Clutch3.Saturated ).to.beFalse()
-                    expect( math.abs( Clutch3.Impulse ) ).to.beLessThan( Clutch3.MaxImpulse )
-                    expect( Slips[3] ).to.aboutEqual( 0, 1e-9 )
-                end
+                -- The third locks within its capacity
+                expect( Clutch3.Saturated ).to.beFalse()
+                expect( math.abs( Clutch3.Impulse ) ).to.beLessThan( Clutch3.MaxImpulse )
+                expect( Slips[3] ).to.aboutEqual( 0, 1e-9 )
             end
         },
 

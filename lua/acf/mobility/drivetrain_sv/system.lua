@@ -37,10 +37,9 @@ function System:AddLimit(Limit)
 	return Limit
 end
 
---- Called once everything is added, before the first step.
+--- Called once everything is added, before the first step. Its clutches must form a tree.
 function System:Finalize()
 	self.Solver    = Drivetrain.TreeSolver.New(self.Bodies, self.Clutches)
-		or Drivetrain.Solver.New(self.Bodies, self.Clutches)
 	self.LoadShare = Drivetrain.LoadShare.New(self.Bodies, self.Clutches)
 
 	local Touching = self.Touching
@@ -63,6 +62,7 @@ end
 local MAX_ORIENTS   = 3 -- Solves per tick, repeated only when a lossy clutch was solved the wrong way round
 local MAX_RESTRICTS = 3 -- Rounds of limits per solve
 
+--- @return boolean # Whether the solver found its impulses
 function System:Solve(DeltaTime)
 	local Clutches = self.Clutches
 	local Limits   = self.Limits
@@ -72,7 +72,8 @@ function System:Solve(DeltaTime)
 	for I = 1, #Limits do Limits[I]:Prepare(DeltaTime) end
 
 	Solver:Prepare()
-	Solver:Solve()
+
+	local Solved = Solver:Solve()
 
 	-- Fixing clutches at a limit can shift torque onto others, as through a differential, so the limits are
 	-- checked again
@@ -85,16 +86,19 @@ function System:Solve(DeltaTime)
 
 		if not Restricted then break end
 
-		Solver:Solve()
+		Solved = Solver:Solve()
 	end
+
+	return Solved
 end
 
 --- @param DeltaTime number
 --- @param Parked boolean? # No engine turns it, so it only holds its outputs
---- @return boolean # Whether every impulse it solved is finite
+--- @return boolean # Whether it was solved and every impulse is finite
 function System:Step(DeltaTime, Parked)
 	local Bodies   = self.Bodies
 	local Clutches = self.Clutches
+	local Solved   = false
 	local Sum      = 0
 
 	-- Runs before Prepare clears which clutches held locked last tick
@@ -105,7 +109,7 @@ function System:Step(DeltaTime, Parked)
 	-- A lossy clutch's gain depends on which way power flows through it, known only once solved. One solved
 	-- the wrong way round would add power, so the tick is solved again with it turned.
 	for _ = 1, MAX_ORIENTS do
-		self:Solve(DeltaTime)
+		Solved = self:Solve(DeltaTime)
 
 		local Turned = false
 
@@ -129,5 +133,5 @@ function System:Step(DeltaTime, Parked)
 
 	if Parked then self.LoadShare:Settle() end
 
-	return Sum == Sum and Sum ~= huge and Sum ~= -huge
+	return Solved and Sum == Sum and Sum ~= huge and Sum ~= -huge
 end

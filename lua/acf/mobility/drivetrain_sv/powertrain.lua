@@ -15,9 +15,12 @@ local Clock          = ACF.Utilities.Clock
 local TickInterval   = engine.TickInterval
 local TickCount      = engine.TickCount
 local min            = math.min
+local max            = math.max
 
-local MAX_STEP = 0.2 -- s. A longer hitch is stepped as this long
-local huge     = math.huge
+local MAX_STEP       = 0.2 -- s. A longer hitch is stepped as this long
+-- Floor on the share of its torque a wheel's clutch passes on. One that passes on none can't be solved
+local MIN_MASS_RATIO = 1e-6
+local huge           = math.huge
 
 --- Adapters are stepped in order: engines, each gearbox's wheels and effectors, wheels an engine drives
 --- directly, then the gearboxes, which need their wheels read before they set clutches.
@@ -37,6 +40,7 @@ function Powertrain.New(Root, System, Adapters, Engines, Shafts)
 		Stale       = false,
 		Resting     = false,
 		Parked      = false, -- Has engines, and every one is off and still. Updated every step
+		Dropped     = false, -- Per driver with links its build left out: their targets, in build order
 		MassRatio   = 1,
 		Steps       = 0,
 		SpinChassis = false,
@@ -203,9 +207,9 @@ function Powertrain:Step(Now)
 	if Engines[1] then
 		for I = 1, #Engines do MassRatio = MassRatio + Engines[I].MassRatio end
 
-		self.MassRatio = MassRatio / #Engines
+		self.MassRatio = max(MassRatio / #Engines, MIN_MASS_RATIO)
 	else
-		self.MassRatio = GetLooseMassRatio(self.Root)
+		self.MassRatio = max(GetLooseMassRatio(self.Root), MIN_MASS_RATIO)
 	end
 
 	if not self.Quiet then self.Quiet = Drivetrain.Quiet.New(self.System, Adapters) end
