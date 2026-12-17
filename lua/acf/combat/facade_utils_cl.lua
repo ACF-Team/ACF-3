@@ -5,7 +5,7 @@
 local HookID      = "ACF_DrawTrueVisuals"
 local HittableCol = Color(255, 255, 255, 255)
 local DepthMax    = 0.9995 -- Lower draws ghosts further in front
-local OpacityCvar = GetConVar("acf_drawtruevisuals_opacity")
+local OpacityCvar = GetConVar("acf_truevisuals_opacity")
 
 local VisibleClasses = {
     ["prop_physics"] = true,
@@ -268,7 +268,7 @@ local function IsEnabled(Opacity)
 end
 
 -- this reduces C calls that would otherwise be in the hooks
-cvars.AddChangeCallback("acf_drawtruevisuals_opacity", function(_, OldValue, NewValue)
+cvars.AddChangeCallback("acf_truevisuals_opacity", function(_, OldValue, NewValue)
     local WasEnabled, Enabled = IsEnabled(OldValue), IsEnabled(NewValue)
     if WasEnabled == Enabled then return end
 
