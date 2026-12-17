@@ -1,0 +1,168 @@
+-- View modes of an acf_optic_controller, and on the client what the local player sees through the acf_optic it uses
+local ACF    = ACF
+local Optics = ACF.Optics
+
+-- Networked to its viewer as the NW2Int ACF_OpticMode
+Optics.Modes = {
+	Off         = 0,
+	NightVision = 1,
+	Thermal     = 2,
+}
+
+if SERVER then return end
+
+do -- MARK: Sensor image
+	-- The image an acf_optic's sensor makes, from a sensor table of its class (Thermal or NightVision)
+	Optics.NightBrightness  = 0.7 -- Automatic gain is set so the average of the image reaches this much of the display's range
+	Optics.NightMinGain     = 1 -- Least an image intensifier amplifies light, in bright surroundings
+	Optics.NightGainSpeed   = 4 -- How quickly the automatic gain follows the image's brightness, per second
+	Optics.NightMeterDelay  = 0.1 -- Seconds between measurements of the image's brightness
+	Optics.ThermalRampSpeed = 4 -- How quickly a thermal imager's image comes up from black when it powers on, per second
+
+	local Image     = { ["$pp_colour_colour"] = 0 } -- Grayscale, amplified by the gain
+	local Meter     = GetRenderTarget("acf_nightvision_meter", 16, 16) -- The image shrunk down to be averaged
+	local Gain      = 1
+	local Target    = Gain
+	local NextMeter = 0
+	local Viewed
+
+	if Optics.StopNightVision then Optics.StopNightVision() end -- Turns off a view started by the previous copy of this file
+
+	-- Average brightness of the image the sensor receives, read back from a tiny copy of the screen
+	local function MeasureImage()
+		local Sum = 0
+
+		render.PushRenderTarget(Meter)
+		render.DrawTextureToScreen(render.GetScreenEffectTexture())
+		render.CapturePixels()
+
+		for X = 0, 15 do
+			for Y = 0, 15 do
+				local Red, Green, Blue = render.ReadPixel(X, Y)
+
+				Sum = Sum + Red * 0.299 + Green * 0.587 + Blue * 0.114
+			end
+		end
+
+		render.PopRenderTarget()
+
+		return Sum / (256 * 255)
+	end
+
+	-- Automatic brightness control: the gain is set so the image's average lands at NightBrightness on the display
+	local function UpdateGain(Sensor)
+		local Now = RealTime()
+
+		if Now >= NextMeter then
+			NextMeter = Now + Optics.NightMeterDelay
+			Target    = math.Clamp(Optics.NightBrightness ^ 2.2 / math.max(MeasureImage(), 0.001), Optics.NightMinGain, Sensor.MaxGain)
+		end
+
+		Gain = Gain + (Target - Gain) * math.min(FrameTime() * Optics.NightGainSpeed, 1)
+	end
+
+	--- @class OpticSensor
+	--- @field MaxGain number|nil # Most an image intensifier amplifies light, which also turns on its automatic gain; unset for a thermal imager
+	--- @field Color Vector|nil # Display color, white when unset
+	--- @field Bloom table|nil # DrawBloom's darken, multiply, width, height and passes, for halos around bright spots
+
+	--- Replaces the screen with what the sensor makes of it, called from RenderScreenspaceEffects
+	--- @param Sensor OpticSensor # The Thermal or NightVision table of an optic class
+	function Optics.DrawSensor(Sensor)
+		local Color = Sensor.Color
+		local Bloom = Sensor.Bloom
+
+		render.UpdateScreenEffectTexture()
+
+		if Sensor.MaxGain then
+			UpdateGain(Sensor) -- After the copy above, which bloom overwrites with the finished image every frame
+		else
+			Gain = Gain + (1 - Gain) * math.min(FrameTime() * Optics.ThermalRampSpeed, 1)
+		end
+
+		Image["$pp_colour_contrast"] = Gain ^ (1 / 2.2) -- The gain amplifies light, and the screen holds it gamma encoded
+		DrawColorModify(Image)
+
+		if Color then -- Multiplies the image by the display color
+			render.OverrideBlend(true, BLEND_DST_COLOR, BLEND_ZERO, BLENDFUNC_ADD)
+			cam.Start2D()
+			surface.SetDrawColor(Color.x * 255, Color.y * 255, Color.z * 255)
+			surface.DrawRect(0, 0, ScrW(), ScrH())
+			cam.End2D()
+			render.OverrideBlend(false)
+		end
+
+		if Bloom then DrawBloom(Bloom[1], Bloom[2], Bloom[3], Bloom[4], Bloom[5], 1, 1, 1, 1) end -- Halos around bright spots
+	end
+
+	local function Draw()
+		Optics.DrawSensor(Viewed)
+	end
+
+	--- Starts a sensor's image from black, brightening to its gain as the sensor powers on
+	function Optics.PowerOn()
+		Gain      = 0
+		NextMeter = 0 -- Measures the image on the first frame, so the gain rises toward this scene's level rather than the last one's
+	end
+
+	--- @param Sensor OpticSensor # The NightVision table of the viewed optic's class
+	function Optics.StartNightVision(Sensor)
+		Viewed = Sensor
+		Optics.PowerOn()
+		hook.Add("RenderScreenspaceEffects", "ACF Night Vision", Draw)
+	end
+
+	function Optics.StopNightVision()
+		hook.Remove("RenderScreenspaceEffects", "ACF Night Vision")
+	end
+end
+
+do -- MARK: View switching
+	-- Shows the view of the acf_optic the local player looks through: thermal or night vision
+	local Classes     = ACF.Classes
+	local Heat        = ACF.Heat
+	local Modes       = Optics.Modes
+	local IsValid     = IsValid
+	local LocalPlayer = LocalPlayer
+
+	local Current = Modes.Off
+	local Shown -- Sensor table of the current view
+
+	if Heat.StopView then Heat.StopView() end -- Turns off a thermal view started by the previous copy of this file
+
+	local function SetView(Mode, Sensor)
+		if Current == Mode and Shown == Sensor then return end
+
+		if Current == Modes.Thermal then Heat.StopView() elseif Current == Modes.NightVision then Optics.StopNightVision() end
+
+		Current = Mode
+		Shown   = Sensor
+
+		if Mode == Modes.Thermal then Heat.StartView(Sensor) elseif Mode == Modes.NightVision then Optics.StartNightVision(Sensor) end
+	end
+
+	--- @return table|nil # The Thermal or NightVision table of the optic's class for that mode, nil until its class has arrived
+	--- @return number|nil # The mode it shows, night vision for an optic without a thermal imager
+	function Optics.GetSensor(Optic, Mode)
+		local Class = Classes.GetTypeByName(Optic:GetNW2String("ACF_OpticType"))
+
+		if not Class then return end
+
+		if Mode == Modes.Thermal and Class.Thermal then return Class.Thermal, Modes.Thermal end
+
+		return Class.NightVision, Modes.NightVision
+	end
+
+	timer.Create("ACF Optic View", 0.1, 0, function()
+		if not IsValid(LocalPlayer()) then return end
+
+		local View   = Optics.GetCameraView()
+		local Optic  = View and View:GetOptic()
+		local Mode   = Optic and View.Controller:GetNW2Int("ACF_OpticMode", Modes.Off) or Modes.Off
+		local Sensor, Shows = nil, Modes.Off
+
+		if Mode ~= Modes.Off then Sensor, Shows = Optics.GetSensor(Optic, Mode) end
+
+		SetView(Sensor and Shows or Modes.Off, Sensor)
+	end)
+end

@@ -127,6 +127,7 @@ end
 RegisterComponentPage("acf_autoloader", "#acf.menu.weaponry", "#acf.menu.components.autoloaders", "arrow_rotate_clockwise", 201)
 RegisterComponentPage("acf_computer", "#acf.menu.weaponry", "#acf.menu.components.computers", "computer", 301)
 RegisterComponentPage("acf_waterjet", "#acf.menu.mobility", "#acf.menu.components.waterjets", "water", 401)
+RegisterComponentPage("acf_optic_controller", "#acf.menu.sensors", "#acf.menu.sensors.optic_controllers", "monitor", 3.5)
 RegisterComponentPage("acf_sensorsync", "#acf.menu.sensors", "#acf.menu.sensors.sync", "arrow_join", 4)
 RegisterComponentPage("acf_supply", "#acf.menu.support", "#acf.menu.components.supply", "package", 1)
 RegisterComponentPage("acf_groundloader", "#acf.menu.support", "#acf.menu.components.groundloaders", "lorry_go", 2)
