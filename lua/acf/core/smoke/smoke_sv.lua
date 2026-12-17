@@ -20,6 +20,7 @@ local function WriteImpact(ID, Impact, Burst)
 
 	net.WriteUInt(ID, 15)
 	net.WriteBool(Burst)
+	net.WriteBool(Base.Filler == "Exhaust")
 	net.WriteVector(Base.Origin)
 	net.WriteFloat(Base.Start)
 	net.WriteColor(Base.Color, false)
@@ -57,7 +58,8 @@ local function GetCarry(Velocity, Normal, Share)
 end
 
 -- Filler masses are in kg. Velocity is the round's, HitNormal the normal of what it hit (nil for airbursts)
-function ACF.CreateSmokeScreen(Origin, FillerMass, WPMass, Color, Velocity, HitNormal)
+-- Filler is the filler's cloud type, "Smoke" when nil or "Exhaust" for an engine smoke system's fuel fog
+function ACF.CreateSmokeScreen(Origin, FillerMass, WPMass, Color, Velocity, HitNormal, Filler)
 	if FillerMass <= 0 and WPMass <= 0 then return end
 
 	TraceData.start  = Origin
@@ -73,6 +75,7 @@ function ACF.CreateSmokeScreen(Origin, FillerMass, WPMass, Color, Velocity, HitN
 		Normal   = Up,
 		Carry    = Vector(),
 		FloorZ   = Origin.z,
+		Filler   = Filler or "Smoke",
 	}
 
 	if Base.Grounded then
@@ -127,7 +130,7 @@ function ACF.CreateSmokeScreen(Origin, FillerMass, WPMass, Color, Velocity, HitN
 	end)
 
 	net.Start("ACF_SmokeImpact")
-		WriteImpact(ID, Impact, true)
+		WriteImpact(ID, Impact, Base.Filler ~= "Exhaust") -- Fuel fog leaves the exhaust without a burst
 	net.Broadcast()
 end
 

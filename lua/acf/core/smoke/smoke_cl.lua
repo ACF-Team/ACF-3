@@ -10,7 +10,10 @@ local Burster   = 0.05 -- Share of the filler mass used to size the purely visua
 local LateAfter = 0.25 -- Clouds older than this when they reach us are created already bloomed
 local Pull      = 1e6 -- Strength of the drift pull, must match PULL in the particle system's generator
 local MaxPull   = 1e9 -- Distance to the drift target of clouds that don't drift, far enough to do nothing
-local Systems   = { Smoke = "acf_smoke", WP = "acf_smoke_wp" }
+local Systems   = { Smoke = "acf_smoke", WP = "acf_smoke_wp", Exhaust = "acf_smoke_exhaust" }
+local Density   = { Exhaust = 0.2 } -- Share of a shell cloud's particles a type draws if fewer, an exhaust puff's overlapping neighbours fill its gaps
+local Infrared  = false -- Whether smoke is drawn as infrared sees it, without the clouds it sees through
+local IRClear   = {} -- Effects of the clouds infrared sees through, until they die out
 -- White phosphorus streamers: how many shapes there are (acf_smoke_wp_streak0 and up), how many a burst throws up close,
 -- down to how few far away (StreakNear to StreakFar units from the camera), how many may be alive at once across every
 -- burst and how long one lasts, how far the pellets would fly with no gravity (bloom radii), their drag (1/s), gravity,
@@ -117,6 +120,16 @@ local function CreateStreamers(Cloud, Center, Angles, Tint, Target)
 	end
 end
 
+--- Draws smoke as infrared sees it, hiding the clouds it sees through, or as the eye does
+--- @param Enabled boolean
+function ACF.SetSmokeInfrared(Enabled)
+	Infrared = Enabled
+
+	for Effect in pairs(IRClear) do
+		if Effect:IsValid() then Effect:SetShouldDraw(not Enabled) end
+	end
+end
+
 -- The particles reproduce ACF.GetSmokeCloudState on their own: control points set once here are all they need
 local function CreateCloudEffect(Cloud)
 	local Now     = CurTime()
@@ -143,10 +156,17 @@ local function CreateCloudEffect(Cloud)
 	local Tint   = Effects.GetLitColor(Cloud.Color, Center + Up * 32)
 
 	Effect:SetControlPoint(1, Late and Vector(Radius, 0, 0) or Vector(Cloud.BloomRadius, Burst, Burst))
-	Effect:SetControlPoint(2, Vector(Life, 1, 0))
+	Effect:SetControlPoint(2, Vector(Life, Density[Cloud.Type] or 1, 0))
 	Effect:SetControlPoint(3, Tint)
 	Effect:SetControlPoint(4, Carry)
 	Effect:SetControlPoint(5, Target)
+
+	if Cloud.IRClear then
+		IRClear[Effect] = true
+		Effect:SetShouldDraw(not Infrared)
+
+		timer.Simple(Life, function() IRClear[Effect] = nil end)
+	end
 
 	if Cloud.Type == "WP" and not Late then
 		CreateStreamers(Cloud, Center, Angles, Tint, Target)
@@ -170,6 +190,7 @@ net.Receive("ACF_SmokeImpact", function()
 	-- Read in order, table constructor fields have no guaranteed evaluation order
 	local ID         = net.ReadUInt(15)
 	local Burst      = net.ReadBool()
+	local Filler     = net.ReadBool() and "Exhaust" or "Smoke"
 	local Origin     = net.ReadVector()
 	local Start      = net.ReadFloat()
 	local Color      = net.ReadColor(false)
@@ -185,6 +206,7 @@ net.Receive("ACF_SmokeImpact", function()
 		Normal   = vector_up,
 		Carry    = Carry,
 		FloorZ   = Origin.z,
+		Filler   = Filler,
 	}
 
 	if Base.Grounded then

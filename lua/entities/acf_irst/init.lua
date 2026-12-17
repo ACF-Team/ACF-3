@@ -243,10 +243,10 @@ do -- Sensor Synchronizer interface
 		return { Radar = self, Position = self:LocalToWorld(self.Origin), Direction = Direction, Degrees = self.ConeDegs }
 	end
 
-	-- Blocked by terrain, smoke and its own contraption, but not by anything else, so other contraptions'
+	-- Blocked by terrain, smoke other than exhaust fog and its own contraption, but not by anything else, so other contraptions'
 	-- armor doesn't hide their baseplate while armoring the sensor itself from the front isn't possible
 	function ENT:CheckTargetLOS(Origin, _, EntPos)
-		if ACF.TraceSmoke(Origin, EntPos) then return false end
+		if ACF.TraceSmoke(Origin, EntPos, true) then return false end
 
 		local Own     = self:CFW_GetContraption()
 		local Ignored = { [self] = true }

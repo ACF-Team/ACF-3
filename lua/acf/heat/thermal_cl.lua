@@ -138,6 +138,7 @@ local function Start(Sensor)
 	Viewed       = Sensor
 
 	ACF.Optics.PowerOn()
+	ACF.SetSmokeInfrared(true)
 
 	for _, Ent in ents.Iterator() do Add(Ent) end
 	for Name, Func in pairs(Hooks) do hook.Add(Name, "ACF Thermal", Func) end
@@ -151,6 +152,7 @@ local function Stop()
 
 	Heat.Viewing = false
 	render.SetLightingMode(0)
+	ACF.SetSmokeInfrared(false)
 
 	for Name in pairs(Hooks) do hook.Remove(Name, "ACF Thermal") end
 
