@@ -28,3 +28,6 @@ ENT.ACF_StaticWireOutputs = {
 }
 AddCSLuaFile("modules/autotest.lua")
 include("modules/autotest.lua")()
+
+AddCSLuaFile("modules/wheelcreator.lua")
+include("modules/wheelcreator.lua")()
