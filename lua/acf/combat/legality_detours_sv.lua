@@ -69,6 +69,14 @@ local function PreCheck()
     if not ACF.LegalityDetours then return true end
 end
 
+local function IsOnACFContraption(Ent)
+    if not IsValid(Ent) or Ent:IsWorld() then return false end
+    if Ent.IsACFEntity then return true end
+
+    local Contraption = Ent:CFW_GetContraption()
+    return Contraption ~= nil and Contraption:ACF_IsACFContraption()
+end
+
 -- Stamps the entity and its contraption so ballistics and damage ignore them for ACF.MutationGhostTime
 -- If a Player is given, they must be able to tool the entity, so nobody can ghost props they cannot touch
 local function MarkMutated(Ent, Player)
@@ -189,6 +197,13 @@ local function SetPosDetours()
         end)
     end
     do
+        local Func Func = Detours.Expression2("e:reposition(v)", function(Scope, Args, ...)
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Args[1], "e:reposition(v)") then return end
+            MarkMutated(Args[1], Scope.player)
+            return Func(Scope, Args, ...)
+        end)
+    end
+    do
         local Func Func = Detours.Expression2("b:setPos(v)", function(Scope, Args, ...)
             local Ent = E2Lib.isValidBone(Args[1])
             if not IfEntManipulationOnACFContraption_ThenDisableContraption(Scope.player, Ent, "b:setPos(v)") then return end
@@ -223,6 +238,13 @@ local function SetAngDetours()
     do
         local Func Func = Detours.Expression2("e:setAng(a)", function(Scope, Args, ...)
             local CalledOnCalleeOwned = IfEntManipulationOnACFEntity_ThenDisableFamily(Scope.player, Args[1], "e:setAng(a)")
+            MarkMutated(Args[1], Scope.player)
+            if CalledOnCalleeOwned then return Func(Scope, Args, ...) end
+        end)
+    end
+    do
+        local Func Func = Detours.Expression2("e:rerotate(a)", function(Scope, Args, ...)
+            local CalledOnCalleeOwned = IfEntManipulationOnACFEntity_ThenDisableFamily(Scope.player, Args[1], "e:rerotate(a)")
             MarkMutated(Args[1], Scope.player)
             if CalledOnCalleeOwned then return Func(Scope, Args, ...) end
         end)
@@ -333,6 +355,17 @@ local function FreezeDetours()
             then
                 return false
             end
+        end)
+    end
+end
+
+-- TARGET  : Physics sleep
+-- METHODS : Starfall (physobjs)
+local function SleepDetours()
+    do
+        local Func Func = Detours.Starfall("instance.Types.PhysObj.Methods.sleep", function(Instance, PhysObj, ...)
+            if not IfPhysObjManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.PhysObj.Unwrap(PhysObj), "physobj:sleep()") then return end
+            return Func(Instance, PhysObj, ...)
         end)
     end
 end
@@ -550,7 +583,13 @@ local function SetAngleVelocityDetours()
     end
     do
         local Func Func = Detours.Starfall("instance.Types.PhysObj.Methods.setAngleVelocity", function(Instance, PhysObj, ...)
-            if not IfPhysObjManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.PhysObj.Unwrap(PhysObj), "physobj:setAngleVelocity(a)") then return end
+            if not IfPhysObjManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.PhysObj.Unwrap(PhysObj), "physobj:setAngleVelocity(v)") then return end
+            return Func(Instance, PhysObj, ...)
+        end)
+    end
+    do
+        local Func Func = Detours.Starfall("instance.Types.PhysObj.Methods.setAngleVelocityInstantaneous", function(Instance, PhysObj, ...)
+            if not IfPhysObjManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.PhysObj.Unwrap(PhysObj), "physobj:setAngleVelocityInstantaneous(v)") then return end
             return Func(Instance, PhysObj, ...)
         end)
     end
@@ -600,6 +639,12 @@ local function SetVelocityDetours()
     do
         local Func Func = Detours.Starfall("instance.Types.PhysObj.Methods.setVelocity", function(Instance, PhysObj, ...)
             if not IfPhysObjManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.PhysObj.Unwrap(PhysObj), "physobj:setVelocity(v)") then return end
+            return Func(Instance, PhysObj, ...)
+        end)
+    end
+    do
+        local Func Func = Detours.Starfall("instance.Types.PhysObj.Methods.setVelocityInstantaneous", function(Instance, PhysObj, ...)
+            if not IfPhysObjManipulationOnACFContraption_ThenDisableContraption(Instance.player, Instance.Types.PhysObj.Unwrap(PhysObj), "physobj:setVelocityInstantaneous(v)") then return end
             return Func(Instance, PhysObj, ...)
         end)
     end
@@ -830,6 +875,35 @@ local function WireHoverballDetours()
     end
 end
 
+-- The motor itself is handled by the constraint detours, this is the B: Break input zeroing the wheel's velocity
+local function WireWheelDetours()
+    do
+        local Func Func = Detours.SENT("gmod_wire_wheel", "PhysicsUpdate", function(self, ...)
+            if not self.Breaking or self.Breaking <= 0 then return Func(self, ...) end
+            if not IfEntManipulationOnACFContraption_ThenDisableContraption(self:CPPIGetOwner(), self, "Wiremod Wheel:Break") then return end
+            return Func(self, ...)
+        end)
+    end
+end
+
+-- Wire field generators (wire-extras). Every field type picks its targets through GetEverythingInSphere
+-- Entities that drop out of the list get restored by the field on its next think
+local function WireFieldDeviceDetours()
+    do
+        local Func Func = Detours.SENT("gmod_wire_field_device", "GetEverythingInSphere", function(self, ...)
+            local Objs = Func(self, ...)
+            if PreCheck() then return Objs end
+
+            local Filtered = {}
+            for _, Obj in ipairs(Objs) do
+                if not IsOnACFContraption(Obj) then Filtered[#Filtered + 1] = Obj end
+            end
+
+            return Filtered
+        end)
+    end
+end
+
 local function WireTeleporterDetours()
     do
         local Func Func = Detours.SENT("gmod_wire_teleporter", "Jump", function(self, ...)
@@ -905,8 +979,20 @@ local function ConstraintDetours()
         phys_pulleyconstraint   = ONLY_CHECK_WORLD, -- pulley (do people ever use these?)
         phys_slideconstraint    = ONLY_CHECK_WORLD, -- sliders
         phys_ragdollconstraint  = ONLY_CHECK_WORLD, -- adv. ballsocket
-        phys_keepupright        = ALWAYS_REMOVE
+        phys_keepupright        = ALWAYS_REMOVE,
+        phys_torque             = ALWAYS_REMOVE     -- motors, sandbox wheels, wire wheels, wire motors
     }
+
+    -- Might be better to just have a flag but I don't feel like it right now
+    local MotorAxes = setmetatable({}, { __mode = "k" })
+
+    -- Motors delete their axis with them so this keeps the axis while the wheel stays attached
+    local function RemoveConstraint(Constraint)
+        local Axis = MotorAxes[Constraint]
+        if IsValid(Axis) then Constraint:DontDeleteOnRemove(Axis) end
+
+        Constraint:Remove()
+    end
 
     -- These detour at the Lua level. I am not sure if that's the right approach. Normally, I would detour at a chip/individual entity
     -- level. However, there are just so many things that can do these kinds of operations...
@@ -918,11 +1004,14 @@ local function ConstraintDetours()
     local function PostActionUnsetUpright(Constraint) local Ent1 = Constraint.Ent1 if IsValid(Ent1) then Ent1:SetNWBool("IsUpright", false) end end
     local function GetNonWorldOwner(Entity1, Entity2) if IsValid(Entity1) then return Entity1, Entity1:CPPIGetOwner() else return Entity2, Entity2:CPPIGetOwner() end end
     local function CheckPreExistingConstraint(EntityClassName, Constraint, CheckAction)
+        if not CheckAction or Constraint:IsMarkedForDeletion() then return end -- both ends can report the same constraint
+
         local PhysObj1, PhysObj2 = Constraint:GetConstrainedPhysObjects()
         local PostAction
         local PhysObj1_Valid, PhysObj2_Valid = IsValid(PhysObj1), IsValid(PhysObj2)
-        if not PhysObj1_Valid and not PhysObj2_Valid and Constraint:GetClass() == "phys_keepupright" then
+        if not PhysObj1_Valid and not PhysObj2_Valid and (EntityClassName == "phys_keepupright" or EntityClassName == "phys_torque") then
             -- It's weird, because it calls SetPhysConstraintObjects like the other constraints...
+            -- phys_torque does the same, it isnt a real constraint
             local Table = Constraint:GetTable()
             local Ent1 = Table.Ent1
             if IsValid(Ent1) then
@@ -930,7 +1019,7 @@ local function ConstraintDetours()
                 PhysObj2 = PhysObj1
 
                 PhysObj1_Valid, PhysObj2_Valid = IsValid(PhysObj1), IsValid(PhysObj2)
-                PostAction = PostActionUnsetUpright
+                if EntityClassName == "phys_keepupright" then PostAction = PostActionUnsetUpright end
             else
                 return
             end
@@ -942,7 +1031,7 @@ local function ConstraintDetours()
         if CheckAction == ONLY_CHECK_WORLD then
             if not DetermineValidConstraint_WorldCheck(Entity1, Entity2, "", false, Constraint.NoCollide) then
                 -- Remove the constraint.
-                Constraint:Remove()
+                RemoveConstraint(Constraint)
                 if PostAction then
                     PostAction(Constraint)
                 end
@@ -953,7 +1042,7 @@ local function ConstraintDetours()
             end
         elseif CheckAction == ALWAYS_REMOVE then
             -- Remove the constraint.
-            Constraint:Remove()
+            RemoveConstraint(Constraint)
             if PostAction then
                 PostAction(Constraint)
             end
@@ -983,12 +1072,14 @@ local function ConstraintDetours()
         if PreCheck() then return end
         if Contraption.ACF_EntitiesCount > 1 then return end -- constraint detours are already guarding us
 
-        -- Lookup constraint classes, iterate on all constraints available.
-        for EntityClassName, CheckAction in pairs(isConstraint) do
-            local Constraints = Contraption.entsbyclass[EntityClassName]
-            if Constraints then
-                for Constraint in pairs(Constraints) do
-                    CheckPreExistingConstraint(EntityClassName, Constraint, CheckAction)
+        -- entsbyclass only has the props, constraints live on the members
+        for Member in pairs(Contraption.ents) do
+            if constraint.HasConstraints(Member) then
+                for _, Constraint in pairs(Member.Constraints) do
+                    if IsValid(Constraint) then
+                        local EntityClassName = Constraint:GetClass()
+                        CheckPreExistingConstraint(EntityClassName, Constraint, isConstraint[EntityClassName])
+                    end
                 end
             end
         end
@@ -1025,9 +1116,26 @@ local function ConstraintDetours()
         end)
     end
     do
+        -- Tools index the motor straight after creating it, so we let it spawn and break it afterwards
         local Func Func = Detours.New("constraint.Motor", function(Entity1, Entity2, ...)
             if not DetermineValidConstraint_WorldCheck(Entity1, Entity2, "motor", true) then return false, nil end
-            return Func(Entity1, Entity2, ...)
+
+            local Constraint, Axis = Func(Entity1, Entity2, ...)
+            if not IsValid(Constraint) then return Constraint, Axis end
+
+            MotorAxes[Constraint] = Axis
+
+            if PreCheck() then return Constraint, Axis end
+            if not IsOnACFContraption(Entity1) and not IsOnACFContraption(Entity2) then return Constraint, Axis end
+
+            RemoveConstraint(Constraint)
+
+            local NonWorldEntity, Owner = GetNonWorldOwner(Entity1, Entity2)
+            if IsValid(Owner) then
+                Notify.EntityWarningToPlayer(NonWorldEntity, Owner, "Cannot create constraint 'motor'", "This constraint cannot exist on ACF contraptions")
+            end
+
+            return Constraint, Axis
         end)
     end
     do
@@ -1101,6 +1209,7 @@ local function TriggerDetourRebuild()
     SpawnDetours()
 
     FreezeDetours()
+    SleepDetours()
     UseDetours()
     PropDrawDetours()
     PrimitiveEditDetours()
@@ -1118,6 +1227,8 @@ local function TriggerDetourRebuild()
 
     WireThrusterDetours()
     WireHoverballDetours()
+    WireWheelDetours()
+    WireFieldDeviceDetours()
 
     WireTeleporterDetours()
     WireForcerDetours()

@@ -242,12 +242,22 @@ end
 local function BulletFlight(Bullet, DeltaTime)
 	if Bullet.Stopped then return end
 
-	local Drag       = Bullet.SimFlight:GetNormalized() *  (Bullet.DragCoef * Bullet.SimFlight:LengthSqr()) / ACF.DragDiv
-	local Correction = 0.5 * (Bullet.Accel - Drag) * DeltaTime -- Double integrates constant acceleration for better positional accuracy
+	-- In numbers rather than Vectors: every round runs this every frame, and each Vector made is garbage right after
+	local FX, FY, FZ = Bullet.SimFlight:Unpack()
+	local AX, AY, AZ = Bullet.Accel:Unpack()
+	local PX, PY, PZ = Bullet.SimPos:Unpack()
+
+	-- Drag is along the flight, DragCoef * speed^2 / DragDiv
+	local Drag = Bullet.DragCoef * math.sqrt(FX * FX + FY * FY + FZ * FZ) / ACF.DragDiv
+
+	AX, AY, AZ = AX - FX * Drag, AY - FY * Drag, AZ - FZ * Drag
+
+	local Half  = 0.5 * DeltaTime -- Double integrates constant acceleration for better positional accuracy
+	local Scale = ACF.Scale * DeltaTime
 
 	Bullet.SimPosLast = Bullet.SimPos
-	Bullet.SimPos     = Bullet.SimPos + ACF.Scale * DeltaTime * (Bullet.SimFlight + Correction) -- Calculates the next shell position
-	Bullet.SimFlight  = Bullet.SimFlight + (Bullet.Accel - Drag) * DeltaTime -- Calculates the next shell vector
+	Bullet.SimPos     = Vector(PX + Scale * (FX + AX * Half), PY + Scale * (FY + AY * Half), PZ + Scale * (FZ + AZ * Half)) -- Calculates the next shell position
+	Bullet.SimFlight  = Vector(FX + AX * DeltaTime, FY + AY * DeltaTime, FZ + AZ * DeltaTime) -- Calculates the next shell vector
 
 	if Bullet.Predicted then
 		HitMap(Bullet)
