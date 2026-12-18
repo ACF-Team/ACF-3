@@ -10,7 +10,6 @@ include("modules/overlay.lua")
 include("modules/sound.lua")
 
 local ACF = ACF
-local Mobility    = ACF.Mobility
 
 local ENTITY 			= FindMetaTable("Entity")
 
@@ -24,8 +23,6 @@ local Damage       = ACF.Damage
 local Utilities    = ACF.Utilities
 local Clock        = Utilities.Clock
 local Contraption  = ACF.Contraption
-local Fuel         = Mobility.Fuel
-local IsValid      = IsValid
 local Clamp        = math.Clamp
 local Round        = math.Round
 local Remap        = math.Remap
@@ -35,16 +32,16 @@ local TimerCreate  = timer.Create
 local TimerRemove  = timer.Remove
 local TickInterval = engine.TickInterval
 
--- Only called when the cached tank is unusable, so a linear scan over the (small) sibling set is fine
+-- Only called when the cached tank is unusable, so scanning the few linked tanks is fine
 local function FindFuelTank(EngineTbl)
 	local MinPriority = ACF.FuelPriorityMin
 	local Best, BestPriority
 
-	for Tank in pairs(EngineTbl.FuelTanks) do
+	for Tank in pairs(EngineTbl.ACF_LiveData.FuelTanks) do
 		local TankTbl  = ENTITY.GetTable(Tank)
 		local Priority = TankTbl.FuelPriority
 
-		if (not Best or Priority < BestPriority) and TankTbl.CanConsume(Tank) then
+		if (not Best or Priority < BestPriority) and TankTbl.CanConsume(Tank, TankTbl) then
 			Best, BestPriority = Tank, Priority
 
 			if Priority <= MinPriority then break end
@@ -174,16 +171,6 @@ end
 
 function ENT:ACF_OnRepaired()
 	self.PeakTorque = self.PeakTorqueHeld
-end
-
-function ENT:CFW_PreParentedTo(_, NewParent)
-	local ParentValid = IsValid(NewParent) and NewParent:GetClass() == "acf_baseplate"
-	self.ACF_EngineParentValid = ParentValid
-end
-
-function ENT:CFW_OnParentedTo()
-	Fuel.Join(self)
-	self:UpdateOverlay()
 end
 
 function ENT:GetConsumption(Throttle, RPM, FuelTank, SelfTbl)

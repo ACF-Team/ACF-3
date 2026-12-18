@@ -28,7 +28,7 @@ do
 			end
 
 			for Name, Action in pairs(Sources) do
-				if Name == "FuelTanks" then continue end -- Shared tanks would pull in unrelated engines on the same parent
+				if Name == "FuelTanks" then continue end -- A shared tank would pull in unrelated engines
 
 				for Entity in pairs(Action(Current)) do
 					if not (Checked[Entity] or Queued[Entity]) then

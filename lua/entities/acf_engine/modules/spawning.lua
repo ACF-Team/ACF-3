@@ -1,3 +1,4 @@
+local BaseClass   = baseclass.Get("acf_base_simple")
 local ACF         = ACF
 local Mobility    = ACF.Mobility
 local Contraption = ACF.Contraption
@@ -85,7 +86,6 @@ do -- Spawn and Update functions
 	function ENT:ACF_PreSpawn(_, _, _, ClientData)
 		self.ACF               = {}
 		self.Active            = false
-		self.FuelTanks         = {}
 		self.LastThink         = 0
 		self.MassRatio         = 1
 		self.FuelUsage         = 0
@@ -130,16 +130,39 @@ do -- Spawn and Update functions
 			end
 		end
 
-		-- Supported fuel types may have changed (no-op on a fresh spawn, which isn't parented yet)
-		if self.ACF_FuelParent then Fuel.Join(self) end
+		local Live = self.ACF_LiveData
+
+		-- Its fuel types may have changed
+		for _, Tank in ipairs(table.GetKeys(Live.FuelTanks)) do self:Unlink(Tank) self:Link(Tank) end
 
 		Fuel.Refresh(self)
 		self:UpdateLinkHints()
 	end
 
-	ACF.RegisterLinkSource("acf_engine", "FuelTanks")
+	ACF.RegisterLinkSource("acf_engine", "FuelTanks", nil, true)
 	ACF.RegisterLinkSource("acf_engine", "Gearboxes", nil, true)
 
+end
+
+function ENT:OnDuplicated(EntTable)
+	local DupeInfo = EntTable.BuildDupeInfo
+
+	self.ACF_SavedVersion = EntTable.ACF_Version -- Spawning stamps the entity with the current revision
+	self.ACF_SavedParent  = DupeInfo and DupeInfo.DupeParentID -- A queued paste parents it only after its constraints
+
+	BaseClass.OnDuplicated(self, EntTable)
+end
+
+function ENT:PostEntityPaste(_, _, CreatedEntities)
+	local Saved  = self.ACF_SavedVersion
+	local Parent = self.ACF_SavedParent and CreatedEntities[self.ACF_SavedParent]
+
+	self.ACF_SavedVersion = nil
+	self.ACF_SavedParent  = nil
+
+	if not Fuel.IsOldSave(Saved) then return end
+
+	Fuel.LinkPasted(self, CreatedEntities, Parent)
 end
 
 function ENT:GetCost()
@@ -160,8 +183,6 @@ function ENT:OnRemove(IsFullUpdate)
 	end
 
 	self:DestroySound()
-
-	Fuel.Leave(self)
 
 	TimerRemove("ACF Engine Clock " .. self:EntIndex())
 end
