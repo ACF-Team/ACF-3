@@ -23,6 +23,7 @@ local IsEntityValid		= ACF.Optimizations.IsEntityValid
 local Damage       = ACF.Damage
 local Utilities    = ACF.Utilities
 local Clock        = Utilities.Clock
+local Contraption  = ACF.Contraption
 local Fuel         = Mobility.Fuel
 local IsValid      = IsValid
 local Clamp        = math.Clamp
@@ -64,7 +65,7 @@ local function SetActive(Entity, Value, EntTbl)
 	if ActBool then -- Was off, turn on
 		EntTbl.Active = true
 
-		Entity:CalcMassRatio(EntTbl)
+		Entity:CalcMassRatio()
 
 		EntTbl.LastThink = Clock.CurTime
 		EntTbl.Torque    = EntTbl.PeakTorque
@@ -79,7 +80,7 @@ local function SetActive(Entity, Value, EntTbl)
 
 			Entity:CheckLinks()
 
-			Entity:CalcMassRatio(EntTbl)
+			Contraption.UpdateMassRatio(Entity)
 		end)
 	else -- Was on, turn off
 		EntTbl.Active = false
