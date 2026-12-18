@@ -147,6 +147,7 @@ do -- Spawn and Update functions -----------------------
 
 		-- ChangeGear doesn't update GearRatio if the gearbox is already in gear 1
 		Entity.GearRatio = Entity.Gears[1] * Entity.FinalDrive
+		Entity:SendRatio()
 	end
 
 	function ENT:UpdateDriverMod()

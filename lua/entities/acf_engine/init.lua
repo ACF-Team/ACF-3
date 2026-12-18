@@ -85,6 +85,7 @@ local function SetActive(Entity, Value, EntTbl)
 		EntTbl.Active = false
 		EntTbl.FlyRPM = 0
 		EntTbl.Torque = 0
+		EntTbl.FuelUsage = 0
 
 		Entity:DestroySound()
 
