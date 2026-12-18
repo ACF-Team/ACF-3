@@ -474,6 +474,12 @@ do -- Miscellaneous ------------------------------------
 		self:UpdateOverlay()
 	end
 
+	function ENT:GetCost()
+		local SelfTbl = self:GetTable()
+
+		return ACF.GetGearboxCost(SelfTbl.ClassData, SelfTbl.MaxTorque, SelfTbl.MaxGear)
+	end
+
 	-- Prevent people from changing bodygroup
 	function ENT:CanProperty(_, Property)
 		return Property ~= "bodygroups"

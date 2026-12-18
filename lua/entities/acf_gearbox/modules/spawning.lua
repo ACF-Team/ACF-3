@@ -79,7 +79,7 @@ do -- Spawn and Update functions -----------------------
 		local CanDualClutch = Gearbox.CanDualClutch
 		local Scale         = Entity:ACF_GetUserVar("GearboxScale") or 1
 		local MaxGear       = Gearbox.CanSetGears and (Gearbox.MaxGear or Entity:ACF_GetUserVar("GearAmount")) or Gearbox.Gears.Max
-		local ScaledMass, _, TorqueRating = ACF.GetGearboxStats(Gearbox.Mass, Scale, Gearbox.MaxTorque, MaxGear)
+		local ScaledMass, _, TorqueRating = ACF.GetGearboxStats(Gearbox.Mass, Scale, Gearbox.MaxTorque)
 
 		Entity.ACF = Entity.ACF or {}
 
