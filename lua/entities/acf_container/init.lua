@@ -24,6 +24,11 @@ function ENT:GetUnitMass()
 	return self.UnitMass or 1
 end
 
+--- Units of contents its mass counts. A subtype that weighs the same full or empty returns its capacity.
+function ENT:GetWeighedAmount(SelfTbl)
+	return SelfTbl.Amount
+end
+
 -- SelfTbl, where given, is the entity's table, for callers that run every tick: each field read on the
 -- entity itself goes through its metatable
 
@@ -41,7 +46,7 @@ local function SettleMass(Entity)
 
 	SelfTbl.MassSettlePending = nil
 
-	local Mass = Max(ACF.MinimumMass, SelfTbl.Amount * SelfTbl.GetUnitMass(Entity))
+	local Mass = Max(ACF.MinimumMass, SelfTbl.GetWeighedAmount(Entity, SelfTbl) * SelfTbl.GetUnitMass(Entity))
 
 	if Mass ~= SelfTbl.ACF.Mass then Contraption.SetMass(Entity, Mass) end
 end
@@ -95,6 +100,14 @@ function ENT:CanConsume(SelfTbl)
 	return SelfTbl.Amount > 0
 end
 
+--- Whether it can take energy back, such as from a motor's regenerative braking.
+function ENT:CanCharge()
+	if not ACF.IsOperational(self) then return false end
+	if not self.Active then return false end
+
+	return self.Amount < self.Capacity
+end
+
 --- Sets the physics mass to what the contents weigh, once they have drifted a step from it
 --- @param Instant boolean? # Set it even if unchanged, as after a resize, whose new physics object starts at 1 kg
 --- @param SelfTbl table? # The entity's table
@@ -103,7 +116,7 @@ function ENT:UpdateMass(Instant, SelfTbl)
 
 	local Amount   = SelfTbl.Amount
 	local UnitMass = SelfTbl.GetUnitMass(self)
-	local Mass     = Max(ACF.MinimumMass, Amount * UnitMass)
+	local Mass     = Max(ACF.MinimumMass, SelfTbl.GetWeighedAmount(self, SelfTbl) * UnitMass)
 
 	if not Instant then
 		local Current = SelfTbl.ACF.Mass

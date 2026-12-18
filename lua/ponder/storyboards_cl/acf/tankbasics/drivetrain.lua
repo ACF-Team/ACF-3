@@ -1,7 +1,7 @@
 local Storyboard = Ponder.API.NewStoryboard("acf", "tankbasics", "drivetrain")
 Storyboard:WithName("Drivetrains")
 Storyboard:WithBaseEntity(nil)
-Storyboard:WithModelIcon("models/engines/v12l.mdl")
+Storyboard:WithModelIcon("models/engines/v12m.mdl")
 Storyboard:WithDescription("Learn how to make your tank move.")
 Storyboard:WithIndexOrder(99)
 
@@ -25,7 +25,7 @@ Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Now that you have a 
 Chapter:AddDelay(1)
 local Chapter = Storyboard:Chapter("Engines Intro")
 Chapter:AddDelay(1)
-Chapter:AddInstruction("Caption", {Text = "Select engines from the menu, then click on the drop downs to select the engine class and model you want."})
+Chapter:AddInstruction("Caption", {Text = "Select engines from the menu, then use the drop downs to pick the engine family, its layout and what it burns."})
 
 Chapter:AddInstruction("PlacePanel", {
     Name = "MainMenuCPanel",
@@ -44,16 +44,20 @@ Chapter:AddInstruction("ACF.SelectMenuTreeNode", {Name = "MainMenuCPanel", Selec
 Chapter:AddInstruction("ACF.ScrollToMenuPanel", {Name = "MainMenuCPanel", Scroll = "#acf.menu.engines.engine_info"}):DelayByLength()
 
 Chapter:AddDelay(1)
-Chapter:AddInstruction("ACF.SetPanelComboBox", {Name = "MainMenuCPanel", Choice = "V12 Engine"}):DelayByLength()
+Chapter:AddInstruction("ACF.SetPanelComboBox", {Name = "MainMenuCPanel", Choice = "V Engine"}):DelayByLength()
 Chapter:AddDelay(1)
-Chapter:AddInstruction("ACF.SetPanelComboBox", {Name = "MainMenuCPanel", Choice = "21.0L V12 Diesel"}):DelayByLength()
+Chapter:AddInstruction("ACF.SetPanelComboBox", {Name = "MainMenuCPanel", Choice = "V12"}):DelayByLength()
+Chapter:AddDelay(1)
+Chapter:AddInstruction("ACF.SetPanelComboBox", {Name = "MainMenuCPanel", Choice = "Generic Diesel Engine"}):DelayByLength()
+Chapter:AddDelay(1)
+Chapter:AddInstruction("ACF.SetPanelSlider", {Name = "MainMenuCPanel", SliderName = "#acf.menu.engines.displacement", Value = 21}):DelayByLength()
 Chapter:AddDelay(1)
 
 Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Press Mouse1 (Left Click) to spawn an engine."}))
 
 Chapter:AddInstruction("PlaceModel", {
     Name = "Engine1",
-    Model = "models/engines/v12l.mdl",
+    Model = "models/engines/v12m.mdl", -- The V12 layout's model
     Position = Vector(96, 0, 0),
     Angles = Angle(0, 0, 0),
 }):DelayByLength()
@@ -162,7 +166,7 @@ Chapter:AddInstruction("ACF.SetPanelCheckBox", {Name = "MainMenuCPanel", CheckBo
 Chapter:AddDelay(1)
 Chapter:AddInstruction("ACF.SetPanelComboBox", {Name = "MainMenuCPanel", Choice = "CVT"}):DelayByLength()
 Chapter:AddDelay(1)
-Chapter:AddInstruction("ACF.SetPanelComboBox", {Name = "MainMenuCPanel", Choice = "CVT, Transaxial"}):DelayByLength()
+Chapter:AddInstruction("ACF.SetPanelComboBox", {Name = "MainMenuCPanel", Choice = "Transaxial"}):DelayByLength()
 Chapter:AddDelay(1)
 
 Chapter:AddInstruction("ACF.ScrollToMenuPanel", {Name = "MainMenuCPanel", Scroll = "#acf.menu.gearboxes.scale"}):DelayByLength()
@@ -180,9 +184,9 @@ Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Dual clutches allow 
 Chapter:AddInstruction("ACF.SetPanelCheckBox", {Name = "MainMenuCPanel", CheckBoxName = "#acf.menu.gearboxes.dual_clutch", Value = true}):DelayByLength()
 
 Chapter:AddDelay(1)
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Gearing roughly determines your preference for acceleration (towards 0) or top speed (towards 1)."}))
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Gear 2 is a gear used to reverse the tank. Usually torque is preferred."}))
-Chapter:AddInstruction("ACF.SetPanelSlider", {Name = "MainMenuCPanel", SliderName = string.format(language.GetPhrase("#acf.menu.gearboxes.gear_number"), 2), Value = 0.5}):DelayByLength()
+Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Ratios closer to 0 give more torque, ratios further from 0 give more speed."}))
+Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Reverse Gear is used to reverse the tank, so it must be negative. Usually torque is preferred."}))
+Chapter:AddInstruction("ACF.SetPanelSlider", {Name = "MainMenuCPanel", SliderName = "#acf.menu.gearboxes.reverse_gear", Value = -0.5}):DelayByLength()
 Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Final Drive is a multiplier applied to all gears 'at the end' of the gearbox."}))
 Chapter:AddInstruction("ACF.SetPanelSlider", {Name = "MainMenuCPanel", SliderName = "#acf.menu.gearboxes.final_drive", Value = 1}):DelayByLength()
 

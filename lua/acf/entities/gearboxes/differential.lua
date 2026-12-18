@@ -1,20 +1,150 @@
+jit.off(true, true) -- Short loops once a tick, where recording traces costs more than it saves
+
 local ACF       = ACF
 local Classes   = ACF.Classes
 
-local Gear1SW = 10
+local Gear1SW = 45 -- Matched to a transfer case's torque per kg
+
+local function InitGearbox(Gearbox)
+	local Lock = Gearbox.Inputs and Gearbox.Inputs.Lock
+
+	-- A reconfigure doesn't fire the Lock input again, and one coming from another gearbox type starts
+	-- unwired at 0
+	Gearbox.DiffSlip   = Gearbox:ACF_GetUserVar("DiffSlip")
+	Gearbox.DiffLocked = Lock and Lock.Value ~= 0 or false
+end
 
 Classes.DefineClass("ACF.Gearboxes.Differential", "ACF.Gearboxes.BaseGearbox", function(CLASS)
 	CLASS.Name			= "Differential"
-	CLASS.CreateMenu	= ACF.ManualGearboxMenu
+	-- Simple enough to stay cheap at any size
+	CLASS.Cost          = ACF.GearSetCost
+	CLASS.CreateMenu	= ACF.DifferentialGearboxMenu
+	CLASS.CanLock		= true
 	CLASS.Gears = {
 		Min	= 0,
 		Max	= 1,
 	}
+	CLASS.OnSpawn = InitGearbox
+	CLASS.OnUpdate = InitGearbox
+	CLASS.SetupInputs = function(_, List)
+		List[#List + 1] = "Lock (Locks both sides together while nonzero, whatever the slip is set to.)"
+	end
+	CLASS.OnLast = function(Gearbox)
+		Gearbox.DiffSlip     = nil
+		Gearbox.DiffSlipping = nil
+	end
+
+	if SERVER then -- MARK: Drivetrain
+		-- Each side's outputs hang off that side's own shaft. Open, a side with nothing engaged spins free and
+		-- takes the drive from the other. A clutch between the sides limits their slip in proportion to the
+		-- torque passing through, or locks them.
+
+		local Round = math.Round
+		local abs   = math.abs
+		local huge  = math.huge
+
+		local SIDE_INERTIA = 1e-4 -- kg*m^2. As light as a gearbox's own shaft, so the sides add no flywheel
+
+		local Drivetrain -- ACF.Mobility.Drivetrain, which loads after this file
+
+		function CLASS:OnBuilt(Adapter, System)
+			Drivetrain = ACF.Mobility.Drivetrain
+
+			local Input = Adapter.Input
+			local Left  = System:AddBody(Drivetrain.Body.New(SIDE_INERTIA))
+			local Right = System:AddBody(Drivetrain.Body.New(SIDE_INERTIA))
+			local Omega = Input.Omega * Adapter.EntTbl.GearRatio
+
+			Left.Omega  = Omega
+			Right.Omega = Omega
+
+			Adapter.Left    = Left
+			Adapter.Right   = Right
+			Adapter.Carrier = System:AddClutch(Drivetrain.Differential.New(Input, Left, Right, 0, 0))
+			Adapter.Locker  = System:AddClutch(Drivetrain.Clutch.New(Left, Right, 1, 1, 0))
+		end
+
+		function CLASS:GetSideBody(Adapter, Side)
+			return Side == 0 and Adapter.Left or Adapter.Right
+		end
+
+		--- Its side shafts already turn at output speed, so a link's ratio is only its sign. Its capacity is
+		--- the rating as torque on the output side.
+		function CLASS:SetLink(Adapter, Record, Operational, Rating, Efficiency)
+			local EntTbl     = Adapter.EntTbl
+			local Clutch     = Record.Clutch
+			local Engagement = Record.Link.Side == 0 and EntTbl.LClutch or EntTbl.RClutch
+			local Ratio      = abs(EntTbl.GearRatio)
+
+			Clutch.Ratio      = Record.Sign
+			Clutch.Efficiency = Efficiency
+			Clutch.Capacity   = Operational and Ratio > Drivetrain.MinRatio and Engagement * Rating / Ratio or 0
+		end
+
+		function CLASS:IsOpen(EntTbl)
+			local Slip = EntTbl.DiffSlip -- nil between its teardown and its next setup
+
+			return Slip ~= nil and Slip > 0 and not EntTbl.DiffLocked
+		end
+
+		function CLASS:PreStep(Adapter, Changed, DeltaTime)
+			local EntTbl  = Adapter.EntTbl
+			local Carrier = Adapter.Carrier
+
+			if Changed then
+				Carrier.Ratio    = EntTbl.GearRatio
+				Carrier.Capacity = Adapter.Operational and huge or 0 -- The rating already holds back what feeds it
+			end
+
+			if not self:IsOpen(EntTbl) then
+				Adapter.Locker.Capacity = huge
+			else
+				-- Torque sensing, like a real limited slip. It may move (1 - Slip) of each side's half of what
+				-- the carrier passed last tick, which is a torque bias of (2 - Slip) / Slip at any torque.
+				Adapter.Locker.Capacity = (1 - EntTbl.DiffSlip) * 0.5 * abs(Carrier.Impulse) / DeltaTime
+			end
+		end
+
+		--- Its sides count too, as a wheel linked to another gearbox as well may reach them.
+		function CLASS:IsReached(Adapter, Reached)
+			return Reached[Adapter.Input] or Reached[Adapter.Left] or Reached[Adapter.Right] or false
+		end
+
+		function CLASS:GetDraw(Adapter)
+			return Adapter.Carrier:GetDraw()
+		end
+
+		function CLASS:PostStep(Adapter)
+			local Locker = Adapter.Locker
+
+			Adapter.EntTbl.DiffSlipping = Locker:IsActive() and Locker.Saturated
+		end
+
+		local function DiffText(Gearbox)
+			local Slip = Gearbox.DiffSlip
+
+			if Gearbox.DiffLocked then return "Locked by input" end
+			if Slip >= 1 then return "Open" end
+			if Slip <= 0 then return "Locked (0% slip)" end
+
+			local Bias = (2 - Slip) / Slip -- Most torque one side may get over the other
+
+			return ("%s%% slip, bias up to %s:1, %s"):format(Round(Slip * 100), Round(Bias, 1),
+				Gearbox.DiffSlipping and "slipping" or "holding")
+		end
+
+		function CLASS:WriteStateOverlay(Gearbox, State)
+			if not Gearbox.DiffSlip then return end -- Torn down, as its removal unlinks it after OnLast
+
+			State:AddKeyValue("Differential", DiffText(Gearbox))
+		end
+	end
 end)
 
 do -- Scalable Gearboxes
 	Classes.DefineClass("ACF.Gearboxes.1Gear-L", "ACF.Gearboxes.Differential", function(CLASS)
 		CLASS.Name			= "Differential, Inline"
+		CLASS.ModelName		= "Inline"
 		CLASS.Description	= "An inline gearbox used to connect power from another gearbox to the wheels."
 		CLASS.ID			= "1Gear-L"
 		CLASS.Model			= "models/engines/linear_s.mdl"
@@ -29,6 +159,7 @@ do -- Scalable Gearboxes
 
 	Classes.DefineClass("ACF.Gearboxes.1Gear-T", "ACF.Gearboxes.Differential", function(CLASS)
 		CLASS.Name			= "Differential, Transaxial"
+		CLASS.ModelName		= "Transaxial"
 		CLASS.Description	= "A transaxial gearbox used to connect power from another gearbox to the wheels."
 		CLASS.ID			= "1Gear-T"
 		CLASS.Model			= "models/engines/transaxial_s.mdl"

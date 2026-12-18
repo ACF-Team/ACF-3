@@ -125,7 +125,7 @@ end
 
 --- Instruction lines shown while the player has entities selected for linking (linking mode). These
 --- replace the page's normal lines so the HUD reflects the select-then-link hand-off.
-function ACF.Menu.BuildLinkInstructions(Count, HasGearbox)
+function ACF.Menu.BuildLinkInstructions(Count, HasDriver)
 	local Noun = Count == 1 and "entity" or "entities"
 
 	local Lines = {
@@ -135,7 +135,7 @@ function ACF.Menu.BuildLinkInstructions(Count, HasGearbox)
 		{ { Type = IPTYPE_ICON, Icon = "cancel" },             { Type = IPTYPE_TEXT, Text = "Aim at the world to clear the selection" } },
 	}
 
-	if HasGearbox then
+	if HasDriver then
 		table.insert(Lines, 2, { { Type = IPTYPE_INPUT, Combo = { "ALT", "rmb" } }, { Type = IPTYPE_TEXT, Text = "Link a wheel along the direction you're facing (hold ALT to preview)" } })	end
 
 	return Lines
@@ -157,7 +157,7 @@ function ACF.Menu.GetHUDInstructions()
 
 	local Count = ACF.Menu.LinkSelected or 0
 	if Count > 0 and PageSupportsLink(Page) then
-		return ACF.Menu.BuildLinkInstructions(Count, next(ACF.Menu.LinkGearboxes) ~= nil)
+		return ACF.Menu.BuildLinkInstructions(Count, next(ACF.Menu.LinkDrivers) ~= nil)
 	end
 
 	return ACF.Menu.ActiveInstructions

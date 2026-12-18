@@ -1,129 +1,43 @@
+jit.off(true, true) -- Short loops once a tick, where recording traces costs more than it saves
+
 AddCSLuaFile("cl_init.lua")
 AddCSLuaFile("shared.lua")
 
 include("shared.lua")
 
-local ACF = ACF
-local Mobility    = ACF.Mobility
-local MobilityObj = Mobility.Objects
-local MaxDistance = ACF.MobilityLinkDistance * ACF.MobilityLinkDistance
+include("modules/spawning.lua")
+include("modules/linking.lua")
+include("modules/mass.lua")
+include("modules/overlay.lua")
+include("modules/sound.lua")
 
-local ENTITY 			= FindMetaTable("Entity")
-local PHYSOBJ			= FindMetaTable("PhysObj")
+local ACF           = ACF
+local Mobility      = ACF.Mobility
+local Drivetrain    = Mobility.Drivetrain
+local ENTITY        = FindMetaTable("Entity")
+local IsEntityValid = ACF.Optimizations.IsEntityValid
+local Damage        = ACF.Damage
+local Utilities     = ACF.Utilities
+local Clock         = Utilities.Clock
+local Contraption   = ACF.Contraption
+local Clamp         = math.Clamp
+local Round         = math.Round
+local TimerCreate   = timer.Create
+local TimerRemove   = timer.Remove
+local TickInterval  = engine.TickInterval
 
-local IsEntityValid		= ACF.Optimizations.IsEntityValid
-local IsPhysObjValid	= ACF.Optimizations.IsPhysObjValid
+local MAX_BRAKE = 1e6 -- Nm on each wheel, as on a gearbox
 
---===============================================================================================--
--- Engine class setup
---===============================================================================================--
-do
-	ACF.RegisterClassLink("acf_engine", "acf_gearbox", function(Engine, Target)
-		if Engine:ACF_GetUserVar("Gearboxes")[Target] then return false, "This engine is already linked to this gearbox." end
-		if Engine:GetPos():DistToSqr(Target:GetPos()) > MaxDistance then
-			Mobility.LinkFailure.Distance(Engine, Target)
-
-			return false, "This gearbox is too far away from this engine!"
-		end
-
-		-- make sure the angle is not excessive
-		local InPos = Target:LocalToWorld(Target.In.Pos)
-		local OutPos = Engine:LocalToWorld(Engine.Out.Pos)
-		local Excessive, Angle = ACF.IsDriveshaftAngleExcessive(Target, Target.In, Engine, Engine.Out)
-
-		if Excessive then
-			Mobility.LinkFailure.Angle(Engine, Engine.Out, Target, Target.In, Angle)
-
-			return false, "Cannot link due to excessive driveshaft angle! (" .. math.Round(Angle) .. " deg)"
-		end
-
-		local Link = MobilityObj.Link(Engine, Target)
-
-		Link:SetOrigin(Engine.Out)
-		Link:SetTargetPos(Target.In)
-
-		Link.RopeLen = (OutPos - InPos):Length()
-
-		Engine:ACF_GetUserVar("Gearboxes")[Target] = Link
-		Target.Engines[Engine]   = true
-
-		Mobility.BrokenLinks.Clear(Engine, Target)
-
-		Engine:UpdateLinkHints()
-		Target:UpdateLinkHints()
-		Engine:UpdateOverlay()
-		Target:UpdateOverlay()
-
-		Engine:InvalidateClientInfo()
-
-		return true, "Engine linked successfully!"
-	end)
-
-	ACF.RegisterClassUnlink("acf_engine", "acf_gearbox", function(Engine, Target)
-		if not Engine:ACF_GetUserVar("Gearboxes")[Target] then
-			return false, "This engine is not linked to this gearbox."
-		end
-
-		local Rope = Engine:ACF_GetUserVar("Gearboxes")[Target].Rope
-
-		if IsValid(Rope) then Rope:Remove() end
-
-		Engine:ACF_GetUserVar("Gearboxes")[Target] = nil
-		Target.Engines[Engine]	 = nil
-
-		Engine:UpdateLinkHints()
-		Target:UpdateLinkHints()
-		Engine:UpdateOverlay()
-		Target:UpdateOverlay()
-
-		Engine:InvalidateClientInfo()
-
-		return true, "Engine unlinked successfully!"
-	end)
-end
-
---===============================================================================================--
--- Local Funcs and Vars
---===============================================================================================--
-
-local Damage       = ACF.Damage
-local Utilities    = ACF.Utilities
-local Clock        = Utilities.Clock
-local Sounds       = Utilities.Sounds
-local Contraption  = ACF.Contraption
-local Fuel         = Mobility.Fuel
-local BrokenLinks  = Mobility.BrokenLinks
-local Notify       = Utilities.Notify
-local IsValid      = IsValid
-local Clamp        = math.Clamp
-local Round        = math.Round
-local Remap        = math.Remap
-local max          = math.max
-local min          = math.min
-local TimerCreate  = timer.Create
-local TimerRemove  = timer.Remove
-local TickInterval = engine.TickInterval
-
-local function GetPitchVolume(Engine)
-	local RPM = Engine.FlyRPM
-	local Pitch = Clamp(20 + (RPM * Engine.SoundPitch) * 0.02, 1, 255)
-	-- Rev limiter code disabled because it has issues with the volume delta time, but it's still here if we need it
-	local Throttle = Engine.Throttle -- Engine.RevLimited and 0 or Engine.Throttle
-	local Volume = 0.25 + (0.1 + 0.9 * ((RPM / Engine.LimitRPM) ^ 1.5)) * Throttle * 0.666
-
-	return Pitch, Volume * Engine.SoundVolume
-end
-
--- Only called when the cached tank is unusable, so a linear scan over the (small) sibling set is fine
+-- Only called when the cached tank is unusable, so scanning the few linked tanks is fine
 local function FindFuelTank(EngineTbl)
 	local MinPriority = ACF.FuelPriorityMin
 	local Best, BestPriority
 
-	for Tank in pairs(EngineTbl.FuelTanks) do
+	for Tank in pairs(EngineTbl.ACF_LiveData.FuelTanks) do
 		local TankTbl  = ENTITY.GetTable(Tank)
 		local Priority = TankTbl.FuelPriority
 
-		if (not Best or Priority < BestPriority) and TankTbl.CanConsume(Tank) then
+		if (not Best or Priority < BestPriority) and TankTbl.CanConsume(Tank, TankTbl) then
 			Best, BestPriority = Tank, Priority
 
 			if Priority <= MinPriority then break end
@@ -131,31 +45,6 @@ local function FindFuelTank(EngineTbl)
 	end
 
 	return Best
-end
-
-local function BreakLink(Engine, Gearbox, Reason)
-	Engine:Unlink(Gearbox)
-	BrokenLinks.Add(Engine, Gearbox, Reason, Engine.Out.Pos, Gearbox.In.Pos)
-	Notify.EntityWarning(Engine, "Engine to Gearbox connection broken", Reason .. "!", ACF.Diagnostics.Get("link_broken").Ponder)
-end
-
-local function CheckGearboxes(Engine)
-	for Ent, Link in pairs(Engine:ACF_GetUserVar("Gearboxes")) do
-		local OutPos = Engine:LocalToWorld(Engine.Out.Pos)
-		local InPos = Ent:LocalToWorld(Ent.In.Pos)
-
-		-- make sure it is not stretched too far
-		if OutPos:Distance(InPos) > Link.RopeLen * 1.5 then
-			BreakLink(Engine, Ent, "Excessive distance")
-			continue
-		end
-
-		local Excessive, Angle = ACF.IsDriveshaftAngleExcessive(Ent, Ent.In, Engine, Engine.Out)
-
-		if Excessive then
-			BreakLink(Engine, Ent, "Excessive driveshaft angle (" .. Round(Angle) .. " of " .. ACF.MaxDriveshaftAngle .. " deg)")
-		end
-	end
 end
 
 local function SetActive(Entity, Value, EntTbl)
@@ -167,182 +56,35 @@ local function SetActive(Entity, Value, EntTbl)
 	if ActBool and EntTbl.Disabled then return end -- Can't activate a disabled engine
 
 	if ActBool then -- Was off, turn on
-		EntTbl.Active = true
+		EntTbl.Active       = true
+		EntTbl.Cranking     = true -- Its drivetrain turns it over until it fires
+		EntTbl.StarterClock = 0
 
-		Entity:CalcMassRatio(EntTbl)
-
-		EntTbl.LastThink = Clock.CurTime
-		EntTbl.Torque    = EntTbl.PeakTorque
-		EntTbl.FlyRPM    = EntTbl.IdleRPM * 1.5
-
-		Entity:UpdateSound(EntTbl)
+		Entity:CalcMassRatio()
+		Mobility.Driver.Update(Entity, next(EntTbl.ACF_LiveData.Wheels))
 
 		Entity:NextThink(Clock.CurTime + TickInterval())
 
 		TimerCreate("ACF Engine Clock " .. Entity:EntIndex(), 3, 0, function()
 			if not IsEntityValid(Entity) then return end
 
-			CheckGearboxes(Entity)
+			Entity:CheckLinks()
+			Mobility.Driver.Update(Entity, next(Entity.ACF_LiveData.Wheels))
 
-			Entity:CalcMassRatio(EntTbl)
+			Contraption.UpdateMassRatio(Entity)
 		end)
 	else -- Was on, turn off
-		EntTbl.Active = false
-		EntTbl.FlyRPM = 0
-		EntTbl.Torque = 0
-
-		Entity:DestroySound()
+		EntTbl.Active   = false
+		EntTbl.Firing   = false
+		EntTbl.Cranking = false
+		EntTbl.Torque   = 0
 
 		TimerRemove("ACF Engine Clock " .. Entity:EntIndex())
 	end
 
-	Entity:UpdateOverlay()
+	Entity:OnRunStateChanged()
 	Entity:UpdateOutputs(EntTbl)
 end
-
---===============================================================================================--
-
-do -- Spawn and Update functions
-	local Classes = ACF.Classes
-
-	-- Engine/engine-type classes are identified by FQN; derive the legacy short id for display by
-	-- stripping the namespace prefix (FQNs like "ACF.Engines.5.7-V8" contain dots, so a plain split
-	-- on "." won't work).
-	local function ShortName(Class, Prefix)
-		local Name = Classes.GetTypeName(Class):gsub("^" .. Prefix, "")
-		return Name
-	end
-
-	local function UpdateEngine(Entity, Engine)
-		local EngineClass = Engine:GetType()
-		local Group       = Classes.GetBaseClass(EngineClass)
-		local Type        = Classes.GetSubtypeByName("ACF.EngineTypes.BaseEngineType", Engine.Type)
-			or Classes.GetTypeByName("ACF.EngineTypes.GenericPetrol")
-		local Mass        = Engine.Mass
-
-		Entity.ACF = Entity.ACF or {}
-
-		Contraption.SetModel(Entity, Engine.Model)
-
-		Entity:PhysicsInit(SOLID_VPHYSICS)
-		Entity:SetMoveType(MOVETYPE_VPHYSICS)
-
-		Entity.Name             = Engine.Name
-		Entity.ShortName        = ShortName(EngineClass, "ACF%.Engines%.")
-		Entity.EntType          = Group and Group.Name or Engine.Name
-		Entity.ClassData        = Group
-		Entity.DefaultSound     = Engine.Sound
-		Entity.SoundPitch       = Engine.Pitch or 1
-		Entity.SoundVolume      = Engine.SoundVolume or 1
-		Entity.TorqueCurve      = Engine.TorqueCurve
-		Entity.PeakTorque       = Engine.Torque
-		Entity.PeakPower		= Engine.PeakPower
-		Entity.PeakPowerRPM		= Engine.PeakPowerRPM
-		Entity.PeakTorqueHeld   = Engine.Torque
-		Entity.IdleRPM          = Engine.RPM.Idle
-		Entity.PeakMinRPM       = Engine.RPM.PeakMin
-		Entity.PeakMaxRPM       = Engine.RPM.PeakMax
-		Entity.LimitRPM         = Engine.RPM.Limit
-		Entity.PeakTqRPM        = Engine.PeakTqRPM
-		Entity.RevLimited       = false
-		Entity.FlywheelOverride = Engine.RPM.Override
-		Entity.FlywheelMass     = Engine.FlywheelMass
-		Entity.Inertia          = Engine.FlywheelMass * math.pi ^ 2
-		Entity.IsElectric       = Engine.IsElectric
-		Entity.IsTrans          = Engine.IsTrans -- driveshaft outputs to the side
-		Entity.FuelTypes        = Engine.Fuel or { ["ACF.FuelTypes.Petrol"] = true }
-		Entity.FuelType         = next(Engine.Fuel)
-		Entity.EngineType       = ShortName(Type, "ACF%.EngineTypes%.")
-		Entity.Efficiency       = Type.Efficiency
-		Entity.TorqueScale      = Type.TorqueScale
-		Entity.HealthMult       = Type.HealthMult
-		Entity.HitBoxes         = ACF.GetHitboxes(Engine.Model)
-		Entity.Out              = ACF.LocalPlane(Entity:WorldToLocal(Entity:GetAttachment(Entity:LookupAttachment("driveshaft")).Pos), Engine.IsTrans and Vector(0, 1, 0) or Vector(1, 0, 0))
-
-		if Engine.IsTrans then
-			Entity.Out = ACF.LocalPlane(vector_origin, Vector(0, 1, 0))
-		end
-		Entity.IsSpecial        = Engine.IsSpecial
-		Entity.SoundPath        = Entity.SoundPath or Engine.Sound
-
-		Entity:ACF_SetEntityName("ACF " .. Entity.Name)
-
-		--calculate base fuel usage
-		if Type.CalculateFuelUsage then
-			Entity.FuelUse = Type.CalculateFuelUsage(Entity)
-		else
-			Entity.FuelUse = ACF.FuelRate * Entity.Efficiency * 3e-8
-		end
-
-		ACF.Activate(Entity, true)
-
-		Contraption.SetMass(Entity, Mass)
-	end
-
-	-- Spawn-only init (runs before Entity:Spawn(), so the model is ready for physics).
-	function ENT:ACF_PreSpawn(_, _, _, ClientData)
-		self.ACF               = {}
-		self.Active            = false
-		self.FuelTanks         = {}
-		self.LastThink         = 0
-		self.MassRatio         = 1
-		self.FuelUsage         = 0
-		self.Throttle          = 0
-		self.FlyRPM            = 0
-		self.LastPitch         = 0
-		self.LastTorque        = 0
-		self.LastFuelUsage     = 0
-		self.LastPower         = 0
-		self.LastRPM           = 0
-		self.LastTotalMass     = 0
-		self.LastPhysMass      = 0
-		self.revLimiterEnabled = true
-
-		-- ClientData isn't verified yet here; resolve defensively for the pre-spawn model. On dupes the
-		-- Engine field arrives nested ({Type,Data}) and falls through to the default - PostUpdate fixes it.
-		local Engine = Classes.GetSubtypeByName("ACF.Engines.BaseEngine", ClientData.Engine)
-			or Classes.GetTypeByName("ACF.Engines.5.7-V8")
-
-		Contraption.SetModel(self, Engine.Model)
-
-		duplicator.ClearEntityModifier(self, "mass")
-	end
-
-	function ENT.ACF_CheckSpawnLimit(Player)
-		return Player:CheckLimit("_acf_engine")
-	end
-
-	function ENT:ACF_PreUpdateEntityData()
-		-- Don't reconfigure a running engine; shut it down first (no-op on a fresh spawn).
-		if self.Active then self:Disable() end
-	end
-
-	function ENT:ACF_PostUpdateEntityData()
-		UpdateEngine(self, self:GetEngine())
-
-		-- A reconfigure can invalidate existing links (no-op on a fresh spawn).
-		if next(self:ACF_GetUserVar("Gearboxes")) then
-			for Gearbox in pairs(self:ACF_GetUserVar("Gearboxes")) do
-				self:Unlink(Gearbox)
-				self:Link(Gearbox)
-			end
-		end
-
-		-- Supported fuel types may have changed (no-op on a fresh spawn, which isn't parented yet)
-		if self.ACF_FuelParent then Fuel.Join(self) end
-
-		Fuel.Refresh(self)
-		self:UpdateLinkHints()
-	end
-
-	ACF.RegisterLinkSource("acf_engine", "FuelTanks")
-	ACF.RegisterLinkSource("acf_engine", "Gearboxes", nil, true)
-
-end
-
---===============================================================================================--
--- Meta Funcs
---===============================================================================================--
 
 function ENT:Enable()
 	local Active
@@ -354,6 +96,7 @@ function ENT:Enable()
 	end
 
 	SetActive(self, Active, self:GetTable())
+	Drivetrain.Invalidate(self) -- Only working engines are part of a drivetrain
 
 	self:UpdateOverlay()
 	ACF.CheckLegal(self) -- MARCH: Check parent chain on enabled
@@ -361,12 +104,23 @@ end
 
 function ENT:Disable()
 	SetActive(self, false, self:GetTable()) -- Turn off the engine
+	Drivetrain.Invalidate(self)
 
 	self:UpdateOverlay()
 end
 
-function ENT:UpdateLinkHints()
-	ACF.Hints.Set(self, "engine_no_gearbox", not next(self:ACF_GetUserVar("Gearboxes")))
+--- Called when the engine starts or stops firing or cranking, or is switched on or off.
+function ENT:OnRunStateChanged()
+	local SelfTbl = self:GetTable()
+	-- Held through the starter's later attempts, so the hint doesn't blink while it cranks
+	local Stalled = SelfTbl.Active and not SelfTbl.Firing and (not SelfTbl.Cranking or SelfTbl.Stalled)
+		and ACF.IsOperational(self, SelfTbl) or false -- A wrecked engine isn't stalled, its overlay says why
+
+	SelfTbl.Stalled = Stalled
+
+	ACF.Hints.Set(self, "engine_stalled", Stalled)
+
+	self:UpdateOverlay(true) -- Past the overlay's cooldown, which would keep showing the state it just left
 end
 
 function ENT:UpdateOutputs(SelfTbl)
@@ -395,30 +149,27 @@ function ENT:UpdateOutputs(SelfTbl)
 		SelfTbl.LastRPM = FlyRPM
 		WireLib.TriggerOutput(self, "RPM", FlyRPM)
 	end
-end
-
-function ENT:ACF_UpdateOverlayState(State)
-	if self.Active then
-		State:AddSuccess("Active")
-	else
-		State:AddLabel("Off") -- Not a warning, being switched off is normal and warnings are for things to fix
+	if SelfTbl.LastFiring ~= SelfTbl.Firing then
+		SelfTbl.LastFiring = SelfTbl.Firing
+		WireLib.TriggerOutput(self, "Running", SelfTbl.Firing and 1 or 0)
 	end
-
-	State:AddKeyValue("Type", self.Name)
-	State:AddEnginePower("Power", self.PeakPower)
-	State:AddEngineTorque("Torque", self.PeakTorque)
-	State:AddKeyValue("Powerband", ("%s - %s RPM"):format(self.PeakMinRPM, self.PeakMaxRPM))
-	State:AddKeyValue("Redline", ("%s RPM"):format(self.LimitRPM))
 end
 
 ACF.AddInputAction("acf_engine", "Throttle", function(Entity, Value)
-	Entity.Throttle = Clamp(Value, 0, 100) * 0.01
+	Entity.Throttle = Clamp(Value, Entity.MinThrottle, 100) * 0.01
+end)
+
+ACF.AddInputAction("acf_engine", "Regen", function(Entity, Value) -- Only on electric motors
+	Entity.Regen = Clamp(Value, 0, 100) * 0.01
+end)
+
+ACF.AddInputAction("acf_engine", "Brake", function(Entity, Value)
+	Entity.Brake = Clamp(Value, 0, MAX_BRAKE)
 end)
 
 ACF.AddInputAction("acf_engine", "Active", function(Entity, Value)
 	SetActive(Entity, tobool(Value), Entity:GetTable())
 end)
-
 
 --This function needs to return HitRes
 function ENT:ACF_OnDamage(DmgResult, DmgInfo)
@@ -437,323 +188,138 @@ function ENT:ACF_OnRepaired()
 	self.PeakTorque = self.PeakTorqueHeld
 end
 
-function ENT:UpdateSound(SelfTbl)
-	SelfTbl = SelfTbl or self:GetTable()
-
-	local Path      = SelfTbl.SoundPath
-	local LastSound = SelfTbl.LastSound
-
-	if Path ~= LastSound and LastSound ~= nil then
-		self:DestroySound()
-
-		SelfTbl.LastSound = Path
-	end
-
-	if Path == "" then return end
-	if not SelfTbl.Active then return end
-
-	local Pitch, Volume = GetPitchVolume(SelfTbl)
-
-	if math.abs(Pitch - SelfTbl.LastPitch) < 1 then return end -- Don't bother updating if the pitch difference is too small to notice
-
-	SelfTbl.LastPitch = Pitch
-
-	if SelfTbl.Sound then
-		Sounds.SendAdjustableSound(self, false, Pitch, Volume)
-	else
-		Sounds.CreateAdjustableSound(self, Path, Pitch, Volume)
-		SelfTbl.Sound = true
-	end
+-- A battery is drawn in kWh, any other tank in litres of a fuel with a density
+local function PerTankUnit(Rate, TankTbl)
+	return TankTbl.IsElectric and Rate or Rate / TankTbl.FuelDensity
 end
 
-function ENT:DestroySound()
-	Sounds.SendAdjustableSound(self, true)
+--- Fuel per second at a throttle and RPM. Throttle is what the engine type burns on: the governed throttle of
+--- a piston engine, the gas generator of a turbine. Callers that already checked the tank this tick pass TankTbl.
+function ENT:GetConsumption(Throttle, RPM, FuelTank, SelfTbl, TankTbl)
+	SelfTbl = SelfTbl or ENTITY.GetTable(self)
 
-	self.LastSound  = nil
-	self.LastPitch  = 0
-	self.Sound      = nil
+	if not TankTbl then
+		FuelTank = FuelTank or SelfTbl.FuelTank
+		if not IsEntityValid(FuelTank) then return 0 end
+
+		TankTbl = ENTITY.GetTable(FuelTank)
+	end
+
+	return PerTankUnit(SelfTbl.TypeData:GetFuelRate(SelfTbl, Throttle, RPM * ACF.RPMToRadS), TankTbl)
 end
 
-function ENT:CFW_PreParentedTo(_, NewParent)
-	local ParentValid = IsValid(NewParent) and NewParent:GetClass() == "acf_baseplate"
-	self.ACF_EngineParentValid = ParentValid
-end
-
-function ENT:CFW_OnParentedTo()
-	Fuel.Join(self)
-	self:UpdateOverlay()
-end
-
-hook.Add("cfw.contraption.entityAdded", "ACF_Engine_ContraptionChecks", function(Contraption, Ent)
-	if Ent:GetClass() == "acf_engine" then
-		if Contraption.Engines then
-			Contraption.Engines[Ent] = true
-		else
-			Contraption.Engines = {[Ent] = true}
-		end
-
-		Contraption.HasEngines   = true
-		Contraption.TotalEngines = (Contraption.TotalEngines or 0) + 1
-	end
-end)
-
-hook.Add("cfw.contraption.entityRemoved", "ACF_Engine_ContraptionChecks", function(Contraption, Ent)
-	if Ent:GetClass() == "acf_engine" then
-		if Contraption.Engines then
-			Contraption.Engines[Ent] = nil
-		end
-
-		Contraption.HasEngines   = next(Contraption.Engines) and true or nil
-		Contraption.TotalEngines = Contraption.HasEngines and 0 or table.Count(Contraption.Engines)
-	end
-end)
-
--- specialized calcmassratio for engines
-function ENT:CalcMassRatio(SelfTbl)
-	SelfTbl        = SelfTbl or ENTITY.GetTable(self)
-	local Con      = ENTITY.CFW_GetContraption(self)
-	local PhysMass = 0
-
-	local Physical, _, Detached = Contraption.GetEnts(self)
-
-	-- Duplex pairs iterates over Physical, then Detached - but we can make Detached nil
-	-- if DetachedPhysmassRatio == false
-	for K in ACF.DuplexPairs(Physical, ACF.DetachedPhysmassRatio and Detached or nil) do
-		local Phys = ENTITY.GetPhysicsObject(K) -- Should always exist, but just in case
-
-		if IsPhysObjValid(Phys) then
-			local Mass = PHYSOBJ.GetMass(Phys)
-			PhysMass   = PhysMass + Mass
-		end
-	end
-
-	local TotalMass = Con and Con.totalMass or PhysMass
-
-	SelfTbl.MassRatio = PhysMass / TotalMass
-	TotalMass = Round(TotalMass, 2)
-	PhysMass = Round(PhysMass, 2)
-
-	if SelfTbl.LastTotalMass ~= TotalMass then
-		SelfTbl.LastTotalMass = TotalMass
-		WireLib.TriggerOutput(self, "Mass", Round(TotalMass, 2))
-	end
-	if SelfTbl.LastPhysMass ~= PhysMass then
-		SelfTbl.LastPhysMass = PhysMass
-		WireLib.TriggerOutput(self, "Physical Mass", Round(PhysMass, 2))
-	end
-end
-
-function ENT:GetConsumption(Throttle, RPM, FuelTank, SelfTbl)
+--- Fuel per second flat out at peak power, as the menu quotes it.
+function ENT:GetPeakConsumption(FuelTank, SelfTbl)
 	SelfTbl = SelfTbl or ENTITY.GetTable(self)
 	FuelTank = FuelTank or SelfTbl.FuelTank
 	if not IsEntityValid(FuelTank) then return 0 end
 
-	if FuelTank.IsElectric then
-		return Throttle * SelfTbl.FuelUse * SelfTbl.Torque * RPM * 1.05e-4
-	else
-		local IdleConsumption = SelfTbl.PeakPower * 5e2
-		return SelfTbl.FuelUse * (IdleConsumption + Throttle * SelfTbl.Torque * RPM) / FuelTank.FuelDensity
-	end
+	return PerTankUnit(SelfTbl.TypeData:GetPeakFuelRate(SelfTbl), ENTITY.GetTable(FuelTank))
 end
-
 
 function ENT:Think()
 	local SelfTbl = ENTITY.GetTable(self)
 
-	if not SelfTbl.Active then return end
-	if not ACF.IsOperational(self, SelfTbl) then return end
+	if not ACF.IsOperational(self, SelfTbl) then
+		-- Left out of its drivetrain, nothing turns it or updates its state any more
+		local RunState = SelfTbl.Firing or SelfTbl.Cranking or SelfTbl.Stalled
 
-	self:CalcRPM(SelfTbl)
+		if SelfTbl.FlyRPM ~= 0 or RunState then
+			SelfTbl.FlyRPM    = 0
+			SelfTbl.Torque    = 0
+			SelfTbl.FuelUsage = 0
 
-	-- CalcRPM can turn the engine off or disable it (e.g. no fuel or legality issues)
-	if not SelfTbl.Active or SelfTbl.Disabled then return end
+			if RunState then
+				SelfTbl.Firing       = false
+				SelfTbl.Cranking     = false
+				SelfTbl.StarterClock = 0 -- Once repaired, a switched on engine starts as a stalled one does
+
+				SelfTbl.OnRunStateChanged(self)
+			end
+
+			SelfTbl.UpdateOutputs(self, SelfTbl)
+		end
+
+		if SelfTbl.Sound then SelfTbl.DestroySound(self) end
+
+		-- Wrecked, it still brakes the wheels on its crank, and nothing else may be stepping them
+		if SelfTbl.Brake > 0 and not SelfTbl.Disabled and next(SelfTbl.ACF_LiveData.Wheels) then
+			Drivetrain.Run(self, SelfTbl)
+
+			self:NextThink(CurTime() + TickInterval())
+
+			return true
+		end
+
+		return
+	end
+
+	-- Switched off and unlinked, it spins down by its losses, and once stopped only switching it on can turn
+	-- it again
+	if not SelfTbl.Active and not SelfTbl.HasDrive(self, SelfTbl) then
+		local Train = SelfTbl.ACF_Powertrain
+
+		if not Train or Train.Resting then
+			if SelfTbl.Sound then SelfTbl.DestroySound(self) end
+
+			return
+		end
+	end
+
+	Drivetrain.Run(self, SelfTbl)
+
+	-- Its drivetrain can disable the engine, such as for legality
+	if SelfTbl.Disabled then
+		if SelfTbl.Sound then SelfTbl.DestroySound(self) end
+
+		return
+	end
+
+	-- Every tick, as stalling, spooling and switching off fade it rather than cut it
+	SelfTbl.UpdateSound(self, SelfTbl)
+
+	SelfTbl.UpdateOutputs(self, SelfTbl)
 
 	self:NextThink(CurTime() + TickInterval())
 
 	return true
 end
 
--- We're doing an experiment here. It seems that the entity table stores the functions for the entity
--- class as well. So we don't need to do self:Function for every entity (which would invoke the __index function)
--- If true then we should apply this in the rest of the hot paths.
-function ENT:CalcRPM(SelfTbl)
-	-- Reusing these entity table pointers helps us cut down on __index calls
-	-- This helps to massively improve performance throughout the entire drivetrain
+--- @return boolean # Whether the engine still runs
+function ENT:ConsumeFuel(DeltaTime, SelfTbl)
 	SelfTbl = SelfTbl or ENTITY.GetTable(self)
 
-	local ClockTime  = Clock.CurTime
-	local DeltaTime  = ClockTime - SelfTbl.LastThink
-	local FuelTank   = SelfTbl.FuelTank
-	local IsElectric = SelfTbl.IsElectric
-	local LimitRPM   = SelfTbl.LimitRPM
-	local FlyRPM     = SelfTbl.FlyRPM
+	local FuelTank = SelfTbl.FuelTank
+	local TankTbl  = FuelTank and IsEntityValid(FuelTank) and ENTITY.GetTable(FuelTank)
 
 	-- Re-searching in the same tick means a tank drained by another engine never stalls this one
-	if not (FuelTank and IsEntityValid(FuelTank) and ENTITY.GetTable(FuelTank).CanConsume(FuelTank)) then
+	if not (TankTbl and TankTbl.CanConsume(FuelTank, TankTbl)) then
 		FuelTank = FindFuelTank(SelfTbl)
+		TankTbl  = FuelTank and ENTITY.GetTable(FuelTank)
 		SelfTbl.FuelTank = FuelTank
 
-		if FuelTank then SelfTbl.FuelType = FuelTank.FuelType end
+		if FuelTank then SelfTbl.FuelType = TankTbl.FuelType end
 	end
 
-	-- Determine if the rev limiter will engage or disengage
-	local RevLimited = false
-	if SelfTbl.revLimiterEnabled and not IsElectric then
-		if FlyRPM > LimitRPM * 0.99 then
-			RevLimited = true
-		elseif FlyRPM < LimitRPM * 0.95 then
-			RevLimited = false
-		end
+	SelfTbl.Discharged = false
 
-		SelfTbl.RevLimited = RevLimited
-	end
-	local Throttle = RevLimited and 0 or SelfTbl.Throttle
-
-	-- Calculate fuel usage
 	if FuelTank then
-		local Consumption = SelfTbl.GetConsumption(self, Throttle, FlyRPM, FuelTank, SelfTbl) * DeltaTime
+		local Throttle    = SelfTbl.FuelThrottle or 0
+		local Consumption = SelfTbl.GetConsumption(self, Throttle, SelfTbl.FlyRPM, FuelTank, SelfTbl, TankTbl) * DeltaTime
 
 		SelfTbl.FuelUsage = 60 * Consumption / DeltaTime
-		ENTITY.GetTable(FuelTank).Consume(FuelTank, Consumption)
-	elseif ACF.RequireFuel then -- Stay active if fuel consumption is disabled
-		SetActive(self, false, SelfTbl)
+		TankTbl.Consume(FuelTank, Consumption, TankTbl)
 
-		SelfTbl.FuelUsage = 0
-
-		return 0
+		return true
 	end
 
-	-- Calculate the current torque from flywheel RPM
-	local IdleRPM    = SelfTbl.IdleRPM
-	local PeakRPM    = IsElectric and SelfTbl.FlywheelOverride or SelfTbl.PeakMaxRPM
-	local Inertia    = SelfTbl.Inertia
-	local PeakTorque = SelfTbl.PeakTorque
-	local Drag       = PeakTorque * (max(FlyRPM - IdleRPM, 0) / PeakRPM) * (1 - Throttle) / Inertia
+	if not ACF.RequireFuel then return true end -- Stay active if fuel consumption is disabled
 
-	local Torque = 0
+	SelfTbl.FuelUsage = 0
 
-	if Throttle ~= 0 and FlyRPM < LimitRPM then
-		local Percent = Remap(FlyRPM, IdleRPM, LimitRPM, 0, 1)
-		Torque = Throttle * ACF.GetTorque(SelfTbl.TorqueCurve, Percent) * PeakTorque -- * (FlyRPM < LimitRPM and 1 or 0)
-	end
+	if SelfTbl.TypeData:RunDry(SelfTbl) then return true end
 
-	SelfTbl.Torque = Torque
+	SetActive(self, false, SelfTbl)
 
-	-- Let's accelerate the flywheel based on that torque
-	FlyRPM = min(max(FlyRPM + Torque / Inertia - Drag, 0), LimitRPM)
-
-	-- The gearboxes don't think on their own, it's the engine that calls them, to ensure consistent execution order
-	local Boxes      = 0
-	local TotalReqTq = 0
-
-	-- This is the presently available torque from the engine
-	local TorqueDiff = max(FlyRPM - IdleRPM, 0) * Inertia
-
-	-- The resulting torque output would be 0 when there's no throttle anyways, so we'll just skip the calculations entirely
-	if Throttle ~= 0 then
-		local BoxesTbl = SelfTbl.ACF_LiveData.Gearboxes
-
-		-- Get the requirements for torque for the gearboxes (Max clutch rating minus any wheels currently spinning faster than the Flywheel)
-		for Ent, Link in pairs(BoxesTbl) do
-			local EntTable = ENTITY.GetTable(Ent)
-			if not EntTable.Disabled then
-				Boxes = Boxes + 1
-				Link.ReqTq = EntTable.Calc(Ent, FlyRPM, Inertia)
-				TotalReqTq = TotalReqTq + Link.ReqTq
-			end
-		end
-
-		-- Calculate the ratio of total requested torque versus what's available
-		local AvailRatio = min(TorqueDiff / TotalReqTq / Boxes, 1)
-
-		local MassRatio = SelfTbl.MassRatio
-
-		-- Split the torque fairly between the gearboxes who need it
-		for Ent, Link in pairs(BoxesTbl) do
-			Link:TransferGearbox(Ent, Link.ReqTq * AvailRatio * MassRatio, DeltaTime, MassRatio, FlyRPM)
-			--Ent:Act(Link.ReqTq * AvailRatio * MassRatio, DeltaTime, MassRatio)
-		end
-	end
-
-	SelfTbl.FlyRPM = FlyRPM - min(TorqueDiff, TotalReqTq) / Inertia
-	SelfTbl.LastThink = ClockTime
-
-	SelfTbl.UpdateSound(self, SelfTbl)
-	SelfTbl.UpdateOutputs(self, SelfTbl)
-end
-
-function ENT:GetCost()
-	local selftbl = self:GetTable()
-
-	return 5 + selftbl.PeakPower / ACF.EngineKwPerPoint
-end
-
--- Remove-only teardown. Captured by AutoRegisterV2 as OrigOnRemove; the generated OnRemove still runs
--- ACF_OnEntityLast + WireLib cleanup around this.
-function ENT:OnRemove(IsFullUpdate)
-	if IsFullUpdate then return end
-
-	local Class = self.ClassData
-
-	if Class and Class.OnLast then
-		Class.OnLast(self, Class)
-	end
-
-	self:DestroySound()
-
-	Fuel.Leave(self)
-
-	TimerRemove("ACF Engine Clock " .. self:EntIndex())
-end
-
-do	-- NET SURFER 2.0
-	util.AddNetworkString("ACF_RequestEngineInfo")
-	util.AddNetworkString("ACF_InvalidateEngineInfo")
-
-	function ENT:InvalidateClientInfo()
-		net.Start("ACF_InvalidateEngineInfo")
-			ACF.WriteEntity(self)
-		net.Broadcast()
-	end
-
-	net.Receive("ACF_RequestEngineInfo", function(_, Ply)
-		local Entity = ACF.ReadEntity()
-
-		if IsEntityValid(Entity) and Entity:GetClass() == "acf_engine" then
-			local Outputs    = {}
-			local FuelTanks  = {}
-			local Driveshaft = Entity.Out.Pos
-
-			if next(Entity:ACF_GetUserVar("Gearboxes")) then
-				for E in pairs(Entity:ACF_GetUserVar("Gearboxes")) do
-					Outputs[#Outputs + 1] = E:EntIndex()
-				end
-			end
-
-			if next(Entity.FuelTanks) then
-				for E in pairs(Entity.FuelTanks) do
-					FuelTanks[#FuelTanks + 1] = E:EntIndex()
-				end
-			end
-
-			net.Start("ACF_RequestEngineInfo")
-				ACF.WriteEntity(Entity)
-				net.WriteVector(Driveshaft)
-				net.WriteUInt(#Outputs, 6)
-				net.WriteUInt(#FuelTanks, 6)
-
-				if next(Outputs) then
-					for _, E in ipairs(Outputs) do
-						net.WriteUInt(E, MAX_EDICT_BITS)
-					end
-				end
-
-				if next(FuelTanks) then
-					for _, E in ipairs(FuelTanks) do
-						net.WriteUInt(E, MAX_EDICT_BITS)
-					end
-				end
-			net.Send(Ply)
-		end
-	end)
+	return false
 end

@@ -4,20 +4,22 @@ local GetBindState = ENT.GetBindState
 local function Init(Entity)
 	Entity.GearboxEnds          = {}   -- Gearboxes connected to a wheel
 	Entity.GearboxIntermediates = {}   -- Or otherwise
+	Entity.Reversers            = {}   -- Gearboxes other than the main one that reverse the wheels on gear 2
+	Entity.DriveGearboxes       = {}   -- Gearboxes the controller shifts between neutral, forward and reverse
 	Entity.Wheels               = {}   -- Wheels
 	Entity.Engines              = {}   -- Engines
-	Entity.LeftGearboxes        = {}   -- Gearboxes connected to the left drive wheel
-	Entity.RightGearboxes       = {}   -- Gearboxes connected to the right drive wheel
+	-- End gearboxes driving left wheels, each with the input name prefixes ("Left ", "Right " or none) of
+	-- its outputs that do
+	Entity.LeftGearboxes        = {}
+	Entity.RightGearboxes       = {}   -- Same for the right wheels
 	Entity.LeftWheels           = {}   -- Wheels connected to the left drive wheel
 	Entity.RightWheels          = {}   -- Wheels connected to the right drive wheel
-	Entity.GearboxLeft          = nil  -- A Gearbox connected to the left drive wheel
-	Entity.GearboxRight         = nil  -- A Gearbox connected to the right drive wheel
-	Entity.GearboxLeftDir       = nil  -- Direction of that left gearbox's output
-	Entity.GearboxRightDir      = nil  -- Direction of that right gearbox's output
+	Entity.DoubleDiffs          = {}   -- Double differentials splitting left from right, each with the sign of Steer Rate that slows its left side
 	Entity.ControllerWelds      = {}   -- Keep track of the welds we created
 	Entity.SteerPlatesSorted    = {}   -- Steer plates sorted by their position
 	Entity.SteerPhysicsObjects  = {}   -- Steering physics objects
-	Entity.SteerAngles          = {}   -- Steering angles for the wheels
+	Entity.SteerAngles          = {}   -- Current yaw of each steer plate, degrees
+	Entity.SteerPercents        = {}   -- SteerPercent1 to 4, reread each steering update
 	Entity.GearboxEndCount      = 1    -- Number of endpoint gearboxes
 	Entity.Speed                = 0
 end
@@ -26,55 +28,7 @@ end
 do
 	local CLUTCH_FLOW = 0
 	local CLUTCH_BLOCK = 1
-
-	--- Finds the components of the drive train
-	--- Input is the "main" gearbox of the drivetrain
-	--- returns multiple arrays, one for Wheels, engines, wheel gearboxes and intermediate gearboxes
-	--- This should be enough for general use, obviously it can't cover every edge case.
-	local function DiscoverDriveTrain(Target)
-		local Queued  = { [Target] = true }
-		local Checked = {}
-		local Current, Class, Sources
-
-		local Wheels, Engines, Ends, Intermediates = {}, {}, {}, {}
-
-		while next(Queued) do
-			Current = next(Queued)
-			Class   = Current:GetClass()
-			Sources = ACF.GetAllLinkSources(Class)
-
-			Queued[Current] = nil
-			Checked[Current] = true
-
-			if Class == "acf_engine" then
-				Engines[Current] = true
-			elseif Class == "acf_gearbox" then
-				if Sources.Wheels and next(Sources.Wheels(Current)) then Ends[Current] = true else Intermediates[Current] = true end
-			elseif Class == "prop_physics" then
-				Wheels[Current] = true
-			end
-
-			for Name, Action in pairs(Sources) do
-				if Name == "FuelTanks" then continue end -- Shared tanks would pull in unrelated engines on the same parent
-
-				for Entity in pairs(Action(Current)) do
-					if not (Checked[Entity] or Queued[Entity]) then
-						Queued[Entity] = true
-					end
-				end
-			end
-		end
-		return Wheels, Engines, Ends, Intermediates
-	end
-
-	--- Finds the "side" of the gearbox that the wheel is connected to. This corresponds to the wire inputs.
-	local function GetLROutput(Gearbox, Wheel)
-		local lp = Gearbox:GetAttachment(Gearbox:LookupAttachment("driveshaftL")).Pos
-		local rp = Gearbox:GetAttachment(Gearbox:LookupAttachment("driveshaftR")).Pos
-		local d1 = Wheel:GetPos():Distance(lp or Vector())
-		local d2 = Wheel:GetPos():Distance(rp or Vector())
-		if d1 < d2 then return "Left" else return "Right" end
-	end
+	local PARK_GRACE = 0.15 -- Seconds with no key held before parking, as changing keys can leave a tick or two with none
 
 	--- Creates/Removes weld constraints from the Left/Right Wheels to baseplate or between them.
 	local function SetLatches(SelfTbl, Engage)
@@ -93,6 +47,8 @@ do
 	-- Sets an input for an entity, if it exists and the value has changed since last time.
 	local function TriggerSafe(SelfTbl, Entity, Name, Value)
 		if not IsValid(Entity) then return end
+		-- Such as Brake on a dual clutch gearbox, which only has Left and Right Brake
+		if Entity.Inputs and not Entity.Inputs[Name] then return end
 		if not SelfTbl.LastInputs then SelfTbl.LastInputs = {} end
 		if not SelfTbl.LastInputs[Entity] then SelfTbl.LastInputs[Entity] = {} end
 		if SelfTbl.LastInputs[Entity][Name] ~= Value then
@@ -105,26 +61,103 @@ do
 		for Entity in pairs(SelfTbl[TblName]) do TriggerSafe(SelfTbl, Entity, Name, Value) end
 	end
 
-	-- Sets a property on all end effectors
-	local function SetBoth(SelfTbl, Name, Value)
-		for Gearbox in pairs(SelfTbl.GearboxEnds) do TriggerSafe(SelfTbl, Gearbox, Name, Value) end
+	-- Puts the drive gearboxes in neutral (0), forward (1) or reverse (2). Those that aren't reversers stay in 1,
+	-- since their gear 2 may be another forward gear or clamp back to 1
+	local function SetDriveGear(SelfTbl, Drive, SkipEnds)
+		for Gearbox in pairs(SelfTbl.DriveGearboxes) do
+			if not (SkipEnds and SelfTbl.GearboxEnds[Gearbox]) then
+				TriggerSafe(SelfTbl, Gearbox, "Gear",
+					(Drive == 2 and not SelfTbl.Reversers[Gearbox]) and 1 or Drive)
+			end
+		end
 	end
 
-	-- Sets a optionally signed property on left end effectors
+	-- Sets an input on one side's end gearboxes: on each of their outputs driving that side, or once on the
+	-- whole gearbox
+	local function SetSide(SelfTbl, Gearboxes, Name, Value, NotSided)
+		for Gearbox, Outputs in pairs(Gearboxes) do
+			if NotSided then
+				TriggerSafe(SelfTbl, Gearbox, Name, Value)
+			else
+				for Output in pairs(Outputs) do
+					TriggerSafe(SelfTbl, Gearbox, Output .. Name, Value)
+				end
+			end
+		end
+	end
+
 	local function SetLeft(SelfTbl, Name, Value, NotSided)
-		for Gearbox, Side in pairs(SelfTbl.LeftGearboxes) do TriggerSafe(SelfTbl, Gearbox, (NotSided and "" or Side .. " ") .. Name, Value) end
+		SetSide(SelfTbl, SelfTbl.LeftGearboxes, Name, Value, NotSided)
 	end
 
-	-- Sets a optionally signed property on right end effectors
 	local function SetRight(SelfTbl, Name, Value, NotSided)
-		for Gearbox, Side in pairs(SelfTbl.RightGearboxes) do TriggerSafe(SelfTbl, Gearbox, (NotSided and "" or Side .. " ") .. Name, Value) end
+		SetSide(SelfTbl, SelfTbl.RightGearboxes, Name, Value, NotSided)
+	end
+
+	-- Positive turns left
+	local function SetDoubleDiffs(SelfTbl, Rate)
+		for Gearbox, Sign in pairs(SelfTbl.DoubleDiffs) do TriggerSafe(SelfTbl, Gearbox, "Steer Rate", Rate * Sign) end
+	end
+
+	-- A setting that follows the vehicle's speed from its Low value to its Top one. Held at them outside the
+	-- speed range, where extrapolating could even flip the steering.
+	local function BySpeed(Entity, Speed, Low, Top)
+		local MinSpeed, MaxSpeed = Entity:GetSpeedLow(), Entity:GetSpeedTop()
+
+		if MinSpeed == MaxSpeed then return Low end
+
+		return math.Clamp(math.Remap(Speed, MinSpeed, MaxSpeed, Low, Top), math.min(Low, Top), math.max(Low, Top))
+	end
+
+	-- For Brake Strength in percent: 100 is the torque that locks each wheel at a friction of 1, with the vehicle's
+	-- whole weight shared over its linked wheels and the largest one's radius. Gearbox brakes take Nm.
+	local function UpdateBrakeScale(SelfTbl)
+		local Baseplate     = SelfTbl.ACF_LiveData.Baseplate
+		local Radius, Count = 0, 0
+
+		-- Radii are measured once per analysis, which builds a new Wheels table
+		if SelfTbl.RadiusFor ~= SelfTbl.Wheels then SelfTbl.RadiusFor, SelfTbl.RadiusOf = SelfTbl.Wheels, {} end
+
+		local RadiusOf = SelfTbl.RadiusOf
+
+		for Wheel in pairs(SelfTbl.Wheels) do
+			if IsValid(Wheel) then
+				local Own = RadiusOf[Wheel] or ACF.Mobility.Estimates.GetWheelRadius(Wheel)
+
+				RadiusOf[Wheel] = Own
+				Radius          = math.max(Radius, Own)
+				Count           = Count + 1
+			end
+		end
+
+		if Count == 0 or not IsValid(Baseplate) then
+			SelfTbl.BrakeScale = 0
+
+			return
+		end
+
+		local Mass    = ACF.Contraption.UpdateMassRatio(Baseplate).ACF_TotalMass
+			or Baseplate:GetPhysicsObject():GetMass()
+		local Gravity = physenv.GetGravity():Length() * ACF.InchToMeter
+
+		SelfTbl.BrakeScale = Mass * Gravity * Radius / (Count * 100)
+	end
+
+	-- Nm on each wheel, from a Brake Strength in the controller's Brake Unit
+	local function GetBrakeTorque(Entity, SelfTbl, BrakeStrength)
+		if Entity:GetBrakeUnit() == 1 then return BrakeStrength end
+		if not SelfTbl.BrakeScale then UpdateBrakeScale(SelfTbl) end
+
+		return BrakeStrength * SelfTbl.BrakeScale
 	end
 
 	-- Locks or releases the brake on both sides. When locking, also blocks the clutches and engages the weld latches
-	local function SetParkingBrake(SelfTbl, State, BrakeStrength)
-		BrakeStrength = State and BrakeStrength or 0
-		SetLeft(SelfTbl, "Brake", BrakeStrength) SetRight(SelfTbl, "Brake", BrakeStrength)
-		SetLeft(SelfTbl, "Brake", BrakeStrength, true) SetRight(SelfTbl, "Brake", BrakeStrength, true) -- Differentials HAVE TO BE DIFFERENT
+	local function SetParkingBrake(SelfTbl, State, Torque)
+		Torque = State and Torque or 0
+
+		SetLeft(SelfTbl, "Brake", Torque) SetRight(SelfTbl, "Brake", Torque)
+		-- Differentials HAVE TO BE DIFFERENT
+		SetLeft(SelfTbl, "Brake", Torque, true) SetRight(SelfTbl, "Brake", Torque, true)
 
 		if State then
 			SetLeft(SelfTbl, "Clutch", CLUTCH_BLOCK) SetRight(SelfTbl, "Clutch", CLUTCH_BLOCK)
@@ -140,136 +173,44 @@ do
 		SteerPlate:SetAngles(BasePlate:LocalToWorldAngles(Angle(0, TURN, 0)))
 	end
 
-	--- Intentionally Supported drivetrains:
-	--- Single Transaxial gearbox with dual clutch -> basic ww2 style
-	--- Single Transaxial gearbox with transfers -> basic neutral steer style
-	--- Main gearbox with transfers to wheels -> basic wheeled
-	function ENT:AnalyzeDrivetrain(MainGearbox)
-		-- Need a list of all linked wheels
-		if not IsValid(MainGearbox) then return end
-
-		local baseplate = self:ACF_GetUserVar("Baseplate")
-		if not baseplate then return end
-
-		-- What this analysis was made from, so RefreshDrivetrain can tell when it goes stale
-		self.AnalyzedGearbox, self.AnalyzedBaseplate, self.AnalyzedGears = MainGearbox, baseplate, MainGearbox.Gears
-
-		-- Recalculate the drive train components
-		self.Wheels, self.Engines, self.GearboxEnds, self.GearboxIntermediates = DiscoverDriveTrain(MainGearbox)
-		self.SteerPlatesSorted = {}
-
-		self.GearboxEndCount = table.Count(self.GearboxEnds)
-		-- PrintTable({Wheels = self.Wheels, Engines = self.Engines, GearboxEnds = self.GearboxEnds, GearboxIntermediates = self.GearboxIntermediates})
-
-		-- Process gears
-		local ForwardGears = {}
-		local ReverseGears = {}
-		for Index, Ratio in ipairs(MainGearbox.Gears) do
-			if Ratio > 0 then table.insert(ForwardGears, Index) else table.insert(ReverseGears, Index) end
-		end
-		table.sort(ForwardGears, function(A, B) return MainGearbox.Gears[A] < MainGearbox.Gears[B] end)
-		table.sort(ReverseGears, function(A, B) return MainGearbox.Gears[A] > MainGearbox.Gears[B] end)
-
-		self.ForwardGears, self.ReverseGears = ForwardGears, ReverseGears
-		if MainGearbox.Automatic then self.ForwardGears = {1} self.ReverseGears = {2} end
-
-		-- Determine the Left/Right wheels assuming the vehicle is built north
-		local LeftWheels, RightWheels = {}, {}
-		local avg, count = 0, 0
-		for Wheel in pairs(self.Wheels) do
-			avg, count = avg + baseplate:WorldToLocal(Wheel:GetPos()).y, count + 1
-		end
-		avg = avg / count
-
-		for Wheel in pairs(self.Wheels) do
-			if baseplate:WorldToLocal(Wheel:GetPos()).y > avg then LeftWheels[Wheel] = true else RightWheels[Wheel] = true end
-		end
-		self.LeftWheels, self.RightWheels = LeftWheels, RightWheels
-
-		-- Determine the Left/Right gearboxes from the Left/Right wheels
-		local GetWheels = ACF.GetAllLinkSources("acf_gearbox").Wheels
-		local LeftGearboxes, RightGearboxes = {}, {} -- LUTs from gearbox to output direction
-		for Gearbox in pairs(self.GearboxEnds) do
-			for Wheel in pairs(GetWheels(Gearbox)) do
-				if LeftWheels[Wheel] then LeftGearboxes[Gearbox] = GetLROutput(Gearbox, Wheel) end
-				if RightWheels[Wheel] then RightGearboxes[Gearbox] = GetLROutput(Gearbox, Wheel) end
-			end
-		end
-		self.LeftGearboxes, self.RightGearboxes = LeftGearboxes, RightGearboxes
-
-		self.GearboxLeft, self.GearboxLeftDir = next(LeftGearboxes)
-		self.GearboxRight, self.GearboxRightDir = next(RightGearboxes)
-
-		for v in pairs(self:ACF_GetUserVar("SteerPlates")) do
-			local PhysObj = v:GetPhysicsObject()
-			if IsValid(PhysObj) then PhysObj:EnableGravity(false) end
-			self.SteerPlatesSorted[#self.SteerPlatesSorted + 1] = v
-		end
-
-		table.sort(self.SteerPlatesSorted, function(A, B)
-			return baseplate:WorldToLocal(A:GetPos()).x > baseplate:WorldToLocal(B:GetPos()).x
-		end)
-
-		self.CanSteer = #self.SteerPlatesSorted > 0 -- Steer if there are any steer plates
-
-		-- Can't neutral steer if a gearbox is connected to both sides
-		self.HasTransfers = (next(self.LeftGearboxes) or next(self.RightGearboxes)) ~= MainGearbox
-
-		self.CanNeutral = true
-		for Gearbox in pairs(self.LeftGearboxes) do if self.RightGearboxes[Gearbox] then self.CanNeutral = false break end end
-		for Gearbox in pairs(self.RightGearboxes) do if self.LeftGearboxes[Gearbox] then self.CanNeutral = false break end end
-
-		for Wheel in pairs(self.Wheels) do self.SteerAngles[Wheel] = 0 end
-
-		-- Set default shift RPMs to one of the engine's powerbands
-		local Engine = next(self.Engines)
-		if IsValid(Engine) then
-			if self:GetShiftMinRPM() == 0 then self:SetShiftMinRPM(Engine.PeakMinRPM + 100) end
-			if self:GetShiftMaxRPM() == 0 then self:SetShiftMaxRPM(Engine.PeakMaxRPM - 100) end
-		end
-
-		self.LastInputs = {}
-		self.LastGear = 0
-		self.LastTrueGear = 0
-	end
-
-	local function SameKeys(A, B)
-		for Key in pairs(A) do if not B[Key] then return false end end
-		for Key in pairs(B) do if not A[Key] then return false end end
-
-		return true
-	end
-
-	--- Analyzes the drivetrain again when it changed since the last analysis, such as wheels or steer plates linked later,
-	--- a baseplate linked after the gearbox or a reconfigured main gearbox
-	function ENT:RefreshDrivetrain()
-		local Gearbox = self:ACF_GetUserVar("Gearbox")
-		if not (IsValid(Gearbox) and IsValid(self:ACF_GetUserVar("Baseplate"))) then return end
-
-		if self.AnalyzedGearbox == Gearbox and self.AnalyzedBaseplate == self:ACF_GetUserVar("Baseplate") and self.AnalyzedGears == Gearbox.Gears then
-			local Wheels, Engines, Ends, Intermediates = DiscoverDriveTrain(Gearbox)
-
-			if SameKeys(Wheels, self.Wheels) and SameKeys(Engines, self.Engines) and SameKeys(Ends, self.GearboxEnds)
-				and SameKeys(Intermediates, self.GearboxIntermediates) and table.Count(self:ACF_GetUserVar("SteerPlates")) == #self.SteerPlatesSorted then
-				return
-			end
-		end
-
-		-- Welds of wheels that leave the drivetrain would never be released otherwise
-		for Wheel, Weld in pairs(self.ControllerWelds) do
-			if IsValid(Weld) then Weld:Remove() end
-
-			self.ControllerWelds[Wheel] = nil
-		end
-
-		self:AnalyzeDrivetrain(Gearbox)
-	end
-
 	--- Applies or releases the wire parking brake, and toggles mobility control accordingly
 	function ENT:SetWireParkingBrake(SelfTbl, State)
 		self:SetDisableMobility(State)
-		SetParkingBrake(SelfTbl, State, self:GetBrakeStrengthTop())
+		-- Either may be the low one
+		local Strength = math.max(self:GetBrakeStrength(), self:GetBrakeStrengthTop())
+
+		SetParkingBrake(SelfTbl, State, GetBrakeTorque(self, SelfTbl, Strength))
 		if not State then SetLatches(SelfTbl, false) end
+	end
+
+	--- Turns the steer plates toward A/D
+	local function UpdateSteering(self, SelfTbl, A, D, Speed)
+		local SteerStrength = BySpeed(self, Speed, self:GetSteerLow(), self:GetSteerTop())
+
+		local TURN_ANGLE = A and SteerStrength or D and -SteerStrength or 0
+		local TURN_RATE = self:GetSteerRate() or 0
+		local SteerPercents = SelfTbl.SteerPercents
+
+		SteerPercents[1], SteerPercents[2] = self:GetSteerPercent1(), self:GetSteerPercent2()
+		SteerPercents[3], SteerPercents[4] = self:GetSteerPercent3(), self:GetSteerPercent4()
+
+		-- Each plate's rate scales with its share so all plates arrive together. The largest share gets the full
+		-- rate.
+		local MaxPercent = 0
+		for Index in ipairs(SelfTbl.SteerPlatesSorted) do MaxPercent = math.max(MaxPercent, math.abs(SteerPercents[Index] or 0)) end
+
+		for Index, SteerPlate in ipairs(SelfTbl.SteerPlatesSorted) do
+			if IsValid(SteerPlate) then
+				local Percent = SteerPercents[Index] or 0 -- Only four plates have a share
+				-- One with no share still returns straight
+				local Rate = Percent ~= 0 and TURN_RATE * math.abs(Percent) / MaxPercent or TURN_RATE
+
+				SetSteerPlate(SelfTbl, SelfTbl.ACF_LiveData.Baseplate, SteerPlate, TURN_ANGLE * Percent, Rate)
+				local PhysicsObject = SelfTbl.SteerPhysicsObjects[SteerPlate] or SteerPlate:GetPhysicsObject()
+				SelfTbl.SteerPhysicsObjects[SteerPlate] = PhysicsObject
+				PhysicsObject:EnableMotion(false)
+			end
+		end
 	end
 
 	--- Handles driving, gearing, clutches, latches and brakes
@@ -300,20 +241,40 @@ do
 		local ShouldNeutral = self.CanNeutral and not self:GetForceCarSteering()
 		local ShouldSteer = self.CanSteer or self:GetForceCarSteering()
 
+		-- Automatic parking in the gap between two keys would brake and declutch both sides for a tick,
+		-- throwing the engines' load off at once and stalling them, so it waits a moment
+		local Now = CurTime()
+
+		if IsMoving then SelfTbl.LastMoving = Now end
+
+		local Parking = not (IsMoving or IsBraking) and self:GetBrakeEngagement() == 1
+
+		if Parking and SelfTbl.LastMoving and Now - SelfTbl.LastMoving < PARK_GRACE then return end
+
 		-- Throttle the engines
 		SetAll(SelfTbl, "Engines", "Throttle", IsMoving and 100 or self:GetThrottleIdle() or 0)
 
-		local MinSpeed, MaxSpeed = self:GetSpeedLow(), self:GetSpeedTop()
-		local MinBrake, MaxBrake = self:GetBrakeStrength(), self:GetBrakeStrengthTop()
-		local BrakeStrength = MinBrake
-		if MinSpeed ~= MaxSpeed then -- User intends to use speed based braking
-			BrakeStrength = math.Remap(Speed, MinSpeed, MaxSpeed, MinBrake, MaxBrake)
-		end
+		local BrakeStrength = BySpeed(self, Speed, self:GetBrakeStrength(), self:GetBrakeStrengthTop())
+		local BrakeTorque   = GetBrakeTorque(self, SelfTbl, BrakeStrength)
 
 		if IsBraking or (self:GetBrakeEngagement() == 1 and not IsMoving) then -- Braking
-			SetParkingBrake(SelfTbl, true, BrakeStrength)
+			SetParkingBrake(SelfTbl, true, BrakeTorque)
+			SetDoubleDiffs(SelfTbl, 0)
+
+			-- Only the weld latches tie the wheels to the baseplate, so without them the plates can keep
+			-- turning
+			if ShouldSteer and self:GetDisableWeldBrake() == 1 then
+				UpdateSteering(self, SelfTbl, A, D, Speed)
+			end
+
 			return
 		end
+
+		local DriveGear = (W and 1) or (S and 2) or (A and 1) or (D and 1) or 0
+
+		-- Both rates at 0 fall back to brake steering, as controllers saved without them steer
+		local DoubleDiffSteering = next(SelfTbl.DoubleDiffs) ~= nil
+			and (self:GetDoubleDiffSteerLow() ~= 0 or self:GetDoubleDiffSteerTop() ~= 0)
 
 		if not ShouldSteer then
 			-- Tank steering
@@ -322,43 +283,42 @@ do
 				-- Neutral steering, gears follow A/D
 				SetLeft(SelfTbl, "Brake", 0) SetRight(SelfTbl, "Brake", 0)
 				SetLeft(SelfTbl, "Clutch", CLUTCH_FLOW) SetRight(SelfTbl, "Clutch", CLUTCH_FLOW)
+				SetDriveGear(SelfTbl, 1, true) -- A reverser above the ends would undo the backwards side
 				SetLeft(SelfTbl, "Gear", A and 2 or 1, true) SetRight(SelfTbl, "Gear", D and 2 or 1, true)
+				SetDoubleDiffs(SelfTbl, 0)
+			elseif DoubleDiffSteering then
+				-- The double differentials steer. Without W/S they get the full rate, which pivots on the spot
+				SetDriveGear(SelfTbl, DriveGear)
+
+				SetLeft(SelfTbl, "Brake", 0) SetRight(SelfTbl, "Brake", 0)
+				SetLeft(SelfTbl, "Clutch", CLUTCH_FLOW) SetRight(SelfTbl, "Clutch", CLUTCH_FLOW)
+
+				local Turn = (A and 1 or 0) - (D and 1 or 0)
+
+				-- A Steer Rate of 0.5 stops the inner side
+				local Rate = BySpeed(self, Speed, self:GetDoubleDiffSteerLow(), self:GetDoubleDiffSteerTop())
+
+				SetDoubleDiffs(SelfTbl, Turn == 0 and 0 or Turn * (IsLateral and Rate or 1))
 			else
 				-- Normal driving, gears follow W/S
-				local TransferGear = (W and 1) or (S and 2) or (A and 1) or (D and 1) or 0
-				if ShouldNeutral then SetBoth(SelfTbl, "Gear", TransferGear) end
+				SetDriveGear(SelfTbl, DriveGear)
 
-				SetLeft(SelfTbl,  "Brake",  A and BrakeStrength or 0)
-				SetRight(SelfTbl, "Brake",  D and BrakeStrength or 0)
+				SetLeft(SelfTbl,  "Brake",  A and BrakeTorque or 0)
+				SetRight(SelfTbl, "Brake",  D and BrakeTorque or 0)
 				SetLeft(SelfTbl,  "Clutch", A and CLUTCH_BLOCK or CLUTCH_FLOW)
 				SetRight(SelfTbl, "Clutch", D and CLUTCH_BLOCK or CLUTCH_FLOW)
+				SetDoubleDiffs(SelfTbl, 0)
 			end
 		else
 			-- Car steering
 			SetParkingBrake(SelfTbl, false)
 			SetLeft(SelfTbl, "Clutch", CLUTCH_FLOW) SetRight(SelfTbl, "Clutch", CLUTCH_FLOW)
 			SetLatches(SelfTbl, false) -- Revert braking if not braking
+			SetDoubleDiffs(SelfTbl, 0) -- Switching to car steering mid-turn would leave them turning
 
-			local TransferGear = (W and 1) or (S and 2) or (A and 1) or (D and 1) or 0
-			SetBoth(SelfTbl, "Gear", TransferGear)
+			SetDriveGear(SelfTbl, DriveGear)
 
-			-- Setang steering stuff
-			local SteerStrength = self:GetSteerLow()
-			if MinSpeed ~= MaxSpeed then
-				SteerStrength = math.Remap(Speed, MinSpeed, MaxSpeed, SteerStrength, self:GetSteerTop())
-			end
-
-			local TURN_ANGLE = A and SteerStrength or D and -SteerStrength or 0
-			local TURN_RATE = self:GetSteerRate() or 0
-			local SteerPercents = {self:GetSteerPercent1(), self:GetSteerPercent2(), self:GetSteerPercent3(), self:GetSteerPercent4()}
-			for Index, SteerPlate in ipairs(SelfTbl.SteerPlatesSorted) do
-				if IsValid(SteerPlate) then
-					SetSteerPlate(SelfTbl, SelfTbl.ACF_LiveData.Baseplate, SteerPlate, TURN_ANGLE * SteerPercents[Index], TURN_RATE)
-					local PhysicsObject = SelfTbl.SteerPhysicsObjects[SteerPlate] or SteerPlate:GetPhysicsObject()
-					SelfTbl.SteerPhysicsObjects[SteerPlate] = PhysicsObject
-					PhysicsObject:EnableMotion(false)
-				end
-			end
+			UpdateSteering(self, SelfTbl, A, D, Speed)
 		end
 	end
 
@@ -366,6 +326,9 @@ do
 	function ENT:ProcessDrivetrainLowFreq(SelfTbl)
 		local Gearbox = SelfTbl.ACF_LiveData.Gearbox
 		if not IsValid(Gearbox) then return end
+
+		-- Mass and wheels rarely change, and recounting the contraption's mass is slow
+		UpdateBrakeScale(SelfTbl)
 
 		local _, S = GetBindState(SelfTbl, "MoveForward"), GetBindState(SelfTbl, "MoveBack")
 
@@ -380,14 +343,16 @@ do
 		end
 		if Count > 0 then RPM = RPM / Count end
 
-		local MinRPM, MaxRPM = self:GetShiftMinRPM(), self:GetShiftMaxRPM()
-		if MinRPM == MaxRPM then return end -- Probably not set by the user
-		if self:GetDisableAutoShifter() then return end
-		if RPM > MaxRPM then Gear = Gear + 1
-		elseif RPM < MinRPM then Gear = Gear - 1 end
+		-- CVTs and automatics shift themselves, so the controller only picks drive or reverse for them
+		if not Gearbox.ClassData.ShiftsItself then
+			local MinRPM, MaxRPM = self:GetShiftMinRPM(), self:GetShiftMaxRPM()
+			if MinRPM == MaxRPM then return end -- Probably not set by the user
+			if self:GetDisableAutoShifter() then return end
+			if RPM > MaxRPM then Gear = Gear + 1
+			elseif RPM < MinRPM then Gear = Gear - 1 end
+		end
 
-		-- Clean this up later
-		local UseReverser = self.HasTransfers
+		local UseReverser = next(SelfTbl.Reversers) ~= nil
 		local TrueGear = 0
 		if S and not UseReverser then
 			Gear = math.Clamp(Gear, 1, #self.ReverseGears)
@@ -402,78 +367,6 @@ do
 		end
 		SelfTbl.LastGear = Gear
 		SelfTbl.LastTrueGear = TrueGear
-	end
-end
-
--- Drivetrain hints, refreshed by the controller's clock
-do
-	local SIDEWAYS = 0.7 -- Average alignment of the wheel axles with the baseplate's forward past which it faces sideways
-
-	-- How well the driven wheels' axles line up with the baseplate's forward, 0 when they all roll forward
-	local function GetSidewaysness(Controller)
-		local Forward    = Controller:ACF_GetUserVar("Baseplate"):GetForward()
-		local Sum, Count = 0, 0
-
-		for Gearbox in pairs(Controller.GearboxEnds) do
-			if IsValid(Gearbox) then
-				for Wheel, Link in pairs(Gearbox:ACF_GetUserVar("Wheels")) do
-					local Phys = IsValid(Wheel) and Wheel:GetPhysicsObject()
-
-					if IsValid(Phys) then
-						Sum, Count = Sum + math.abs(Phys:LocalToWorldVector(Link.Axis):Dot(Forward)), Count + 1
-					end
-				end
-			end
-		end
-
-		return Count > 0 and Sum / Count or 0
-	end
-
-	-- Left and right come from the baseplate's frame, so a baseplate facing sideways splits the wheels front and back instead
-	local function UpdateWheelSides(Controller, Analyzed)
-		local Reason
-
-		if Analyzed then
-			local TankSteering = not (Controller.CanSteer or Controller:GetForceCarSteering())
-
-			if GetSidewaysness(Controller) > SIDEWAYS then
-				Reason = "The baseplate faces sideways to the wheels"
-			elseif TankSteering and not (next(Controller.LeftWheels) and next(Controller.RightWheels)) then
-				Reason = "All driven wheels are on one side"
-			end
-		end
-
-		if not Reason then return Controller:SetRequirement("controller_wheel_sides", true) end
-
-		Controller:SetRequirement("controller_wheel_sides", false, {
-			Reason    = Reason,
-			Baseplate = Controller:ACF_GetUserVar("Baseplate"),
-			Left      = table.GetKeys(Controller.LeftWheels),
-			Right     = table.GetKeys(Controller.RightWheels),
-		})
-	end
-
-	function ENT:UpdateDrivetrainHints()
-		local Gearbox      = self:ACF_GetUserVar("Gearbox")
-		local HasBaseplate = IsValid(self:ACF_GetUserVar("Baseplate"))
-		local HasGearbox   = IsValid(Gearbox)
-		local Contraption  = self:CFW_GetContraption()
-		local HasEngines   = Contraption and Contraption.Engines and next(Contraption.Engines) ~= nil
-		local Analyzed     = HasBaseplate and HasGearbox and next(self.Wheels) ~= nil
-
-		ACF.Hints.Set(self, "controller_no_baseplate", not HasBaseplate)
-		ACF.Hints.Set(self, "controller_no_gearbox", HasEngines and not HasGearbox)
-
-		-- Automatic gearboxes shift themselves, the controller only picks drive or reverse for them
-		local Manual   = Analyzed and not Gearbox.Automatic
-		local ShiftRPM = Manual and not self:GetDisableAutoShifter() and self:GetShiftMinRPM() == self:GetShiftMaxRPM()
-
-		ACF.Hints.Set(self, "controller_shift_rpm", ShiftRPM, ShiftRPM and { RPM = self:GetShiftMinRPM() } or nil)
-
-		-- With transfers, reversing is done by the transfer gearboxes rather than a reverse gear on the main one
-		ACF.Hints.Set(self, "controller_no_reverse", Manual and not self.HasTransfers and not (self.ReverseGears and self.ReverseGears[1]))
-
-		UpdateWheelSides(self, Analyzed)
 	end
 end
 

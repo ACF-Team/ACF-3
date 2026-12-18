@@ -100,39 +100,102 @@ end
 do -- MARK: Fuel hints
 	Register("fueltank_leaking", {
 		Title  = "Leaking",
-		Detail = "This tank is leaking fuel.",
-		Help   = "The leak will seal itself over time, faster the less fuel is left.",
+		Detail = "Leaking fuel.",
+		Help   = "The leak will seal itself over time.",
 	})
 end
 
 do -- MARK: Mobility hints
 	Register("engine_no_gearbox", {
-		Title  = "No Gearbox",
-		Detail = "This engine is not linked to a gearbox.",
-		Help   = "Link the engine to a gearbox.",
+		Title  = "No Output",
+		Detail = "This engine drives nothing.",
+		Help   = "Link the engine to a gearbox, a wheel or another engine.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
+	Register("engine_stalled", {
+		Title  = "Stalled",
+		Detail = "Stalled under load.",
+		Help   = "Most gearboxes stall an engine under a heavy load, such as stopping in gear. A CVT or automatic " ..
+			"linked directly to the engine slips instead. With any other gearbox, open the clutch or shift to " ..
+			"neutral to stop.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
 	Register("gearbox_no_input", {
 		Title  = "No Input",
-		Detail = "This gearbox is not linked to an engine or another gearbox.",
+		Detail = "Nothing drives this gearbox.",
 		Help   = "Link an engine or another gearbox to this gearbox.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
 	Register("gearbox_no_output", {
 		Title  = "No Output",
-		Detail = "This gearbox is not linked to any wheels or gearboxes.",
+		Detail = "This gearbox drives nothing.",
 		Help   = "Link this gearbox to wheels or other gearboxes.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
-	Register("gearbox_overloaded", {
-		Title  = "Overloaded",
+	Register("differential_empty_side", {
+		Title  = "One Side Unlinked",
+		Detail = "Power is lost to the unlinked side.",
+		Help   = "The unlinked side takes power from the linked one, proportional to Differential Slip. Set " ..
+			"Differential Slip to 0, use the Lock input or link the unlinked side.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
+	Register("drivetrain_link_ignored", {
+		Title  = "Link Ignored",
 		Detail = function(Data)
-			return "The load exceeds this gearbox's " .. (Data.Rating or "?") .. " Nm rating " .. (Data.Percent or "?") .. "% of the time, capping delivery."
+			local Target = Data.Target
+
+			return "The link to " .. (IsValid(Target) and "[" .. Target:EntIndex() .. "]" or "a removed part") .. " is ignored."
 		end,
-		Help   = "Torque past the limit is lost, so increase the gearbox scale, use fewer gears or split the load between more gearboxes.",
+		Help   = "Power can reach a gearbox or wheel through one path only. This link closes a loop, or joins " ..
+			"two differentials by their sides. Remove it or the other path.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
+	local function SizingExceeded(Data)
+		return "Rating exceeded by " .. ((Data.Percent or 0) - 100) .. "%"
+	end
+
+	-- Data.Source is the gearbox ahead whose reduction multiplies the most torque into this one
+	local function SizingCause(Data)
+		local Source = Data.Source
+
+		if not IsValid(Source) then return "" end
+
+		return " Gearbox [" .. Source:EntIndex() .. "] multiplies torque by " .. (Data.Multiplier or "?") .. "x."
+	end
+
+	Register("gearbox_undersized", {
+		Title  = "Undersized",
+		Detail = function(Data)
+			return SizingExceeded(Data) .. ", set scale to " .. (Data.Scale or "?") .. "." .. SizingCause(Data)
+		end,
+		Help   = "Increase this gearbox's scale, or move the reduction from the gearboxes before it into this " ..
+			"gearbox or a later one.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
+	-- No scale is sufficient here, so the detail leaves the scale out
+	Register("gearbox_undersized_max", {
+		Title  = "Undersized at Max Scale",
+		Detail = function(Data)
+			return SizingExceeded(Data) .. " at max scale." .. SizingCause(Data)
+		end,
+		Help   = "Even the largest scale can't take this much torque. Move the reduction from the gearboxes " ..
+			"before it into this gearbox or a later one, or split the load between several gearboxes.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
+	Register("gearbox_oversized", {
+		Title  = "Oversized",
+		Detail = function(Data)
+			return "Uses " .. (Data.Percent or "?") .. "% of its rating, scale " .. (Data.Scale or "?") .. " is enough."
+		end,
+		Help   = "This gearbox is bigger than it needs to be. Lower its scale to save on mass and cost.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
@@ -161,8 +224,9 @@ do -- MARK: Mobility hints
 
 	Register("controller_no_reverse", {
 		Title  = "No Reverse",
-		Detail = "The main gearbox has no reverse gear.",
-		Help   = "Give the main gearbox a gear with a negative ratio, or reverse with transfer gearboxes.",
+		Detail = "No reverse gear.",
+		Help   = "Give the main gearbox a gear with a negative ratio, or put a gearbox with a negative second " ..
+			"gear, such as a transfer case, between it and the wheels.",
 		Ponder = "acf.tankbasics.baseplates",
 	})
 
