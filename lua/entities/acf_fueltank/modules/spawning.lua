@@ -112,6 +112,7 @@ do -- Updating
 		self.ConvexMaterial = FuelType.ArmorType or "RHA" -- Convex armor type defaults to this fuel's material
 		self.IsExplosive = FuelType.IsExplosive
 		self.IsElectric  = FuelType.IsElectric
+		self.FixedMass   = FuelType.FixedMass
 		self.FuelPriority = self:ACF_GetUserVar("FuelPriority")
 		self.EntType     = "Fuel Tank"
 		self.Name        = FuelID .. " Tank"
@@ -161,6 +162,10 @@ function ENT:SetAmount(Amount, SelfTbl)
 	SelfTbl.BaseClass.SetAmount(self, Amount, SelfTbl)
 
 	if WasEmpty and SelfTbl.Amount > 0 then Fuel.Notify(self) end
+end
+
+function ENT:GetWeighedAmount(SelfTbl)
+	return SelfTbl.FixedMass and SelfTbl.Capacity or SelfTbl.Amount
 end
 
 function ENT:Enable()
