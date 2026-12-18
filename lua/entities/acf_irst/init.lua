@@ -15,23 +15,9 @@ local Sensors      = {}
 -- Local Funcs and Vars
 --===============================================================================================--
 
-local function ClampToGimbal(Dir, Gimbal)
-	local Limit = math.cos(math.rad(Gimbal))
-
-	if Dir.x >= Limit then return Dir end
-
-	local Side = Vector(0, Dir.y, Dir.z)
-
-	if Side:IsZero() then return Vector(Forward) end
-
-	Side:Normalize()
-
-	return Forward * Limit + Side * math.sin(math.rad(Gimbal))
-end
-
 -- Same convention as the optical guidance computer: positive pitch is up, positive yaw is right
 local function GetLocalDirection(Pitch, Yaw, Gimbal)
-	return ClampToGimbal(Angle(-Pitch, -Yaw, 0):Forward(), Gimbal)
+	return ACF.ClampToCone(Angle(-Pitch, -Yaw, 0):Forward(), Gimbal)
 end
 
 -- Re-aimed every tick so it keeps tracking the position while the sensor moves
@@ -42,7 +28,7 @@ local function AimAtHitPos(Entity)
 
 	Dir:Normalize()
 
-	Entity.TargetDir = ClampToGimbal(Dir, Entity.GimbalCone)
+	Entity.TargetDir = ACF.ClampToCone(Dir, Entity.GimbalCone)
 end
 
 local function UpdateGimbal(Entity)
