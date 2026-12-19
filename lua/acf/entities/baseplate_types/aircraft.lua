@@ -2,6 +2,7 @@ ACF.Classes.DefineClass("ACF.Baseplates.Aircraft", "ACF.Baseplates.BaseplateType
 	CLASS.Name        = "Aircraft"
 	CLASS.Icon        = "icon16/weather_clouds.png"
 	CLASS.Description = "A baseplate designed for aircraft."
+	CLASS.Flies       = true
 
 	MENU_FIELD("Number", "GForceTicks", {Title = "#acf.menu.fields.baseplates.g_force_ticks", Min = 1, Max = 7, Default = 1, Decimals = 0})
 
