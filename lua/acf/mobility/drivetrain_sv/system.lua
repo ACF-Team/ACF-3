@@ -40,6 +40,7 @@ end
 --- Called once everything is added, before the first step. Its clutches must form a tree.
 function System:Finalize()
 	self.Solver    = Drivetrain.TreeSolver.New(self.Bodies, self.Clutches)
+	self.LoadShare = Drivetrain.LoadShare.New(self.Bodies, self.Clutches)
 
 	local Touching = self.Touching
 
@@ -92,13 +93,16 @@ function System:Solve(DeltaTime)
 end
 
 --- @param DeltaTime number
+--- @param Parked boolean? # No engine turns it, so it only holds its outputs
 --- @return boolean # Whether it was solved and every impulse is finite
-function System:Step(DeltaTime)
+function System:Step(DeltaTime, Parked)
 	local Bodies   = self.Bodies
 	local Clutches = self.Clutches
 	local Solved   = false
 	local Sum      = 0
 
+	-- Runs before Prepare clears which clutches held locked last tick
+	self.LoadShare:Apply()
 
 	for I = 1, #Bodies do Bodies[I]:Integrate(DeltaTime) end
 
@@ -127,6 +131,7 @@ function System:Step(DeltaTime)
 
 	for I = 1, #Clutches do Clutches[I]:Wind(DeltaTime) end
 
+	if Parked then self.LoadShare:Settle() end
 
 	return Solved and Sum == Sum and Sum ~= huge and Sum ~= -huge
 end

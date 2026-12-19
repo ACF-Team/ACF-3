@@ -132,6 +132,38 @@ return {
             end
         },
 
+        {
+            name = "Open, slipping or locked, a differential's sides share their loads, as only its locker splits their torque",
+            func = function()
+                local Open, OpenA, OpenB = Axle()
+                local Slipping, SlippingA, SlippingB, Locker = Axle( 500 )
+                local Locked, LockedA, LockedB = Axle( math.huge )
+
+                Open:Step( DT )
+                Slipping:Step( DT )
+                Locked:Step( DT )
+
+                expect( Locker.Saturated ).to.beTrue()
+
+                for _, Wheel in ipairs( { OpenA, OpenB, SlippingA, SlippingB, LockedA, LockedB } ) do Wheel.Predicted = true end
+
+                OpenA.Load, OpenB.Load         = 500, -500
+                SlippingA.Load, SlippingB.Load = -900, 300
+                LockedA.Load, LockedB.Load     = 500, -500
+
+                Open.LoadShare:Apply()
+                Slipping.LoadShare:Apply()
+                Locked.LoadShare:Apply()
+
+                expect( OpenA.Load ).to.aboutEqual( 0, 1e-3 )
+                expect( OpenB.Load ).to.aboutEqual( 0, 1e-3 )
+                expect( SlippingA.Load ).to.aboutEqual( -300, 1e-3 )
+                expect( SlippingB.Load ).to.aboutEqual( -300, 1e-3 )
+                expect( LockedA.Load ).to.aboutEqual( 0, 1e-3 )
+                expect( LockedB.Load ).to.aboutEqual( 0, 1e-3 )
+            end
+        },
+
 
         {
             name = "Immovable props behind a locked differential each take their full engaged capacity",
