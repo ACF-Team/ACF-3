@@ -138,6 +138,8 @@ do -- MARK: View switching
 		Current = Mode
 		Shown   = Sensor
 
+		Optics.ViewMode = Mode -- Read by lua/entities/acf_ir_lamp/cl_init.lua
+
 		if Mode == Modes.Thermal then Heat.StartView(Sensor) elseif Mode == Modes.NightVision then Optics.StartNightVision(Sensor) end
 	end
 
