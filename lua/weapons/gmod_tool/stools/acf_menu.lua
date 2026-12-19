@@ -22,31 +22,35 @@ if CLIENT then
 	-- The engine still calls HUD hooks and DrawHUD with the HUD hidden
 	local DrawHUD     = GetConVar("cl_drawhud")
 
-	-- The axis a link would give this wheel, as the gearbox would apply it: the one in the player's facing
-	-- when holding ALT, else the wheel's defined one, else the one snapped from the selected gearboxes
+	-- The axis a link would give this wheel, as the link would apply it: the one in the player's facing when
+	-- holding ALT, else the wheel's defined one, else the one snapped from the selected gearboxes and engines
 	local function GetLinkAxis(Wheel, Aim, Alt)
-		local Sum, Right = Vector()
+		local Sum, First = Vector()
 
-		for _, Box in ipairs(ACF.Menu.LinkGearboxes) do
-			if IsValid(Box) then
-				Sum   = Sum + Box:GetRight()
-				Right = Right or Box:GetRight()
+		for _, Driver in ipairs(ACF.Menu.LinkDrivers) do
+			local Entity = Driver.Entity
+
+			if IsValid(Entity) then
+				local Dir = Entity:LocalToWorld(Driver.Dir) - Entity:GetPos()
+
+				Sum   = Sum + Dir
+				First = First or Dir
 			end
 		end
 
-		if not Right then return end
+		if not First then return end
 
 		local Index, Stored, Defined = Wheel:GetNWInt("ACF_TorqueAxis", 0), Wheel:GetNWInt("ACF_TorqueSign", 1), true
 
 		if Alt then
 			Index, Stored = ACF.GetWheelAxis(Wheel, Aim)
 		elseif Index == 0 then
-			Index, Defined = ACF.GetWheelAxis(Wheel, Sum:IsZero() and Right or Sum), false
+			Index, Defined = ACF.GetWheelAxis(Wheel, Sum:IsZero() and First or Sum), false
 		end
 
 		local Dir = Wheel:LocalToWorld(ACF.WheelAxes[Index]) - Wheel:GetPos()
 
-		return Index, Dir * ACF.GetAxisSign(Dir, Right, Defined and Stored), Defined
+		return Index, Dir * ACF.GetAxisSign(Dir, First, Defined and Stored), Defined
 	end
 
 	-- Arrows circle Axis (right-handed), so it's passed as the negative of the link axis: the way the wheel turns driving forward
@@ -149,7 +153,7 @@ if CLIENT then
 		local Entity = Trace.Entity
 
 		-- Unlinking (R) doesn't use the axis, so there's nothing to preview then
-		if next(ACF.Menu.LinkGearboxes) and not Player:KeyDown(IN_RELOAD) and ACF.CanSetWheelAxis(Entity) then
+		if next(ACF.Menu.LinkDrivers) and not Player:KeyDown(IN_RELOAD) and ACF.CanSetWheelAxis(Entity) then
 			DrawWheelAxis(Entity, Player:GetAimVector(), Player:KeyDown(IN_WALK))
 		end
 

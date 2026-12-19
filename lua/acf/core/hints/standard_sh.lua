@@ -107,9 +107,18 @@ end
 
 do -- MARK: Mobility hints
 	Register("engine_no_gearbox", {
-		Title  = "No Gearbox",
-		Detail = "This engine is not linked to a gearbox.",
-		Help   = "Link the engine to a gearbox.",
+		Title  = "No Output",
+		Detail = "This engine drives nothing.",
+		Help   = "Link the engine to a gearbox, a wheel or another engine.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
+	Register("engine_stalled", {
+		Title  = "Stalled",
+		Detail = "Stalled under load.",
+		Help   = "Most gearboxes stall an engine under a heavy load, such as stopping in gear. A CVT or automatic " ..
+			"linked directly to the engine slips instead. With any other gearbox, open the clutch or shift to " ..
+			"neutral to stop.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
@@ -127,12 +136,23 @@ do -- MARK: Mobility hints
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
-	Register("gearbox_overloaded", {
-		Title  = "Overloaded",
+	Register("differential_empty_side", {
+		Title  = "One Side Unlinked",
+		Detail = "Power is lost to the unlinked side.",
+		Help   = "The unlinked side takes power from the linked one, proportional to Differential Slip. Set " ..
+			"Differential Slip to 0, use the Lock input or link the unlinked side.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
+	Register("drivetrain_link_ignored", {
+		Title  = "Link Ignored",
 		Detail = function(Data)
-			return "The load exceeds this gearbox's " .. (Data.Rating or "?") .. " Nm rating " .. (Data.Percent or "?") .. "% of the time, capping delivery."
+			local Target = Data.Target
+
+			return "The link to " .. (IsValid(Target) and "[" .. Target:EntIndex() .. "]" or "a removed part") .. " is ignored."
 		end,
-		Help   = "Torque past the limit is lost, so increase the gearbox scale, use fewer gears or split the load between more gearboxes.",
+		Help   = "Power can reach a gearbox or wheel through one path only. This link closes a loop, or joins " ..
+			"two differentials by their sides. Remove it or the other path.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 

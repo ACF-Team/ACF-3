@@ -100,6 +100,14 @@ function ENT:CanConsume(SelfTbl)
 	return SelfTbl.Amount > 0
 end
 
+--- Whether it can take energy back, such as from a motor's regenerative braking.
+function ENT:CanCharge()
+	if not ACF.IsOperational(self) then return false end
+	if not self.Active then return false end
+
+	return self.Amount < self.Capacity
+end
+
 --- Sets the physics mass to what the contents weigh, once they have drifted a step from it
 --- @param Instant boolean? # Set it even if unchanged, as after a resize, whose new physics object starts at 1 kg
 --- @param SelfTbl table? # The entity's table

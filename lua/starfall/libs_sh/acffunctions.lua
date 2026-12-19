@@ -516,11 +516,11 @@ if SERVER then
 		return CreateEntity(pos, ang, data, "acf_gun", "Weapon")
 	end
 
-	--- Returns the internal torque multiplier
+	--- Deprecated. ACF does not multiply engine torque, so this always returns 1.
 	-- @server
-	-- @return number ACF.TorqueMult
+	-- @return number 1
 	function acf_library.getTorqueMult()
-		return ACF.TorqueMult or 1
+		return 1
 	end
 
 	--- Returns true if This entity contains sensitive info and is not accessable to us
@@ -1613,7 +1613,7 @@ if SERVER then
 
 	--- Sets the brakes for an ACF gearbox
 	-- @server
-	-- @param number brake The brake value to set
+	-- @param number brake The brake torque on each wheel, in Nm
 	function ents_methods:acfBrake(brake)
 		CheckType(self, ents_metatable)
 		CheckLuaType(brake, TYPE_NUMBER)
@@ -1630,7 +1630,7 @@ if SERVER then
 
 	--- Sets the left brakes for an ACF gearbox
 	-- @server
-	-- @param number brake The brake value to set
+	-- @param number brake The brake torque on each wheel, in Nm
 	function ents_methods:acfBrakeLeft(brake)
 		CheckType(self, ents_metatable)
 		CheckLuaType(brake, TYPE_NUMBER)
@@ -1647,7 +1647,7 @@ if SERVER then
 
 	--- Sets the right brakes for an ACF gearbox
 	-- @server
-	-- @param number brake The brake value to set
+	-- @param number brake The brake torque on each wheel, in Nm
 	function ents_methods:acfBrakeRight(brake)
 		CheckType(self, ents_metatable)
 		CheckLuaType(brake, TYPE_NUMBER)
@@ -1852,7 +1852,8 @@ if SERVER then
 		return This.FuelUsage or 0 -- Last tick's burn rate, already per minute
 	end
 
-	--- Returns the peak fuel consumption in liters per minute or kilowatts of an engine at powerband max, for the current fuel type the engine is using
+	--- Returns the fuel consumption of an engine at peak power, for the fuel type it is currently using: liters
+	--- per minute, or kWh per minute from a battery
 	-- @server
 	-- @return number The peak fuel consumption
 	function ents_methods:acfPeakFuelUse()
@@ -1862,10 +1863,9 @@ if SERVER then
 
 		if not IsACFEntity(This) then SF.Throw("Entity is not valid", 2) end
 		if RestrictInfo(This) then return 0 end
-		if not This.GetConsumption then return 0 end
-		if not This.LimitRPM then return 0 end
+		if not This.GetPeakConsumption then return 0 end
 
-		return This:GetConsumption(1, This.LimitRPM) * 60
+		return This:GetPeakConsumption() * 60
 	end
 
 	--- returns any wheels linked to This engine/gearbox or child gearboxes

@@ -9,10 +9,6 @@ local HPColor     = Color(255, 65, 65)
 local TorqueColor = Color(65, 65, 255)
 local IdleColor   = Color(127, 0, 0)
 
-local acf_menu_multiplytorquemult = CreateClientConVar("acf_menu_multiplytorquemult", "0", true, false, "If true, engine power/torque elements in the menu & overlay will be multiplied by the internal torque multiplier.\nIt should be noted that the torque multiplier is a temporary stopgap for internal code issues, and will be removed in a future mobility update.")
-
-local function GetTorqueMult() return acf_menu_multiplytorquemult:GetBool() and ACF.GetServerData("TorqueMult") or 1 end
-
 local function GetEngineType(FQN) return Classes.GetSubtypeByName("ACF.EngineTypes.BaseEngineType", FQN) end
 local function GetFuelType(FQN)   return Classes.GetSubtypeByName("ACF.FuelTypes.FuelType", FQN) end
 
@@ -44,12 +40,12 @@ end
 local function UpdateEngineStats(Label, Data)
 	local RPM        = Data.RPM
 	local PeakTqRPM  = math.Round(Data.PeakTqRPM)
-	local PeakkW     = Data.PeakPower * GetTorqueMult()
+	local PeakkW     = Data.PeakPower
 	local PeakkWRPM  = Data.PeakPowerRPM
 	local Mass       = ACF.FormatMass(Data.Mass or 0)
 	local Cost       = ACF.FormatCost(ACF.GetEngineCost(Data.PeakPower, Data.Volume))
-	local Torque     = math.Round(Data.Torque * GetTorqueMult())
-	local TorqueFeet = math.Round(Data.Torque * GetTorqueMult() * ACF.NmToFtLb)
+	local Torque     = math.Round(Data.Torque)
+	local TorqueFeet = math.Round(Data.Torque * ACF.NmToFtLb)
 	local Type       = GetEngineType(Data.Type)
 	local Efficiency = Type.Efficiency
 	local FuelList   = ""
@@ -94,6 +90,7 @@ local function Build(Menu, Contexts)
 	local EngineDesc    = EngineBase:AddLabel()
 	local EnginePreview = EngineBase:AddModelPreview(nil, true, "Primary")
 	local EngineStats   = EngineBase:AddLabel()
+	EngineBase:AddHelp("#acf.menu.engines.torque_help")
 
 	local PowerGraph = Menu:AddGraph()
 	local PGWidth    = Menu:GetWide()
@@ -175,19 +172,25 @@ local function Build(Menu, Contexts)
 		UpdateEngineStats(EngineStats, Data)
 
 		PowerGraph:SetXRange(0, Data.RPM.Limit)
-		PowerGraph:SetYRange(0, math.max(math.ceil(Data.PeakPower * GetTorqueMult() * ACF.KwToHp), Data.Torque * GetTorqueMult()) * 1.1)
+		PowerGraph:SetYRange(0, math.max(math.ceil(Data.PeakPower * ACF.KwToHp), Data.Torque) * 1.1)
 		PowerGraph:SetFidelity(10)
 
 		PowerGraph:Clear()
-		PowerGraph:PlotPoint(language.GetPhrase("acf.menu.engines.peak_hp"), Data.PeakPowerRPM, math.Round(Data.PeakPower * GetTorqueMult() * ACF.KwToHp), HPColor)
-		PowerGraph:PlotPoint(language.GetPhrase("acf.menu.engines.peak_nm"), Data.PeakTqRPM, math.Round(Data.Torque * GetTorqueMult()), TorqueColor)
+		PowerGraph:PlotPoint(language.GetPhrase("acf.menu.engines.peak_hp"), Data.PeakPowerRPM,
+			math.Round(Data.PeakPower * ACF.KwToHp), HPColor)
+		PowerGraph:PlotPoint(language.GetPhrase("acf.menu.engines.peak_nm"), Data.PeakTqRPM,
+			math.Round(Data.Torque), TorqueColor)
 
 		PowerGraph:PlotLimitFunction(language.GetPhrase("acf.menu.engines.torque"), Data.RPM.Idle, Data.RPM.Limit, TorqueColor, function(X)
-			return ACF.GetTorque(Data.TorqueCurve, math.Remap(X, Data.RPM.Idle, Data.RPM.Limit, 0, 1)) * Data.Torque * GetTorqueMult()
+			local Position = math.Remap(X, Data.RPM.Idle, Data.RPM.Limit, 0, 1)
+
+			return ACF.GetTorque(Data.TorqueCurve, Position) * Data.Torque
 		end)
 
 		PowerGraph:PlotLimitFunction(language.GetPhrase("acf.menu.engines.hp"), Data.RPM.Idle, Data.RPM.Limit, HPColor, function(X)
-			return (ACF.GetTorque(Data.TorqueCurve, math.Remap(X, Data.RPM.Idle, Data.RPM.Limit, 0, 1)) * Data.Torque * GetTorqueMult() * X) * ACF.KwToHp / 9548.8
+			local Position = math.Remap(X, Data.RPM.Idle, Data.RPM.Limit, 0, 1)
+
+			return (ACF.GetTorque(Data.TorqueCurve, Position) * Data.Torque * X) * ACF.KwToHp / 9548.8
 		end)
 
 		PowerGraph:PlotLimitLine(language.GetPhrase("acf.menu.engines.idle_rpm"), false, Data.RPM.Idle, IdleColor)

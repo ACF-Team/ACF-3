@@ -8,20 +8,14 @@ local TimerRemove = timer.Remove
 do -- Spawn and Update functions
 	local Classes = ACF.Classes
 
-	-- Engine/engine-type classes are identified by FQN; derive the legacy short id for display by
-	-- stripping the namespace prefix (FQNs like "ACF.Engines.5.7-V8" contain dots, so a plain split
-	-- on "." won't work).
-	local function ShortName(Class, Prefix)
-		local Name = Classes.GetTypeName(Class):gsub("^" .. Prefix, "")
-		return Name
-	end
+	-- kg*m^2 per unit of FlywheelMass, set so engines rev as fast as the legacy per-tick flywheel at 66.67 tick
+	local FLYWHEEL_INERTIA = 0.45 * math.pi
 
 	--- @param Engine table The stats of a sized engine instance
 	local function UpdateEngine(Entity, Engine)
 		local Layout = Classes.GetTypeByName(Engine.Layout)
 		local Family = Classes.GetBaseClass(Layout)
-		local Type   = Classes.GetSubtypeByName("ACF.EngineTypes.BaseEngineType", Engine.Type)
-			or Classes.GetTypeByName("ACF.EngineTypes.GenericPetrol")
+		local Type   = Engine.EngineType
 		local Mass   = Engine.Mass
 
 		Entity.ACF = Entity.ACF or {}
@@ -48,18 +42,22 @@ do -- Spawn and Update functions
 		Entity.PeakMaxRPM       = Engine.RPM.PeakMax
 		Entity.LimitRPM         = Engine.RPM.Limit
 		Entity.PeakTqRPM        = Engine.PeakTqRPM
-		Entity.RevLimited       = false
-		Entity.FlywheelOverride = Engine.RPM.Override
 		Entity.FlywheelMass     = Engine.FlywheelMass
-		Entity.Inertia          = Engine.FlywheelMass * math.pi ^ 2
+		Entity.Inertia          = Engine.FlywheelMass * FLYWHEEL_INERTIA
 		Entity.IsElectric       = Engine.IsElectric
 		Entity.IsTrans          = Engine.IsTrans -- driveshaft outputs to the side
-		Entity.FuelTypes        = Engine.Fuel or { ["ACF.FuelTypes.Petrol"] = true }
+		Entity.FuelTypes        = Engine.Fuel
 		Entity.FuelType         = next(Engine.Fuel)
-		Entity.EngineType       = ShortName(Type, "ACF%.EngineTypes%.")
+		Entity.EngineType       = Classes.FullyQualifiedNameToUnqualifiedName(Engine.Type)
 		Entity.Efficiency       = Type.Efficiency
 		Entity.TorqueScale      = Type.TorqueScale
 		Entity.HealthMult       = Type.HealthMult
+		Entity.TypeData         = Type
+		Entity.StartingLabel    = Type.StartingLabel
+		Entity.MinThrottle      = Type.MinThrottle
+		-- A motor swapped for an engine can't keep running backwards
+		Entity.Throttle         = math.max(Entity.Throttle, Type.MinThrottle * 0.01)
+		Entity.LossConstant, Entity.LossLinear, Entity.LossQuadratic = Type:GetLosses(Engine)
 		Entity.HitBoxes         = ACF.GetHitboxes(Engine.Model, Engine.Scale)
 
 		-- A model's own attachments don't scale with it
@@ -76,12 +74,9 @@ do -- Spawn and Update functions
 
 		Entity:ACF_SetEntityName("ACF " .. Entity.Name)
 
-		--calculate base fuel usage
-		if Type.CalculateFuelUsage then
-			Entity.FuelUse = Type.CalculateFuelUsage(Entity)
-		else
-			Entity.FuelUse = ACF.FuelRate * Entity.Efficiency * 3e-8
-		end
+		Entity.FuelUse = Type.CalculateFuelUsage(Entity) * Type:GetFuelScale(Entity)
+
+		Type:InitState(Entity)
 
 		ACF.Activate(Entity, true)
 
@@ -92,12 +87,19 @@ do -- Spawn and Update functions
 	function ENT:ACF_PreSpawn(_, _, _, ClientData)
 		self.ACF               = {}
 		self.Active            = false
-		self.LastThink         = 0
+		self.Firing            = false
+		self.Cranking          = false
+		self.StarterClock      = 0
+		self.Brake             = 0 -- Nm on each wheel its crank turns
+		self.DriverCrewMod     = ACF.CrewFallbackCoef
 		self.MassRatio         = 1
 		self.FuelUsage         = 0
 		self.Throttle          = 0
 		self.FlyRPM            = 0
+		self.Torque            = 0 -- Read by its outputs while it is off and its drivetrain rests
 		self.LastPitch         = 0
+		self.LastVolume        = 0
+		self.SoundLevel        = 0
 		self.LastTorque        = 0
 		self.LastFuelUsage     = 0
 		self.LastPower         = 0
@@ -133,15 +135,11 @@ do -- Spawn and Update functions
 		UpdateEngine(self, Engine:GetStats())
 
 		-- A reconfigure can invalidate existing links (no-op on a fresh spawn).
-		if next(self:ACF_GetUserVar("Gearboxes")) then
-			for Gearbox in pairs(self:ACF_GetUserVar("Gearboxes")) do
-				self:Unlink(Gearbox)
-				self:Link(Gearbox)
-			end
-		end
-
 		local Live = self.ACF_LiveData
 
+		for _, Gearbox in ipairs(table.GetKeys(Live.Gearboxes)) do self:Unlink(Gearbox) self:Link(Gearbox) end
+		for _, Other in ipairs(table.GetKeys(Live.Cranks)) do self:Unlink(Other) self:Link(Other) end
+		for _, Wheel in ipairs(table.GetKeys(Live.Wheels)) do self:Unlink(Wheel) self:Link(Wheel) end
 		-- Its fuel types may have changed
 		for _, Tank in ipairs(table.GetKeys(Live.FuelTanks)) do self:Unlink(Tank) self:Link(Tank) end
 
@@ -149,8 +147,17 @@ do -- Spawn and Update functions
 		self:UpdateLinkHints()
 	end
 
+	function ENT:ACF_SetupWireIO(Inputs)
+		-- Nil on the first call of a fresh spawn, which comes before its engine is set up
+		local Type = self.TypeData
+
+		if Type and Type.SetupInputs then Type.SetupInputs(self, Inputs) end
+	end
+
 	ACF.RegisterLinkSource("acf_engine", "FuelTanks", nil, true)
 	ACF.RegisterLinkSource("acf_engine", "Gearboxes", nil, true)
+	ACF.RegisterLinkSource("acf_engine", "Cranks", nil, true)
+	ACF.RegisterLinkSource("acf_engine", "Wheels", nil, true)
 
 end
 
@@ -193,6 +200,13 @@ function ENT:OnRemove(IsFullUpdate)
 	end
 
 	self:DestroySound()
+
+	-- Here rather than in the generic unlink after this, so its wheels no longer count it as driving them
+	for _, Wheel in ipairs(table.GetKeys(self.ACF_LiveData.Wheels or {})) do
+		self:Unlink(Wheel)
+
+		ACF.ReleaseWheelTorqueAxis(Wheel)
+	end
 
 	TimerRemove("ACF Engine Clock " .. self:EntIndex())
 end

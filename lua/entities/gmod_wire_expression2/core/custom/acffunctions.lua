@@ -110,9 +110,11 @@ e2function number acfInfoRestricted()
 	return ACF.RestrictInfo and 1 or 0
 end
 
--- Returns the internal torque multiplier
+-- Engines push their listed torque, so this is always 1
+-- ExtPP only accepts letters, digits, spaces and underscores in an attribute message
+[deprecated = "ACF no longer multiplies engine torque and this always returns 1"]
 e2function number acfTorqueMult()
-	return ACF.TorqueMult or 1
+	return 1
 end
 
 __e2setcost(5)
@@ -941,14 +943,14 @@ e2function number entity:acfFuelUse()
 	return this.FuelUsage or 0 -- Last tick's burn rate, already per minute
 end
 
--- Returns the peak fuel consumption in liters per minute or kilowatts of an engine at powerband max, for the current fuel type the engine is using
+-- Returns the peak fuel consumption in liters per minute or kilowatts of an engine at peak power, for the
+-- current fuel type the engine is using
 e2function number entity:acfPeakFuelUse()
 	if not IsACFEntity(this) then return 0 end
 	if RestrictInfo(self, this) then return 0 end
-	if not this.GetConsumption then return 0 end
-	if not this.LimitRPM then return 0 end
+	if not this.GetPeakConsumption then return 0 end
 
-	return this:GetConsumption(1, this.LimitRPM) * 60
+	return this:GetPeakConsumption() * 60
 end
 
 __e2setcost(20)

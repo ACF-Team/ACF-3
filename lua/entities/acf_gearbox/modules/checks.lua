@@ -7,7 +7,7 @@ local ANGLE_MARGIN   = 0.8 -- Share of the driveshaft angle limit past which a l
 local IsEntityValid  = ACF.Optimizations.IsEntityValid
 local IsPhysObjValid = ACF.Optimizations.IsPhysObjValid
 
-do -- Link and load checks --------------------------------
+do -- Link, sizing and estimate checks ---------------------
 	local function CheckRopes(Entity, Target)
 		local NiceName = Target == "Wheels" and "Prop" or "Gearbox"
 		local Ropes = Entity:ACF_GetUserVar(Target)
@@ -20,7 +20,7 @@ do -- Link and load checks --------------------------------
 		local function BreakLink(Ent, Link, Reason, Extra)
 			Entity:Unlink(Ent)
 			Mobility.BrokenLinks.Add(Entity, Ent, Reason, Link:GetOrigin(), Ent.In and Ent.In.Pos or Vector())
-			Notify.EntityWarning(Ent, "Gearbox to " .. NiceName .. " connection broken", Reason .. "!" .. (Extra or ""),
+			Notify.EntityWarning(Ent, "Gearbox to " .. NiceName .. " connection broken", Reason .. "." .. (Extra or ""),
 				ACF.Diagnostics.Get("link_broken").Ponder)
 		end
 
@@ -57,13 +57,14 @@ do -- Link and load checks --------------------------------
 		end
 	end
 
-	-- Torque and brakes skip parented wheels and frozen ones, frozen wheels only count while the vehicle itself moves,
-	-- since whole vehicles are usually frozen while they are built
+	-- Torque and brakes skip wheels that are parented, frozen or carrying the gearbox. Frozen wheels are only flagged
+	-- while the vehicle itself moves, since whole vehicles are usually frozen while they are built
 	local function CheckWheels(Entity)
 		local Unusable
 
 		if next(Entity:ACF_GetUserVar("Wheels")) then
-			local BoxPhys = Entity:GetAncestor():GetPhysicsObject()
+			local Chassis = Entity:GetAncestor()
+			local BoxPhys = Chassis:GetPhysicsObject()
 			local Moving  = IsPhysObjValid(BoxPhys) and BoxPhys:IsMotionEnabled()
 
 			for Wheel in pairs(Entity:ACF_GetUserVar("Wheels")) do
@@ -71,6 +72,8 @@ do -- Link and load checks --------------------------------
 
 				if IsValid(Wheel:GetParent()) then
 					Reason = "Parented"
+				elseif Wheel == Chassis then
+					Reason = "Carrying this gearbox"
 				elseif Moving then
 					local Phys = Wheel:GetPhysicsObject()
 
@@ -121,25 +124,6 @@ do -- Link and load checks --------------------------------
 		Entity:SetRequirement("driveshaft_angle", not Bent, Bent and { Links = Bent, Limit = ACF.MaxDriveshaftAngle })
 	end
 
-	local LOAD_MIN_TICKS = 30 -- Driven ticks needed since the last check before the load can be judged
-	local LOAD_CAPPED    = 0.5 -- Share of those ticks spent at the torque rating that counts as overloaded
-
-	-- Only judged after enough driving, so the hint stays up while the vehicle sits still and the owner reads it
-	local function CheckLoad(Entity)
-		local Ticks, Capped = Entity.LoadTicks or 0, Entity.CappedTicks or 0
-
-		Entity.LoadTicks, Entity.CappedTicks = 0, 0
-
-		if Ticks < LOAD_MIN_TICKS then return end
-
-		local Share = Capped / Ticks
-
-		ACF.Hints.Set(Entity, "gearbox_overloaded", Share >= LOAD_CAPPED, {
-			Percent = math.floor(Share * 10) * 10,
-			Rating  = math.Round(Entity.MaxTorque * ACF.TorqueMult),
-		})
-	end
-
 	function ENT:ACF_PostSpawn()
 		timer.Create("ACF Gearbox Clock " .. self:EntIndex(), 3, 0, function()
 			if IsEntityValid(self) then
@@ -147,7 +131,6 @@ do -- Link and load checks --------------------------------
 				CheckRopes(self, "Wheels")
 				CheckWheels(self)
 				CheckAngles(self)
-				CheckLoad(self)
 				self:UpdateLinkHints()
 			else
 				timer.Remove("ACF Gearbox Clock " .. self:EntIndex())
@@ -155,8 +138,28 @@ do -- Link and load checks --------------------------------
 		end)
 	end
 
+	local OUTPUT_FIELDS = { "Wheels", "GearboxOut", "Effectors" }
+
+	-- A differential gives both sides the same torque, so a side driving nothing takes all of it unless 0 slip
+	-- or the Lock input locks the differential
+	local function HasEmptySide(Gearbox)
+		if not Gearbox.ClassData:IsOpen(Gearbox) then return false end
+
+		local Left, Right = false, false
+
+		for _, Field in ipairs(OUTPUT_FIELDS) do
+			for _, Link in pairs(Gearbox:ACF_GetUserVar(Field)) do
+				if Link.Side == 0 then Left = true else Right = true end
+			end
+		end
+
+		return Left ~= Right
+	end
+
 	function ENT:UpdateLinkHints()
 		ACF.Hints.Set(self, "gearbox_no_input", not (next(self.Engines) or next(self.GearboxIn)))
-		ACF.Hints.Set(self, "gearbox_no_output", not (next(self:ACF_GetUserVar("Wheels")) or next(self:ACF_GetUserVar("GearboxOut")) or next(self:ACF_GetUserVar("Effectors"))))
+		ACF.Hints.Set(self, "gearbox_no_output", not (next(self:ACF_GetUserVar("Wheels"))
+			or next(self:ACF_GetUserVar("GearboxOut")) or next(self:ACF_GetUserVar("Effectors"))))
+		ACF.Hints.Set(self, "differential_empty_side", HasEmptySide(self))
 	end
 end ----------------------------------------------------
