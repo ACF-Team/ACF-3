@@ -1,6 +1,7 @@
 local ACF         	 = ACF
 local Mobility    	 = ACF.Mobility
 local Sizing      	 = Mobility.Sizing
+local Estimates   	 = Mobility.Estimates
 local Utilities   	 = ACF.Utilities
 local Notify      	 = Utilities.Notify
 local ANGLE_MARGIN   = 0.8 -- Share of the driveshaft angle limit past which a link is about to break
@@ -154,6 +155,17 @@ do -- Link, sizing and estimate checks ---------------------
 		ACF.Hints.Set(Entity, "gearbox_oversized", Over, Data)
 	end
 
+	-- On the timer for the same reason, and because mass changes don't notify it either
+	local function UpdateWheelEstimate(Entity)
+		local Estimate = Estimates.ForGearbox(Entity)
+
+		if ACF.SameData(Estimate, Entity.WheelEstimate) then return end
+
+		Entity.WheelEstimate = Estimate
+
+		Entity:UpdateOverlay()
+	end
+
 	function ENT:ACF_PostSpawn()
 		timer.Create("ACF Gearbox Clock " .. self:EntIndex(), 3, 0, function()
 			if IsEntityValid(self) then
@@ -162,6 +174,7 @@ do -- Link, sizing and estimate checks ---------------------
 				CheckWheels(self)
 				CheckAngles(self)
 				CheckSizing(self)
+				UpdateWheelEstimate(self)
 				self:UpdateLinkHints()
 			else
 				timer.Remove("ACF Gearbox Clock " .. self:EntIndex())
