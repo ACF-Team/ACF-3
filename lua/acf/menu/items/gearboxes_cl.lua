@@ -7,8 +7,10 @@ local StatsText    = language.GetPhrase("acf.menu.gearboxes.stats")
 local Current      = {}
 
 local function SetStatsText(GearboxStats)
-	local Mass, Torque, TorqueRating = ACF.GetGearboxStats(Current.Mass, Current.Scale, Current.MaxTorque, Current.GearCount)
-	GearboxStats:SetText(StatsText:format(ACF.FormatMass(Mass), TorqueRating * ACF.TorqueMult, Torque * ACF.TorqueMult))
+	local Mass, Torque, TorqueRating = ACF.GetGearboxStats(Current.Mass, Current.Scale, Current.MaxTorque)
+	local Cost = ACF.FormatCost(ACF.GetGearboxCost(Current.Group, TorqueRating, Current.GearCount))
+
+	GearboxStats:SetText(StatsText:format(ACF.FormatMass(Mass), TorqueRating * ACF.TorqueMult, Torque * ACF.TorqueMult, Cost))
 end
 
 local CreateSubMenu
@@ -71,6 +73,7 @@ CreateSubMenu = function(Menu, Entries, UseRealisticRatios, Ctx)
 		GearboxName:SetText(Data.Name)
 		GearboxDesc:SetText(Data.Description)
 
+		Current.Group     = GearboxClass.Selected
 		Current.Mass      = Data.Mass
 		Current.MaxTorque = Data.MaxTorque
 		-- From the saved values, as the sliders are set before their handlers exist. A group may fix its gear

@@ -1801,7 +1801,7 @@ if SERVER then
 		return math.Round(Fuel, 2)
 	end
 
-	--- Returns the amount of fuel in an ACF fuel tank or available to an engine as a percentage of capacity
+	--- Returns the amount of fuel in an ACF fuel tank or linked to an engine as a fraction of capacity, 0 to 1
 	-- @server
 	-- @return number The fuel percentage
 	function ents_methods:acfFuelLevel()
@@ -1827,6 +1827,8 @@ if SERVER then
 			Fuel = Fuel + Tank.Amount
 		end
 
+		if Capacity == 0 then return 0 end -- No tanks linked
+
 		return math.Round(Fuel / Capacity, 2)
 	end
 
@@ -1841,10 +1843,8 @@ if SERVER then
 		if not IsACFEntity(This) then SF.Throw("Entity is not valid", 2) end
 		if RestrictInfo(This) then return 0 end
 		if not This.GetConsumption then return 0 end
-		if not This.Throttle then return 0 end
-		if not This.FlyRPM then return 0 end
 
-		return This:GetConsumption(This.Throttle, This.FlyRPM) * 60
+		return This.FuelUsage or 0 -- Last tick's burn rate, already per minute
 	end
 
 	--- Returns the peak fuel consumption in liters per minute or kilowatts of an engine at powerband max, for the current fuel type the engine is using

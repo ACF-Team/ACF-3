@@ -24,6 +24,11 @@ function ENT:GetUnitMass()
 	return self.UnitMass or 1
 end
 
+--- Units of contents its mass counts. A subtype that weighs the same full or empty returns its capacity.
+function ENT:GetWeighedAmount(SelfTbl)
+	return SelfTbl.Amount
+end
+
 -- SelfTbl, where given, is the entity's table, for callers that run every tick: each field read on the
 -- entity itself goes through its metatable
 
@@ -41,7 +46,7 @@ local function SettleMass(Entity)
 
 	SelfTbl.MassSettlePending = nil
 
-	local Mass = Max(ACF.MinimumMass, SelfTbl.Amount * SelfTbl.GetUnitMass(Entity))
+	local Mass = Max(ACF.MinimumMass, SelfTbl.GetWeighedAmount(Entity, SelfTbl) * SelfTbl.GetUnitMass(Entity))
 
 	if Mass ~= SelfTbl.ACF.Mass then Contraption.SetMass(Entity, Mass) end
 end
@@ -103,7 +108,7 @@ function ENT:UpdateMass(Instant, SelfTbl)
 
 	local Amount   = SelfTbl.Amount
 	local UnitMass = SelfTbl.GetUnitMass(self)
-	local Mass     = Max(ACF.MinimumMass, Amount * UnitMass)
+	local Mass     = Max(ACF.MinimumMass, SelfTbl.GetWeighedAmount(self, SelfTbl) * UnitMass)
 
 	if not Instant then
 		local Current = SelfTbl.ACF.Mass

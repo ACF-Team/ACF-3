@@ -1,9 +1,7 @@
-local ACF            = ACF
-local ENTITY         = FindMetaTable("Entity")
-local PHYSOBJ        = FindMetaTable("PhysObj")
-local IsPhysObjValid = ACF.Optimizations.IsPhysObjValid
-local Contraption    = ACF.Contraption
-local Round          = math.Round
+local ACF         = ACF
+local ENTITY      = FindMetaTable("Entity")
+local Contraption = ACF.Contraption
+local Round       = math.Round
 
 hook.Add("cfw.contraption.entityAdded", "ACF_Engine_ContraptionChecks", function(Contraption, Ent)
 	if Ent:GetClass() == "acf_engine" then
@@ -29,37 +27,29 @@ hook.Add("cfw.contraption.entityRemoved", "ACF_Engine_ContraptionChecks", functi
 	end
 end)
 
--- specialized calcmassratio for engines
-function ENT:CalcMassRatio(SelfTbl)
-	SelfTbl        = SelfTbl or ENTITY.GetTable(self)
-	local Con      = ENTITY.CFW_GetContraption(self)
-	local PhysMass = 0
+--- Stores its contraption's mass count, which every engine on it shares.
+--- @param PhysMass number # kg the vehicle moves itself
+--- @param TotalMass number # kg
+--- @param Ratio number? # Overrides PhysMass / TotalMass
+function ENT:SetMassRatio(PhysMass, TotalMass, Ratio)
+	local SelfTbl = ENTITY.GetTable(self)
 
-	local Physical, _, Detached = Contraption.GetEnts(self)
+	SelfTbl.MassRatio = Ratio or PhysMass / TotalMass
 
-	-- Duplex pairs iterates over Physical, then Detached - but we can make Detached nil
-	-- if DetachedPhysmassRatio == false
-	for K in ACF.DuplexPairs(Physical, ACF.DetachedPhysmassRatio and Detached or nil) do
-		local Phys = ENTITY.GetPhysicsObject(K) -- Should always exist, but just in case
-
-		if IsPhysObjValid(Phys) then
-			local Mass = PHYSOBJ.GetMass(Phys)
-			PhysMass   = PhysMass + Mass
-		end
-	end
-
-	local TotalMass = Con and Con.totalMass or PhysMass
-
-	SelfTbl.MassRatio = PhysMass / TotalMass
 	TotalMass = Round(TotalMass, 2)
-	PhysMass = Round(PhysMass, 2)
+	PhysMass  = Round(PhysMass, 2)
 
 	if SelfTbl.LastTotalMass ~= TotalMass then
 		SelfTbl.LastTotalMass = TotalMass
-		WireLib.TriggerOutput(self, "Mass", Round(TotalMass, 2))
+		WireLib.TriggerOutput(self, "Mass", TotalMass)
 	end
 	if SelfTbl.LastPhysMass ~= PhysMass then
 		SelfTbl.LastPhysMass = PhysMass
-		WireLib.TriggerOutput(self, "Physical Mass", Round(PhysMass, 2))
+		WireLib.TriggerOutput(self, "Physical Mass", PhysMass)
 	end
+end
+
+--- Counts its contraption's mass now, for every engine on it.
+function ENT:CalcMassRatio()
+	Contraption.CalcMassRatio(self)
 end

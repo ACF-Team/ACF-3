@@ -12,6 +12,61 @@ local Round         = math.Round
 -- Engine class setup
 --===============================================================================================--
 do
+	local function TooFar(Engine, Target)
+		if Engine:GetPos():DistToSqr(Target:GetPos()) <= MaxDistance then return false end
+
+		Mobility.LinkFailure.Distance(Engine, Target)
+
+		return true
+	end
+
+	-- A fuel link carries no torque, so only the fuel and the distance between them matter
+	local function LinkFuelTank(Engine, Tank)
+		local Tanks = Engine:ACF_GetUserVar("FuelTanks")
+
+		if Tanks[Tank] then return false, "This engine is already linked to this fuel tank!" end
+		if not Engine.FuelTypes[Tank.FuelType] then
+			return false, "Cannot link because fuel type is incompatible."
+		end
+		if TooFar(Engine, Tank) then return false, "This fuel tank is too far away from this engine!" end
+
+		Tanks[Tank]          = true
+		Tank.Engines[Engine] = true
+
+		Mobility.BrokenLinks.Clear(Engine, Tank)
+		Mobility.Fuel.Refresh(Engine)
+		Mobility.Fuel.Notify(Tank)
+
+		Engine:UpdateOverlay()
+		Engine:InvalidateClientInfo()
+		Tank:UpdateOverlay()
+		Tank:InvalidateClientInfo()
+
+		return true, "Engine linked successfully!"
+	end
+
+	ACF.RegisterClassLink("acf_engine", "acf_fueltank", LinkFuelTank)
+
+	ACF.RegisterClassUnlink("acf_engine", "acf_fueltank", function(Engine, Tank)
+		local Tanks = Engine:ACF_GetUserVar("FuelTanks")
+
+		if not Tanks[Tank] then return false, "This engine is not linked to this fuel tank." end
+
+		Tanks[Tank]          = nil
+		Tank.Engines[Engine] = nil
+
+		if Engine.FuelTank == Tank then Engine.FuelTank = nil end
+
+		Mobility.Fuel.Refresh(Engine)
+
+		Engine:UpdateOverlay()
+		Engine:InvalidateClientInfo()
+		Tank:UpdateOverlay()
+		Tank:InvalidateClientInfo()
+
+		return true, "Engine unlinked successfully!"
+	end)
+
 	ACF.RegisterClassLink("acf_engine", "acf_gearbox", function(Engine, Target)
 		if Engine:ACF_GetUserVar("Gearboxes")[Target] then return false, "This engine is already linked to this gearbox." end
 		if Engine:GetPos():DistToSqr(Target:GetPos()) > MaxDistance then
@@ -99,6 +154,17 @@ function ENT.CheckLinks(Engine)
 			BreakLink(Engine, Ent, "Excessive driveshaft angle (" .. Round(Angle) .. " of " .. ACF.MaxDriveshaftAngle .. " deg)")
 		end
 	end
+
+	local EnginePos = Engine:GetPos()
+
+	for Tank in pairs(Engine.ACF_LiveData.FuelTanks) do
+		if EnginePos:DistToSqr(Tank:GetPos()) > MaxDistance then
+			Engine:Unlink(Tank)
+			BrokenLinks.Add(Engine, Tank, "Excessive distance", Vector(), Vector())
+			Notify.EntityWarning(Engine, "Fuel link broken", "Excessive distance.",
+				ACF.Diagnostics.Get("link_broken").Ponder)
+		end
+	end
 end
 
 function ENT:UpdateLinkHints()
@@ -129,11 +195,7 @@ do	-- NET SURFER 2.0
 				end
 			end
 
-			if next(Entity.FuelTanks) then
-				for E in pairs(Entity.FuelTanks) do
-					FuelTanks[#FuelTanks + 1] = E:EntIndex()
-				end
-			end
+			for E in pairs(Entity.ACF_LiveData.FuelTanks) do FuelTanks[#FuelTanks + 1] = E:EntIndex() end
 
 			net.Start("ACF_RequestEngineInfo")
 				ACF.WriteEntity(Entity)
