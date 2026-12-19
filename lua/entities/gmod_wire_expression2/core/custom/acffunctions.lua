@@ -526,23 +526,13 @@ end
 e2function number entity:acfPowerbandMin()
 	if not IsACFEntity(this) then return 0 end
 	if RestrictInfo(self, this) then return 0 end
-	if not this.PeakMinRPM then return 0 end
-
-	if this.IsElectric and this.IdleRPM then
-		return math.max(this.IdleRPM, this.PeakMinRPM)
-	end
-
-	return this.PeakMinRPM
+	return this.PeakMinRPM or 0
 end
 
 -- Returns the powerband max of an ACF engine
 e2function number entity:acfPowerbandMax()
 	if not IsACFEntity(this) then return 0 end
 	if RestrictInfo(self, this) then return 0 end
-
-	if this.IsElectric and this.LimitRPM then
-		return floor(this.LimitRPM * 0.5)
-	end
 
 	return this.PeakMaxRPM or 0
 end
@@ -661,16 +651,8 @@ e2function number entity:acfInPowerband()
 	if RestrictInfo(self, this) then return 0 end
 	if not this.FlyRPM then return 0 end
 
-	local PowerbandMin
-	local PowerbandMax
-
-	if this.IsElectric then
-		PowerbandMin = this.IdleRPM
-		PowerbandMax = floor((this.LimitRPM or 0) * 0.5)
-	else
-		PowerbandMin = this.PeakMinRPM
-		PowerbandMax = this.PeakMaxRPM
-	end
+	local PowerbandMin = this.PeakMinRPM
+	local PowerbandMax = this.PeakMaxRPM
 
 	if not PowerbandMin then return 0 end
 	if not PowerbandMax then return 0 end

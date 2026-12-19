@@ -218,6 +218,7 @@ do -- ACF global vars
 	ACF.NmToFtLb             = 0.73756 -- Newton meters to foot-pounds
 	ACF.KwToHp               = 1.341 -- Kilowatts to horsepower
 	ACF.LToGal               = 0.264172 -- Liters to gallons
+	ACF.RPMToRadS            = math.pi / 30 -- Revolutions per minute to radians per second
 
 	-- Fuzes
 	ACF.MinFuzeCaliber       = 25 -- Minimum caliber in millimeters that can be fuzed
@@ -438,7 +439,14 @@ do -- ACF global vars
 
 	ACF.InitReloadDelay		= 10		-- Delay after spawning that belt feds are loaded
 
-	ACF.EngineKwPerPoint = 25.5 -- Engine cost is based off of power
+	-- Engine cost grows slower than power, so one big engine costs less than several of the same total. It
+	-- grows faster with power density, as a compact engine needs less armor around it. Turbines grow denser
+	-- with size, so the density exponent stays under 1 minus the power exponent and a split still costs more.
+	ACF.EngineCostRef      = 23.6 -- At the reference power and density
+	ACF.EnginePowerRef     = 1000 -- kW
+	ACF.EnginePowerExp     = 0.7
+	ACF.EngineDensityRef   = 380 -- kW per m^3 of the engine's box, a 14 L V12 diesel's
+	ACF.EngineDensityExp   = 0.25
 
 	-- Gearboxes
 	ACF.GearboxMinSize     = 0.75 -- Defines the smallest possible multiplier for the scale of a gearbox

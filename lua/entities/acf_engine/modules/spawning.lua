@@ -1,4 +1,4 @@
-local BaseClass   = baseclass.Get("acf_base_simple")
+local BaseClass   = baseclass.Get("acf_base_scalable")
 local ACF         = ACF
 local Mobility    = ACF.Mobility
 local Contraption = ACF.Contraption
@@ -16,24 +16,24 @@ do -- Spawn and Update functions
 		return Name
 	end
 
+	--- @param Engine table The stats of a sized engine instance
 	local function UpdateEngine(Entity, Engine)
-		local EngineClass = Engine:GetType()
-		local Group       = Classes.GetBaseClass(EngineClass)
-		local Type        = Classes.GetSubtypeByName("ACF.EngineTypes.BaseEngineType", Engine.Type)
+		local Layout = Classes.GetTypeByName(Engine.Layout)
+		local Family = Classes.GetBaseClass(Layout)
+		local Type   = Classes.GetSubtypeByName("ACF.EngineTypes.BaseEngineType", Engine.Type)
 			or Classes.GetTypeByName("ACF.EngineTypes.GenericPetrol")
-		local Mass        = Engine.Mass
+		local Mass   = Engine.Mass
 
 		Entity.ACF = Entity.ACF or {}
+		Entity.ACF.Model = Engine.Model
 
-		Contraption.SetModel(Entity, Engine.Model)
-
-		Entity:PhysicsInit(SOLID_VPHYSICS)
-		Entity:SetMoveType(MOVETYPE_VPHYSICS)
+		Entity:SetScaledModel(Engine.Model)
+		Entity:SetScale(Engine.Scale)
 
 		Entity.Name             = Engine.Name
-		Entity.ShortName        = ShortName(EngineClass, "ACF%.Engines%.")
-		Entity.EntType          = Group and Group.Name or Engine.Name
-		Entity.ClassData        = Group
+		Entity.ShortName        = Engine.Name
+		Entity.EntType          = Family.Name
+		Entity.ClassData        = Family
 		Entity.DefaultSound     = Engine.Sound
 		Entity.SoundPitch       = Engine.Pitch or 1
 		Entity.SoundVolume      = Engine.SoundVolume or 1
@@ -41,6 +41,7 @@ do -- Spawn and Update functions
 		Entity.PeakTorque       = Engine.Torque
 		Entity.PeakPower		= Engine.PeakPower
 		Entity.PeakPowerRPM		= Engine.PeakPowerRPM
+		Entity.EngineVolume     = Engine.Volume
 		Entity.PeakTorqueHeld   = Engine.Torque
 		Entity.IdleRPM          = Engine.RPM.Idle
 		Entity.PeakMinRPM       = Engine.RPM.PeakMin
@@ -59,13 +60,18 @@ do -- Spawn and Update functions
 		Entity.Efficiency       = Type.Efficiency
 		Entity.TorqueScale      = Type.TorqueScale
 		Entity.HealthMult       = Type.HealthMult
-		Entity.HitBoxes         = ACF.GetHitboxes(Engine.Model)
-		Entity.Out              = ACF.LocalPlane(Entity:WorldToLocal(Entity:GetAttachment(Entity:LookupAttachment("driveshaft")).Pos), Engine.IsTrans and Vector(0, 1, 0) or Vector(1, 0, 0))
+		Entity.HitBoxes         = ACF.GetHitboxes(Engine.Model, Engine.Scale)
+
+		-- A model's own attachments don't scale with it
+		local Attachment = Entity:GetAttachment(Entity:LookupAttachment("driveshaft"))
+		local Driveshaft  = Entity:WorldToLocal(Attachment.Pos) * Engine.Scale
+
+		Entity.Out              = ACF.LocalPlane(Driveshaft,
+			Engine.IsTrans and Vector(0, 1, 0) or Vector(1, 0, 0))
 
 		if Engine.IsTrans then
 			Entity.Out = ACF.LocalPlane(vector_origin, Vector(0, 1, 0))
 		end
-		Entity.IsSpecial        = Engine.IsSpecial
 		Entity.SoundPath        = Entity.SoundPath or Engine.Sound
 
 		Entity:ACF_SetEntityName("ACF " .. Entity.Name)
@@ -100,12 +106,13 @@ do -- Spawn and Update functions
 		self.LastPhysMass      = 0
 		self.revLimiterEnabled = true
 
-		-- ClientData isn't verified yet here; resolve defensively for the pre-spawn model. On dupes the
-		-- Engine field arrives nested ({Type,Data}) and falls through to the default - PostUpdate fixes it.
-		local Engine = Classes.GetSubtypeByName("ACF.Engines.BaseEngine", ClientData.Engine)
-			or Classes.GetTypeByName("ACF.Engines.5.7-V8")
+		-- ClientData isn't verified yet. The layout's unscaled model does for the pre-spawn physics, and
+		-- PostUpdate sizes it.
+		local Raw    = ClientData.Engine
+		local Layout = Classes.GetSubtypeByName("ACF.Engines.BaseEngine", istable(Raw) and Raw.Type or Raw)
+		local Entry  = Layout and Layout.Model or Classes.GetTypeByName("ACF.Engines.V8").Model
 
-		Contraption.SetModel(self, Engine.Model)
+		Contraption.SetModel(self, Entry.Model)
 
 		duplicator.ClearEntityModifier(self, "mass")
 	end
@@ -120,7 +127,10 @@ do -- Spawn and Update functions
 	end
 
 	function ENT:ACF_PostUpdateEntityData()
-		UpdateEngine(self, self:GetEngine())
+		local Engine = self:GetEngine()
+
+		Engine:VerifyData()
+		UpdateEngine(self, Engine:GetStats())
 
 		-- A reconfigure can invalidate existing links (no-op on a fresh spawn).
 		if next(self:ACF_GetUserVar("Gearboxes")) then
@@ -168,7 +178,7 @@ end
 function ENT:GetCost()
 	local selftbl = self:GetTable()
 
-	return 5 + selftbl.PeakPower / ACF.EngineKwPerPoint
+	return ACF.GetEngineCost(selftbl.PeakPower, selftbl.EngineVolume)
 end
 
 -- Remove-only teardown. Captured by AutoRegisterV2 as OrigOnRemove; the generated OnRemove still runs
