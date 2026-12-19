@@ -1,5 +1,6 @@
 local ACF         	 = ACF
 local Mobility    	 = ACF.Mobility
+local Sizing      	 = Mobility.Sizing
 local Utilities   	 = ACF.Utilities
 local Notify      	 = Utilities.Notify
 local ANGLE_MARGIN   = 0.8 -- Share of the driveshaft angle limit past which a link is about to break
@@ -124,6 +125,35 @@ do -- Link, sizing and estimate checks ---------------------
 		Entity:SetRequirement("driveshaft_angle", not Bent, Bent and { Links = Bent, Limit = ACF.MaxDriveshaftAngle })
 	end
 
+	local OVERSIZED = 1.1 -- A rating this many times the most torque that can reach it is far too big
+
+	-- Run on the gearbox's timer, since changes to the engines and gearboxes feeding it don't notify it
+	local function CheckSizing(Entity)
+		local Rating = Entity.MaxTorque
+		local Most   = Sizing.GetMostInput(Entity)
+		local Scale, ScaleRating = Sizing.GetScaleFor(Entity, Most)
+		local Under  = Most > Rating
+		local Maxed  = Under and ScaleRating < Most
+		local Over   = Most > 0 and Rating > Most * OVERSIZED and Scale < Entity.ScaleMult
+		local Data   = (Under or Over) and {
+			Most    = math.Round(Most),
+			Rating  = math.Round(Rating),
+			Percent = math.Round(Most / Rating * 100),
+			Scale   = Scale,
+		}
+
+		if Under then
+			local Source, Mult = Sizing.GetMultiplier(Entity)
+
+			Data.Source     = Source
+			Data.Multiplier = Mult and math.Round(Mult, 1)
+		end
+
+		ACF.Hints.Set(Entity, "gearbox_undersized", Under and not Maxed, Data)
+		ACF.Hints.Set(Entity, "gearbox_undersized_max", Maxed, Data)
+		ACF.Hints.Set(Entity, "gearbox_oversized", Over, Data)
+	end
+
 	function ENT:ACF_PostSpawn()
 		timer.Create("ACF Gearbox Clock " .. self:EntIndex(), 3, 0, function()
 			if IsEntityValid(self) then
@@ -131,6 +161,7 @@ do -- Link, sizing and estimate checks ---------------------
 				CheckRopes(self, "Wheels")
 				CheckWheels(self)
 				CheckAngles(self)
+				CheckSizing(self)
 				self:UpdateLinkHints()
 			else
 				timer.Remove("ACF Gearbox Clock " .. self:EntIndex())

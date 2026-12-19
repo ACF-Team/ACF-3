@@ -156,6 +156,49 @@ do -- MARK: Mobility hints
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
+	local function SizingExceeded(Data)
+		return "Rating exceeded by " .. ((Data.Percent or 0) - 100) .. "%"
+	end
+
+	-- Data.Source is the gearbox ahead whose reduction multiplies the most torque into this one
+	local function SizingCause(Data)
+		local Source = Data.Source
+
+		if not IsValid(Source) then return "" end
+
+		return " Gearbox [" .. Source:EntIndex() .. "] multiplies torque by " .. (Data.Multiplier or "?") .. "x."
+	end
+
+	Register("gearbox_undersized", {
+		Title  = "Undersized",
+		Detail = function(Data)
+			return SizingExceeded(Data) .. ", set scale to " .. (Data.Scale or "?") .. "." .. SizingCause(Data)
+		end,
+		Help   = "Increase this gearbox's scale, or move the reduction from the gearboxes before it into this " ..
+			"gearbox or a later one.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
+	-- No scale is sufficient here, so the detail leaves the scale out
+	Register("gearbox_undersized_max", {
+		Title  = "Undersized at Max Scale",
+		Detail = function(Data)
+			return SizingExceeded(Data) .. " at max scale." .. SizingCause(Data)
+		end,
+		Help   = "Even the largest scale can't take this much torque. Move the reduction from the gearboxes " ..
+			"before it into this gearbox or a later one, or split the load between several gearboxes.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
+	Register("gearbox_oversized", {
+		Title  = "Oversized",
+		Detail = function(Data)
+			return "Uses " .. (Data.Percent or "?") .. "% of its rating, scale " .. (Data.Scale or "?") .. " is enough."
+		end,
+		Help   = "This gearbox is bigger than it needs to be. Lower its scale to save on mass and cost.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
 	Register("controller_no_baseplate", {
 		Title  = "No Baseplate",
 		Detail = "This controller is not linked to a baseplate.",
