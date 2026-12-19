@@ -173,6 +173,9 @@ do -- ACF global vars
 	-- The deviation of the input direction from the shaft + the output direction from the shaft cannot exceed this
 	ACF.DefineSetting("MaxDriveshaftAngle",   85,    nil, ACF.FloatDataCallback(85, 180, 0), 360)
 
+	-- Server-wide, as players would set a per-vehicle value to zero for speed
+	ACF.DefineSetting("RollingResistance",    0.06,  "Rolling resistance has been set to %.3f.", ACF.FloatDataCallback(0, 0.3, 3))
+
 	ACF.DefineSetting("EnableKillFeedCost",   true,   "Kill feed cost display has been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("KillLogFlushInterval", 30,    "Kill log disk-write interval has been set to %s seconds.", ACF.FloatDataCallback(15, 600, 0))
 	ACF.DefineSetting("KillLogMaxSessions",   20,    "Kill log max retained sessions has been set to %s.", ACF.FloatDataCallback(1, 500, 0))

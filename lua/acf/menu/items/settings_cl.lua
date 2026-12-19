@@ -193,6 +193,8 @@ do -- Serverside settings
 
 		Base:AddSlider("#acf.menu.settings.general.fuel_factor"):              LinkToServerData("FuelFactor")
 		Base:AddSlider("#acf.menu.settings.general.max_driveshaft_angle"):     LinkToServerData("MaxDriveshaftAngle")
+		Base:AddSlider("#acf.menu.settings.general.rolling_resistance"):       LinkToServerData("RollingResistance")
+			Base:AddHelp("#acf.menu.settings.general.rolling_resistance_desc")
 
 		Base:AddCheckBox("#acf.menu.settings.general.crew_required"):         LinkToServerData("CrewRequired")
 		Base:AddHelp("#acf.menu.settings.general.crew_required_desc")
