@@ -16,6 +16,7 @@ local Forward     = Vector(1, 0, 0)
 local Cameras     = {} -- Controllers with their Active input on, aimed every tick
 
 util.AddNetworkString("ACF_Optic_Aim")
+util.AddNetworkString("ACF_Optic_Input")
 util.AddNetworkString("ACF_Optic_Filter")
 
 --===============================================================================================--
@@ -420,6 +421,21 @@ net.Receive("ACF_Optic_Aim", function(_, Player)
 	Controller.ViewerFOV    = FOV
 
 	UpdateFOV(Controller)
+end)
+
+local ChipInputs = { Active = true, PointTrack = true, FLIR = true, NVG = true } -- Inputs the owner's client chips may set
+
+-- A client chip of the controller's owner sets one of its inputs, as the most recent input to it like a wire change
+net.Receive("ACF_Optic_Input", function(_, Player)
+	local Controller = Entity(net.ReadUInt(MAX_EDICT_BITS))
+	local Name       = net.ReadString()
+	local Value      = net.ReadBool()
+
+	if not ChipInputs[Name] then return end
+	if not IsValid(Controller) or Controller:GetClass() ~= "acf_optic_controller" then return end
+	if Controller:CPPIGetOwner() ~= Player then return end
+
+	Controller:TriggerInput(Name, Value and 1 or 0)
 end)
 
 -- The server sends its viewer what the optic sees, wherever it is

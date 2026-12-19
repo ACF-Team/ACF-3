@@ -41,6 +41,7 @@ do -- MARK: Optic views
 			LastSlew   = RealTime(),
 			Settled    = false, -- Whether point tracking has tried to start since the mouse stopped
 			LockPos    = nil, -- World point being tracked, nil while free
+			Target     = nil, -- World point a client chip holds the view on, until the mouse slews
 		}, VIEW)
 
 		View:GetOptic()
@@ -77,6 +78,8 @@ do -- MARK: Optic views
 
 	--- Zooms by a scroll of Delta notches
 	function VIEW:Zoom(Delta)
+		if Optics.HasChipFlag(self.Controller, "IgnoreZoom") then return end -- A client chip ignores the scroll wheel
+
 		self:SetFOV(self.FOV + Delta * self:Setting("ZoomSpeed"))
 	end
 
@@ -103,7 +106,7 @@ do -- MARK: Optic views
 
 	--- @return vector|nil # The world point the view holds
 	function VIEW:GetHeld()
-		return self.LockPos
+		return self.Target or self.LockPos
 	end
 
 	--- Aims along the world angle Aim as the mouse does, letting go of a held point
@@ -112,6 +115,7 @@ do -- MARK: Optic views
 		local Local = Optic:WorldToLocalDir(Aim:Forward())
 		local Clamp = ACF.ClampToCone(Local, self:Setting("Gimbal"))
 
+		self.Target   = nil
 		self.LockPos  = nil
 		self.LastSlew = RealTime()
 		self.Settled  = false
@@ -120,10 +124,21 @@ do -- MARK: Optic views
 		self.AimAng = rawequal(Clamp, Local) and Aim or DirToAngle(Optic:LocalToWorldDir(Clamp))
 	end
 
+	--- Holds the view on the world point Pos until the mouse slews, or lets go of it with nil
+	function VIEW:SetTarget(Pos)
+		if not Pos and self.Target then self.AimAng = DirToAngle(self.Target - self.Optic:GetPivot()) end
+
+		self.Target   = Pos
+		self.LockPos  = nil
+		self.LastSlew = RealTime()
+		self.Settled  = false
+	end
+
 	function VIEW:Slew(X, Y)
 		local Optic = self.Optic
 
 		if GetHitPos(self.Controller) then return end
+		if Optics.HasChipFlag(self.Controller, "IgnoreMouse") then return end -- A client chip ignores the mouse
 
 		-- Slewing turns on from the point it held
 		local Held   = self:GetHeld()
@@ -167,6 +182,8 @@ do -- MARK: Optic views
 	-- Aiming at the sky keeps the direction instead, and turning the PointTrack input off lets go
 	function VIEW:UpdateLock()
 		local Optic = self.Optic
+
+		if self.Target then return end
 
 		if not self.Controller:GetNW2Bool("ACF_OpticPointTrack") then
 			if self.LockPos then self.AimAng, self.LockPos = DirToAngle(self.LockPos - Optic:GetPivot()), nil end
@@ -286,4 +303,50 @@ do -- MARK: Standalone camera
 			return View:GetCalcView()
 		end,
 	})
+end
+
+do -- MARK: Client chip controls
+	-- What client chips of an acf_optic_controller's owner control on it: its server inputs, and flags that ignore the player's own mouse or scroll wheel
+	local Sent  = {} -- Controller -> input name -> { Value, Time } last sent, so a chip setting an input every frame doesn't flood the server
+	local Flags = {} -- Controller -> flag name -> true, such as IgnoreMouse and IgnoreZoom
+
+	--- Sets the optic controller's Active, PointTrack, FLIR or NVG input on the server, as the most recent input to it
+	function Optics.SendInput(Optic, Name, Value)
+		local Inputs = Sent[Optic] or {}
+		local Last   = Inputs[Name]
+		local Now    = RealTime()
+
+		if Last and Last.Value == Value and Now - Last.Time < 0.25 then return end
+
+		Inputs[Name] = { Value = Value, Time = Now }
+		Sent[Optic]  = Inputs
+		net.Start("ACF_Optic_Input")
+		net.WriteUInt(Optic:EntIndex(), MAX_EDICT_BITS)
+		net.WriteString(Name)
+		net.WriteBool(Value)
+		net.SendToServer()
+	end
+
+	function Optics.SetChipFlag(Optic, Name, Value)
+		local Set = Flags[Optic] or {}
+
+		Set[Name]    = Value or nil
+		Flags[Optic] = Set
+	end
+
+	function Optics.ClearChipFlags(Optic)
+		Flags[Optic] = nil
+	end
+
+	--- @return boolean # Whether a client chip set the flag Name on the optic controller
+	function Optics.HasChipFlag(Optic, Name)
+		local Set = Flags[Optic]
+
+		return Set ~= nil and Set[Name] == true
+	end
+
+	hook.Add("EntityRemoved", "ACF Optic Chip Controls", function(Entity)
+		Sent[Entity]  = nil
+		Flags[Entity] = nil
+	end)
 end

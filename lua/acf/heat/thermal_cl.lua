@@ -11,6 +11,8 @@ local Levels   = {} -- Entity -> brightness of its heat, refreshed a few times a
 local Seen     = {} -- Entity -> last frame the engine asked to draw it, so we skip what it culled
 local Frame    = 0
 local Hidden   = false
+local Paused   = false -- Inside another render view, such as a Starfall or Wire camera, which draws without thermal
+local Lighting = 0 -- Lighting mode the view last set, put back after another render view
 local Surface  = CreateMaterial("acf_thermal_surface", "UnlitGeneric", { ["$basetexture"] = "phoenix_storms/concrete0", ["$color"] = "[0.605 0.605 0.605]", ["$model"] = 1 }) -- Unlit, so lamps add no light
 local Classes  = { prop_physics = true, gmod_wire_hologram = true, starfall_hologram = true, sent_prop2mesh = true, base_anim = true }
 local World    = { ["$pp_colour_brightness"] = 0.35, ["$pp_colour_contrast"] = 0.22, ["$pp_colour_colour"] = 0 } -- Squeezed so the palest map texture stays darker than a cold prop
@@ -32,7 +34,7 @@ local function GetHeat(Ent)
 end
 
 local function Render(Ent, Flags)
-	if Hidden then Seen[Ent] = Frame return end
+	if Hidden and not Paused then Seen[Ent] = Frame return end
 
 	if Ent.ACF_ThermalOverride then
 		Ent:ACF_ThermalOverride(Flags)
@@ -108,23 +110,44 @@ local function UpdateLevels()
 	end
 end
 
+-- Other render views draw without thermal, so a camera screen can't show it free of the sensor's noise
+local RenderView
+
+local function RenderPausedView(...)
+	local WasPaused = Paused
+
+	Paused = true
+	render.SetLightingMode(0)
+	ACF.SetSmokeInfrared(false)
+
+	local Ok, Error = pcall(RenderView, ...)
+
+	ACF.SetSmokeInfrared(true)
+	render.SetLightingMode(Lighting)
+	Paused = WasPaused
+
+	if not Ok then error(Error, 2) end
+end
+
 -- Added as "ACF Thermal" while the view is on
 local Hooks = {
 	PreRender = function()
+		Lighting = 2
 		render.SetLightingMode(2)
 
 		Frame  = Frame + 1
 		Hidden = true
 	end,
-	PostDraw2DSkyBox = function() DrawColorModify(Sky) end,
+	PostDraw2DSkyBox = function() if not Paused then DrawColorModify(Sky) end end,
 	PostDrawOpaqueRenderables = function(_, _, Skybox)
-		if Skybox then return end
+		if Skybox or Paused then return end
 
 		DrawColorModify(World)
 		DrawStack()
 	end,
 	RenderScreenspaceEffects = function()
 		ACF.Optics.DrawSensor(Viewed)
+		Lighting = 0
 		render.SetLightingMode(0)
 	end,
 	OnEntityCreated = function(Ent) timer.Simple(0, function() Add(Ent) end) end, -- Movetype isn't set up yet
@@ -143,6 +166,8 @@ local function Start(Sensor)
 	for _, Ent in ents.Iterator() do Add(Ent) end
 	for Name, Func in pairs(Hooks) do hook.Add(Name, "ACF Thermal", Func) end
 
+	RenderView = ACF.Detours.New("render.RenderView", RenderPausedView)
+
 	timer.Create("ACF Thermal Levels", 0.1, 0, UpdateLevels)
 	UpdateLevels()
 end
@@ -151,7 +176,9 @@ local function Stop()
 	if not Heat.Viewing then return end
 
 	Heat.Viewing = false
+	Lighting = 0
 	render.SetLightingMode(0)
+	ACF.Detours.New("render.RenderView")
 	ACF.SetSmokeInfrared(false)
 
 	for Name in pairs(Hooks) do hook.Remove(Name, "ACF Thermal") end
