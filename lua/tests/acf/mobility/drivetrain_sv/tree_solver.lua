@@ -45,6 +45,42 @@ local function StaysSolved( expect, Build, Ticks )
     end
 end
 
+-- An engine shaft through a light gearbox and two light side boxes to a heavy wheel each, plus an effector
+-- chain to an immovable prop
+local function Vehicle( FeedRating )
+    local System = Drivetrain.System.New()
+    local Shaft  = System:AddBody( Drivetrain.Body.New( 1.4 ) )
+    local Box    = System:AddBody( Drivetrain.Body.New( 1e-4 ) )
+    local Left   = System:AddBody( Drivetrain.Body.New( 1e-4 ) )
+    local Right  = System:AddBody( Drivetrain.Body.New( 1e-4 ) )
+    local A      = System:AddBody( Drivetrain.Output.New( 15 ) )
+    local B      = System:AddBody( Drivetrain.Output.New( 15 ) )
+    local Feed   = System:AddBody( Drivetrain.Body.New( 1e-4 ) )
+    local Prop   = System:AddBody( Drivetrain.Output.New( IMMOVABLE ) )
+
+    Shaft:AddSource( { GetTorque = function() return 3000 end } )
+
+    local ToBox  = System:AddClutch( Drivetrain.Clutch.New( Shaft, Box, 0.2, 1, FeedRating or 6000 ) )
+    System:AddClutch( Drivetrain.Clutch.New( Box, Left, 0.5, 1, 1e9 ) )
+    System:AddClutch( Drivetrain.Clutch.New( Box, Right, 0.5, 1, 1e9 ) )
+    System:AddClutch( Drivetrain.Clutch.New( Left, A, 0.1, 0.8, 20000 ) )
+    System:AddClutch( Drivetrain.Clutch.New( Right, B, 0.1, 0.8, 20000 ) )
+    local ToFeed = System:AddClutch( Drivetrain.Clutch.New( Shaft, Feed, 0.01, 1, 4920 ) )
+    System:AddClutch( Drivetrain.Clutch.New( Feed, Prop, 0.01, 0.09, 500 ) )
+    System:AddLimit( Drivetrain.Limits.LaunchClutch.New( Shaft, { ToBox, ToFeed }, 70 ) )
+
+    Shaft.Omega = 300
+    Box.Omega   = 60
+    Left.Omega  = 30
+    Right.Omega = 30
+    A.Omega     = 1
+    B.Omega     = 4
+
+    System:Finalize()
+
+    return System, { A = A, B = B, Prop = Prop }
+end
+
 -- An engine shaft through a gearbox into a differential with its locker, a wheel per side shaft. Options:
 -- Locker capacity (0 open, huge locked), Heavy for an immovable prop on each side, Soft for compliant wheels,
 -- Load to hold the left wheel back
@@ -188,6 +224,13 @@ return {
 
     cases = {
         {
+            name = "A drivetrain without loops is a tree",
+            func = function()
+                expect( Vehicle().Solver ~= nil ).to.beTrue()
+            end
+        },
+
+        {
             name = "Two paths to one wheel, or a differential without its locker, are no tree",
             func = function()
                 local Bodies = {
@@ -278,6 +321,48 @@ return {
 
                 expect( System:Solve( DT ) ).to.beFalse()
                 expect( System:Step( DT ) ).to.beFalse()
+            end
+        },
+
+        {
+            name = "It solves a vehicle, immovable prop and launch clutch included",
+            func = function()
+                -- Free, held at its rating, and held by the idle floor
+                for _, Rating in ipairs( { 6000, 50, 1e9 } ) do
+                    StaysSolved( expect, function() return Vehicle( Rating ) end, 1 )
+                end
+            end
+        },
+
+        {
+            name = "An immovable prop behind light gearboxes slips at its capacity",
+            func = function()
+                local System = Vehicle()
+
+                System:Step( DT )
+
+                local Clutch = System.Clutches[7]
+
+                expect( Clutch.Saturated ).to.beTrue()
+                expect( math.abs( Clutch.Impulse ) ).to.aboutEqual( Clutch.MaxImpulse, Clutch.MaxImpulse * 1e-9 )
+            end
+        },
+
+        {
+            name = "It solves compliant wheels tick after tick",
+            func = function()
+                for _, Rating in ipairs( { 6000, 50, 1e9 } ) do
+                    local function Build()
+                        local System = Vehicle( Rating )
+
+                        System.Clutches[4]:SetCompliance( 2 * math.pi * 4, 1 )
+                        System.Clutches[5]:SetCompliance( 2 * math.pi * 4, 1 )
+
+                        return System
+                    end
+
+                    StaysSolved( expect, Build, 30 ) -- Long enough for the windup to build and bias each lock
+                end
             end
         },
 
