@@ -2,7 +2,7 @@ jit.off(true, true) -- Short loops once a tick, where recording traces costs mor
 
 local ACF         = ACF
 local Classes     = ACF.Classes
-Classes.DefineClass("ACF.EngineTypes.GenericDiesel", "ACF.EngineTypes.BaseEngineType", function(CLASS)
+Classes.DefineClass("ACF.EngineTypes.GenericDiesel", "ACF.EngineTypes.BaseEngineType", function(CLASS, BASE)
 	CLASS.Name        = "Generic Diesel Engine"
 	CLASS.ShortName   = "Diesel"
 	CLASS.Efficiency  = 0.243 --up to 0.274
@@ -37,5 +37,21 @@ Classes.DefineClass("ACF.EngineTypes.GenericDiesel", "ACF.EngineTypes.BaseEngine
 		local U = math.log(Size)
 
 		return math.max(math.exp(A + B * U + C * U * U), MIN_BMEP * Size)
+	end
+
+	if SERVER then -- MARK: Running
+		local max = math.max
+
+		--- Governed, it isn't cut at its limit: the governor fades its torque past it instead.
+		function CLASS:GetThrottle(EntTbl, Omega)
+			return EntTbl.Firing and max(EntTbl.Throttle, self:GetIdleThrottle(EntTbl, Omega)) or 0
+		end
+
+		--- Its governor fades the torque out over its droop, so it settles just above its limit.
+		function CLASS:GetOverrevShare(EntTbl, Over)
+			if not EntTbl.revLimiterEnabled then return BASE.GetOverrevShare(self, EntTbl, Over) end
+
+			return max(1 - Over / self.GovernorDroop, 0)
+		end
 	end
 end)
