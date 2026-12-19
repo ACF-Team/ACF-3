@@ -85,7 +85,7 @@ function ENT:SetupDataTables()
 	self:NetworkVar( "Float", "Fire2Delay", { KeyName = "fire2delay", Edit = { type = "Float", order = 509, category = "Weapon Settings", min = 0, max = 5, tooltip = "If nonzero, overrides Gun2's fire delay (e.g. missiles)" } } )
 	self:NetworkVar( "Float", "Fire3Delay", { KeyName = "fire3delay", Edit = { type = "Float", order = 510, category = "Weapon Settings", min = 0, max = 5, tooltip = "If nonzero, overrides Gun3's fire delay (e.g. missiles)" } } )
 
-	self:NetworkVar( "Int", "HUDType", { KeyName = "hudtype", Edit = { type = "Combo", order = 400, category = "HUD Settings", values = {Minimal = 0, Sosna = 1, Leopard = 2}, tooltip = "HUD style" } } )
+	self:NetworkVar( "Int", "HUDType", { KeyName = "hudtype", Edit = { type = "Combo", order = 400, category = "HUD Settings", values = {Minimal = 0, ["Sosna-U"] = 1, ["EMES-15"] = 2}, tooltip = "HUD style" } } )
 	self:NetworkVar( "Float", "HUDScale", { KeyName = "hudscale", Edit = { type = "Float", order = 401, category = "HUD Settings", min = 0, max = 3, tooltip = "HUD scale" } } )
 	self:NetworkVar( "Vector", "HUDColor", { KeyName = "hudcolor", Edit = { type = "VectorColor", order = 402, category = "HUD Settings", tooltip = "HUD color" } } )
 	self:NetworkVar( "Vector", "HUDColor2", { KeyName = "hudcolor2", Edit = { type = "VectorColor", order = 403, category = "HUD Settings", tooltip = "HUD color 2 (for peripherals)" } } )

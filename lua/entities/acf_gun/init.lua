@@ -1101,7 +1101,7 @@ do -- Metamethods --------------------------------
 			-- A disabled gun goes empty rather than staying mid-load, firing retries the load once it is enabled
 			if not SelfTbl.Disabled and IsValid(Crate) and not CheckCrate(self, Crate, ENTITY.GetPos(self)) then -- Have a crate, start loading
 				self:SetState("Loading") -- Set our state to loading
-				local BulletData = Crate:TakeRound() -- Take one round of ammo out of the current crate (Must be called *after* setting the state to loading)
+				local BulletData = Crate:TakeRound(SelfTbl.MagSize ~= nil or SelfTbl.IsBelted) -- Take one round of ammo out of the current crate (Must be called *after* setting the state to loading)
 
 				SelfTbl.CurrentCrate = Crate
 				ENTITY.SetNW2Int(self, "CurCrate", ENTITY.EntIndex(SelfTbl.CurrentCrate))
@@ -1207,7 +1207,7 @@ do -- Metamethods --------------------------------
 				return false
 			end
 
-			SelfTbl.BulletData = Crate:PeekRound()
+			SelfTbl.BulletData = Crate:PeekRound(SelfTbl.MagSize ~= nil or SelfTbl.IsBelted)
 
 			SelfTbl.CurrentCrate = Crate
 			ENTITY.SetNW2Int(self, "Length", SelfTbl.BulletData.RoundLength or (SelfTbl.BulletData.PropLength + SelfTbl.BulletData.ProjLength))

@@ -79,7 +79,7 @@ Chapter:AddDelay(Chapter:AddInstruction("PlaceModels", {
         {Name = "IRST", IdentifyAs = "IRST", Model = "models/props_lab/monitor01b.mdl", Angles = Angle(0, 90, 0), Position = Vector(-70, -200, 15), ComeFrom = Vector(0, 0, 50), },
         {Name = "Radar", IdentifyAs = "Radar", Model = "models/radar/radar_sml.mdl", Angles = Angle(0, 90, 0), Position = Vector(70, -200, 15), ComeFrom = Vector(0, 0, 50), },
         {Name = "TargetBase", IdentifyAs = "", Model = "models/hunter/plates/plate2x5.mdl", Angles = Angle(0, 0, 0), Position = Vector(0, 200, 0), ComeFrom = Vector(0, 0, 50), Scale = Vector(0.4, 0.4, 1), },
-        {Name = "TargetCrate", IdentifyAs = "Ammo Crate", Model = "models/holograms/hq_rcube_thin.mdl", Angles = Angle(0, 0, 0), Position = Vector(0, 200, 16), ComeFrom = Vector(0, 0, 50), Scale = Vector(1.5, 1.5, 1), },
+        {Name = "TargetCrate", IdentifyAs = "Ammo Crate", Model = "models/acf/core/s_ammo.mdl", Angles = Angle(0, 0, 0), Position = Vector(0, 200, 16), ComeFrom = Vector(0, 0, 50), Scale = Vector(1.5, 1.5, 1), },
         {Name = "TargetCannon", IdentifyAs = "Cannon", Model = "models/tankgun_new/tankgun_100mm.mdl", Angles = Angle(0, -90, 0), Position = Vector(0, 200, 40), ComeFrom = Vector(0, 0, 50), },
     }
 }))

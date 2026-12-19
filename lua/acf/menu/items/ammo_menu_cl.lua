@@ -24,7 +24,7 @@ local RoundList, TypeList, MenuRoot
 local CountSliders = {}
 
 local GhostData = {Secondary = {
-	Model = "models/holograms/hq_rcube_thin.mdl",
+	Model = "models/acf/core/s_ammo.mdl",
 	Material = "phoenix_storms/Future_vents",
 	Scale = Vector(1, 1, 1),
 }}
