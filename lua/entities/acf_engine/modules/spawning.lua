@@ -170,12 +170,14 @@ function ENT:OnDuplicated(EntTable)
 	BaseClass.OnDuplicated(self, EntTable)
 end
 
-function ENT:PostEntityPaste(_, _, CreatedEntities)
+function ENT:PostEntityPaste(Player, _, CreatedEntities)
 	local Saved  = self.ACF_SavedVersion
 	local Parent = self.ACF_SavedParent and CreatedEntities[self.ACF_SavedParent]
 
 	self.ACF_SavedVersion = nil
 	self.ACF_SavedParent  = nil
+
+	Mobility.PasteNotice.Check(Player, Saved)
 
 	if not Fuel.IsOldSave(Saved) then return end
 
