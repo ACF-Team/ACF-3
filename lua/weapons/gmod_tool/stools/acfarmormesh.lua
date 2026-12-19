@@ -80,6 +80,8 @@ if CLIENT then
 	local NudgeExponentMin, NudgeExponentMax   = 0, 1
 
 	local SphereRadius      = CreateClientConVar("acfarmormesh_sphere_radius", 0, true, true, "", SphereRadiusMin, SphereRadiusMax)
+	CreateClientConVar("acfarmormesh_apply_material", 1, true, true, "", 0, 1)
+	CreateClientConVar("acfarmormesh_apply_thickness", 0, true, true, "", 0, 1)
 	CreateClientConVar("acfarmormesh_thickness", 0, true, true, "", ThicknessMin, ThicknessMax)
 	CreateClientConVar("acfarmormesh_thickness_units", "mm", true, true)
 	local AlphaConVar       = CreateClientConVar("acfarmormesh_alpha", 50, true, true, "", AlphaMin, AlphaMax)
@@ -238,6 +240,9 @@ if CLIENT then
 			SelectMaterial(Node, true)
 		end, "ACF_ArmorMeshMenu")
 
+		Menu:AddCheckBox("Apply material", "acfarmormesh_apply_material")
+		Menu:AddCheckBox("Apply thickness", "acfarmormesh_apply_thickness")
+
 		local ThicknessUnitBox = Menu:AddComboBox()
 		local ThicknessSlider  = Menu:AddSlider("Thickness", ThicknessMin, ThicknessMax, 0)
 		ThicknessSlider:SetConVar("acfarmormesh_thickness")
@@ -273,15 +278,7 @@ if CLIENT then
 			RunConsoleCommand("acfarmormesh_thickness", math.Round(Mm / ThicknessUnits[Unit].MmPer, ThicknessUnits[Unit].Decimals))
 		end
 
-		Menu:AddHelp("If set to a non zero value, left/right click will set/get the thickness of the primitive entity you are looking at, instead of changing its material.")
-		local ThicknessModeHelp = Menu:AddHelp("You can only either edit the thickness or material at a time. Set this to 0 to edit the material again.")
-
-		local function UpdateThicknessModeHelpColor(Value)
-			ThicknessModeHelp:SetColor(tonumber(Value) ~= 0 and Color(255, 0, 0))
-		end
-
-		UpdateThicknessModeHelpColor(GetConVar("acfarmormesh_thickness"):GetFloat())
-		cvars.AddChangeCallback("acfarmormesh_thickness", function(_, _, New) UpdateThicknessModeHelpColor(New) end, "ACF_ArmorMeshMenu_ThicknessHelp")
+		Menu:AddHelp("Left/right click will set/get the thickness of the primitive entity you are looking at, and the material of the convex under your crosshair, for each of the checked options.")
 
 		local SphereRadiusSlider = Menu:AddSlider("#tool.acfarmormesh.sphere_search_radius", SphereRadiusMin, SphereRadiusMax, 0)
 		SphereRadiusSlider:SetConVar("acfarmormesh_sphere_radius")
@@ -596,29 +593,30 @@ elseif SERVER then
 		Weapon:SetNWFloat("ConvexMaxHealth", Convex.MaxHealth)
 	end
 
-	function TOOL:LeftClick(Trace)
-		local Entity = Trace.Entity
-		if not IsValid(Entity) then return false end
+	-- Quiet is set when the material is applied too, so a non primitive target doesn't warn on every click.
+	local function ApplyThickness(Tool, Trace, Quiet)
+		local Entity    = Trace.Entity
+		local Player    = Tool:GetOwner()
+		local Thickness = tonumber(Tool:GetClientInfo("thickness")) or 0
 
-		local Thickness = tonumber(self:GetClientInfo("thickness"))
-		if Thickness and Thickness ~= 0 then
-			local Player = self:GetOwner()
-
-			if Entity:GetClass() ~= "primitive_shape" then
-				Notify.WarningToPlayer(Player, "Cannot set thickness", "Thickness can only be set on a primitive entity.")
-				return false
-			end
-
-			local Apply = PrimitiveThickness.GetThicknessApply(Entity:GetPrimTYPE())
-			if not Apply then
-				Notify.WarningToPlayer(Player, "Cannot set thickness", "This primitive shape does not support a thickness.")
-				return false
-			end
-
-			Apply(Entity, Thickness * GetThicknessMmPer(self) / 25.4, Trace.HitNormal, Player) -- Inches
-
-			return true
+		if Entity:GetClass() ~= "primitive_shape" then
+			if not Quiet then Notify.WarningToPlayer(Player, "Cannot set thickness", "Thickness can only be set on a primitive entity.") end
+			return false
 		end
+
+		local Apply = PrimitiveThickness.GetThicknessApply(Entity:GetPrimTYPE())
+		if not Apply then
+			if not Quiet then Notify.WarningToPlayer(Player, "Cannot set thickness", "This primitive shape does not support a thickness.") end
+			return false
+		end
+
+		Apply(Entity, Thickness * GetThicknessMmPer(Tool) / 25.4, Trace.HitNormal, Player) -- Inches
+
+		return true
+	end
+
+	local function ApplyMaterial(self, Trace)
+		local Entity = Trace.Entity
 
 		if not ACF.Check(Entity) then return false end
 		if not Entity.ACF_Volumetric_Mesh then return false end
@@ -660,24 +658,35 @@ elseif SERVER then
 		return true
 	end
 
-	-- Eyedropper: copies the material of the convex under the crosshair into the tool's selection.
-	function TOOL:RightClick(Trace)
+	function TOOL:LeftClick(Trace)
+		if not IsValid(Trace.Entity) then return false end
+
+		local DoMaterial  = tobool(self:GetClientInfo("apply_material"))
+		local DoThickness = tobool(self:GetClientInfo("apply_thickness"))
+		local Done        = false
+
+		if DoThickness and ApplyThickness(self, Trace, DoMaterial) then Done = true end
+		if DoMaterial and ApplyMaterial(self, Trace) then Done = true end
+
+		return Done
+	end
+
+	local function SampleThickness(Tool, Trace)
 		local Entity = Trace.Entity
-		if not IsValid(Entity) then return false end
+		if Entity:GetClass() ~= "primitive_shape" then return false end
 
-		local Thickness = tonumber(self:GetClientInfo("thickness"))
-		if Thickness and Thickness ~= 0 then
-			if Entity:GetClass() ~= "primitive_shape" then return false end
+		local Value = PrimitiveThickness.GetThickness(Entity, Trace.HitNormal)
+		if not Value then return false end
 
-			local Value = PrimitiveThickness.GetThickness(Entity, Trace.HitNormal)
-			if not Value then return false end
+		local Info = ThicknessUnits[Tool:GetClientInfo("thickness_units")] or ThicknessUnits.mm
 
-			local Info = ThicknessUnits[self:GetClientInfo("thickness_units")] or ThicknessUnits.mm
+		Tool:GetOwner():ConCommand("acfarmormesh_thickness " .. math.Round(Value * 25.4 / Info.MmPer, Info.Decimals + 1))
 
-			self:GetOwner():ConCommand("acfarmormesh_thickness " .. math.Round(Value * 25.4 / Info.MmPer, Info.Decimals + 1))
+		return true
+	end
 
-			return true
-		end
+	local function SampleMaterial(self, Trace)
+		local Entity = Trace.Entity
 
 		if not Entity.ACF_Volumetric_Mesh then return false end
 
@@ -690,6 +699,18 @@ elseif SERVER then
 		self:GetOwner():ConCommand("acfarmormesh_material " .. Convex.Material)
 
 		return true
+	end
+
+	-- Eyedropper: copies the thickness and/or material under the crosshair into the tool's settings.
+	function TOOL:RightClick(Trace)
+		if not IsValid(Trace.Entity) then return false end
+
+		local Done = false
+
+		if tobool(self:GetClientInfo("apply_thickness")) and SampleThickness(self, Trace) then Done = true end
+		if tobool(self:GetClientInfo("apply_material")) and SampleMaterial(self, Trace) then Done = true end
+
+		return Done
 	end
 
 	function TOOL:HandleReload(Trace)
