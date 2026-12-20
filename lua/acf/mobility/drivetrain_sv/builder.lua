@@ -176,14 +176,15 @@ do -- MARK: Outputs
 		return System:AddClutch(Drivetrain.Clutch.New(Input, Output, 0, 1, 0))
 	end
 
-	-- A drivetrain is solved as a tree. A link that would close a loop, or join two differentials by their
-	-- sides, is left out and noted for its driver's hint. Links come in entity order, so every build leaves
-	-- out the same one.
-	local function AddLink(System, Driver, Input, Output, Target)
+	-- A drivetrain is solved as a tree. Nearly every layout is one, so a build first takes every link. One
+	-- that turns out to be none is built again with each link checked as it is added: a link that would close
+	-- a loop, or join two differentials by their sides, is left out and noted for its driver's hint. Links
+	-- come in entity order, so every build leaves out the same one.
+	local function AddLink(System, Driver, Input, Output, Target, Checked)
 		local Clutches = System.Clutches
 		local Clutch   = AddClutch(System, Input, Output)
 
-		if Drivetrain.TreeSolver.New(System.Bodies, Clutches) then return Clutch end
+		if not Checked or Drivetrain.TreeSolver.New(System.Bodies, Clutches) then return Clutch end
 
 		local Train   = Driver.Train
 		local Dropped = Train.Dropped or {}
@@ -211,12 +212,12 @@ do -- MARK: Outputs
 		end
 	end
 
-	local function AddGearboxes(Box, BodyOf, Boxes, System)
+	local function AddGearboxes(Box, BodyOf, Boxes, System, Checked)
 		local Links = Box.Entity:GetDrivenGearboxes()
 
 		for _, Target in ipairs(SortedKeys(Links)) do
 			local Link   = Links[Target]
-			local Clutch = AddLink(System, Box, Box:GetSideBody(Link.Side), BodyOf[Target], Target)
+			local Clutch = AddLink(System, Box, Box:GetSideBody(Link.Side), BodyOf[Target], Target, Checked)
 
 			if Clutch then
 				Box:AddLink(Clutch, Link, Boxes[Target])
@@ -255,7 +256,7 @@ do -- MARK: Outputs
 
 	-- A driver that can turn nothing has no body to couple them to, and only brakes them. So does one whose
 	-- link was left out.
-	local function AddWheels(Driver, WheelOf, Train, System, Adapters)
+	local function AddWheels(Driver, WheelOf, Train, System, Adapters, Checked)
 		local Entity = Driver.Entity
 		local Links  = Entity:GetDrivenWheels()
 
@@ -263,7 +264,7 @@ do -- MARK: Outputs
 			local Link    = Links[Wheel]
 			local Adapter = GetWheel(Wheel, Link.Axis, Entity, WheelOf, Train, System, Adapters)
 			local Body    = Adapter and Driver:GetSideBody(Link.Side)
-			local Clutch  = Body and AddLink(System, Driver, Body, Adapter.Body, Wheel)
+			local Clutch  = Body and AddLink(System, Driver, Body, Adapter.Body, Wheel, Checked)
 
 			if Clutch then
 				Adapter:Couple(Clutch)
@@ -322,19 +323,19 @@ do -- MARK: Outputs
 	end
 
 	-- A wrecked or disabled engine is on no shaft. Wrecked, it still brakes its wheels, as a gearbox does
-	local function AddDirect(Engines, ShaftOf, WheelOf, Train, System, Adapters)
+	local function AddDirect(Engines, ShaftOf, WheelOf, Train, System, Adapters, Checked)
 		for _, Engine in ipairs(Engines) do
 			if next(Engine:GetDrivenWheels()) then
 				local Direct = Drivetrain.Adapters.Direct.New(Engine, ShaftOf[Engine], Train)
 
-				AddWheels(Direct, WheelOf, Train, System, Adapters)
+				AddWheels(Direct, WheelOf, Train, System, Adapters, Checked)
 
 				Adapters[#Adapters + 1] = Direct
 			end
 		end
 	end
 
-	function BuildOutputs(Engines, Gearboxes, ShaftOf, Shafts, BodyOf, Train, System, Adapters)
+	function BuildOutputs(Engines, Gearboxes, ShaftOf, Shafts, BodyOf, Train, System, Adapters, Checked)
 		local Boxes   = {}
 		local WheelOf = {}
 		local FeedOf  = FindFeeds(Shafts)
@@ -348,12 +349,12 @@ do -- MARK: Outputs
 		for _, Gearbox in ipairs(Gearboxes) do
 			local Box = Boxes[Gearbox]
 
-			AddGearboxes(Box, BodyOf, Boxes, System)
-			AddWheels(Box, WheelOf, Train, System, Adapters)
+			AddGearboxes(Box, BodyOf, Boxes, System, Checked)
+			AddWheels(Box, WheelOf, Train, System, Adapters, Checked)
 			AddEffectors(Box, FeedOf[Gearbox], Train, System, Adapters)
 		end
 
-		AddDirect(Engines, ShaftOf, WheelOf, Train, System, Adapters)
+		AddDirect(Engines, ShaftOf, WheelOf, Train, System, Adapters, Checked)
 
 		-- Last, so their wheels are stepped first
 		for _, Gearbox in ipairs(Gearboxes) do Adapters[#Adapters + 1] = Boxes[Gearbox] end
@@ -376,8 +377,9 @@ local function Enroll(Entity, Train)
 	ACF.Hints.Set(Entity, "drivetrain_link_ignored", Target ~= nil, Target and { Target = Target })
 end
 
--- A drivetrain short of its solver, with nothing stored on its entities
-local function Assemble(Root)
+-- A drivetrain short of its solver, which its entities are not told of. With Checked, a link that leaves it
+-- no tree is left out.
+local function Assemble(Root, Checked)
 	local Engines, Gearboxes      = Collect(Root)
 	local System                  = Drivetrain.System.New()
 	local ShaftOf, Shafts, BodyOf = BuildShafts(Engines, Gearboxes, System)
@@ -403,7 +405,7 @@ local function Assemble(Root)
 		end
 	end
 
-	BuildOutputs(Engines, Gearboxes, ShaftOf, Shafts, BodyOf, Train, System, Adapters)
+	BuildOutputs(Engines, Gearboxes, ShaftOf, Shafts, BodyOf, Train, System, Adapters, Checked)
 
 	for _, Shaft in ipairs(Shafts) do
 		local Feeds = Shaft.LaunchFeeds
@@ -424,7 +426,11 @@ function Drivetrain.Build(Root)
 	local Hinted                    = Before and Before.Dropped
 	local Train, Engines, Gearboxes = Assemble(Root)
 
-	Train.System:Finalize()
+	if not Train.System:Finalize() then
+		Train, Engines, Gearboxes = Assemble(Root, true)
+
+		Train.System:Finalize()
+	end
 
 	for _, Engine in ipairs(Engines) do Enroll(Engine, Train) end
 	for _, Gearbox in ipairs(Gearboxes) do Enroll(Gearbox, Train) end
@@ -468,7 +474,11 @@ do -- MARK: Linking
 	--- @return boolean # Whether the link stays
 	--- @return string
 	function Drivetrain.ConfirmLink(Source, Target, Message)
-		local Dropped = Assemble(Source).Dropped
+		local System = Assemble(Source).System
+
+		if Drivetrain.TreeSolver.New(System.Bodies, System.Clutches) then return true, Message end
+
+		local Dropped = Assemble(Source, true).Dropped
 
 		if not Dropped then return true, Message end
 

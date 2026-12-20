@@ -37,9 +37,13 @@ function System:AddLimit(Limit)
 	return Limit
 end
 
---- Called once everything is added, before the first step. Its clutches must form a tree.
+--- Called once everything is added, before the first step.
+--- @return boolean # False when its clutches form no tree, which it can't be stepped as
 function System:Finalize()
-	self.Solver    = Drivetrain.TreeSolver.New(self.Bodies, self.Clutches)
+	self.Solver = Drivetrain.TreeSolver.New(self.Bodies, self.Clutches)
+
+	if not self.Solver then return false end
+
 	self.LoadShare = Drivetrain.LoadShare.New(self.Bodies, self.Clutches)
 
 	local Touching = self.Touching
@@ -57,6 +61,8 @@ function System:Finalize()
 	for _, Limit in ipairs(self.Limits) do
 		Limit:Attach(self)
 	end
+
+	return true
 end
 
 local MAX_ORIENTS   = 3 -- Solves per tick, repeated only when a lossy clutch was solved the wrong way round
