@@ -27,15 +27,3 @@ do -- Radial 7
 		MENU_FIELD("Number", "Displacement", { Min = 3.80, Max = 24.00, Default = 9.50, Decimals = 2 })
 	end)
 end
-
--- The toolgun's outline of each layout's model at scale 1; engines scale them with themselves
-ACF.AddHitboxes("models/engines/radial7m.mdl", {
-	Shaft   = { Pos = Vector(-0.665), Scale = Vector(13.3, 11.305, 11.305), Sensitive = true },
-	Piston1 = { Pos = Vector(0, 0, -11.97), Scale = Vector(7.98, 7.98, 13.3), Angle = Angle(0, 0, 0) },
-	Piston2 = { Pos = Vector(0, 9.359, -7.463), Scale = Vector(7.98, 7.98, 13.3), Angle = Angle(0, 0, 51.429) },
-	Piston3 = { Pos = Vector(0, 11.67, 2.664), Scale = Vector(7.98, 7.98, 13.3), Angle = Angle(0, 0, 102.857) },
-	Piston4 = { Pos = Vector(0, 5.194, 10.785), Scale = Vector(7.98, 7.98, 13.3), Angle = Angle(0, 0, 154.286) },
-	Piston5 = { Pos = Vector(0, -5.194, 10.785), Scale = Vector(7.98, 7.98, 13.3), Angle = Angle(0, 0, 205.714) },
-	Piston6 = { Pos = Vector(0, -11.67, 2.664), Scale = Vector(7.98, 7.98, 13.3), Angle = Angle(0, 0, 257.143) },
-	Piston7 = { Pos = Vector(0, -9.359, -7.463), Scale = Vector(7.98, 7.98, 13.3), Angle = Angle(0, 0, 308.571) },
-})

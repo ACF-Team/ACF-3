@@ -99,34 +99,3 @@ do -- Inline 6
 		MENU_FIELD("Number", "Displacement", { Min = 2.20, Max = 20.00, Default = 4.80, Decimals = 2 })
 	end)
 end
-
--- The toolgun's outline of each layout's model at scale 1; engines scale them with themselves
-ACF.AddHitboxes("models/engines/1cylmed.mdl", {
-	Shaft  = { Pos = Vector(5.4), Scale = Vector(21.6, 10.8, 10.8), Sensitive = true },
-	Piston = { Pos = Vector(10.125, 0, 12.825), Scale = Vector(12.15, 10.8, 14.85) },
-})
-
-ACF.AddHitboxes("models/engines/inline2s.mdl", {
-	Shaft   = { Pos = Vector(-1.25, 0, 4.75), Scale = Vector(15.5, 8, 9), Sensitive = true },
-	Pistons = { Pos = Vector(-0.5, 0, 13.25), Scale = Vector(10, 5, 8) },
-})
-
-ACF.AddHitboxes("models/engines/inline3m.mdl", {
-	Shaft   = { Pos = Vector(0.75, 0, 7.125), Scale = Vector(27.75, 12, 13.5), Sensitive = true },
-	Pistons = { Pos = Vector(1.5, 0.375, 19.875), Scale = Vector(21, 8.25, 12) },
-})
-
-ACF.AddHitboxes("models/engines/inline4m.mdl", {
-	Shaft   = { Pos = Vector(0.75, 0, 7.125), Scale = Vector(34.5, 11.25, 13.5), Sensitive = true },
-	Pistons = { Pos = Vector(1.875, 0, 19.875), Scale = Vector(27.375, 7.875, 12) },
-})
-
-ACF.AddHitboxes("models/engines/inline5m.mdl", {
-	Shaft   = { Pos = Vector(-1.125, 0, 7.125), Scale = Vector(42, 11.25, 13.5), Sensitive = true },
-	Pistons = { Pos = Vector(0.375, 0, 20.25), Scale = Vector(34.5, 7.875, 12.75) },
-})
-
-ACF.AddHitboxes("models/engines/inline6m.mdl", {
-	Shaft   = { Pos = Vector(0.75, 0, 7.125), Scale = Vector(48, 11.25, 13.5), Sensitive = true },
-	Pistons = { Pos = Vector(1.875, 0, 20.25), Scale = Vector(40.5, 7.875, 12.75) },
-})

@@ -45,8 +45,3 @@ do -- Electric Motor
 		MENU_FIELD("Number", "Power", { Min = 8, Max = 495, Default = 261, Decimals = 0 })
 	end)
 end
-
--- The toolgun's outline of each layout's model at scale 1; engines scale them with themselves
-ACF.AddHitboxes("models/engines/emotor-standalone-mid.mdl", {
-	Main = { Pos = Vector(11.97), Scale = Vector(26.6, 21.28, 21.28), Sensitive = true },
-})

@@ -59,17 +59,3 @@ do -- Transaxial Gas Turbine
 		MENU_FIELD("Number", "Power", { Min = 116, Max = 1120, Default = 272, Decimals = 0 })
 	end)
 end
-
--- The toolgun's outline of each layout's model at scale 1; engines scale them with themselves
-ACF.AddHitboxes("models/engines/gasturbine_m.mdl", {
-	Main   = { Pos = Vector(3), Scale = Vector(39, 16.5, 16.5), Sensitive = true },
-	Intake = { Pos = Vector(30), Scale = Vector(15, 22.5, 22.5) },
-	Output = { Pos = Vector(-24, 0, 6), Scale = Vector(15, 22.5, 36) },
-})
-
-ACF.AddHitboxes("models/engines/turbine_m.mdl", {
-	Main    = { Pos = Vector(9), Scale = Vector(33, 15, 15), Sensitive = true },
-	Chamber = { Pos = Vector(-14.25), Scale = Vector(13.5, 19.5, 19.5) },
-	Exhaust = { Pos = Vector(-28.5), Scale = Vector(15, 15, 15) },
-	Intake  = { Pos = Vector(29.25), Scale = Vector(7.5, 18, 18) },
-})

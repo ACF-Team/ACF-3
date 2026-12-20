@@ -36,18 +36,3 @@ do -- Flat 6
 		MENU_FIELD("Number", "Displacement", { Min = 2.80, Max = 15.80, Default = 8.30, Decimals = 2 })
 	end)
 end
-
--- The toolgun's outline of each layout's model at scale 1; engines scale them with themselves
-ACF.AddHitboxes("models/engines/b4med.mdl", {
-	Main         = { Pos = Vector(10.625, 0, 0.625), Scale = Vector(22.5, 20, 11.25), Sensitive = true },
-	LeftBank     = { Pos = Vector(11.25, -12.5, 2.5), Scale = Vector(20, 5, 7.5) },
-	RightBank    = { Pos = Vector(11.25, 12.5, 2.5), Scale = Vector(20, 5, 7.5) },
-	UpperSection = { Pos = Vector(8.75, 0, 8.75), Scale = Vector(13.75, 28.75, 5) },
-})
-
-ACF.AddHitboxes("models/engines/b6med.mdl", {
-	Main         = { Pos = Vector(16.5, 0, 0.75), Scale = Vector(33, 24, 13.5), Sensitive = true },
-	LeftBank     = { Pos = Vector(18, -15, 3), Scale = Vector(30, 6, 9) },
-	RightBank    = { Pos = Vector(18, 15, 3), Scale = Vector(30, 6, 9) },
-	UpperSection = { Pos = Vector(13.5, 0, 10.5), Scale = Vector(22.5, 34.5, 6) },
-})

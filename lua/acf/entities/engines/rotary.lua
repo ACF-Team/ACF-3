@@ -59,16 +59,3 @@ do -- 4-Rotor
 		MENU_FIELD("Number", "Displacement", { Min = 1.80, Max = 2.68, Default = 2.60, Decimals = 2 })
 	end)
 end
-
--- The toolgun's outline of each layout's model at scale 1; engines scale them with themselves
-ACF.AddHitboxes("models/engines/wankel_2_med.mdl", {
-	Main = { Pos = Vector(7.5), Scale = Vector(16, 13, 17), Sensitive = true },
-})
-
-ACF.AddHitboxes("models/engines/wankel_3_med.mdl", {
-	Main = { Pos = Vector(10.25), Scale = Vector(22, 13, 17), Sensitive = true },
-})
-
-ACF.AddHitboxes("models/engines/wankel_4_med.mdl", {
-	Main = { Pos = Vector(13), Scale = Vector(26.5, 13, 17), Sensitive = true },
-})
