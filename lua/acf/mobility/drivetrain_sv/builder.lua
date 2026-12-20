@@ -360,10 +360,16 @@ do -- MARK: Outputs
 	end
 end
 
--- Tags an engine or gearbox with its drivetrain, and shows or clears the hint for a link left out
+-- Tags an engine or gearbox with its drivetrain, and shows or clears the hint for a link left out. The
+-- drivetrain takes over when the one it replaces last stepped, so a rebuild can't step an entity twice in a tick.
 local function Enroll(Entity, Train)
 	local Targets = Train.Dropped and Train.Dropped[Entity]
 	local Target  = Targets and Targets[1] or nil
+	local Before  = Entity.ACF_Powertrain
+
+	if Before and Before.LastStep and Before.LastStep > (Train.LastStep or -math.huge) then
+		Train.LastStep, Train.LastTick = Before.LastStep, Before.LastTick
+	end
 
 	Entity.ACF_Powertrain = Train
 
