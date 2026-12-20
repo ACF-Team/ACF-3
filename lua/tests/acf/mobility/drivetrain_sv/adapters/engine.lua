@@ -148,6 +148,22 @@ return {
         },
 
         {
+            name = "Damaged to a quarter of its torque, an engine still idles against its own losses",
+            func = function()
+                local Step, EntTbl, Shaft = Rig( PISTON )
+
+                Shaft.Omega       = IDLE
+                EntTbl.PeakTorque = 75 -- Damage lowers it without its drivetrain being built again
+
+                Step( 198 )
+
+                expect( EntTbl.Firing ).to.beTrue()
+                expect( Shaft.Omega ).to.beGreaterThan( 0.8 * IDLE )
+                expect( Shaft.Omega ).to.beLessThan( IDLE )
+            end
+        },
+
+        {
             name = "A load past the idle governor's reserve lugs the engine down and stalls it",
             func = function()
                 local Step, EntTbl, Shaft = Rig( PISTON )

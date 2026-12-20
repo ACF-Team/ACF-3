@@ -117,9 +117,7 @@ Classes.DefineClass("ACF.EngineTypes.BaseEngineType", function(CLASS)
 		function CLASS:InitState() end
 
 		--- Called when the engine's drivetrain is built.
-		function CLASS:OnBuilt(EntTbl)
-			EntTbl.IdleAuthority = self:GetIdleAuthority(EntTbl)
-		end
+		function CLASS:OnBuilt() end
 
 		--- Firing, cranking or stalled, from the speed the shaft starts the tick at. A stalled engine left
 		--- switched on cranks again by itself, and turning it past its catch speed, as rolling the vehicle in
@@ -166,7 +164,12 @@ Classes.DefineClass("ACF.EngineTypes.BaseEngineType", function(CLASS)
 
 		--- The idle governor's opening, capped at the engine's idle authority.
 		function CLASS:GetIdleThrottle(EntTbl, Omega)
-			return min(self:GetGovernor(EntTbl, Omega), EntTbl.IdleAuthority)
+			local Governor = self:GetGovernor(EntTbl, Omega)
+
+			if Governor == 0 then return 0 end -- At or above idle
+
+			-- Not kept between ticks, as damage lowers the engine's torque without a rebuild
+			return min(Governor, self:GetIdleAuthority(EntTbl))
 		end
 
 		--- The driver's throttle, opened by the idle governor and cut by the rev limiter.
