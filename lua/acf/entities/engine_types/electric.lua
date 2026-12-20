@@ -111,11 +111,8 @@ Classes.DefineClass("ACF.EngineTypes.Electric", "ACF.EngineTypes.BaseEngineType"
 		function CLASS:InitState(EntTbl)
 			EntTbl.Regen       = EntTbl.Regen or 0
 			EntTbl.RegenTorque = EntTbl.RegenTorque or 0
-		end
-
-		function CLASS:OnBuilt(EntTbl)
-			EntTbl.ChargeShare = 0 -- Share of what its friction clutch holds that charges
-			EntTbl.ChargeTank  = false -- The battery it charges
+			EntTbl.ChargeShare = EntTbl.ChargeShare or 0 -- Share of what its friction clutch holds that charges
+			EntTbl.ChargeTank  = EntTbl.ChargeTank or false -- The battery it charges
 		end
 
 		function CLASS:UpdateState(EntTbl)

@@ -64,9 +64,9 @@ local function Rebind(self)
 	if not Phys or not IsPhysObjValid(Phys) then return self.Phys, false, false end
 
 	self.Phys       = Phys
-	self.InertiaAge = 0 -- Its inertia, radius and what is locked to it are read again on its next step
-
-	PHYSOBJ.EnableDrag(Phys, false) -- A new physics object starts with drag
+	-- Its inertia, radius and what is locked to it are read again on its next step, which also turns off the
+	-- drag a new physics object starts with
+	self.InertiaAge = 0
 
 	return Phys, true, PHYSOBJ.IsMotionEnabled(Phys)
 end
@@ -75,15 +75,12 @@ end
 --- @param Axis vector
 --- @param Reference entity
 --- @param Train table
+--- Changes nothing on the prop, as a link is checked by building its drivetrain before the link is kept.
 --- @return table? # nil without a physics object
 function Wheel.New(Entity, Axis, Reference, Train)
 	local Phys = Entity:GetPhysicsObject()
 
 	if not IsPhysObjValid(Phys) then return end
-
-	-- Physics drag can zero a light prop's spin in one tick, and the load learned from that miss grows until
-	-- it turns the engine backwards
-	PHYSOBJ.EnableDrag(Phys, false)
 
 	local Inertia = WheelProp.GetAxialInertia(Phys, Axis)
 	local Body    = Drivetrain.Output.New(Inertia)
@@ -241,6 +238,10 @@ function Wheel:PreStep(DeltaTime)
 		self.Grip       = WheelProp.GetGrip(Phys) -- The material tool changes it without notice
 		self.Welded     = WheelProp.IsWelded(Entity)
 		self.InertiaAge = INERTIA_TICKS
+
+		-- Physics drag can zero a light prop's spin in one tick, and the load learned from that miss grows
+		-- until it turns the engine backwards
+		PHYSOBJ.EnableDrag(Phys, false)
 
 		-- Constraints change rarely and without notice
 		self.Group, self.GroupInertia = WheelGroup.Find(self, Entity, Phys, self.Axis, Chassis, self.Group)

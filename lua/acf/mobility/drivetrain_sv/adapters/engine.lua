@@ -29,8 +29,6 @@ function Engine.New(Entity, Shaft, Friction)
 
 	Shaft:AddSource(Object)
 
-	Object.Type:OnBuilt(EntTbl)
-
 	return Object
 end
 

@@ -116,9 +116,6 @@ Classes.DefineClass("ACF.EngineTypes.BaseEngineType", function(CLASS)
 		--- what the engine already has is kept.
 		function CLASS:InitState() end
 
-		--- Called when the engine's drivetrain is built.
-		function CLASS:OnBuilt() end
-
 		--- Firing, cranking or stalled, from the speed the shaft starts the tick at. A stalled engine left
 		--- switched on cranks again by itself, and turning it past its catch speed, as rolling the vehicle in
 		--- gear does, makes it fire without the starter.
