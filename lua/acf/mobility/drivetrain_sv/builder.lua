@@ -122,9 +122,9 @@ do -- MARK: Shafts
 		return Engines, Gearboxes
 	end
 
-	local function NewShaft(Engine, ShaftOf, System)
+	local function NewShaft(Engine, ShaftOf, System, Works)
 		local Body               = System:AddBody(Drivetrain.Body.New(0))
-		local Engines, Gearboxes = Drivetrain.GetShaft(Engine, ShaftOf, ACF.IsOperational)
+		local Engines, Gearboxes = Drivetrain.GetShaft(Engine, ShaftOf, Works)
 		local RPM                = 0
 
 		for _, Member in ipairs(Engines) do
@@ -146,14 +146,14 @@ do -- MARK: Shafts
 		}
 	end
 
-	function BuildShafts(Engines, Gearboxes, System)
+	function BuildShafts(Engines, Gearboxes, System, Works)
 		local ShaftOf = {}
 		local Shafts  = {}
 		local BodyOf  = {}
 
 		for _, Engine in ipairs(Engines) do
-			if ACF.IsOperational(Engine) and not ShaftOf[Engine] then
-				Shafts[#Shafts + 1] = NewShaft(Engine, ShaftOf, System)
+			if not ShaftOf[Engine] and (not Works or Works(Engine)) then
+				Shafts[#Shafts + 1] = NewShaft(Engine, ShaftOf, System, Works)
 			end
 		end
 
@@ -176,26 +176,6 @@ do -- MARK: Outputs
 		return System:AddClutch(Drivetrain.Clutch.New(Input, Output, 0, 1, 0))
 	end
 
-	-- A drivetrain is solved as a tree. Nearly every layout is one, so a build first takes every link. One
-	-- that turns out to be none is built again with each link checked as it is added: a link that would close
-	-- a loop, or join two differentials by their sides, is left out and noted for its driver's hint. Links
-	-- come in entity order, so every build leaves out the same one.
-	local function AddLink(System, Driver, Input, Output, Target, Checked)
-		local Clutches = System.Clutches
-		local Clutch   = AddClutch(System, Input, Output)
-
-		if not Checked or Drivetrain.TreeSolver.New(System.Bodies, Clutches) then return Clutch end
-
-		local Train   = Driver.Train
-		local Dropped = Train.Dropped or {}
-		local Targets = Dropped[Driver.Entity] or {}
-
-		Clutches[#Clutches]    = nil
-		Targets[#Targets + 1]  = Target
-		Dropped[Driver.Entity] = Targets
-		Train.Dropped          = Dropped
-	end
-
 	local function AddDriveshafts(Shafts, BodyOf, Boxes, System)
 		for _, Shaft in ipairs(Shafts) do
 			for _, Gearbox in ipairs(Shaft.Gearboxes) do
@@ -212,17 +192,15 @@ do -- MARK: Outputs
 		end
 	end
 
-	local function AddGearboxes(Box, BodyOf, Boxes, System, Checked)
+	local function AddGearboxes(Box, BodyOf, Boxes, System)
 		local Links = Box.Entity:GetDrivenGearboxes()
 
 		for _, Target in ipairs(SortedKeys(Links)) do
 			local Link   = Links[Target]
-			local Clutch = AddLink(System, Box, Box:GetSideBody(Link.Side), BodyOf[Target], Target, Checked)
+			local Clutch = AddClutch(System, Box:GetSideBody(Link.Side), BodyOf[Target])
 
-			if Clutch then
-				Box:AddLink(Clutch, Link, Boxes[Target])
-				Boxes[Target]:AddFeed(Clutch, false)
-			end
+			Box:AddLink(Clutch, Link, Boxes[Target])
+			Boxes[Target]:AddFeed(Clutch, false)
 		end
 	end
 
@@ -254,9 +232,8 @@ do -- MARK: Outputs
 		return Adapter
 	end
 
-	-- A driver that can turn nothing has no body to couple them to, and only brakes them. So does one whose
-	-- link was left out.
-	local function AddWheels(Driver, WheelOf, Train, System, Adapters, Checked)
+	-- A driver that can turn nothing has no body to couple them to, and only brakes them
+	local function AddWheels(Driver, WheelOf, Train, System, Adapters)
 		local Entity = Driver.Entity
 		local Links  = Entity:GetDrivenWheels()
 
@@ -264,7 +241,7 @@ do -- MARK: Outputs
 			local Link    = Links[Wheel]
 			local Adapter = GetWheel(Wheel, Link.Axis, Entity, WheelOf, Train, System, Adapters)
 			local Body    = Adapter and Driver:GetSideBody(Link.Side)
-			local Clutch  = Body and AddLink(System, Driver, Body, Adapter.Body, Wheel, Checked)
+			local Clutch  = Body and AddClutch(System, Body, Adapter.Body)
 
 			if Clutch then
 				Adapter:Couple(Clutch)
@@ -323,19 +300,19 @@ do -- MARK: Outputs
 	end
 
 	-- A wrecked or disabled engine is on no shaft. Wrecked, it still brakes its wheels, as a gearbox does
-	local function AddDirect(Engines, ShaftOf, WheelOf, Train, System, Adapters, Checked)
+	local function AddDirect(Engines, ShaftOf, WheelOf, Train, System, Adapters)
 		for _, Engine in ipairs(Engines) do
 			if next(Engine:GetDrivenWheels()) then
 				local Direct = Drivetrain.Adapters.Direct.New(Engine, ShaftOf[Engine], Train)
 
-				AddWheels(Direct, WheelOf, Train, System, Adapters, Checked)
+				AddWheels(Direct, WheelOf, Train, System, Adapters)
 
 				Adapters[#Adapters + 1] = Direct
 			end
 		end
 	end
 
-	function BuildOutputs(Engines, Gearboxes, ShaftOf, Shafts, BodyOf, Train, System, Adapters, Checked)
+	function BuildOutputs(Engines, Gearboxes, ShaftOf, Shafts, BodyOf, Train, System, Adapters)
 		local Boxes   = {}
 		local WheelOf = {}
 		local FeedOf  = FindFeeds(Shafts)
@@ -349,40 +326,36 @@ do -- MARK: Outputs
 		for _, Gearbox in ipairs(Gearboxes) do
 			local Box = Boxes[Gearbox]
 
-			AddGearboxes(Box, BodyOf, Boxes, System, Checked)
-			AddWheels(Box, WheelOf, Train, System, Adapters, Checked)
+			AddGearboxes(Box, BodyOf, Boxes, System)
+			AddWheels(Box, WheelOf, Train, System, Adapters)
 			AddEffectors(Box, FeedOf[Gearbox], Train, System, Adapters)
 		end
 
-		AddDirect(Engines, ShaftOf, WheelOf, Train, System, Adapters, Checked)
+		AddDirect(Engines, ShaftOf, WheelOf, Train, System, Adapters)
 
 		-- Last, so their wheels are stepped first
 		for _, Gearbox in ipairs(Gearboxes) do Adapters[#Adapters + 1] = Boxes[Gearbox] end
 	end
 end
 
--- Tags an engine or gearbox with its drivetrain, and shows or clears the hint for a link left out. The
--- drivetrain takes over when the one it replaces last stepped, so a rebuild can't step an entity twice in a tick.
+-- Tags an engine or gearbox with its drivetrain. The drivetrain takes over when the one it replaces last
+-- stepped, so a rebuild can't step an entity twice in a tick.
 local function Enroll(Entity, Train)
-	local Targets = Train.Dropped and Train.Dropped[Entity]
-	local Target  = Targets and Targets[1] or nil
-	local Before  = Entity.ACF_Powertrain
+	local Before = Entity.ACF_Powertrain
 
 	if Before and Before.LastStep and Before.LastStep > (Train.LastStep or -math.huge) then
 		Train.LastStep, Train.LastTick = Before.LastStep, Before.LastTick
 	end
 
 	Entity.ACF_Powertrain = Train
-
-	ACF.Hints.Set(Entity, "drivetrain_link_ignored", Target ~= nil, Target and { Target = Target })
 end
 
--- A drivetrain short of its solver, which its entities are not told of. With Checked, a link that leaves it
--- no tree is left out.
-local function Assemble(Root, Checked)
+-- A drivetrain short of its solver, which its entities are not told of. Works says which engines are on a
+-- shaft. Without it every engine is.
+local function Assemble(Root, Works)
 	local Engines, Gearboxes      = Collect(Root)
 	local System                  = Drivetrain.System.New()
-	local ShaftOf, Shafts, BodyOf = BuildShafts(Engines, Gearboxes, System)
+	local ShaftOf, Shafts, BodyOf = BuildShafts(Engines, Gearboxes, System, Works)
 	local Adapters                = {}
 	local Members                 = {}
 	local Bodies                  = {}
@@ -405,7 +378,7 @@ local function Assemble(Root, Checked)
 		end
 	end
 
-	BuildOutputs(Engines, Gearboxes, ShaftOf, Shafts, BodyOf, Train, System, Adapters, Checked)
+	BuildOutputs(Engines, Gearboxes, ShaftOf, Shafts, BodyOf, Train, System, Adapters)
 
 	for _, Shaft in ipairs(Shafts) do
 		local Feeds = Shaft.LaunchFeeds
@@ -422,27 +395,17 @@ end
 --- @param Root entity
 --- @return table
 function Drivetrain.Build(Root)
-	local Before                    = Root.ACF_Powertrain
-	local Hinted                    = Before and Before.Dropped
-	local Train, Engines, Gearboxes = Assemble(Root)
+	local Train, Engines, Gearboxes = Assemble(Root, ACF.IsOperational)
 
+	-- Links are checked as they are made, so this is a fault. Nothing of it steps until a link changes
 	if not Train.System:Finalize() then
-		Train, Engines, Gearboxes = Assemble(Root, true)
+		ErrorNoHaltWithStack("The drivetrain of " .. tostring(Root) .. " is no tree\n")
 
-		Train.System:Finalize()
+		table.Empty(Train.Adapters)
 	end
 
 	for _, Engine in ipairs(Engines) do Enroll(Engine, Train) end
 	for _, Gearbox in ipairs(Gearboxes) do Enroll(Gearbox, Train) end
-
-	if not Hinted then return Train end
-
-	-- Drivers the last build hinted that this one no longer reaches
-	for Entity in pairs(Hinted) do
-		if IsValid(Entity) and Entity.ACF_Powertrain ~= Train then
-			ACF.Hints.Set(Entity, "drivetrain_link_ignored", false)
-		end
-	end
 
 	return Train
 end
@@ -450,24 +413,9 @@ end
 do -- MARK: Linking
 	local REFUSED = "Cannot link: it would close a loop, or join two differentials by their sides."
 
-	-- Whether the drivetrain a driver is on already leaves its link to a target out
-	local function IsLeftOut(Driver, Target)
-		local Train   = Driver.ACF_Powertrain
-		local Targets = Train and Train.Dropped and Train.Dropped[Driver]
-
-		return Targets and table.HasValue(Targets, Target) or false
-	end
-
-	local function IsAllLeftOut(Driver, Targets)
-		for _, Target in ipairs(Targets) do
-			if not IsLeftOut(Driver, Target) then return false end
-		end
-
-		return true
-	end
-
-	--- Ends a link function. The link just made is taken off again when a build would have to leave a link
-	--- out for it.
+	--- Ends a link function. A drivetrain is solved as a tree, so the link just made is taken off again when
+	--- it would close a loop or join two differentials by their sides. Every engine counts as working here,
+	--- so a repair can't make a loop of links that were kept.
 	--- @param Source entity # The engine or gearbox it was made from
 	--- @param Target entity
 	--- @param Message string # What it reports when the link stays
@@ -478,18 +426,8 @@ do -- MARK: Linking
 
 		if Drivetrain.TreeSolver.New(System.Bodies, System.Clutches) then return true, Message end
 
-		local Dropped = Assemble(Source, true).Dropped
+		Source:Unlink(Target)
 
-		if not Dropped then return true, Message end
-
-		for Driver, Targets in pairs(Dropped) do
-			if not IsAllLeftOut(Driver, Targets) then
-				Source:Unlink(Target)
-
-				return false, REFUSED
-			end
-		end
-
-		return true, Message
+		return false, REFUSED
 	end
 end

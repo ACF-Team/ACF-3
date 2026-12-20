@@ -38,7 +38,6 @@ function Powertrain.New(Root, System, Adapters, Engines, Shafts)
 		Stale       = false,
 		Resting     = false,
 		Parked      = false, -- Has engines, and every one is off and still. Updated every step
-		Dropped     = false, -- Per driver with links its build left out: their targets, in build order
 		MassRatio   = 1,
 		Steps       = 0,
 		SpinChassis = false,

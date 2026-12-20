@@ -144,18 +144,6 @@ do -- MARK: Mobility hints
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
-	Register("drivetrain_link_ignored", {
-		Title  = "Link Ignored",
-		Detail = function(Data)
-			local Target = Data.Target
-
-			return "The link to " .. (IsValid(Target) and "[" .. Target:EntIndex() .. "]" or "a removed part") .. " is ignored."
-		end,
-		Help   = "Power can reach a gearbox or wheel through one path only. This link closes a loop, or joins " ..
-			"two differentials by their sides. Remove it or the other path.",
-		Ponder = "acf.tankbasics.drivetrain",
-	})
-
 	local function SizingExceeded(Data)
 		return "Rating exceeded by " .. ((Data.Percent or 0) - 100) .. "%"
 	end
