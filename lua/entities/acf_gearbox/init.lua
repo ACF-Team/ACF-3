@@ -1,5 +1,3 @@
-jit.off(true, true) -- Short loops once a tick, where recording traces costs more than it saves
-
 AddCSLuaFile("cl_init.lua")
 AddCSLuaFile("shared.lua")
 

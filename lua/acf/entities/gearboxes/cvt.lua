@@ -1,5 +1,3 @@
-jit.off(true, true) -- Short loops once a tick, where recording traces costs more than it saves
-
 -- CVT (continuously variable transmission)
 local ACF       = ACF
 local Classes   = ACF.Classes

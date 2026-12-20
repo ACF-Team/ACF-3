@@ -1,5 +1,3 @@
-jit.off(true, true) -- Short loops once a tick, where recording traces costs more than it saves
-
 local ACF        = ACF
 local Drivetrain = ACF.Mobility.Drivetrain
 local WheelGroup = Drivetrain.WheelGroup or {}

@@ -1,5 +1,3 @@
-jit.off(true, true) -- Short loops once a tick, where recording traces costs more than it saves
-
 local ACF      = ACF
 local Adapters = ACF.Mobility.Drivetrain.Adapters
 local Effector = setmetatable(Adapters.Effector or {}, { __index = Adapters.Base })
