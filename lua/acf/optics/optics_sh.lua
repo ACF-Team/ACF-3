@@ -12,15 +12,22 @@ Optics.Modes = {
 if SERVER then return end
 
 do -- MARK: Sensor image
-	-- The image an acf_optic's sensor makes, from a sensor table of its class (Thermal or NightVision)
+	-- The image an acf_optic's sensor makes, drawn by shaders/src/acf_optic_ps20b.fxc from a sensor table of its class (Thermal or NightVision)
 	Optics.NightBrightness  = 0.7 -- Automatic gain is set so the average of the image reaches this much of the display's range
 	Optics.NightMinGain     = 1 -- Least an image intensifier amplifies light, in bright surroundings
 	Optics.NightGainSpeed   = 4 -- How quickly the automatic gain follows the image's brightness, per second
 	Optics.NightMeterDelay  = 0.1 -- Seconds between measurements of the image's brightness
 	Optics.ThermalRampSpeed = 4 -- How quickly a thermal imager's image comes up from black when it powers on, per second
 
-	local Image     = { ["$pp_colour_colour"] = 0 } -- Grayscale, amplified by the gain
+	local Display = CreateMaterial("acf_optic_sensor", "screenspace_general", {
+		["$pixshader"]       = "acf_optic_ps20b",
+		["$basetexture"]     = "_rt_FullFrameFB",
+		["$vertextransform"] = 1,
+		["$ignorez"]         = 1,
+	})
+
 	local Meter     = GetRenderTarget("acf_nightvision_meter", 16, 16) -- The image shrunk down to be averaged
+	local White     = Vector(1, 1, 1)
 	local Gain      = 1
 	local Target    = Gain
 	local NextMeter = 0
@@ -55,7 +62,7 @@ do -- MARK: Sensor image
 
 		if Now >= NextMeter then
 			NextMeter = Now + Optics.NightMeterDelay
-			Target    = math.Clamp(Optics.NightBrightness ^ 2.2 / math.max(MeasureImage(), 0.001), Optics.NightMinGain, Sensor.MaxGain)
+			Target    = math.Clamp(-math.log(1 - Optics.NightBrightness) / math.max(MeasureImage(), 0.001), Optics.NightMinGain, Sensor.MaxGain)
 		end
 
 		Gain = Gain + (Target - Gain) * math.min(FrameTime() * Optics.NightGainSpeed, 1)
@@ -63,14 +70,22 @@ do -- MARK: Sensor image
 
 	--- @class OpticSensor
 	--- @field MaxGain number|nil # Most an image intensifier amplifies light, which also turns on its automatic gain; unset for a thermal imager
+	--- @field Rows number|nil # Rows of sensor cells, the screen's own when unset
+	--- @field Blur number|nil # How far each point spreads, in sensor cells
+	--- @field Grain number|nil # Strength of the noise that changes every frame
+	--- @field Banding number|nil # Strength of the fixed stripes between detector rows
+	--- @field Distortion number|nil # How far the edges of the image are pulled in
 	--- @field Color Vector|nil # Display color, white when unset
 	--- @field Bloom table|nil # DrawBloom's darken, multiply, width, height and passes, for halos around bright spots
 
 	--- Replaces the screen with what the sensor makes of it, called from RenderScreenspaceEffects
 	--- @param Sensor OpticSensor # The Thermal or NightVision table of an optic class
 	function Optics.DrawSensor(Sensor)
-		local Color = Sensor.Color
-		local Bloom = Sensor.Bloom
+		local Color  = Sensor.Color or White
+		local Bloom  = Sensor.Bloom
+		local Rows   = Sensor.Rows or ScrH()
+		local Across = Rows * ScrW() / ScrH() -- Cells are square, so a wider screen has more of them across
+		local Blur   = Sensor.Blur or 0
 
 		render.UpdateScreenEffectTexture()
 
@@ -80,17 +95,23 @@ do -- MARK: Sensor image
 			Gain = Gain + (1 - Gain) * math.min(FrameTime() * Optics.ThermalRampSpeed, 1)
 		end
 
-		Image["$pp_colour_contrast"] = Gain ^ (1 / 2.2) -- The gain amplifies light, and the screen holds it gamma encoded
-		DrawColorModify(Image)
-
-		if Color then -- Multiplies the image by the display color
-			render.OverrideBlend(true, BLEND_DST_COLOR, BLEND_ZERO, BLENDFUNC_ADD)
-			cam.Start2D()
-			surface.SetDrawColor(Color.x * 255, Color.y * 255, Color.z * 255)
-			surface.DrawRect(0, 0, ScrW(), ScrH())
-			cam.End2D()
-			render.OverrideBlend(false)
-		end
+		Display:SetFloat("$c0_x", math.random() * 100)
+		Display:SetFloat("$c0_y", Gain)
+		Display:SetFloat("$c0_z", Sensor.Grain or 0)
+		Display:SetFloat("$c0_w", Sensor.MaxGain and 1 or 0)
+		Display:SetFloat("$c1_x", Across)
+		Display:SetFloat("$c1_y", Rows)
+		Display:SetFloat("$c1_z", Sensor.Distortion or 0)
+		Display:SetFloat("$c2_x", Color.x)
+		Display:SetFloat("$c2_y", Color.y)
+		Display:SetFloat("$c2_z", Color.z)
+		Display:SetFloat("$c2_w", Sensor.Banding or 0)
+		Display:SetFloat("$c3_x", 1 / Across) -- Worked out here once rather than by every pixel
+		Display:SetFloat("$c3_y", 1 / Rows)
+		Display:SetFloat("$c3_z", Blur / Across)
+		Display:SetFloat("$c3_w", Blur / Rows)
+		render.SetMaterial(Display)
+		render.DrawScreenQuad()
 
 		if Bloom then DrawBloom(Bloom[1], Bloom[2], Bloom[3], Bloom[4], Bloom[5], 1, 1, 1, 1) end -- Halos around bright spots
 	end

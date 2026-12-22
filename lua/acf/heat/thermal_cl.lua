@@ -6,8 +6,15 @@ Heat.BodyHeat  = 0.6 -- Players, NPCs and ragdolls
 Heat.ColdLevel = 0.55 -- Brightness of things at ambient temperature
 Heat.HotLevel  = 3 -- Brightness of things at full heat
 
+Heat.GlowPower   = 0.3 -- Brightness a source at full heat adds to the surfaces right next to it
+Heat.GlowRadius  = 300 -- Units a source's glow reaches
+Heat.GlowMinimum = 0.05 -- Heat below which an entity doesn't glow
+Heat.GlowLimit   = 16 -- Most sources drawn at once, nearest first
+
 local Stack    = {} -- Entity -> true, drawn by our own pass instead of the engine
-local Levels   = {} -- Entity -> brightness of its heat, refreshed a few times a second
+local Sources  = {} -- Glowing entities, nearest first, refreshed a few times a second
+local Lit      = {} -- Entity -> what the glow draws it with, for every entity a source reaches
+local Levels   = {} -- Entity -> brightness of its heat, refreshed with the glow sources
 local Seen     = {} -- Entity -> last frame the engine asked to draw it, so we skip what it culled
 local Frame    = 0
 local Hidden   = false
@@ -75,6 +82,16 @@ local function DrawStack()
 
 	render.MaterialOverride(Surface)
 	render.SuppressEngineLighting(true)
+
+	-- Pixels where a lit entity is visible are marked 1, tested against the screen's own depth, so the glow skips whatever covers them
+	render.ClearStencil()
+	render.SetStencilEnable(true)
+	render.SetStencilWriteMask(255)
+	render.SetStencilTestMask(255)
+	render.SetStencilCompareFunction(STENCIL_ALWAYS)
+	render.SetStencilPassOperation(STENCIL_REPLACE)
+	render.SetStencilFailOperation(STENCIL_KEEP)
+	render.SetStencilZFailOperation(STENCIL_KEEP)
 	Hidden = false
 
 	for Ent in pairs(Stack) do
@@ -87,26 +104,163 @@ local function DrawStack()
 				local Level = Levels[Ent] or Cold
 
 				render.SetColorModulation(Level, Level, Level)
+				render.SetStencilReferenceValue(Lit[Ent] and 1 or 0)
 				Render(Ent, STUDIO_RENDER)
 			end
 		end
 	end
 
 	Hidden = true
+	render.SetStencilEnable(false)
 	render.SetColorModulation(1, 1, 1)
 	render.SuppressEngineLighting(false)
 	render.MaterialOverride(nil)
 end
 
--- Refreshes every entity's heat brightness, which changes far slower than the frame rate
-local function UpdateLevels()
-	local Cold  = Heat.ColdLevel
-	local Range = Heat.HotLevel - Cold
+local UpdateSources, DrawGlow
 
-	Levels = {}
+do -- Glow of hot entities on the surfaces around them, drawn with the shaders in shaders/src
+	-- Its own depth buffer, as a render target can't share the screen's while antialiasing is on; the stencil from DrawStack stands in for the scene's depth
+	local Positions = GetRenderTargetEx("acf_thermal_positions", ScrW(), ScrH(), RT_SIZE_FULL_FRAME_BUFFER, MATERIAL_RT_DEPTH_SEPARATE, 1 + 256 + 512, 0, IMAGE_FORMAT_RGBA16161616F)
 
-	for Ent in pairs(Stack) do
-		if IsValid(Ent) and not Ent:IsDormant() then Levels[Ent] = Cold + Range * GetHeat(Ent) end
+	local SurfacePass = CreateMaterial("acf_thermal_surface_pass", "screenspace_general", {
+		["$pixshader"]       = "acf_thermal_position_ps30",
+		["$vertexshader"]    = "acf_thermal_position_vs30",
+		["$vertextransform"] = 1,
+		["$ignorez"]         = 0,
+	})
+
+	-- DrawScreenQuad only lands on the whole screen, with texture coordinates, with $vertextransform
+	local GlowPass = CreateMaterial("acf_thermal_glow_pass", "screenspace_general", {
+		["$pixshader"]       = "acf_thermal_spread_ps20b",
+		["$basetexture"]     = Positions:GetName(),
+		["$vertextransform"] = 1,
+		["$ignorez"]         = 1,
+	})
+
+	GlowPass:SetTexture("$basetexture", Positions)
+
+	-- Studio models use compressed vertices, which screenspace_general can't draw, so only render meshes (prop2mesh parts and primitives) receive glow
+	local function GetShape(Ent)
+		local RenderMesh = Ent.GetRenderMesh and Ent:GetRenderMesh()
+
+		return RenderMesh and RenderMesh.Mesh and RenderMesh or false
+	end
+
+	local function DrawSurface(Ent, Shape)
+		local Transform = Ent:GetBoneMatrix(0) or Ent:GetWorldTransformMatrix() -- The engine draws render meshes on the root bone, which a baseplate's cube model turns 90 degrees
+
+		if isvector(Ent.scale) then Transform:SetScale(Ent.scale) end
+
+		cam.PushModelMatrix(Transform)
+		Shape.Mesh:Draw()
+		cam.PopModelMatrix()
+	end
+
+	local function ByDistance(A, B) return A.Distance < B.Distance end
+
+	-- The nearest hot entities glow, and only the entities within their reach are drawn for it
+	-- Also refreshes every entity's heat brightness, which changes far slower than the frame rate
+	function UpdateSources()
+		local Found   = {}
+		local Eye     = EyePos()
+		local Minimum = Heat.GlowMinimum
+		local Cold    = Heat.ColdLevel
+		local Range   = Heat.HotLevel - Cold
+		local Nearby  = {} -- Every drawn entity with its center and size
+		local Radius  = Heat.GlowRadius
+
+		Levels = {}
+
+		for Ent in pairs(Stack) do
+			if IsValid(Ent) and not Ent:IsDormant() then
+				local Mins, Maxs = Ent:GetRenderBounds() -- BoundingRadius is tiny on prop2mesh parts
+
+				Levels[Ent]         = Cold + Range * GetHeat(Ent)
+				Nearby[#Nearby + 1] = { Ent = Ent, Center = Ent:LocalToWorld((Mins + Maxs) * 0.5), Reach = (Radius + (Maxs - Mins):Length() * 0.5) ^ 2 }
+
+				if Ent:GetNW2Float("ACF_Heat", 0) >= Minimum then
+					local Center = Ent:WorldSpaceCenter()
+
+					Found[#Found + 1] = { Ent = Ent, Center = Center, Distance = Center:DistToSqr(Eye) }
+				end
+			end
+		end
+
+		table.sort(Found, ByDistance)
+
+		for I = #Found, Heat.GlowLimit + 1, -1 do Found[I] = nil end
+
+		Sources = Found
+		Lit     = {}
+
+		if not Found[1] then return end
+
+		for _, Near in ipairs(Nearby) do
+			local Ent = Near.Ent
+
+			if Ent:GetRenderMode() ~= RENDERMODE_NONE then -- Invisible helpers (acf_turret_rotator) would hide what's behind them
+				for _, Source in ipairs(Found) do
+					if Near.Center:DistToSqr(Source.Center) < Near.Reach then
+						Lit[Ent] = GetShape(Ent) or nil
+
+						break
+					end
+				end
+			end
+		end
+	end
+
+	-- Runs after translucents, drawn any earlier it doesn't show; the stencil marks from DrawStack are still intact here
+	-- First stores the position of every lit surface, nearest in front, then adds each source's glow to the stored surfaces the stencil shows
+	function DrawGlow()
+		if not Sources[1] then return end
+
+		local Recent = Frame - 1
+		local Eye    = EyePos()
+		local Power  = Heat.GlowPower
+		local Radius = Heat.GlowRadius
+
+		render.PushRenderTarget(Positions)
+		render.Clear(0, 0, 0, 0, true, true)
+		render.OverrideDepthEnable(true, true)
+		render.OverrideAlphaWriteEnable(true, true)
+		render.SetMaterial(SurfacePass)
+
+		for Ent, Shape in pairs(Lit) do
+			if (Seen[Ent] or -1) >= Recent and IsValid(Ent) and GetAlpha(Ent) > 0 then DrawSurface(Ent, Shape) end
+		end
+
+		render.OverrideAlphaWriteEnable(false)
+		render.OverrideDepthEnable(false)
+		render.PopRenderTarget()
+		GlowPass:SetFloat("$c1_x", 1 / Radius)
+		render.OverrideBlend(true, BLEND_ONE, BLEND_ONE, BLENDFUNC_ADD)
+		render.SetStencilEnable(true)
+		render.SetStencilTestMask(255)
+		render.SetStencilReferenceValue(1)
+		render.SetStencilCompareFunction(STENCIL_EQUAL)
+		render.SetStencilPassOperation(STENCIL_KEEP)
+		render.SetStencilFailOperation(STENCIL_KEEP)
+		render.SetStencilZFailOperation(STENCIL_KEEP)
+
+		for _, Source in ipairs(Sources) do
+			local Ent = Source.Ent
+
+			if IsValid(Ent) then
+				local Center = Ent:WorldSpaceCenter()
+
+				GlowPass:SetFloat("$c0_x", Center.x - Eye.x)
+				GlowPass:SetFloat("$c0_y", Center.y - Eye.y)
+				GlowPass:SetFloat("$c0_z", Center.z - Eye.z)
+				GlowPass:SetFloat("$c0_w", Power * Ent:GetNW2Float("ACF_Heat", 0))
+				render.SetMaterial(GlowPass) -- Rebound so the new source reaches the shader
+				render.DrawScreenQuad()
+			end
+		end
+
+		render.SetStencilEnable(false)
+		render.OverrideBlend(false)
 	end
 end
 
@@ -144,6 +298,7 @@ local Hooks = {
 
 		DrawColorModify(World)
 		DrawStack()
+		DrawGlow() -- Before translucent things such as smoke, so they cover the glow too
 	end,
 	RenderScreenspaceEffects = function()
 		ACF.Optics.DrawSensor(Viewed)
@@ -168,8 +323,8 @@ local function Start(Sensor)
 
 	RenderView = ACF.Detours.New("render.RenderView", RenderPausedView)
 
-	timer.Create("ACF Thermal Levels", 0.1, 0, UpdateLevels)
-	UpdateLevels()
+	timer.Create("ACF Thermal Sources", 0.1, 0, UpdateSources)
+	UpdateSources()
 end
 
 local function Stop()
@@ -183,12 +338,14 @@ local function Stop()
 
 	for Name in pairs(Hooks) do hook.Remove(Name, "ACF Thermal") end
 
-	timer.Remove("ACF Thermal Levels")
+	timer.Remove("ACF Thermal Sources")
 
 	for Ent in pairs(Stack) do Remove(Ent) end
 
-	Levels = {}
-	Seen   = {}
+	Sources = {}
+	Lit     = {}
+	Levels  = {}
+	Seen    = {}
 end
 
 Heat.StartView = Start -- Both called by lua/acf/optics/optics_sh.lua

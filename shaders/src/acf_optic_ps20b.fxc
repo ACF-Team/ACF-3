@@ -1,0 +1,57 @@
+// The image an acf_optic's sensor makes of the scene, for both the image intensifier and the thermal imager of every generation
+
+sampler Scene : register(s0);
+
+const float4 cParams : register(c0); // Noise seed in x, gain in y, grain in z, saturation of the response in w (0 linear, 1 exponential)
+const float4 cSensor : register(c1); // Sensor cells across in x and down in y, edge distortion in z
+const float4 cColor  : register(c2); // Display color in rgb, strength of the stripes between detector rows in w
+const float4 cCell   : register(c3); // Size of a sensor cell on screen in xy, how far each cell's light spreads in zw
+
+struct PS_INPUT
+{
+	float2 vTexCoord : TEXCOORD0;
+};
+
+// Arithmetic hash, cheaper than one built on sin, which ps_2_b expands into many instructions
+float Hash(const float2 vPoint)
+{
+	float3 vMixed = frac(vPoint.xyx * 0.1031f);
+
+	vMixed += dot(vMixed, vMixed.yzx + 33.33f);
+
+	return frac((vMixed.x + vMixed.y) * vMixed.z);
+}
+
+float4 main(const PS_INPUT i) : COLOR
+{
+	// Cheap optics pull the edges of the image in
+	float2 vOffset = i.vTexCoord - 0.5f;
+	float2 vCoord  = 0.5f + vOffset * (1.0f - cSensor.z * dot(vOffset, vOffset));
+
+	// The sensor sees the image in square cells, one row of them per sensor row
+	float2 vIndex = floor(vCoord * cSensor.xy);
+
+	vCoord = (vIndex + 0.5f) * cCell.xy;
+
+	// Each cell also picks up light from its neighbours, softening the image; luminance is taken once from the weighted sum
+	float3 vSum = tex2D(Scene, vCoord).rgb * 4.0f;
+
+	vSum += tex2D(Scene, vCoord + cCell.zw).rgb;
+	vSum += tex2D(Scene, vCoord - cCell.zw).rgb;
+	vSum += tex2D(Scene, vCoord + float2(cCell.z, -cCell.w)).rgb;
+	vSum += tex2D(Scene, vCoord + float2(-cCell.z, cCell.w)).rgb;
+
+	float fLight = dot(vSum, float3(0.299f, 0.587f, 0.114f) * 0.125f);
+
+	// An image intensifier's phosphor saturates instead of clipping, a thermal imager stays linear
+	float fAmplified = fLight * cParams.y;
+	float fBright    = lerp(fAmplified, 1.0f - exp(-fAmplified), cParams.w);
+
+	// Grain changes every frame and is strongest in the dark, where the gain does the most work
+	fBright += (Hash(vIndex + cParams.x) - 0.5f) * cParams.z * (1.0f - 0.65f * saturate(fBright));
+
+	// Detectors in different rows don't respond quite alike, leaving fixed stripes across the image
+	fBright += (Hash(float2(vIndex.y, 0.37f)) - 0.5f) * cColor.w;
+
+	return float4(cColor.rgb * saturate(fBright), 1.0f);
+}
