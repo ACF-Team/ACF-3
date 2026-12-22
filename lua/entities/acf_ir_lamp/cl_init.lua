@@ -12,12 +12,21 @@ Optics.LampTexture    = "effects/flashlight001"
 local Glow    = Material("sprites/light_glow02_add_noz") -- Not hidden by the ground behind it, the pixel visibility test below covers what is in front
 local Tint    = Color(255, 255, 255)
 local Class   = ACF.Classes.GetTypeByName("ACF.Components.IRLamp")
+local Lamps   = {} -- Lamp -> true, for every lamp on the client
 local Lit     = {} -- Lamp -> true, for every lit lamp while the local player looks through night vision or thermal
 local Lights  = {} -- Lamp -> the projected texture lighting its beam while the local player looks through night vision
 local Handles = {} -- Lamp -> its pixel visibility handle
 
 -- Turns off the lights made by the previous copy of this file
 if Optics.StopLamps then Optics.StopLamps() end
+
+function ENT:Initialize()
+	Lamps[self] = true
+end
+
+function ENT:OnRemove()
+	Lamps[self] = nil
+end
 
 local function CreateLight()
 	local Light = ProjectedTexture()
@@ -44,7 +53,7 @@ timer.Create("ACF IR Lamps", 0.2, 0, function()
 	local Found = {}
 
 	if Mode ~= Modes.Off then
-		for _, Lamp in ipairs(ents.FindByClass("acf_ir_lamp")) do
+		for Lamp in pairs(Lamps) do
 			if not Lamp:IsDormant() and Lamp:GetNW2Bool("ACF_LampLit") then
 				Found[Lamp] = true
 			end

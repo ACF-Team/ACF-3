@@ -18,9 +18,12 @@ Heat.Watchers = Heat.Watchers or {} -- Optic controller in thermal -> true while
 
 local Values = Heat.Values
 local Sent   = {} -- Entity -> last networked value
+local Last   = {} -- Entity -> time of its last update
 
--- Temperature a running engine warms toward, from idle at no load to full load at peak power
-local function GetEngineTemp(Engine)
+--- Temperature a running engine warms toward, from idle at no load to full load at peak power
+--- @param Engine entity
+--- @return number Kelvin above ambient
+function Heat.GetEngineTemp(Engine)
 	local Power = Engine.Throttle * Engine.Torque * Engine.FlyRPM / 9548.8
 	local Temp  = Heat.IdleTemp + (Heat.FullLoadTemp - Heat.IdleTemp) * math.Clamp(Power / Engine.PeakPower, 0, 1)
 
@@ -37,25 +40,40 @@ local function Network(Ent, Value)
 	Ent:SetNW2Float("ACF_Heat", Rounded)
 end
 
-local function Update()
-	local Time    = Heat.Interval
-	local Targets = {} -- Running engine -> the temperature it warms toward
+--- Moves an entity's heat toward a target temperature, at most once per update interval, so it is cheap to call every tick
+--- @param Ent entity
+--- @param Target number Kelvin above ambient the entity warms or cools toward, 0 to cool down
+function Heat.Update(Ent, Target)
+	local Now  = CurTime()
+	local Time = Now - (Last[Ent] or Now - Heat.Interval)
 
-	for _, Engine in ipairs(ents.FindByClass("acf_engine")) do
-		if Engine.Active then Targets[Engine] = GetEngineTemp(Engine) Values[Engine] = Values[Engine] or 0 end
+	if Time < Heat.Interval then return end
+
+	local Value = Values[Ent] or 0
+	local Rate  = Target > Value and Heat.WarmTime or Heat.CoolTime
+
+	Value = Target + (Value - Target) * math.exp(-Time / Rate)
+
+	if Value >= Heat.MinTemp or Target > 0 then
+		Values[Ent] = Value
+		Last[Ent]   = Now
+	else
+		Values[Ent] = nil
+		Last[Ent]   = nil
 	end
+end
 
-	for Ent, Value in pairs(Values) do
+-- Cools whatever isn't updating itself, and networks the latest heat of everything once per interval, however often it was updated
+local function Cool()
+	local Now = CurTime()
+
+	for Ent in pairs(Values) do
 		if not IsValid(Ent) then
 			Values[Ent] = nil
+			Last[Ent]   = nil
 			Sent[Ent]   = nil
-		else
-			local Target = Targets[Ent] or 0
-			local Rate   = Target > Value and Heat.WarmTime or Heat.CoolTime
-
-			Value = Target + (Value - Target) * math.exp(-Time / Rate)
-
-			Values[Ent] = (Value >= Heat.MinTemp or Target > 0) and Value or nil
+		elseif Now - (Last[Ent] or 0) >= Heat.Interval * 2 then
+			Heat.Update(Ent, 0)
 		end
 	end
 
@@ -77,6 +95,8 @@ function Heat.Fire(Gun, PropMass)
 	if not IsValid(Phys) then return end
 
 	Values[Gun] = math.min((Values[Gun] or 0) + PropMass * Heat.ShotTemp / math.max(Phys:GetMass(), 1), Heat.MaxTemp)
+
+	Heat.Update(Gun, 0)
 end
 
-timer.Create("ACF Heat", Heat.Interval, 0, Update)
+timer.Create("ACF Heat", Heat.Interval, 0, Cool)
