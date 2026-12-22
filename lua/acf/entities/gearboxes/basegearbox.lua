@@ -8,10 +8,15 @@ Classes.DefineClass("ACF.Gearboxes.BaseGearbox", function(CLASS)
     CLASS.CanLock       = false -- Whether its sides can be locked together
     CLASS.CanSteerSides = false -- Whether a Steer Rate input slows one side against the other
 
-    --- The ratio its reverse engages: gear 2, unless a kind keeps it elsewhere.
-    function CLASS:GetReverseRatio(Gearbox)
-        return Gearbox.Gears[2]
+    --- The first gear that turns its outputs against gear 1, which is its forward. Nil without one.
+    function CLASS:GetReverseGear(Gearbox)
+        local Gears = Gearbox.Gears
+
+        for Index = 2, Gearbox.GearCount do
+            if (Gears[Index] or 0) * Gears[1] < 0 then return Index end
+        end
     end
+
     function CLASS.__inherited(NewClass)
         if not NewClass.LimitConVar then
             NewClass.LimitConVar = {

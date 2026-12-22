@@ -5,16 +5,17 @@ do
 	}
 
 	local function ReverseText(Controller)
-		local Count, Name = 0, nil
+		local Reversers = Controller.Reversers
 
-		for Gearbox in pairs(Controller.Reversers) do
-			if IsValid(Gearbox) then Count, Name = Count + 1, Gearbox.Name end
+		if Reversers[Controller.AnalyzedGearbox] then return "Main gearbox's reverse gear" end
+
+		local Count, Text = 0, "None"
+
+		for Gearbox, Gear in pairs(Reversers) do
+			if IsValid(Gearbox) then Count, Text = Count + 1, Gearbox.Name .. ", gear " .. Gear end
 		end
 
-		if Count == 1 then return Name .. ", gear 2" end
-		if Count > 1 then return Count .. " gearboxes, gear 2" end
-
-		return Controller.MainReverses and "Main gearbox's reverse gear" or "None"
+		return Count > 1 and Count .. " gearboxes" or Text
 	end
 
 	function ENT:ACF_UpdateOverlayState(State)

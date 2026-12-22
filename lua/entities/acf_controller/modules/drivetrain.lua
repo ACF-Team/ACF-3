@@ -5,7 +5,7 @@ local GetBindState = ENT.GetBindState
 local function Init(Entity)
 	Entity.GearboxEnds          = {}   -- Gearboxes connected to a wheel
 	Entity.GearboxIntermediates = {}   -- Or otherwise
-	Entity.Reversers            = {}   -- Gearboxes other than the main one that reverse the wheels on gear 2
+	Entity.Reversers            = {}   -- Gearboxes shifted to reverse the wheels, each to its reverse gear
 	Entity.DriveGearboxes       = {}   -- Gearboxes the controller shifts between neutral, forward and reverse
 	Entity.Wheels               = {}   -- Wheels
 	Entity.Engines              = {}   -- Engines
@@ -62,13 +62,20 @@ do
 		for Entity in pairs(SelfTbl[TblName]) do TriggerSafe(SelfTbl, Entity, Name, Value) end
 	end
 
-	-- Puts the drive gearboxes in neutral (0), forward (1) or reverse (2). Those that aren't reversers stay in 1,
-	-- since their gear 2 may be another forward gear or clamp back to 1
+	-- Puts the drive gearboxes in neutral (0), forward (1) or reverse (2). Those that aren't reversers stay in 1
 	local function SetDriveGear(SelfTbl, Drive, SkipEnds)
 		for Gearbox in pairs(SelfTbl.DriveGearboxes) do
 			if not (SkipEnds and SelfTbl.GearboxEnds[Gearbox]) then
-				TriggerSafe(SelfTbl, Gearbox, "Gear",
-					(Drive == 2 and not SelfTbl.Reversers[Gearbox]) and 1 or Drive)
+				TriggerSafe(SelfTbl, Gearbox, "Gear", Drive == 2 and (SelfTbl.Reversers[Gearbox] or 1) or Drive)
+			end
+		end
+	end
+
+	-- Turns one side's end gearboxes forward or backward
+	local function SetSideGear(SelfTbl, Gearboxes, Reverse)
+		for Gearbox in pairs(Gearboxes) do
+			if IsValid(Gearbox) then
+				TriggerSafe(SelfTbl, Gearbox, "Gear", Reverse and Gearbox.ClassData:GetReverseGear(Gearbox) or 1)
 			end
 		end
 	end
@@ -285,7 +292,7 @@ do
 				SetLeft(SelfTbl, "Brake", 0) SetRight(SelfTbl, "Brake", 0)
 				SetLeft(SelfTbl, "Clutch", CLUTCH_FLOW) SetRight(SelfTbl, "Clutch", CLUTCH_FLOW)
 				SetDriveGear(SelfTbl, 1, true) -- A reverser above the ends would undo the backwards side
-				SetLeft(SelfTbl, "Gear", A and 2 or 1, true) SetRight(SelfTbl, "Gear", D and 2 or 1, true)
+				SetSideGear(SelfTbl, SelfTbl.LeftGearboxes, A) SetSideGear(SelfTbl, SelfTbl.RightGearboxes, D)
 				SetDoubleDiffs(SelfTbl, 0)
 			elseif DoubleDiffSteering then
 				-- The double differentials steer. Without W/S they get the full rate, which pivots on the spot
@@ -353,7 +360,7 @@ do
 			elseif RPM < MinRPM then Gear = Gear - 1 end
 		end
 
-		local UseReverser = next(SelfTbl.Reversers) ~= nil
+		local UseReverser = next(SelfTbl.Reversers) ~= nil and not SelfTbl.Reversers[Gearbox]
 		local TrueGear = 0
 		if S and not UseReverser then
 			Gear = math.Clamp(Gear, 1, #self.ReverseGears)

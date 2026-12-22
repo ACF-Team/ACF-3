@@ -63,9 +63,7 @@ do
 
 		ACF.Hints.Set(self, "controller_shift_rpm", ShiftRPM, ShiftRPM and { RPM = self:GetShiftMinRPM() } or nil)
 
-		-- Either a reverser or a reverse gear on the main gearbox can reverse
-		ACF.Hints.Set(self, "controller_no_reverse",
-			Analyzed and not next(self.Reversers) and not self.MainReverses)
+		ACF.Hints.Set(self, "controller_no_reverse", Analyzed and not next(self.Reversers))
 
 		UpdateWheelSides(self, Analyzed)
 	end

@@ -1,240 +1,47 @@
 -- What the main gearbox drives, and what the controller may do with each part of it
 do
-	--- Finds the components of the drive train
-	--- Input is the "main" gearbox of the drivetrain
-	--- returns multiple arrays, one for Wheels, engines, wheel gearboxes and intermediate gearboxes
-	--- This should be enough for general use, obviously it can't cover every edge case.
-	local function DiscoverDriveTrain(Target)
-		local Queued  = { [Target] = true }
-		local Checked = {}
-		local Current, Class, Sources
+	local Layout = ACF.Mobility.Drivetrain.Layout
 
-		local Wheels, Engines, Ends, Intermediates = {}, {}, {}, {}
+	-- Those driving a wheel themselves, and the rest
+	local function SplitGearboxes(Gearboxes)
+		local Ends, Intermediates = {}, {}
 
-		while next(Queued) do
-			Current = next(Queued)
-			Class   = Current:GetClass()
-			Sources = ACF.GetAllLinkSources(Class)
+		for _, Gearbox in ipairs(Gearboxes) do
+			local Set = next(Gearbox:GetDrivenWheels()) and Ends or Intermediates
 
-			Queued[Current] = nil
-			Checked[Current] = true
-
-			if Class == "acf_engine" then
-				Engines[Current] = true
-			elseif Class == "acf_gearbox" then
-				if Sources.Wheels and next(Sources.Wheels(Current)) then Ends[Current] = true else Intermediates[Current] = true end
-			elseif Class == "prop_physics" then
-				Wheels[Current] = true
-			end
-
-			for Name, Action in pairs(Sources) do
-				if Name == "FuelTanks" then continue end -- A shared tank would pull in unrelated engines
-
-				for Entity in pairs(Action(Current)) do
-					if not (Checked[Entity] or Queued[Entity]) then
-						Queued[Entity] = true
-					end
-				end
-			end
-		end
-		return Wheels, Engines, Ends, Intermediates
-	end
-
-	-- Whether the ratio its reverse engages runs against its gear 1
-	local function CanReverse(Gearbox)
-		local Forward = Gearbox.Gears[1]
-		local Reverse = Gearbox.ClassData:GetReverseRatio(Gearbox)
-
-		return Forward ~= nil and Reverse ~= nil and Forward * Reverse < 0
-	end
-
-	-- A gearbox that shifts itself is put in drive or reverse instead of a gear, so its gear 2 is a reverse of
-	-- its own, rather than a gear the builder set backwards
-	local function IsBuiltInReverse(Gearbox)
-		return Gearbox.ClassData.ShiftsItself
-	end
-
-	local function HasReverseGear(Gearbox)
-		for _, Ratio in ipairs(Gearbox.Gears) do
-			if Ratio < 0 then return true end
+			Set[Gearbox] = true
 		end
 
-		return false
-	end
-
-	--- Whether every path from an engine to a wheel crosses exactly one reverser, and at least one path exists.
-	--- A wheel past no reverser would keep going forward, and two in series cancel out. Engines joined by their
-	--- cranks are all among those given, so only what each drives is followed.
-	local function OnePerPath(Engines, Reversers)
-		local Stack, Seen, Reached = {}, {}, false
-
-		for Engine in pairs(Engines) do
-			Stack[#Stack + 1], Seen[Engine] = { Engine, 0 }, { [0] = true }
-		end
-
-		while #Stack > 0 do
-			local Item           = table.remove(Stack)
-			local Current, Count = Item[1], Item[2]
-
-			if Reversers[Current] then Count = Count + 1 end
-			if Count > 1 then return false end
-
-			for Wheel in pairs(Current:GetDrivenWheels()) do
-				if IsValid(Wheel) then
-					if Count ~= 1 then return false end
-
-					Reached = true
-				end
-			end
-
-			for Next in pairs(Current:GetDrivenGearboxes()) do
-				local Counts = Seen[Next] or {}
-
-				if IsValid(Next) and not Counts[Count] then
-					Counts[Count], Seen[Next] = true, Counts
-					Stack[#Stack + 1] = { Next, Count }
-				end
-			end
-		end
-
-		return Reached
-	end
-
-	--- The first reversing gearbox on each path down from the main one. Empty unless every path holds exactly one.
-	local function FirstBelow(MainGearbox)
-		local Reversers = {}
-		local Queue, Seen = { MainGearbox }, { [MainGearbox] = true }
-
-		while #Queue > 0 do
-			local Current = table.remove(Queue)
-
-			for Wheel in pairs(Current:GetDrivenWheels()) do
-				if IsValid(Wheel) then return {} end
-			end
-
-			for Gearbox in pairs(Current:GetDrivenGearboxes()) do
-				if IsValid(Gearbox) and not Seen[Gearbox] then
-					Seen[Gearbox] = true
-
-					if CanReverse(Gearbox) then Reversers[Gearbox] = true else Queue[#Queue + 1] = Gearbox end
-				end
-			end
-		end
-
-		for Reverser in pairs(Reversers) do
-			local Below, Checked = { Reverser }, { [Reverser] = true }
-
-			while #Below > 0 do
-				for Gearbox in pairs(table.remove(Below):GetDrivenGearboxes()) do
-					if Reversers[Gearbox] then return {} end
-
-					if IsValid(Gearbox) and not Checked[Gearbox] then
-						Checked[Gearbox] = true
-						Below[#Below + 1] = Gearbox
-					end
-				end
-			end
-		end
-
-		return Reversers
-	end
-
-	--- Gearboxes other than the main one that shift for reverse. First those with gear 2 set backwards, anywhere,
-	--- if every path crosses one: an automatic or CVT left in drive then has its whole range backwards too. Else
-	--- the first reversing gearbox below the main one, unless that is an automatic or CVT and the main gearbox,
-	--- being neither, has a reverse gear of its own.
-	local function DiscoverReversers(MainGearbox, Engines, Ends, Intermediates)
-		local SetReversers = {}
-
-		for _, Gearboxes in ipairs({ Ends, Intermediates }) do
-			for Gearbox in pairs(Gearboxes) do
-				if Gearbox ~= MainGearbox and CanReverse(Gearbox) and not IsBuiltInReverse(Gearbox) then
-					SetReversers[Gearbox] = true
-				end
-			end
-		end
-
-		if next(SetReversers) and OnePerPath(Engines, SetReversers) then return SetReversers end
-
-		local Below = FirstBelow(MainGearbox)
-
-		for Gearbox in pairs(Below) do
-			if IsBuiltInReverse(Gearbox) and not IsBuiltInReverse(MainGearbox) and HasReverseGear(MainGearbox) then
-				return {}
-			end
-		end
-
-		return Below
-	end
-
-	--- Finds the "side" of the gearbox that the wheel is connected to. This corresponds to the wire inputs.
-	local function GetLROutput(Gearbox, Wheel)
-		local lp = Gearbox:GetAttachment(Gearbox:LookupAttachment("driveshaftL")).Pos
-		local rp = Gearbox:GetAttachment(Gearbox:LookupAttachment("driveshaftR")).Pos
-		local d1 = Wheel:GetPos():Distance(lp or Vector())
-		local d2 = Wheel:GetPos():Distance(rp or Vector())
-		if d1 < d2 then return "Left" else return "Right" end
-	end
-
-	-- Whether a gearbox drives one of the given wheels, itself or through other gearboxes
-	local function DrivesAny(Gearbox, Wheels)
-		local Queue, Seen = { Gearbox }, { [Gearbox] = true }
-
-		while #Queue > 0 do
-			local Current = table.remove(Queue)
-
-			for Wheel in pairs(Current:GetDrivenWheels()) do
-				if IsValid(Wheel) and Wheels[Wheel] then return true end
-			end
-
-			for Next in pairs(Current:GetDrivenGearboxes()) do
-				if IsValid(Next) and not Seen[Next] then
-					Seen[Next] = true
-					Queue[#Queue + 1] = Next
-				end
-			end
-		end
-
-		return false
-	end
-
-	-- Notes which way a link's side of a double differential drives. False when it drives both ways or neither,
-	-- or when the other side already drives that way.
-	local function NoteSide(Sides, Link, Left, Right)
-		if Left == Right then return false end
-
-		local Way = Left and "Left" or "Right"
-
-		if Sides[Way] and Sides[Way] ~= Link.Side then return false end
-
-		Sides[Way] = Link.Side
-
-		return true
+		return Ends, Intermediates
 	end
 
 	-- Steer Rate slows a double differential's side 0 when negative and side 1 when positive. A link's side
 	-- depends on where its target sits, so the left side is read from the links. Nil unless one side drives only
 	-- left wheels and the other only right ones.
-	local function GetDoubleDiffSign(Gearbox, LeftWheels, RightWheels)
-		local Sides = {}
+	local function GetDoubleDiffSign(Gearbox, LeftWheels)
+		local LeftSide
+		local Found = {}
 
-		for Wheel, Link in pairs(Gearbox:GetDrivenWheels()) do
-			if IsValid(Wheel) and istable(Link) and Link.Side
-				and not NoteSide(Sides, Link, LeftWheels[Wheel] or false, RightWheels[Wheel] or false) then
-				return
-			end
+		for Wheel, Side in pairs(Layout.GetWheelSides(Gearbox)) do
+			local Left = LeftWheels[Wheel] and Side or 1 - Side
+
+			if LeftSide and LeftSide ~= Left then return end
+
+			LeftSide, Found[Side] = Left, true
 		end
 
-		for Target, Link in pairs(Gearbox:GetDrivenGearboxes()) do
-			if IsValid(Target) and istable(Link) and Link.Side
-				and not NoteSide(Sides, Link, DrivesAny(Target, LeftWheels), DrivesAny(Target, RightWheels)) then
-				return
-			end
+		if not (Found[0] and Found[1]) then return end
+
+		return LeftSide == 1 and 1 or -1
+	end
+
+	-- Neutral steering turns one side backward, so its gearboxes must drive no other and have a reverse gear
+	local function CanPivot(Gearboxes, Others)
+		for Gearbox in pairs(Gearboxes) do
+			if Others[Gearbox] or not Gearbox.ClassData:GetReverseGear(Gearbox) then return false end
 		end
 
-		if Sides.Left == nil or Sides.Left == Sides.Right then return end
-
-		return Sides.Left == 1 and 1 or -1
+		return true
 	end
 
 	--- Intentionally Supported drivetrains:
@@ -249,16 +56,15 @@ do
 		if not baseplate then return end
 
 		-- What this analysis was made from, so RefreshDrivetrain can tell when it goes stale
-		self.AnalyzedGearbox, self.AnalyzedBaseplate, self.AnalyzedGears = MainGearbox, baseplate, MainGearbox.Gears
+		local Train = Layout.New(MainGearbox)
+
+		self.AnalyzedGearbox, self.AnalyzedBaseplate, self.AnalyzedParts = MainGearbox, baseplate, Train:GetParts()
 
 		-- Recalculate the drive train components
-		self.Wheels, self.Engines, self.GearboxEnds, self.GearboxIntermediates = DiscoverDriveTrain(MainGearbox)
-
-		-- A reconfigure builds a new gear table, which is how RefreshDrivetrain notices a gearbox below the
-		-- main one changed
-		self.AnalyzedBoxGears = {}
-		for Gearbox in pairs(self.GearboxEnds) do self.AnalyzedBoxGears[Gearbox] = Gearbox.Gears end
-		for Gearbox in pairs(self.GearboxIntermediates) do self.AnalyzedBoxGears[Gearbox] = Gearbox.Gears end
+		self.Wheels  = Train.Wheels
+		self.Engines = {}
+		for _, Engine in ipairs(Train.Engines) do self.Engines[Engine] = true end
+		self.GearboxEnds, self.GearboxIntermediates = SplitGearboxes(Train.Gearboxes)
 		self.SteerPlatesSorted = {}
 
 		self.GearboxEndCount = table.Count(self.GearboxEnds)
@@ -273,13 +79,9 @@ do
 		table.sort(ReverseGears, function(A, B) return MainGearbox.Gears[A] > MainGearbox.Gears[B] end)
 
 		self.ForwardGears, self.ReverseGears = ForwardGears, ReverseGears
-		self.MainReverses = ReverseGears[1] ~= nil
 
-		-- Gear 2 is their reverse whatever its sign, so it may not reverse at all
-		if IsBuiltInReverse(MainGearbox) then
-			self.ForwardGears, self.ReverseGears = {1}, {2}
-			self.MainReverses = CanReverse(MainGearbox)
-		end
+		-- They are put in drive or reverse instead of a gear
+		if MainGearbox.ClassData.ShiftsItself then self.ForwardGears, self.ReverseGears = {1}, {2} end
 
 		-- Determine the Left/Right wheels assuming the vehicle is built north
 		local LeftWheels, RightWheels = {}, {}
@@ -298,13 +100,13 @@ do
 		-- declutches each output on its own, any other gearbox as a whole
 		local LeftGearboxes, RightGearboxes = {}, {}
 		for Gearbox in pairs(self.GearboxEnds) do
-			for Wheel in pairs(Gearbox:GetDrivenWheels()) do
+			for Wheel, Link in pairs(Gearbox:GetDrivenWheels()) do
 				local Side = LeftWheels[Wheel] and LeftGearboxes or RightWheels[Wheel] and RightGearboxes
 
 				if Side then
 					Side[Gearbox] = Side[Gearbox] or {}
 					-- A gearbox without dual clutch has no Left or Right inputs
-					Side[Gearbox][Gearbox.DualClutch and GetLROutput(Gearbox, Wheel) .. " " or ""] = true
+					Side[Gearbox][not Gearbox.DualClutch and "" or Link.Side == 0 and "Left " or "Right "] = true
 				end
 			end
 
@@ -322,12 +124,8 @@ do
 		end
 
 		local DoubleDiffs = {}
-		for _, Gearboxes in ipairs({ self.GearboxEnds, self.GearboxIntermediates }) do
-			for Gearbox in pairs(Gearboxes) do
-				if Gearbox.ClassData.CanSteerSides then
-					DoubleDiffs[Gearbox] = GetDoubleDiffSign(Gearbox, LeftWheels, RightWheels)
-				end
-			end
+		for _, Gearbox in ipairs(Train.Gearboxes) do
+			if Gearbox.ClassData.CanSteerSides then DoubleDiffs[Gearbox] = GetDoubleDiffSign(Gearbox, LeftWheels) end
 		end
 		self.DoubleDiffs = DoubleDiffs
 
@@ -343,8 +141,7 @@ do
 
 		self.CanSteer = #self.SteerPlatesSorted > 0 -- Steer if there are any steer plates
 
-		-- Without another reversing gearbox, the main gearbox reverses on its own reverse gear
-		self.Reversers = DiscoverReversers(MainGearbox, self.Engines, self.GearboxEnds, self.GearboxIntermediates)
+		self.Reversers = Train:GetReversers(MainGearbox)
 
 		-- The main gearbox is left to the shifter, which a neutral or reverse here would fight
 		local DriveGearboxes = {}
@@ -363,10 +160,7 @@ do
 		end
 		self.DriveGearboxes = DriveGearboxes
 
-		-- Can't neutral steer if a gearbox is connected to both sides
-		self.CanNeutral = true
-		for Gearbox in pairs(self.LeftGearboxes) do if self.RightGearboxes[Gearbox] then self.CanNeutral = false break end end
-		for Gearbox in pairs(self.RightGearboxes) do if self.LeftGearboxes[Gearbox] then self.CanNeutral = false break end end
+		self.CanNeutral = CanPivot(LeftGearboxes, RightGearboxes) and CanPivot(RightGearboxes, LeftGearboxes)
 
 		-- Set default shift RPMs to one of the engine's powerbands
 		local Engine = next(self.Engines)
@@ -388,30 +182,16 @@ do
 		return true
 	end
 
-	local function SameGears(Analyzed)
-		for Gearbox, Gears in pairs(Analyzed) do
-			if Gearbox.Gears ~= Gears then return false end
-		end
-
-		return true
-	end
-
 	--- Analyzes the drivetrain again when it changed since the last analysis, such as wheels or steer plates linked later,
 	--- a baseplate linked after the gearbox, or any of its gearboxes reconfigured
 	function ENT:RefreshDrivetrain()
 		local Gearbox = self:ACF_GetUserVar("Gearbox")
 		if not (IsValid(Gearbox) and IsValid(self:ACF_GetUserVar("Baseplate"))) then return end
 
-		if self.AnalyzedGearbox == Gearbox and self.AnalyzedBaseplate == self:ACF_GetUserVar("Baseplate") and self.AnalyzedGears == Gearbox.Gears then
-			local Wheels, Engines, Ends, Intermediates = DiscoverDriveTrain(Gearbox)
-
-			if SameKeys(Wheels, self.Wheels) and SameKeys(Engines, self.Engines) and SameKeys(Ends, self.GearboxEnds)
-				and SameKeys(Intermediates, self.GearboxIntermediates)
-				and SameKeys(DiscoverReversers(Gearbox, Engines, Ends, Intermediates), self.Reversers)
-				and table.Count(self:ACF_GetUserVar("SteerPlates")) == #self.SteerPlatesSorted
-				and SameGears(self.AnalyzedBoxGears) then
-				return
-			end
+		if self.AnalyzedGearbox == Gearbox and self.AnalyzedBaseplate == self:ACF_GetUserVar("Baseplate")
+			and table.Count(self:ACF_GetUserVar("SteerPlates")) == #self.SteerPlatesSorted
+			and SameKeys(Layout.New(Gearbox):GetParts(), self.AnalyzedParts) then
+			return
 		end
 
 		-- Welds of wheels that leave the drivetrain would never be released otherwise

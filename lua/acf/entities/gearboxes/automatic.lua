@@ -103,8 +103,10 @@ Classes.DefineClass("ACF.Gearboxes.Auto", "ACF.Gearboxes.BaseGearbox", function(
 		Gearbox.Drive      = nil
 		Gearbox.Hold       = nil
 	end
-	function CLASS:GetReverseRatio(Gearbox) -- Reverse puts it in the gear after its last
-		return Gearbox.Gears[Gearbox.GearCount]
+	function CLASS:GetReverseGear(Gearbox) -- It is put in drive or reverse, not in a gear
+		local Gears = Gearbox.Gears
+
+		return Gears[1] * Gears[Gearbox.GearCount] < 0 and 2 or nil
 	end
 	CLASS.WriteGearOverlay = function(Gearbox, State)
 		local GearText  = ", Upshift @ %s kph / %s mph"

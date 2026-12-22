@@ -7,9 +7,7 @@ local GEARBOX_INERTIA = 1e-4
 local SINK_INERTIA    = 1e15
 local RPM_TO_RADS     = ACF.RPMToRadS
 
-local Collect, BuildShafts, BuildOutputs
-
-local function ByIndex(A, B) return A:EntIndex() < B:EntIndex() end
+local BuildShafts, BuildOutputs
 
 -- Speeds stored on the entities seed the rebuilt bodies, so a NaN or infinite one would come back with every
 -- rebuild
@@ -22,57 +20,7 @@ local function SortedKeys(Set)
 		if IsValid(Entity) then List[#List + 1] = Entity end
 	end
 
-	table.sort(List, ByIndex)
-
-	return List
-end
-
-do -- MARK: Collecting
-	local function Visit(Set, Seen, Stack)
-		for Entity in pairs(Set) do
-			if IsValid(Entity) and not Seen[Entity] then
-				Seen[Entity]      = true
-				Stack[#Stack + 1] = Entity
-			end
-		end
-	end
-
-	local function VisitAll(Seen, Stack, ...)
-		for I = 1, select("#", ...) do Visit(select(I, ...), Seen, Stack) end
-	end
-
-	local function VisitWheels(Wheels, Seen, Stack)
-		for Wheel in pairs(Wheels) do
-			if IsValid(Wheel) then
-				if Wheel.ACF_Gearboxes then Visit(Wheel.ACF_Gearboxes, Seen, Stack) end
-				if Wheel.ACF_Engines then Visit(Wheel.ACF_Engines, Seen, Stack) end
-			end
-		end
-	end
-
-	-- Every engine and gearbox reachable through mobility links, running or not. Everything that turns the
-	-- same wheel joins one drivetrain. Two drivetrains on one wheel would each take the other's push for the
-	-- ground's.
-	function Collect(Root)
-		local Seen  = { [Root] = true }
-		local Stack = { Root }
-		local Found = { acf_engine = {}, acf_gearbox = {} }
-
-		while Stack[1] do
-			local Entity = table.remove(Stack)
-			local List   = Found[Entity:GetClass()]
-
-			List[#List + 1] = Entity
-
-			VisitAll(Seen, Stack, Entity:GetDrivetrainLinks())
-			VisitWheels(Entity:GetDrivenWheels(), Seen, Stack)
-		end
-
-		table.sort(Found.acf_engine, ByIndex)
-		table.sort(Found.acf_gearbox, ByIndex)
-
-		return Found.acf_engine, Found.acf_gearbox
-	end
+	return Drivetrain.SortEntities(List)
 end
 
 do -- MARK: Shafts
@@ -116,10 +64,7 @@ do -- MARK: Shafts
 			for Other in pairs(Live.Cranks) do Join(Other, Joined, Stack, Accept) end
 		end
 
-		table.sort(Engines, ByIndex)
-		table.sort(Gearboxes, ByIndex)
-
-		return Engines, Gearboxes
+		return Drivetrain.SortEntities(Engines), Drivetrain.SortEntities(Gearboxes)
 	end
 
 	local function NewShaft(Engine, ShaftOf, System, Works)
@@ -353,7 +298,8 @@ end
 -- A drivetrain short of its solver, which its entities are not told of. Works says which engines are on a
 -- shaft. Without it every engine is.
 local function Assemble(Root, Works)
-	local Engines, Gearboxes      = Collect(Root)
+	local Layout                  = Drivetrain.Layout.New(Root)
+	local Engines, Gearboxes      = Layout.Engines, Layout.Gearboxes
 	local System                  = Drivetrain.System.New()
 	local ShaftOf, Shafts, BodyOf = BuildShafts(Engines, Gearboxes, System, Works)
 	local Adapters                = {}
