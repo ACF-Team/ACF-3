@@ -43,15 +43,20 @@ local function OnActiveChanged(Controller, Ply, Active)
 	if IsValid(Controller:ACF_GetUserVar("Gearbox")) then Controller:ACF_GetUserVar("Gearbox"):TriggerInput("Gear", Active and 1 or 0) end
 
 	for Gearbox in pairs(Controller.GearboxEnds) do
-		if IsValid(Gearbox) then Gearbox:TriggerInput("Gear", Active and 1 or 0) end
+		if IsValid(Gearbox) then
+			Gearbox:ForgetCommands()
+			Gearbox:SetDirection(Active and 1 or 0)
+		end
 	end
 
 	for Gearbox in pairs(Controller.GearboxIntermediates) do
-		if IsValid(Gearbox) then Gearbox:TriggerInput("Gear", Active and 1 or 0) end
+		if IsValid(Gearbox) then
+			Gearbox:ForgetCommands()
+			Gearbox:SetDirection(Active and 1 or 0)
+		end
 	end
 
-	-- The gears above bypassed the cache of last sent inputs, so it is cleared to send everything again
-	Controller.LastInputs   = {}
+	Controller.LastThrottle = nil
 	Controller.LastGear     = 0
 	Controller.LastTrueGear = 0
 

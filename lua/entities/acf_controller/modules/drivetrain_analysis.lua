@@ -15,10 +15,9 @@ do
 		return Ends, Intermediates
 	end
 
-	-- Steer Rate slows a double differential's side 0 when negative and side 1 when positive. A link's side
-	-- depends on where its target sits, so the left side is read from the links. Nil unless one side drives only
-	-- left wheels and the other only right ones.
-	local function GetDoubleDiffSign(Gearbox, LeftWheels)
+	-- The side of a double differential that drives left wheels, 0 or 1. It depends on where its targets sit, so it
+	-- is read from the links. Nil unless one side drives only left wheels and the other only right ones.
+	local function GetLeftSide(Gearbox, LeftWheels)
 		local LeftSide
 		local Found = {}
 
@@ -30,15 +29,36 @@ do
 			LeftSide, Found[Side] = Left, true
 		end
 
-		if not (Found[0] and Found[1]) then return end
-
-		return LeftSide == 1 and 1 or -1
+		return Found[0] and Found[1] and LeftSide or nil
 	end
 
-	-- Neutral steering turns one side backward, so its gearboxes must drive no other and have a reverse gear
-	local function CanPivot(Gearboxes, Others)
-		for Gearbox in pairs(Gearboxes) do
-			if Others[Gearbox] or not Gearbox.ClassData:GetReverseGear(Gearbox) then return false end
+	-- A gearbox's outputs that drive left wheels, right wheels and either
+	local function GetOutputs(Gearbox, LeftWheels)
+		local Outputs = { None = {}, Left = {}, Right = {}, Both = {} }
+
+		for Wheel, Link in pairs(Gearbox:GetDrivenWheels()) do
+			if IsValid(Wheel) then
+				Outputs[LeftWheels[Wheel] and "Left" or "Right"][Link.Side] = true
+				Outputs.Both[Link.Side] = true
+			end
+		end
+
+		Outputs.DrivesLeft, Outputs.DrivesRight = next(Outputs.Left) ~= nil, next(Outputs.Right) ~= nil
+
+		-- Without dual clutch it can't slow one side alone, and stays engaged as the vehicle brakes
+		if not Gearbox.DualClutch and Outputs.DrivesLeft and Outputs.DrivesRight then
+			Outputs.Left, Outputs.Right, Outputs.Both = {}, {}, {}
+		end
+
+		return Outputs
+	end
+
+	-- Neutral steering turns one side backward, so no gearbox may drive both and each needs a reverse gear
+	local function CanPivot(Ends, Outputs)
+		for Gearbox in pairs(Ends) do
+			local Own = Outputs[Gearbox]
+
+			if Own.DrivesLeft and Own.DrivesRight or not Gearbox.ClassData:GetReverseGear(Gearbox) then return false end
 		end
 
 		return true
@@ -96,38 +116,23 @@ do
 		end
 		self.LeftWheels, self.RightWheels = LeftWheels, RightWheels
 
-		-- Each side's end gearboxes, with the outputs that drive that side: a dual clutch gearbox brakes and
-		-- declutches each output on its own, any other gearbox as a whole
-		local LeftGearboxes, RightGearboxes = {}, {}
-		for Gearbox in pairs(self.GearboxEnds) do
-			for Wheel, Link in pairs(Gearbox:GetDrivenWheels()) do
-				local Side = LeftWheels[Wheel] and LeftGearboxes or RightWheels[Wheel] and RightGearboxes
-
-				if Side then
-					Side[Gearbox] = Side[Gearbox] or {}
-					-- A gearbox without dual clutch has no Left or Right inputs
-					Side[Gearbox][not Gearbox.DualClutch and "" or Link.Side == 0 and "Left " or "Right "] = true
-				end
-			end
-
-			-- A gearbox without dual clutch that drives both sides can't steer them, so it only takes
-			-- whole-gearbox calls such as parking
-			if not Gearbox.DualClutch and LeftGearboxes[Gearbox] and RightGearboxes[Gearbox] then
-				LeftGearboxes[Gearbox], RightGearboxes[Gearbox] = {}, {}
-			end
-		end
-		self.LeftGearboxes, self.RightGearboxes = LeftGearboxes, RightGearboxes
-
-		-- Those no longer steered would keep the last rate they were given
-		for Gearbox in pairs(self.DoubleDiffs) do
-			if IsValid(Gearbox) then Gearbox:TriggerInput("Steer Rate", 0) end
-		end
-
-		local DoubleDiffs = {}
+		local Outputs, DoubleDiffs = {}, {}
 		for _, Gearbox in ipairs(Train.Gearboxes) do
-			if Gearbox.ClassData.CanSteerSides then DoubleDiffs[Gearbox] = GetDoubleDiffSign(Gearbox, LeftWheels) end
+			local LeftSide = Gearbox.ClassData.CanSteerSides and GetLeftSide(Gearbox, LeftWheels)
+
+			if LeftSide or self.GearboxEnds[Gearbox] then Outputs[Gearbox] = GetOutputs(Gearbox, LeftWheels) end
+
+			if LeftSide then
+				DoubleDiffs[Gearbox] = true
+				Outputs[Gearbox].Left, Outputs[Gearbox].Right = { [LeftSide] = true }, { [1 - LeftSide] = true }
+			end
 		end
-		self.DoubleDiffs = DoubleDiffs
+
+		-- Those no longer steered would keep what they were last told
+		for Gearbox, Old in pairs(self.DriveOutputs) do
+			if IsValid(Gearbox) and not Outputs[Gearbox] then Gearbox:Steer(Old.None, 0) end
+		end
+		self.DriveOutputs, self.DoubleDiffs = Outputs, DoubleDiffs
 
 		for v in pairs(self:ACF_GetUserVar("SteerPlates")) do
 			local PhysObj = v:GetPhysicsObject()
@@ -155,12 +160,12 @@ do
 			local Kept = self.GearboxEnds[Gearbox] or self.GearboxIntermediates[Gearbox]
 
 			if Kept and IsValid(Gearbox) and not DriveGearboxes[Gearbox] then
-				Gearbox:TriggerInput("Gear", 1)
+				Gearbox:SetDirection(1)
 			end
 		end
 		self.DriveGearboxes = DriveGearboxes
 
-		self.CanNeutral = CanPivot(LeftGearboxes, RightGearboxes) and CanPivot(RightGearboxes, LeftGearboxes)
+		self.CanNeutral = CanPivot(self.GearboxEnds, Outputs)
 
 		-- Set default shift RPMs to one of the engine's powerbands
 		local Engine = next(self.Engines)
@@ -169,7 +174,9 @@ do
 			if self:GetShiftMaxRPM() == 0 then self:SetShiftMaxRPM(Engine.PeakMaxRPM - 100) end
 		end
 
-		self.LastInputs = {}
+		for _, Gearbox in ipairs(Train.Gearboxes) do Gearbox:ForgetCommands() end
+
+		self.LastThrottle = nil
 		self.LastGear = 0
 		self.LastTrueGear = 0
 		self.BrakeScale = nil -- Worked out again from the wheels now found

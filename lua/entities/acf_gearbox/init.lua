@@ -7,6 +7,7 @@ include("modules/spawning.lua")
 include("modules/linking.lua")
 include("modules/checks.lua")
 include("modules/overlay.lua")
+include("modules/commands.lua")
 
 local ACF         	 = ACF
 local Mobility    	 = ACF.Mobility

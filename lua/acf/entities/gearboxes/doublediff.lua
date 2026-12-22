@@ -14,7 +14,7 @@ local function InitGearbox(Gearbox)
 	Gearbox:SetBodygroup(1, 1)
 end
 
-Classes.DefineClass("ACF.Gearboxes.DoubleDiff", "ACF.Gearboxes.BaseGearbox", function(CLASS)
+Classes.DefineClass("ACF.Gearboxes.DoubleDiff", "ACF.Gearboxes.BaseGearbox", function(CLASS, BASE)
 	CLASS.Name			= "Double Differential"
 	-- Regenerative steering is as involved as an automatic's shifting
 	CLASS.Cost			= { Base = 1, PerGear = 0, PerKNm = 0.3, Exponent = 0.5 }
@@ -37,8 +37,9 @@ Classes.DefineClass("ACF.Gearboxes.DoubleDiff", "ACF.Gearboxes.BaseGearbox", fun
 	end
 
 	if SERVER then -- MARK: Drivetrain
-		local max = math.max
-		local min = math.min
+		local max  = math.max
+		local min  = math.min
+		local NONE = {}
 
 		--- It steers by slowing one side, then reversing it.
 		--- @param EntTbl table
@@ -51,6 +52,22 @@ Classes.DefineClass("ACF.Gearboxes.DoubleDiff", "ACF.Gearboxes.BaseGearbox", fun
 			if Side == 0 then return GearRatio * (min(0, Rate) + 1) end
 
 			return GearRatio * (1 - max(0, Rate))
+		end
+
+		--- Given a rate, it slows the inner side by that instead of its brakes. Side 0 slows below zero, side 1
+		--- above.
+		function CLASS:Steer(Gearbox, Inner, Torque, Rate)
+			BASE.Steer(self, Gearbox, Rate and NONE or Inner, Torque)
+
+			Rate = Rate or 0
+
+			Gearbox:Command("Steer Rate", (Inner[1] and Rate or 0) - (Inner[0] and Rate or 0))
+		end
+
+		function CLASS:Brake(Gearbox, Torque, Declutched)
+			BASE.Brake(self, Gearbox, Torque, Declutched)
+
+			Gearbox:Command("Steer Rate", 0)
 		end
 	end
 end)

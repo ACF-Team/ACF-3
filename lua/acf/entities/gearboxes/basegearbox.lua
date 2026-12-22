@@ -104,6 +104,35 @@ Classes.DefineClass("ACF.Gearboxes.BaseGearbox", function(CLASS)
             return false
         end
 
+        do -- MARK: Commands
+            local max      = math.max
+            local BRAKES   = { Both = "Brake", Left = "Left Brake", Right = "Right Brake" }
+            local CLUTCHES = { Both = "Clutch", Left = "Left Clutch", Right = "Right Clutch" }
+
+            -- Without dual clutch it only has one input for both sides
+            local function CommandSides(Gearbox, Inputs, Left, Right)
+                if not Gearbox.DualClutch then return Gearbox:Command(Inputs.Both, max(Left, Right)) end
+
+                Gearbox:Command(Inputs.Left, Left)
+                Gearbox:Command(Inputs.Right, Right)
+            end
+
+            function CLASS:SetDirection(Gearbox, Direction)
+                Gearbox:Command("Gear", Direction < 0 and self:GetReverseGear(Gearbox) or abs(Direction))
+            end
+
+            --- It steers by braking and declutching the inner outputs.
+            function CLASS:Steer(Gearbox, Inner, Torque)
+                CommandSides(Gearbox, BRAKES, Inner[0] and Torque or 0, Inner[1] and Torque or 0)
+                CommandSides(Gearbox, CLUTCHES, Inner[0] and 1 or 0, Inner[1] and 1 or 0)
+            end
+
+            function CLASS:Brake(Gearbox, Torque, Declutched)
+                CommandSides(Gearbox, BRAKES, Torque, Torque)
+                CommandSides(Gearbox, CLUTCHES, Declutched[0] and 1 or 0, Declutched[1] and 1 or 0)
+            end
+        end
+
         --- Lines on the overlay for state only this kind has.
         function CLASS:WriteStateOverlay() end
     end

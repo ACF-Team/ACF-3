@@ -9,13 +9,12 @@ local function Init(Entity)
 	Entity.DriveGearboxes       = {}   -- Gearboxes the controller shifts between neutral, forward and reverse
 	Entity.Wheels               = {}   -- Wheels
 	Entity.Engines              = {}   -- Engines
-	-- End gearboxes driving left wheels, each with the input name prefixes ("Left ", "Right " or none) of
-	-- its outputs that do
-	Entity.LeftGearboxes        = {}
-	Entity.RightGearboxes       = {}   -- Same for the right wheels
+	-- End gearboxes and double differentials, each with its outputs driving Left wheels, Right wheels, Both or
+	-- None, as sets of its sides
+	Entity.DriveOutputs         = {}
 	Entity.LeftWheels           = {}   -- Wheels connected to the left drive wheel
 	Entity.RightWheels          = {}   -- Wheels connected to the right drive wheel
-	Entity.DoubleDiffs          = {}   -- Double differentials splitting left from right, each with the sign of Steer Rate that slows its left side
+	Entity.DoubleDiffs          = {}   -- Double differentials splitting left from right
 	Entity.ControllerWelds      = {}   -- Keep track of the welds we created
 	Entity.SteerPlatesSorted    = {}   -- Steer plates sorted by their position
 	Entity.SteerPhysicsObjects  = {}   -- Steering physics objects
@@ -27,8 +26,6 @@ end
 
 -- Drivetrain related
 do
-	local CLUTCH_FLOW = 0
-	local CLUTCH_BLOCK = 1
 	local PARK_GRACE = 0.15 -- Seconds with no key held before parking, as changing keys can leave a tick or two with none
 
 	--- Creates/Removes weld constraints from the Left/Right Wheels to baseplate or between them.
@@ -45,66 +42,51 @@ do
 		end
 	end
 
-	-- Sets an input for an entity, if it exists and the value has changed since last time.
-	local function TriggerSafe(SelfTbl, Entity, Name, Value)
-		if not IsValid(Entity) then return end
-		-- Such as Brake on a dual clutch gearbox, which only has Left and Right Brake
-		if Entity.Inputs and not Entity.Inputs[Name] then return end
-		if not SelfTbl.LastInputs then SelfTbl.LastInputs = {} end
-		if not SelfTbl.LastInputs[Entity] then SelfTbl.LastInputs[Entity] = {} end
-		if SelfTbl.LastInputs[Entity][Name] ~= Value then
-			SelfTbl.LastInputs[Entity][Name] = Value
-			Entity:TriggerInput(Name, Value)
+	local function SetThrottle(SelfTbl, Throttle)
+		if SelfTbl.LastThrottle == Throttle then return end
+
+		SelfTbl.LastThrottle = Throttle
+
+		for Engine in pairs(SelfTbl.Engines) do
+			if IsValid(Engine) then Engine:TriggerInput("Throttle", Throttle) end
 		end
 	end
 
-	local function SetAll(SelfTbl, TblName, Name, Value)
-		for Entity in pairs(SelfTbl[TblName]) do TriggerSafe(SelfTbl, Entity, Name, Value) end
-	end
-
-	-- Puts the drive gearboxes in neutral (0), forward (1) or reverse (2). Those that aren't reversers stay in 1
-	local function SetDriveGear(SelfTbl, Drive, SkipEnds)
+	-- Only the reversers turn backward. The others stay forward
+	local function SetDirection(SelfTbl, Direction, SkipEnds)
 		for Gearbox in pairs(SelfTbl.DriveGearboxes) do
-			if not (SkipEnds and SelfTbl.GearboxEnds[Gearbox]) then
-				TriggerSafe(SelfTbl, Gearbox, "Gear", Drive == 2 and (SelfTbl.Reversers[Gearbox] or 1) or Drive)
+			if IsValid(Gearbox) and not (SkipEnds and SelfTbl.GearboxEnds[Gearbox]) then
+				Gearbox:SetDirection(SelfTbl.Reversers[Gearbox] and Direction or math.abs(Direction))
 			end
 		end
 	end
 
-	-- Turns one side's end gearboxes forward or backward
-	local function SetSideGear(SelfTbl, Gearboxes, Reverse)
-		for Gearbox in pairs(Gearboxes) do
+	-- Turns the sides given backward and the others forward
+	local function Pivot(SelfTbl, Left, Right)
+		for Gearbox in pairs(SelfTbl.GearboxEnds) do
 			if IsValid(Gearbox) then
-				TriggerSafe(SelfTbl, Gearbox, "Gear", Reverse and Gearbox.ClassData:GetReverseGear(Gearbox) or 1)
+				local Backward = SelfTbl.DriveOutputs[Gearbox].DrivesLeft and Left or SelfTbl.DriveOutputs[Gearbox].DrivesRight and Right
+
+				Gearbox:SetDirection(Backward and -1 or 1)
 			end
 		end
 	end
 
-	-- Sets an input on one side's end gearboxes: on each of their outputs driving that side, or once on the
-	-- whole gearbox
-	local function SetSide(SelfTbl, Gearboxes, Name, Value, NotSided)
-		for Gearbox, Outputs in pairs(Gearboxes) do
-			if NotSided then
-				TriggerSafe(SelfTbl, Gearbox, Name, Value)
-			else
-				for Output in pairs(Outputs) do
-					TriggerSafe(SelfTbl, Gearbox, Output .. Name, Value)
-				end
-			end
+	-- Inner is Left, Right, Both or None. Given a rate the double differentials steer, else the end gearboxes
+	local function Steer(SelfTbl, Inner, Torque, Rate)
+		local Steering = Rate and SelfTbl.DoubleDiffs or SelfTbl.GearboxEnds
+
+		for Gearbox, Outputs in pairs(SelfTbl.DriveOutputs) do
+			if IsValid(Gearbox) then Gearbox:Steer(Steering[Gearbox] and Outputs[Inner] or Outputs.None, Torque, Rate) end
 		end
 	end
 
-	local function SetLeft(SelfTbl, Name, Value, NotSided)
-		SetSide(SelfTbl, SelfTbl.LeftGearboxes, Name, Value, NotSided)
-	end
+	local function Brake(SelfTbl, Torque)
+		for Gearbox, Outputs in pairs(SelfTbl.DriveOutputs) do
+			if IsValid(Gearbox) then Gearbox:Brake(Torque, Outputs.Both) end
+		end
 
-	local function SetRight(SelfTbl, Name, Value, NotSided)
-		SetSide(SelfTbl, SelfTbl.RightGearboxes, Name, Value, NotSided)
-	end
-
-	-- Positive turns left
-	local function SetDoubleDiffs(SelfTbl, Rate)
-		for Gearbox, Sign in pairs(SelfTbl.DoubleDiffs) do TriggerSafe(SelfTbl, Gearbox, "Steer Rate", Rate * Sign) end
+		SetLatches(SelfTbl, true)
 	end
 
 	-- A setting that follows the vehicle's speed from its Low value to its Top one. Held at them outside the
@@ -159,20 +141,6 @@ do
 		return BrakeStrength * SelfTbl.BrakeScale
 	end
 
-	-- Locks or releases the brake on both sides. When locking, also blocks the clutches and engages the weld latches
-	local function SetParkingBrake(SelfTbl, State, Torque)
-		Torque = State and Torque or 0
-
-		SetLeft(SelfTbl, "Brake", Torque) SetRight(SelfTbl, "Brake", Torque)
-		-- Differentials HAVE TO BE DIFFERENT
-		SetLeft(SelfTbl, "Brake", Torque, true) SetRight(SelfTbl, "Brake", Torque, true)
-
-		if State then
-			SetLeft(SelfTbl, "Clutch", CLUTCH_BLOCK) SetRight(SelfTbl, "Clutch", CLUTCH_BLOCK)
-			SetLatches(SelfTbl, true)
-		end
-	end
-
 	--- Steer a plate left or right
 	local function SetSteerPlate(SelfTbl, BasePlate, SteerPlate, TURN_ANGLE, TURN_RATE)
 		local TURN = SelfTbl.SteerAngles[SteerPlate] or 0
@@ -184,11 +152,16 @@ do
 	--- Applies or releases the wire parking brake, and toggles mobility control accordingly
 	function ENT:SetWireParkingBrake(SelfTbl, State)
 		self:SetDisableMobility(State)
+		if not State then
+			Steer(SelfTbl, "None", 0)
+
+			return SetLatches(SelfTbl, false)
+		end
+
 		-- Either may be the low one
 		local Strength = math.max(self:GetBrakeStrength(), self:GetBrakeStrengthTop())
 
-		SetParkingBrake(SelfTbl, State, GetBrakeTorque(self, SelfTbl, Strength))
-		if not State then SetLatches(SelfTbl, false) end
+		Brake(SelfTbl, GetBrakeTorque(self, SelfTbl, Strength))
 	end
 
 	--- Turns the steer plates toward A/D
@@ -219,6 +192,17 @@ do
 				PhysicsObject:EnableMotion(false)
 			end
 		end
+	end
+
+	-- The rate the double differentials steer at. Nil without any, or with both settings at 0, as on controllers saved
+	-- without them.
+	local function GetSteerRate(self, SelfTbl, IsLateral, Speed)
+		local Low, Top = self:GetDoubleDiffSteerLow(), self:GetDoubleDiffSteerTop()
+
+		if Low == 0 and Top == 0 or not next(SelfTbl.DoubleDiffs) then return end
+
+		-- A rate of 0.5 stops the inner side, 1 pivots on the spot
+		return IsLateral and BySpeed(self, Speed, Low, Top) or 1
 	end
 
 	--- Handles driving, gearing, clutches, latches and brakes
@@ -260,14 +244,13 @@ do
 		if Parking and SelfTbl.LastMoving and Now - SelfTbl.LastMoving < PARK_GRACE then return end
 
 		-- Throttle the engines
-		SetAll(SelfTbl, "Engines", "Throttle", IsMoving and 100 or self:GetThrottleIdle() or 0)
+		SetThrottle(SelfTbl, IsMoving and 100 or self:GetThrottleIdle() or 0)
 
 		local BrakeStrength = BySpeed(self, Speed, self:GetBrakeStrength(), self:GetBrakeStrengthTop())
 		local BrakeTorque   = GetBrakeTorque(self, SelfTbl, BrakeStrength)
 
 		if IsBraking or (self:GetBrakeEngagement() == 1 and not IsMoving) then -- Braking
-			SetParkingBrake(SelfTbl, true, BrakeTorque)
-			SetDoubleDiffs(SelfTbl, 0)
+			Brake(SelfTbl, BrakeTorque)
 
 			-- Only the weld latches tie the wheels to the baseplate, so without them the plates can keep
 			-- turning
@@ -278,55 +261,23 @@ do
 			return
 		end
 
-		local DriveGear = (W and 1) or (S and 2) or (A and 1) or (D and 1) or 0
+		local Direction = W and 1 or S and -1 or IsTurning and 1 or 0
 
-		-- Both rates at 0 fall back to brake steering, as controllers saved without them steer
-		local DoubleDiffSteering = next(SelfTbl.DoubleDiffs) ~= nil
-			and (self:GetDoubleDiffSteerLow() ~= 0 or self:GetDoubleDiffSteerTop() ~= 0)
+		SetLatches(SelfTbl, false)
 
-		if not ShouldSteer then
-			-- Tank steering
-			SetLatches(SelfTbl, false)
-			if IsNeutral and ShouldNeutral then
-				-- Neutral steering, gears follow A/D
-				SetLeft(SelfTbl, "Brake", 0) SetRight(SelfTbl, "Brake", 0)
-				SetLeft(SelfTbl, "Clutch", CLUTCH_FLOW) SetRight(SelfTbl, "Clutch", CLUTCH_FLOW)
-				SetDriveGear(SelfTbl, 1, true) -- A reverser above the ends would undo the backwards side
-				SetSideGear(SelfTbl, SelfTbl.LeftGearboxes, A) SetSideGear(SelfTbl, SelfTbl.RightGearboxes, D)
-				SetDoubleDiffs(SelfTbl, 0)
-			elseif DoubleDiffSteering then
-				-- The double differentials steer. Without W/S they get the full rate, which pivots on the spot
-				SetDriveGear(SelfTbl, DriveGear)
-
-				SetLeft(SelfTbl, "Brake", 0) SetRight(SelfTbl, "Brake", 0)
-				SetLeft(SelfTbl, "Clutch", CLUTCH_FLOW) SetRight(SelfTbl, "Clutch", CLUTCH_FLOW)
-
-				local Turn = (A and 1 or 0) - (D and 1 or 0)
-
-				-- A Steer Rate of 0.5 stops the inner side
-				local Rate = BySpeed(self, Speed, self:GetDoubleDiffSteerLow(), self:GetDoubleDiffSteerTop())
-
-				SetDoubleDiffs(SelfTbl, Turn == 0 and 0 or Turn * (IsLateral and Rate or 1))
-			else
-				-- Normal driving, gears follow W/S
-				SetDriveGear(SelfTbl, DriveGear)
-
-				SetLeft(SelfTbl,  "Brake",  A and BrakeTorque or 0)
-				SetRight(SelfTbl, "Brake",  D and BrakeTorque or 0)
-				SetLeft(SelfTbl,  "Clutch", A and CLUTCH_BLOCK or CLUTCH_FLOW)
-				SetRight(SelfTbl, "Clutch", D and CLUTCH_BLOCK or CLUTCH_FLOW)
-				SetDoubleDiffs(SelfTbl, 0)
-			end
-		else
-			-- Car steering
-			SetParkingBrake(SelfTbl, false)
-			SetLeft(SelfTbl, "Clutch", CLUTCH_FLOW) SetRight(SelfTbl, "Clutch", CLUTCH_FLOW)
-			SetLatches(SelfTbl, false) -- Revert braking if not braking
-			SetDoubleDiffs(SelfTbl, 0) -- Switching to car steering mid-turn would leave them turning
-
-			SetDriveGear(SelfTbl, DriveGear)
-
+		if ShouldSteer then
+			Steer(SelfTbl, "None", 0) -- Switching to car steering mid-turn would leave them turning
+			SetDirection(SelfTbl, Direction)
 			UpdateSteering(self, SelfTbl, A, D, Speed)
+		elseif IsNeutral and ShouldNeutral then
+			Steer(SelfTbl, "None", 0)
+			SetDirection(SelfTbl, 1, true) -- A reverser above the ends would undo the backwards side
+			Pivot(SelfTbl, A, D)
+		else
+			local Inner = A and D and "Both" or A and "Left" or D and "Right" or "None"
+
+			SetDirection(SelfTbl, Direction)
+			Steer(SelfTbl, Inner, BrakeTorque, GetSteerRate(self, SelfTbl, IsLateral, Speed))
 		end
 	end
 
