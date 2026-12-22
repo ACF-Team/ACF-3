@@ -4,7 +4,6 @@ local Classes = ACF.Classes
 -- Each optic's Thermal and NightVision tables are OpticSensor settings, described in lua/acf/optics/optics_sh.lua
 -- MinFOV is the narrowest view, matching the vertical narrow field of view of a real sight of each generation
 local Green = Vector(0.35, 1, 0.3) -- P43 phosphor
-local White = Vector(0.8, 0.95, 1) -- P45 phosphor
 local Yellow = Vector(0.6, 1, 0.2) -- Early converter tube phosphor
 
 Classes.DefineClass("ACF.Sensors.Optic.Camera", "ACF.Sensors.Optic", function(CLASS)
@@ -60,10 +59,10 @@ end)
 Classes.DefineClass("ACF.Sensors.Optic.Camera.Gen3", "ACF.Sensors.Optic.Camera", function(CLASS)
 	CLASS.Name        = "Gen 3 Optic"
 	CLASS.ID          = "Optic-Gen3"
-	CLASS.Description = "A third generation sight. The most sensitive night vision, on a white screen. Thermal is sharp and almost free of noise."
+	CLASS.Description = "A third generation sight. The most sensitive night vision, with the least grain. Thermal is sharp and almost free of noise."
 	CLASS.Mass        = 20
 	CLASS.Cost        = 20
 	CLASS.MinFOV      = 2.45 -- The Catherine MP thermal camera's narrow view, 2.3 degrees across a 5:4 frame
-	CLASS.NightVision = { MaxGain = 32, Blur = 1, Grain = 0.03, Sparkle = 80, Smudge = 0.2, Color = White, Bloom = { 0.65, 1.4, 8, 8, 2 } }
+	CLASS.NightVision = { MaxGain = 32, Blur = 1, Grain = 0.03, Sparkle = 80, Smudge = 0.2, Color = Green, Bloom = { 0.65, 1.4, 8, 8, 2 } }
 	CLASS.Thermal     = { Rows = 720, Blur = 0.5, Grain = 0.005, Bloom = { 0.6, 1, 2, 2, 2 } }
 end)
