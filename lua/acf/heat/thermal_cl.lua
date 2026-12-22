@@ -122,6 +122,7 @@ local UpdateSources, DrawGlow
 do -- Glow of hot entities on the surfaces around them, drawn with the shaders in shaders/src
 	-- Its own depth buffer, as a render target can't share the screen's while antialiasing is on; the stencil from DrawStack stands in for the scene's depth
 	local Positions = GetRenderTargetEx("acf_thermal_positions", ScrW(), ScrH(), RT_SIZE_FULL_FRAME_BUFFER, MATERIAL_RT_DEPTH_SEPARATE, 1 + 256 + 512, 0, IMAGE_FORMAT_RGBA16161616F)
+	local Scale     = 1 / 64 -- Positions are stored scaled down by acf_thermal_position_vs30, so sources and radii are too
 
 	local SurfacePass = CreateMaterial("acf_thermal_surface_pass", "screenspace_general", {
 		["$pixshader"]       = "acf_thermal_position_ps30",
@@ -243,7 +244,7 @@ do -- Glow of hot entities on the surfaces around them, drawn with the shaders i
 		render.OverrideAlphaWriteEnable(false)
 		render.OverrideDepthEnable(false)
 		render.PopRenderTarget()
-		GlowPass:SetFloat("$c1_x", 1 / Radius)
+		GlowPass:SetFloat("$c1_x", 1 / (Radius * Scale))
 		render.OverrideBlend(true, BLEND_ONE, BLEND_ONE, BLENDFUNC_ADD)
 		render.SetStencilEnable(true)
 		render.SetStencilTestMask(255)
@@ -258,9 +259,9 @@ do -- Glow of hot entities on the surfaces around them, drawn with the shaders i
 			local Center = IsValid(Ent) and Ent:WorldSpaceCenter()
 
 			if Center and InView(Center, Eye, Forward, Right, Radius) then
-				GlowPass:SetFloat("$c0_x", Center.x - Eye.x)
-				GlowPass:SetFloat("$c0_y", Center.y - Eye.y)
-				GlowPass:SetFloat("$c0_z", Center.z - Eye.z)
+				GlowPass:SetFloat("$c0_x", (Center.x - Eye.x) * Scale)
+				GlowPass:SetFloat("$c0_y", (Center.y - Eye.y) * Scale)
+				GlowPass:SetFloat("$c0_z", (Center.z - Eye.z) * Scale)
 				GlowPass:SetFloat("$c0_w", Power * Ent:GetNW2Float("ACF_Heat", 0))
 				render.SetMaterial(GlowPass) -- Rebound so the new source reaches the shader
 				render.DrawScreenQuad()
