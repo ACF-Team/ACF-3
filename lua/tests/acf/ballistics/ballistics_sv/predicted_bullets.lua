@@ -53,7 +53,7 @@ return {
 
                 local Bullet = ACF.Ballistics.CreateBullet( State.Bullet )
 
-                expect( Bullet.LastThink ).to.equal( ACF.Utilities.Clock.CurTime )
+                expect( Bullet.LastThink ).to.equal( ACF.Utilities.Clock.CurTime - engine.TickInterval() )
                 expect( Bullet.Predictable ).toNot.beTrue()
             end
         },
@@ -71,7 +71,7 @@ return {
 
                 expect( Bullet.Predictable ).to.beFalse()
                 expect( next( ACF.Ballistics.PredictedBullets ) ).to.beNil()
-                expect( Bullet.LastThink ).to.equal( ACF.Utilities.Clock.CurTime )
+                expect( Bullet.LastThink ).to.equal( ACF.Utilities.Clock.CurTime - engine.TickInterval() )
                 expect( Calc ).was.called() -- The first step runs like any other bullet's
             end
         },
