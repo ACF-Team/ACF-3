@@ -144,7 +144,7 @@ local function SetActive(Entity, Active, ByAIO)
 	Entity.ByAIO  = ByAIO
 
 	-- Each activation starts on the working optic with the lowest priority, its contraption as it is now filtered
-	if Active then SetOptic(Entity, (NextOptic(Entity))) UpdateFilter(Entity) end
+	if Active then SetOptic(Entity, NextOptic(Entity)) UpdateFilter(Entity) end
 
 	-- Tells the viewer's client that the input just took the camera
 	if Active and not ByAIO then Entity:SetNW2Float("ACF_OpticActiveTime", CurTime()) end
@@ -361,7 +361,7 @@ end
 
 --- Switches to the next working optic in priority order, wrapping around
 function ENT:CycleOptic()
-	SetOptic(self, (NextOptic(self, self.Optic)))
+	SetOptic(self, NextOptic(self, self.Optic))
 end
 
 --- Called by a linked optic when its priority changes
