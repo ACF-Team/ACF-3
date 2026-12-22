@@ -250,7 +250,7 @@ do -- MARK: Standalone camera
 	local function GetStandalone()
 		local Player = LocalPlayer()
 
-		for _, Controller in ipairs(ents.FindByClass("acf_optic_controller")) do
+		for Controller in pairs(Optics.Controllers) do
 			if Controller:GetNW2Bool("ACF_OpticCamera") and Controller:GetNW2Entity("ACF_OpticViewer") == Player then return Controller end
 		end
 	end
