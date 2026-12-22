@@ -6,7 +6,7 @@ Heat.BodyHeat  = 0.6 -- Players, NPCs and ragdolls
 Heat.ColdLevel = 0.55 -- Brightness of things at ambient temperature
 Heat.HotLevel  = 3 -- Brightness of things at full heat
 
-Heat.GlowPower   = 0.3 -- Brightness a source at full heat adds to the surfaces right next to it
+Heat.GlowPower   = 0.5 -- Brightness a source at full heat adds to the surfaces right next to it
 Heat.GlowRadius  = 300 -- Units a source's glow reaches
 Heat.GlowMinimum = 0.05 -- Heat below which an entity doesn't glow
 Heat.GlowLimit   = 16 -- Most sources drawn at once, nearest first
