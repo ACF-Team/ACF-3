@@ -9,10 +9,10 @@ Heat.HotLevel  = 3 -- Brightness of things at full heat
 Heat.GlowPower   = 0.5 -- Brightness a source at full heat adds to the surfaces right next to it
 Heat.GlowRadius  = 300 -- Units a source's glow reaches
 Heat.GlowMinimum = 0.05 -- Heat below which an entity doesn't glow
-Heat.GlowLimit   = 16 -- Most sources drawn at once, nearest first
+Heat.GlowLimit   = 32 -- Most sources drawn at once, of those whose glow reaches the screen
 
 local Stack    = {} -- Entity -> true, drawn by our own pass instead of the engine
-local Sources  = {} -- Glowing entities, nearest first, refreshed a few times a second
+local Sources  = {} -- Glowing entities, refreshed a few times a second
 local Lit      = {} -- Entity -> what the glow draws it with, for every entity a source reaches
 local Levels   = {} -- Entity -> brightness of its heat, refreshed with the glow sources
 local Seen     = {} -- Entity -> last frame the engine asked to draw it, so we skip what it culled
@@ -157,13 +157,22 @@ do -- Glow of hot entities on the surfaces around them, drawn with the shaders i
 		cam.PopModelMatrix()
 	end
 
-	local function ByDistance(A, B) return A.Distance < B.Distance end
+	-- Whether a source's glow reaches the screen: its center projected, widened by its radius projected beside it
+	local function InView(Center, Eye, Forward, Right, Radius)
+		local Depth = Forward:Dot(Center - Eye)
 
-	-- The nearest hot entities glow, and only the entities within their reach are drawn for it
+		if Depth <= Radius then return Depth > -Radius end -- Its glow touches the camera plane, so only one wholly behind is skipped
+
+		local Screen = Center:ToScreen()
+		local Reach  = math.abs((Center + Right * Radius):ToScreen().x - Screen.x)
+
+		return Screen.x > -Reach and Screen.x < ScrW() + Reach and Screen.y > -Reach and Screen.y < ScrH() + Reach
+	end
+
+	-- Hot entities glow, and only the entities within their reach are drawn for it
 	-- Also refreshes the heat brightness of everything warmer than ambient, which changes far slower than the frame rate
 	function UpdateSources()
 		local Found   = {}
-		local Eye     = EyePos()
 		local Minimum = Heat.GlowMinimum
 		local Cold    = Heat.ColdLevel
 		local Range   = Heat.HotLevel - Cold
@@ -177,16 +186,10 @@ do -- Glow of hot entities on the surfaces around them, drawn with the shaders i
 				if Value > 0 then Levels[Ent] = Cold + Range * Value end -- Anything missing is drawn at ambient
 
 				if Ent:GetNW2Float("ACF_Heat", 0) >= Minimum then
-					local Center = Ent:WorldSpaceCenter()
-
-					Found[#Found + 1] = { Ent = Ent, Center = Center, Distance = Center:DistToSqr(Eye) }
+					Found[#Found + 1] = { Ent = Ent, Center = Ent:WorldSpaceCenter() }
 				end
 			end
 		end
-
-		table.sort(Found, ByDistance)
-
-		for I = #Found, Heat.GlowLimit + 1, -1 do Found[I] = nil end
 
 		Sources = Found
 		Lit     = {}
@@ -219,10 +222,13 @@ do -- Glow of hot entities on the surfaces around them, drawn with the shaders i
 	function DrawGlow()
 		if not Sources[1] then return end
 
-		local Recent = Frame - 1
-		local Eye    = EyePos()
-		local Power  = Heat.GlowPower
-		local Radius = Heat.GlowRadius
+		local Recent  = Frame - 1
+		local Eye     = EyePos()
+		local Forward = EyeVector()
+		local Right   = EyeAngles():Right()
+		local Power   = Heat.GlowPower
+		local Radius  = Heat.GlowRadius
+		local Left    = Heat.GlowLimit
 
 		render.PushRenderTarget(Positions)
 		render.Clear(0, 0, 0, 0, true, true)
@@ -248,17 +254,20 @@ do -- Glow of hot entities on the surfaces around them, drawn with the shaders i
 		render.SetStencilZFailOperation(STENCIL_KEEP)
 
 		for _, Source in ipairs(Sources) do
-			local Ent = Source.Ent
+			local Ent    = Source.Ent
+			local Center = IsValid(Ent) and Ent:WorldSpaceCenter()
 
-			if IsValid(Ent) then
-				local Center = Ent:WorldSpaceCenter()
-
+			if Center and InView(Center, Eye, Forward, Right, Radius) then
 				GlowPass:SetFloat("$c0_x", Center.x - Eye.x)
 				GlowPass:SetFloat("$c0_y", Center.y - Eye.y)
 				GlowPass:SetFloat("$c0_z", Center.z - Eye.z)
 				GlowPass:SetFloat("$c0_w", Power * Ent:GetNW2Float("ACF_Heat", 0))
 				render.SetMaterial(GlowPass) -- Rebound so the new source reaches the shader
 				render.DrawScreenQuad()
+
+				Left = Left - 1
+
+				if Left == 0 then break end
 			end
 		end
 
