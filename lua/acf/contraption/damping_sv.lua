@@ -1,5 +1,6 @@
 local ACF         = ACF
 local Contraption = ACF.Contraption
+local Clock       = ACF.Utilities.Clock
 
 do -- MARK: Damping
 	-- Seconds a paste's entities count as on a vehicle before their constraints say so
@@ -15,7 +16,7 @@ do -- MARK: Damping
 
 		local Until = Pasted[Entity]
 
-		if Until and Until > CurTime() then return true end
+		if Until and Until > Clock.CurTime then return true end
 
 		local Con = Entity:CFW_GetContraption()
 
@@ -67,7 +68,7 @@ do -- MARK: Damping
 	function Contraption.ClearPastedDamping(CreatedEntities)
 		if not CreatedEntities then return end
 
-		local Until = CurTime() + PASTE_WINDOW
+		local Until = Clock.CurTime + PASTE_WINDOW
 		local Baseplate
 
 		for _, Entity in pairs(CreatedEntities) do

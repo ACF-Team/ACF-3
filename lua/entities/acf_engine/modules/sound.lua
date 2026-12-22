@@ -1,11 +1,11 @@
-local ACF          = ACF
-local Utilities    = ACF.Utilities
-local Sounds       = Utilities.Sounds
-local Clamp        = math.Clamp
-local abs          = math.abs
-local max          = math.max
-local min          = math.min
-local TickInterval = engine.TickInterval
+local ACF       = ACF
+local Utilities = ACF.Utilities
+local Clock     = Utilities.Clock
+local Sounds    = Utilities.Sounds
+local Clamp     = math.Clamp
+local abs       = math.abs
+local max       = math.max
+local min       = math.min
 
 -- Seconds to fall silent, so a stalled or switched off engine runs down instead of cutting out
 local SOUND_FADE   = 0.4
@@ -27,7 +27,7 @@ function ENT:UpdateSound(SelfTbl)
 	if Path == "" then return end
 
 	local RPM, Load, Target = SelfTbl.TypeData:GetSound(SelfTbl)
-	local Level = max(Target, SelfTbl.SoundLevel - TickInterval() / SOUND_FADE)
+	local Level = max(Target, SelfTbl.SoundLevel - Clock.DeltaTime / SOUND_FADE)
 
 	SelfTbl.SoundLevel = Level
 

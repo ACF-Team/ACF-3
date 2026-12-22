@@ -6,7 +6,6 @@ local IsPhysObjValid = ACF.Optimizations.IsPhysObjValid
 local ENTITY         = FindMetaTable("Entity")
 local PHYSOBJ        = FindMetaTable("PhysObj")
 local VECTOR         = FindMetaTable("Vector")
-local TickInterval   = engine.TickInterval
 local abs, max, min  = math.abs, math.max, math.min
 
 local AIR_DENSITY  = 1.225 -- kg/m^3 at sea level, so published drag coefficients apply
@@ -190,13 +189,12 @@ do -- MARK: Drag
 		PHYSOBJ.ApplyForceCenter(Phys, Velocity)
 	end
 
-	hook.Add("Tick", "ACF Air Drag", function()
+	hook.Add("ACF_OnTick", "ACF Air Drag", function(_, DeltaTime)
 		local Coefficient = ACF.DragCoefficient
 
 		if Coefficient <= 0 then return end
 
 		local Baseplates = ACF.ActiveBaseplatesArray
-		local DeltaTime  = TickInterval()
 
 		for I = 1, #Baseplates do
 			ApplyDrag(Baseplates[I], Coefficient, DeltaTime)

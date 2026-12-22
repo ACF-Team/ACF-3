@@ -1,3 +1,4 @@
+local Clock = ACF.Utilities.Clock
 local RecacheBindOutput = ENT.RecacheBindOutput
 local GetBindState = ENT.GetBindState
 
@@ -243,7 +244,7 @@ do
 
 		-- Automatic parking in the gap between two keys would brake and declutch both sides for a tick,
 		-- throwing the engines' load off at once and stalling them, so it waits a moment
-		local Now = CurTime()
+		local Now = Clock.CurTime
 
 		if IsMoving then SelfTbl.LastMoving = Now end
 

@@ -22,7 +22,6 @@ local Clamp         = math.Clamp
 local Round         = math.Round
 local TimerCreate   = timer.Create
 local TimerRemove   = timer.Remove
-local TickInterval  = engine.TickInterval
 
 local MAX_BRAKE = 1e6 -- Nm on each wheel, as on a gearbox
 
@@ -61,7 +60,7 @@ local function SetActive(Entity, Value, EntTbl)
 		Entity:CalcMassRatio()
 		Mobility.Driver.Update(Entity, next(EntTbl.ACF_LiveData.Wheels))
 
-		Entity:NextThink(Clock.CurTime + TickInterval())
+		Entity:NextThink(Clock.CurTime + Clock.DeltaTime)
 
 		TimerCreate("ACF Engine Clock " .. Entity:EntIndex(), 3, 0, function()
 			if not IsEntityValid(Entity) then return end
@@ -244,7 +243,7 @@ function ENT:Think()
 		if SelfTbl.Brake > 0 and not SelfTbl.Disabled and next(SelfTbl.ACF_LiveData.Wheels) then
 			Drivetrain.Run(self, SelfTbl)
 
-			self:NextThink(CurTime() + TickInterval())
+			self:NextThink(Clock.CurTime + Clock.DeltaTime)
 
 			return true
 		end
@@ -278,7 +277,7 @@ function ENT:Think()
 
 	SelfTbl.UpdateOutputs(self, SelfTbl)
 
-	self:NextThink(CurTime() + TickInterval())
+	self:NextThink(Clock.CurTime + Clock.DeltaTime)
 
 	return true
 end
