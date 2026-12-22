@@ -3,10 +3,10 @@ local Classes = ACF.Classes
 
 Classes.DefineClass("ACF.Components.Exhaust", "ACF.Components.BaseComponent", function(CLASS)
 	local Text = "Mass : %s kg\nCost : %s\n"
-	local Help = "Link it to engines. While its ESS input is on and a linked engine runs, it sprays fuel from that engine's tank into the exhaust, %s litres a minute on this server, laying a trail of smoke from the end of the muffler its X axis points to."
+	local Help = "Link it to engines. While ESS is on and a linked engine is running, it burns %s litres of that engine's fuel a minute to lay a smoke trail out of its X axis."
 
 	CLASS.Name        = "Exhaust"
-	CLASS.Description = "An exhaust with an engine smoke system, which turns sprayed fuel into a white fog behind the vehicle."
+	CLASS.Description = "An exhaust with an engine smoke system that lays a smoke screen behind the vehicle."
 	CLASS.Icon        = "icon16/weather_clouds.png"
 	CLASS.Model       = "models/sprops/trans/exhaust/tip_2.mdl"
 	CLASS.Entity      = "acf_exhaust"
