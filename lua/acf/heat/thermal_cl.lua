@@ -160,24 +160,21 @@ do -- Glow of hot entities on the surfaces around them, drawn with the shaders i
 	local function ByDistance(A, B) return A.Distance < B.Distance end
 
 	-- The nearest hot entities glow, and only the entities within their reach are drawn for it
-	-- Also refreshes every entity's heat brightness, which changes far slower than the frame rate
+	-- Also refreshes the heat brightness of everything warmer than ambient, which changes far slower than the frame rate
 	function UpdateSources()
 		local Found   = {}
 		local Eye     = EyePos()
 		local Minimum = Heat.GlowMinimum
 		local Cold    = Heat.ColdLevel
 		local Range   = Heat.HotLevel - Cold
-		local Nearby  = {} -- Every drawn entity with its center and size
-		local Radius  = Heat.GlowRadius
 
 		Levels = {}
 
 		for Ent in pairs(Stack) do
 			if IsValid(Ent) and not Ent:IsDormant() then
-				local Mins, Maxs = Ent:GetRenderBounds() -- BoundingRadius is tiny on prop2mesh parts
+				local Value = GetHeat(Ent)
 
-				Levels[Ent]         = Cold + Range * GetHeat(Ent)
-				Nearby[#Nearby + 1] = { Ent = Ent, Center = Ent:LocalToWorld((Mins + Maxs) * 0.5), Reach = (Radius + (Maxs - Mins):Length() * 0.5) ^ 2 }
+				if Value > 0 then Levels[Ent] = Cold + Range * Value end -- Anything missing is drawn at ambient
 
 				if Ent:GetNW2Float("ACF_Heat", 0) >= Minimum then
 					local Center = Ent:WorldSpaceCenter()
@@ -196,13 +193,19 @@ do -- Glow of hot entities on the surfaces around them, drawn with the shaders i
 
 		if not Found[1] then return end
 
-		for _, Near in ipairs(Nearby) do
-			local Ent = Near.Ent
+		local Radius = Heat.GlowRadius
 
-			if Ent:GetRenderMode() ~= RENDERMODE_NONE then -- Invisible helpers (acf_turret_rotator) would hide what's behind them
+		for Ent in pairs(Stack) do
+			local Shape = IsValid(Ent) and not Ent:IsDormant() and GetShape(Ent) -- Only render meshes can receive glow, so nothing else needs its bounds
+
+			if Shape and Ent:GetRenderMode() ~= RENDERMODE_NONE then -- Invisible helpers (acf_turret_rotator) would hide what's behind them
+				local Mins, Maxs = Ent:GetRenderBounds() -- BoundingRadius is tiny on prop2mesh parts
+				local Center     = Ent:LocalToWorld((Mins + Maxs) * 0.5)
+				local Reach      = (Radius + (Maxs - Mins):Length() * 0.5) ^ 2
+
 				for _, Source in ipairs(Found) do
-					if Near.Center:DistToSqr(Source.Center) < Near.Reach then
-						Lit[Ent] = GetShape(Ent) or nil
+					if Center:DistToSqr(Source.Center) < Reach then
+						Lit[Ent] = Shape
 
 						break
 					end
