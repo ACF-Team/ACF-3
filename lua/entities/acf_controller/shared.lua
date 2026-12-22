@@ -5,6 +5,9 @@ ENT.ACF_InvisibleToBallistics = true
 -- Number of Gun1/Gun2/Gun3 slots, shared by every module that iterates or looks up weapons by slot
 ENT.NUM_WEAPONS = 3
 
+-- Camera index of the view through a linked optic controller's optics, after the Cam1/Cam2/Cam3 slots
+ENT.OPTIC_CAM = 4
+
 function ENT:GetWeapon(Slot)
 	local Getter = self["GetGun" .. Slot]
 	if not Getter then return NULL end
@@ -26,6 +29,7 @@ ACF.Entities.AutoRegister(2026111701, function()
 	LINKED_ENTITY_FIELD("TurretComputer",   {AcceptableClasses = {acf_turret_computer = true}})
 	LINKED_ENTITY_FIELD("GuidanceComputer", {AcceptableClasses = {acf_computer = true}})
 	LINKED_ENTITY_FIELD("Radar",            {AcceptableClasses = {acf_radar = true, acf_irst = true}})
+	LINKED_ENTITY_FIELD("OpticController",  {AcceptableClasses = {acf_optic_controller = true}})
 
 	LINKED_ENTITY_ARRAY_FIELD("SteerPlates", {AcceptableClasses = {prop_physics = true}})
 	LINKED_ENTITY_ARRAY_FIELD("Turrets",     {AcceptableClasses = {acf_turret = true}})

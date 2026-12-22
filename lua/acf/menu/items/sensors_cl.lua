@@ -95,4 +95,5 @@ end
 
 RegisterSensorPage("acf_radar", "ACF.Sensors.Radar", "#acf.menu.sensors.radar", "transmit_blue", 1, "Radars", "docs/acf_missiles_tutorials/radars.html")
 RegisterSensorPage("acf_irst", "ACF.Sensors.IRST", "#acf.menu.sensors.irst", "eye", 2)
-RegisterSensorPage("acf_receiver", "ACF.Sensors.Receiver", "#acf.menu.sensors.receivers", "transmit_go", 3, "Warning Receivers", "docs/acf_missiles_tutorials/warning_receivers.html")
+RegisterSensorPage("acf_optic", "ACF.Sensors.Optic", "#acf.menu.sensors.optics", "camera", 3)
+RegisterSensorPage("acf_receiver", "ACF.Sensors.Receiver", "#acf.menu.sensors.receivers", "transmit_go", 4, "Warning Receivers", "docs/acf_missiles_tutorials/warning_receivers.html")

@@ -915,6 +915,8 @@ do -- Metamethods --------------------------------
 			BulletData.Flight 			= Dir * BulletData.MuzzleVel * ACF.MeterToInch + Velocity
 			BulletData.Fuze   			= SelfTbl.Fuze -- Must be set when firing as the table is shared
 
+			ACF.Heat.Fire(self, BulletData.PropMass or 0) -- The charge burns even when the barrel is blocked
+
 			local Energy = ACF.Kinetic(BulletData.MuzzleVel * ACF.MeterToInch, BulletData.ProjMass).Kinetic
 			if IsBlocked then
 				-- Sounds.SendSound(self, "weapons/pistol/pistol_empty.wav", 70, 100, 1)

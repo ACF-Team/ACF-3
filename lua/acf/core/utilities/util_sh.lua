@@ -363,6 +363,25 @@ function ACF.RandomVector(Min, Max)
 end
 
 do
+	local Forward = Vector(1, 0, 0)
+
+	--- @return vector # Dir, a local unit direction, moved back to the edge of a cone of Cone degrees around the forward axis if it points outside it
+	function ACF.ClampToCone(Dir, Cone)
+		local Limit = math.cos(math.rad(Cone))
+
+		if Dir.x >= Limit then return Dir end
+
+		local Side = Vector(0, Dir.y, Dir.z)
+
+		if Side:IsZero() then return Vector(Forward) end
+
+		Side:Normalize()
+
+		return Forward * Limit + Side * math.sin(math.rad(Cone))
+	end
+end
+
+do
 	--- A class that determines local position and direction, for things like driveshaft/power sources
 	function ACF.LocalPlane(LocalPos, LocalDir)
 		local Object = {

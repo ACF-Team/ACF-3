@@ -277,6 +277,8 @@ function ENT:Think()
 
 	SelfTbl.UpdateOutputs(self, SelfTbl)
 
+	if SelfTbl.Firing then ACF.Heat.Update(self, ACF.Heat.GetEngineTemp(self)) end
+
 	self:NextThink(Clock.CurTime + Clock.DeltaTime)
 
 	return true
