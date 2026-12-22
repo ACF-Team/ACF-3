@@ -49,11 +49,12 @@ Classes.DefineClass("ACF.EngineTypes.Electric", "ACF.EngineTypes.BaseEngineType"
 	--- @param Size number
 	--- @return number, number
 	function CLASS:GetRating(Size)
-		local Torque = Size * 1e3 * self.PowerRange / (self.TopSpeed * ACF.RPMToRadS)
+		local Watts  = Size * 1e3 -- From kW
+		local Torque = Watts * self.PowerRange / (self.TopSpeed * ACF.RPMToRadS)
 
 		if Torque <= (self.TipSpeed / self.TopSpeed) ^ 3 then return Torque, self.TopSpeed end
 
-		Torque = (Size * 1e3 * self.PowerRange * 30 / (math.pi * self.TipSpeed)) ^ 1.5
+		Torque = (Watts * self.PowerRange * 30 / (math.pi * self.TipSpeed)) ^ 1.5
 
 		return Torque, self.TipSpeed / Torque ^ (1 / 3)
 	end
@@ -171,21 +172,22 @@ Classes.DefineClass("ACF.EngineTypes.Electric", "ACF.EngineTypes.BaseEngineType"
 		end
 
 		local function CanCharge(Tank)
-			return IsValid(Tank) and Tank:CanCharge()
+			return IsValid(Tank) and ACF.IsOperational(Tank) and Tank.Active and Tank:HasRoom()
 		end
 
 		-- The battery it last charged, or the one it draws from, or any other linked one with room left
 		local function FindChargeTank(EntTbl)
-			local Tank = EntTbl.ChargeTank
+			local Tanks = EntTbl.ACF_LiveData.FuelTanks
+			local Tank  = EntTbl.ChargeTank
 
 			-- Unless that battery was unlinked since
-			if CanCharge(Tank) and EntTbl.ACF_LiveData.FuelTanks[Tank] then return Tank end
+			if CanCharge(Tank) and Tanks[Tank] then return Tank end
 
 			Tank = EntTbl.FuelTank
 
 			if CanCharge(Tank) then return Tank end
 
-			for Other in pairs(EntTbl.ACF_LiveData.FuelTanks) do
+			for Other in pairs(Tanks) do
 				if CanCharge(Other) then return Other end
 			end
 

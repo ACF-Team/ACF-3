@@ -100,11 +100,7 @@ function ENT:CanConsume(SelfTbl)
 	return SelfTbl.Amount > 0
 end
 
---- Whether it can take energy back, such as from a motor's regenerative braking.
-function ENT:CanCharge()
-	if not ACF.IsOperational(self) then return false end
-	if not self.Active then return false end
-
+function ENT:HasRoom()
 	return self.Amount < self.Capacity
 end
 

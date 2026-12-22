@@ -90,10 +90,11 @@ end
 
 local function Battery( Amount )
     return {
-        Amount = Amount, Capacity = 1,
-        IsValid   = function() return true end,
-        Consume   = function( self, Used ) self.Amount = math.Clamp( self.Amount - Used, 0, self.Capacity ) end,
-        CanCharge = function( self ) return self.Amount < self.Capacity end,
+        Amount = Amount, Capacity = 1, Active = true,
+        IsValid  = function() return true end,
+        GetTable = function( self ) return self end,
+        Consume  = function( self, Used ) self.Amount = math.Clamp( self.Amount - Used, 0, self.Capacity ) end,
+        HasRoom  = function( self ) return self.Amount < self.Capacity end,
     }
 end
 
