@@ -255,6 +255,9 @@ do -- Serverside settings
 
 		Base:AddCheckBox("#acf.menu.settings.general.legality_detours"):LinkToServerData("LegalityDetours")
 			Base:AddHelp("#acf.menu.settings.general.legality_detours_desc")
+
+		Base:AddCheckBox("#acf.menu.settings.general.allow_wire_flir"):LinkToServerData("AllowWireFLIR")
+			Base:AddHelp("#acf.menu.settings.general.allow_wire_flir_desc")
 	end)
 
 	ACF.AddServerSettings(301, "#acf.menu.settings.fun_menu", function(Base)

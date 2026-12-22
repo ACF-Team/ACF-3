@@ -1,0 +1,27 @@
+// Passes each vertex's position relative to the eye on, so the pixel shader can store where every visible surface is
+
+const float4   cEyePosWaterZ : register(c2); // Set by the engine for every vertex shader
+const float4x4 cViewProj     : register(c8);
+const float4x3 cModel0       : register(c58);
+
+struct VS_INPUT
+{
+	float4 vPos : POSITION;
+};
+
+struct VS_OUTPUT
+{
+	float4 vProjPos  : POSITION;
+	float3 vEyeToPos : TEXCOORD0;
+};
+
+VS_OUTPUT main(const VS_INPUT v)
+{
+	VS_OUTPUT o;
+	float3 vWorld = mul(v.vPos, cModel0);
+
+	o.vProjPos  = mul(float4(vWorld, 1.0f), cViewProj);
+	o.vEyeToPos = vWorld - cEyePosWaterZ.xyz; // Relative to the eye, small enough for a 16 bit float target
+
+	return o;
+}

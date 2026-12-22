@@ -198,6 +198,8 @@ function ENT:Think()
 	-- CalcRPM can turn the engine off or disable it (e.g. no fuel or legality issues)
 	if not SelfTbl.Active or SelfTbl.Disabled then return end
 
+	ACF.Heat.Update(self, ACF.Heat.GetEngineTemp(self))
+
 	self:NextThink(CurTime() + TickInterval())
 
 	return true

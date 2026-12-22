@@ -1,4 +1,5 @@
-local CamAngleUpdateDelay = 0.05
+local Camera = ACF.Camera
+local Optics = ACF.Optics
 
 return function(State)
     State.CamAng = angle_zero
@@ -26,15 +27,41 @@ return function(State)
         return PostOrbit
     end
 
+    local OpticCam = ENT.OPTIC_CAM
+
+    --- @return entity # The optic controller linked to the controller, NULL without one
+    local function GetOpticController()
+        return State.MyController:GetNW2Entity("ACF_OpticController")
+    end
+
+    --- @return table|nil # The view through the linked optic controller's optic, nil while it has no working optic
+    local function GetOpticView()
+        local OpticView = State.OpticView
+
+        return OpticView and OpticView:GetOptic() and OpticView or nil
+    end
+
     function ActivateCamera(ply)
-        State.CamOffset = State.MyController["GetCam" .. State.Mode .. "Offset"]()
-        State.CamOrbit = State.MyController["GetCam" .. State.Mode .. "Orbit"]()
-        State.CamParent = State.MyController["GetCam" .. State.Mode .. "Parent"]()
+        local OpticController = GetOpticController()
+
+        if State.Mode == OpticCam and not IsValid(OpticController) then State.Mode = 1 end
+
+        local Slot = State.Mode == OpticCam and 1 or State.Mode -- The first camera shows while the optic controller has no working optic
+
+        State.CamOffset = State.MyController["GetCam" .. Slot .. "Offset"]()
+        State.CamOrbit = State.MyController["GetCam" .. Slot .. "Orbit"]()
+        State.CamParent = State.MyController["GetCam" .. Slot .. "Parent"]()
         if not IsValid(State.CamParent) then State.CamParent = State.MyController end
+
+        -- The optic controller's view comes after the cameras and replaces all of their settings with its optic's, without waiting on the server
+        State.OpticView = State.Mode == OpticCam and Optics.NewView(OpticController, State.CamAng, State.FOV) or nil
+        if State.OpticView then State.OpticView:SetFilter(State.MyFilter) end -- Its traces pass through what the controller's own do
+
+        Camera.Pick("AIO") -- Entering or cycling the controller's camera is the most recent input
 
         net.Start("ACF_Controller_CamInfo", true)
         net.WriteUInt(State.MyController:EntIndex(), MAX_EDICT_BITS)
-        net.WriteUInt(State.Mode, 2)
+        net.WriteUInt(State.Mode, 3)
         net.SendToServer(ply)
     end
 
@@ -42,91 +69,120 @@ return function(State)
     net.Receive("ACF_Controller_CamInfo", function()
         local Temp = net.ReadTable()
         if #Temp > 0 then State.MyFilter = Temp end
+        if State.OpticView then State.OpticView:SetFilter(State.MyFilter) end
     end)
 
     hook.Add("ACF_ControllerBindChanged", "ACFControllerCamMode", function(ActionID, Down)
         if ActionID ~= "CameraCycle" or not Down then return end
         if not IsValid(State.MyController) then return end
 
-        State.Mode = State.Mode + 1
-        if State.Mode > State.MyController:GetCamCount() then State.Mode = 1 end
+        local OpticController = GetOpticController()
+
+        -- Steps through the optic controller's optics in priority order before going back to the first camera
+        if State.Mode == OpticCam and IsValid(OpticController) and not OpticController:GetNW2Bool("ACF_OpticLast", true) then
+            net.Start("ACF_Controller_CycleOptic")
+            net.WriteUInt(State.MyController:EntIndex(), MAX_EDICT_BITS)
+            net.SendToServer()
+            return
+        end
+
+        if State.Mode == OpticCam then
+            State.Mode = 1
+        else
+            State.Mode = State.Mode + 1
+            if State.Mode > State.MyController:GetCamCount() then State.Mode = IsValid(OpticController) and OpticCam or 1 end
+        end
         ActivateCamera(LocalPlayer())
     end)
 
-    hook.Add("InputMouseApply", "ACFControllerCamMove", function(_, x, y, _)
-        if x == 0 and y == 0 then return end
-        if not IsValid(State.MyController) then return end
-
-        local MinFOV = State.MyController:GetZoomMin()
-        local MaxFOV = State.MyController:GetZoomMax()
-
-        local MinSlew = State.MyController:GetSlewMin()
-        local MaxSlew = State.MyController:GetSlewMax()
-
-        local ZoomFrac = (State.FOV - MinFOV) / (MaxFOV - MinFOV)
-        local Slew = MinSlew + ZoomFrac * (MaxSlew - MinSlew)
-
-        local TrueSlew = Slew * 1 / 60 -- Previously used frametime, to keep average sensitivity the same, use 1/60 for 60 FPS
-        State.CamAng = Angle(math.Clamp(State.CamAng.pitch + y * TrueSlew, -90, 90), State.CamAng.yaw - x * TrueSlew, 0)
-    end)
-
-    -- Sent even when nothing changed, any of these can get dropped
-    timer.Create("AimTransmit", CamAngleUpdateDelay, 0, function()
-        if not IsValid(State.MyController) then return end
-
-        net.Start("ACF_Controller_CamData", true)
-        net.WriteUInt(State.MyController:EntIndex(), MAX_EDICT_BITS)
-        net.WriteFloat(State.CamAng.pitch)
-        net.WriteFloat(State.CamAng.yaw)
-        net.WriteUInt(State.Mode, 2)
-        net.SendToServer()
-    end)
-
     local LastFOV = State.FOV
-    hook.Add("PlayerBindPress", "ACFControllerScroll", function(ply, bind, _)
-        local delta = bind == "invnext" and 1 or bind == "invprev" and -1 or nil
-        if not delta then return end
 
-        if ply ~= LocalPlayer() then return end
-        if not IsValid(State.MyController) then return end
+    -- Zooms to FOV, telling the server when it changed
+    local function SetFOV(FOV)
+        State.FOV = FOV
 
-        local MinFOV = State.MyController:GetZoomMin()
-        local MaxFOV = State.MyController:GetZoomMax()
-        local SpeedFOV = State.MyController:GetZoomSpeed()
-        State.FOV = math.Clamp(State.FOV + delta * SpeedFOV, MinFOV, MaxFOV)
+        if FOV == LastFOV then return end
 
-        if State.FOV ~= LastFOV then
-            LastFOV = State.FOV
-            net.Start("ACF_Controller_Zoom", true)
+        LastFOV = FOV
+        net.Start("ACF_Controller_Zoom", true)
+        net.WriteUInt(State.MyController:EntIndex(), MAX_EDICT_BITS)
+        net.WriteFloat(FOV)
+        net.SendToServer()
+    end
+
+    Camera.Register("AIO", {
+        IsActive = function() return IsValid(State.MyController) end,
+
+        OnMouse = function(x, y)
+            local OpticView = GetOpticView()
+            if OpticView then return OpticView:Slew(x, y) end
+
+            local Controller = State.MyController
+            local Slew = Camera.GetSlew(State.FOV, Controller:GetZoomMin(), Controller:GetZoomMax(), Controller:GetSlewMin(), Controller:GetSlewMax())
+
+            State.CamAng = Camera.SlewAngle(State.CamAng, x, y, Slew)
+        end,
+
+        OnZoom = function(delta)
+            local OpticView = GetOpticView()
+            if OpticView then return OpticView:Zoom(delta) end
+
+            local MinFOV = State.MyController:GetZoomMin()
+            local MaxFOV = State.MyController:GetZoomMax()
+            local SpeedFOV = State.MyController:GetZoomSpeed()
+            SetFOV(math.Clamp(State.FOV + delta * SpeedFOV, MinFOV, MaxFOV))
+        end,
+
+        Transmit = function()
+            local OpticView = GetOpticView()
+            if OpticView then SetFOV(OpticView.FOV) end -- An optic's view zooms on its own, the server hears of it here
+
+            net.Start("ACF_Controller_CamData", true)
             net.WriteUInt(State.MyController:EntIndex(), MAX_EDICT_BITS)
-            net.WriteFloat(State.FOV)
+            net.WriteFloat(State.CamAng.pitch)
+            net.WriteFloat(State.CamAng.yaw)
+            net.WriteUInt(State.Mode, 3)
+
+            net.WriteBool(OpticView ~= nil and OpticView:GetHeld() ~= nil) -- Whether an optic's view holds a point, for its Locked output
+
             net.SendToServer()
-        end
+        end,
 
-        return true
-    end)
+        GetOpticView = function()
+            return not State.MyController:GetDisableAIOCam() and GetOpticView() or nil
+        end,
 
-    hook.Add("CalcView", "ACFControllerView", function(Player, _, _, _)
-        if Player ~= LocalPlayer() then return end
-        if not IsValid(State.MyController) then return end
-        if State.MyController:GetDisableAIOCam() then return end
+        GetView = function()
+            if State.MyController:GetDisableAIOCam() then return end
 
-        local Pod = Player:GetVehicle()
-        if not IsValid(Pod) then return end
+            if not IsValid(LocalPlayer():GetVehicle()) then return end
 
-        local PreOrbit = State.CamParent:LocalToWorld(State.CamOffset)
-        local PostOrbit = PreOrbit - State.CamAng:Forward() * State.CamOrbit
+            -- Goes back to the first camera once the optic controller is unlinked or gone
+            if State.OpticView and State.OpticView.Controller ~= GetOpticController() then
+                State.Mode = 1
+                ActivateCamera(LocalPlayer())
+            end
 
-        local View = {
-            origin = WorldUnclip(PreOrbit, PostOrbit),
-            angles = State.CamAng,
-            fov = State.FOV,
-            drawviewer = true,
-            znear = math.Remap(math.Clamp(State.FOV, 0, 90), 0, 90, 120, 5)
-        }
+            local OpticView = GetOpticView() -- The vehicle's view shows while the optic controller has no working optic
 
-        return View
-    end)
+            if OpticView then
+                State.CamAng = OpticView:Update()
+
+                return OpticView:GetCalcView()
+            end
+
+            local PreOrbit = State.CamParent:LocalToWorld(State.CamOffset)
+            local PostOrbit = PreOrbit - State.CamAng:Forward() * State.CamOrbit
+
+            return {
+                origin = WorldUnclip(PreOrbit, PostOrbit),
+                angles = State.CamAng,
+                fov = State.FOV,
+                drawviewer = true,
+                znear = Camera.GetZNear(State.FOV)
+            }
+        end,
+    })
 
     return ActivateCamera
 end
