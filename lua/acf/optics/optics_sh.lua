@@ -73,6 +73,8 @@ do -- MARK: Sensor image
 	--- @field Rows number|nil # Rows of sensor cells, the screen's own when unset
 	--- @field Blur number|nil # How far each point spreads, in sensor cells
 	--- @field Grain number|nil # Strength of the noise that changes every frame
+	--- @field Sparkle number|nil # Bright dots on the screen each frame at the most gain, fewer as the gain drops
+	--- @field Smudge number|nil # Darkness of the faint smudges fixed on the screen, from flaws in an image intensifier's tube
 	--- @field Banding number|nil # Strength of the fixed stripes between detector rows
 	--- @field Distortion number|nil # How far the edges of the image are pulled in
 	--- @field Color Vector|nil # Display color, white when unset
@@ -102,12 +104,12 @@ do -- MARK: Sensor image
 		Display:SetFloat("$c1_x", Across)
 		Display:SetFloat("$c1_y", Rows)
 		Display:SetFloat("$c1_z", Sensor.Distortion or 0)
+		Display:SetFloat("$c1_w", math.min((Sensor.Sparkle or 0) * Gain / (Sensor.MaxGain or 1) / (400 * ScrW() / ScrH()), 1)) -- The dots shared out over the shader's sparkle blocks, 20 rows of them
 		Display:SetFloat("$c2_x", Color.x)
 		Display:SetFloat("$c2_y", Color.y)
 		Display:SetFloat("$c2_z", Color.z)
 		Display:SetFloat("$c2_w", Sensor.Banding or 0)
-		Display:SetFloat("$c3_x", 1 / Across) -- Worked out here once rather than by every pixel
-		Display:SetFloat("$c3_y", 1 / Rows)
+		Display:SetFloat("$c3_x", Sensor.Smudge or 0)
 		Display:SetFloat("$c3_z", Blur / Across)
 		Display:SetFloat("$c3_w", Blur / Rows)
 		render.SetMaterial(Display)
