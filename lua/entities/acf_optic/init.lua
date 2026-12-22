@@ -53,6 +53,9 @@ do -- Updating
 
 		if ZoomMin > ZoomMax then ZoomMin, ZoomMax = ZoomMax, ZoomMin end
 
+		ZoomMin = math.max(ZoomMin, Sensor.MinFOV or 0) -- No narrower than the generation's sensor allows
+		ZoomMax = math.max(ZoomMax, ZoomMin)
+
 		self.GimbalCone = self:ACF_GetUserVar("GimbalCone")
 		self.ZoomMin    = ZoomMin
 		self.ZoomMax    = ZoomMax
