@@ -46,6 +46,7 @@ end
 do -- Updating
 	function ENT:ACF_PostUpdateEntityData()
 		Contraption.SetModel(self, Class.Model)
+		self:SetSkin(1) -- The skin with a dark lens, as the lit one glows to bare eyes and night vision even when off
 		self:PhysicsInit(SOLID_VPHYSICS)
 		self:SetMoveType(MOVETYPE_VPHYSICS)
 

@@ -5,17 +5,16 @@ local ACF    = ACF
 local Optics = ACF.Optics
 
 Optics.LampGlareSize  = 0.012 -- Glare sprite size per unit of distance, so it covers the same part of the view however far away it is
+Optics.LampGlareNight = 2 -- Glare size multiplier in night vision, whose processing dims the sprite
 Optics.LampGlareRange = 4 -- How many times its lighting range a lamp's glare is seen from
 Optics.LampSpill      = 1.5 -- Beam widths past the edge of its beam where a lamp's glare fades out
 Optics.LampTexture    = "effects/flashlight001"
 
-local Glow    = Material("sprites/light_glow02_add_noz") -- Not hidden by the ground behind it, the pixel visibility test below covers what is in front
-local Tint    = Color(255, 255, 255)
+local Glow    = Material("sprites/light_glow02_add") -- Depth tested, so whatever stands in front of the lens hides the glare
 local Class   = ACF.Classes.GetTypeByName("ACF.Components.IRLamp")
 local Lamps   = {} -- Lamp -> true, for every lamp on the client
 local Lit     = {} -- Lamp -> true, for every lit lamp while the local player looks through night vision or thermal
 local Lights  = {} -- Lamp -> the projected texture lighting its beam while the local player looks through night vision
-local Handles = {} -- Lamp -> its pixel visibility handle
 
 -- Turns off the lights made by the previous copy of this file
 if Optics.StopLamps then Optics.StopLamps() end
@@ -66,10 +65,6 @@ timer.Create("ACF IR Lamps", 0.2, 0, function()
 		if Mode ~= Modes.NightVision or not Found[Lamp] then RemoveLight(Lamp) end
 	end
 
-	for Lamp in pairs(Handles) do
-		if not Found[Lamp] then Handles[Lamp] = nil end
-	end
-
 	if Mode ~= Modes.NightVision then return end
 
 	for Lamp in pairs(Found) do
@@ -108,7 +103,8 @@ end
 hook.Add("PostDrawTranslucentRenderables", "ACF IR Lamps", function(Depth, Skybox, Skybox3D)
 	if Depth or Skybox or Skybox3D or not next(Lit) then return end
 
-	local Eye = EyePos()
+	local Eye   = EyePos()
+	local Scale = Optics.ViewMode == Optics.Modes.NightVision and Optics.LampGlareNight or 1
 
 	render.SetMaterial(Glow)
 
@@ -118,20 +114,10 @@ hook.Add("PostDrawTranslucentRenderables", "ACF IR Lamps", function(Depth, Skybo
 			local Glare, Distance = GetGlare(Lamp, Lens, Eye)
 
 			if Glare > 0 then
-				local Handle = Handles[Lamp] or util.GetPixelVisibleHandle()
-				local Radius = Lamp:BoundingRadius() * 0.5
+				local Size = math.max(Lamp:BoundingRadius() * 1.5, Distance * Optics.LampGlareSize) * Glare * Scale
 
-				Handles[Lamp] = Handle
-
-				local Visible = util.PixelVisible(Lens + Lamp:GetForward() * Radius, Radius, Handle) -- Just in front of the lens, so its own model doesn't hide it
-
-				if Visible > 0 then
-					local Size = math.max(Radius * 3, Distance * Optics.LampGlareSize) * Glare
-
-					Tint.a = 255 * Visible
-					render.DrawSprite(Lens, Size, Size, Tint)
-					render.DrawSprite(Lens, Size * 0.4, Size * 0.4, Tint) -- A hot core inside the halo
-				end
+				render.DrawSprite(Lens, Size, Size)
+				render.DrawSprite(Lens, Size * 0.4, Size * 0.4) -- A hot core inside the halo
 			end
 		end
 	end
