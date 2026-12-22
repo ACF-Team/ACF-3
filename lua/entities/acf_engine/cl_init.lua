@@ -4,14 +4,6 @@ local Queued	= {}
 
 include("shared.lua")
 
-function ENT:Update()
-	self.HitBoxes = ACF.GetHitboxes(self:GetModel(), self:GetScale())
-end
-
-function ENT:OnResized(_, Scale)
-	self.HitBoxes = ACF.GetHitboxes(self:GetModel(), Scale)
-end
-
 do	-- NET SURFER 2.0
 	net.Receive("ACF_InvalidateEngineInfo", function()
 		local Engine	= ACF.ReadEntity()

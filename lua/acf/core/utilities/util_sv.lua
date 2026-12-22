@@ -788,7 +788,7 @@ do -- Wheel torque axes
 	--- @param Wheel entity
 	function ACF.ReleaseWheelTorqueAxis(Wheel)
 		if not IsValid(Wheel) or not Wheel.ACF_TorqueAxis then return end
-		if next(Wheel.ACF_Gearboxes or {}) or next(Wheel.ACF_Engines or {}) then return end
+		if next(Wheel.ACF_Gearboxes or EMPTY) or next(Wheel.ACF_Engines or EMPTY) then return end
 
 		ACF.SetWheelTorqueAxis(Wheel, nil)
 	end

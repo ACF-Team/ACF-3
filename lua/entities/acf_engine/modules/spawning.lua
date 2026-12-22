@@ -58,7 +58,6 @@ do -- Spawn and Update functions
 		-- A motor swapped for an engine can't keep running backwards
 		Entity.Throttle         = math.max(Entity.Throttle, Type.MinThrottle * 0.01)
 		Entity.LossConstant, Entity.LossLinear, Entity.LossQuadratic = Type:GetLosses(Engine)
-		Entity.HitBoxes         = ACF.GetHitboxes(Engine.Model, Engine.Scale)
 
 		-- A model's own attachments don't scale with it
 		local Attachment = Entity:GetAttachment(Entity:LookupAttachment("driveshaft"))
@@ -204,7 +203,7 @@ function ENT:OnRemove(IsFullUpdate)
 	self:DestroySound()
 
 	-- Here rather than in the generic unlink after this, so its wheels no longer count it as driving them
-	for _, Wheel in ipairs(table.GetKeys(self.ACF_LiveData.Wheels or {})) do
+	for _, Wheel in ipairs(table.GetKeys(self.ACF_LiveData.Wheels)) do
 		self:Unlink(Wheel)
 
 		ACF.ReleaseWheelTorqueAxis(Wheel)
