@@ -2,7 +2,7 @@
 local ACF  = ACF
 local Heat = ACF.Heat
 
-Heat.BodyHeat  = 0.6 -- Players, NPCs and ragdolls
+Heat.BodyHeat  = 0.6 -- Players, NPCs, ragdolls and crew
 Heat.ColdLevel = 0.55 -- Brightness of things at ambient temperature
 Heat.HotLevel  = 3 -- Brightness of things at full heat
 
@@ -35,7 +35,7 @@ local function GetAlpha(Ent) return select(4, Ent:GetColor4Part()) end
 
 local function GetHeat(Ent)
 	if Ent:IsOnFire() then return 1 end
-	if Ent:IsPlayer() or Ent:IsNPC() or Ent:IsRagdoll() then return Heat.BodyHeat end
+	if Ent:IsPlayer() or Ent:IsNPC() or Ent:IsRagdoll() or Ent:GetClass() == "acf_crew" then return Heat.BodyHeat end
 
 	return Ent:GetNW2Float("ACF_Heat", 0)
 end
