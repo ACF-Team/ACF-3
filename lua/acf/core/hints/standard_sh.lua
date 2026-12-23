@@ -107,9 +107,18 @@ end
 
 do -- MARK: Mobility hints
 	Register("engine_no_gearbox", {
-		Title  = "No Gearbox",
-		Detail = "This engine is not linked to a gearbox.",
-		Help   = "Link the engine to a gearbox.",
+		Title  = "No Output",
+		Detail = "This engine drives nothing.",
+		Help   = "Link the engine to a gearbox, a wheel or another engine.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
+	Register("engine_stalled", {
+		Title  = "Stalled",
+		Detail = "Stalled under load.",
+		Help   = "Most gearboxes stall an engine under a heavy load, such as stopping in gear. A CVT or automatic " ..
+			"linked directly to the engine slips instead. With any other gearbox, open the clutch or shift to " ..
+			"neutral to stop.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
@@ -127,12 +136,54 @@ do -- MARK: Mobility hints
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
-	Register("gearbox_overloaded", {
-		Title  = "Overloaded",
+	Register("differential_empty_side", {
+		Title  = "One Side Unlinked",
+		Detail = "Power is lost to the unlinked side.",
+		Help   = "The unlinked side takes power from the linked one, proportional to Differential Slip. Set " ..
+			"Differential Slip to 0, use the Lock input or link the unlinked side.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
+	local function SizingExceeded(Data)
+		return "Rating exceeded by " .. ((Data.Percent or 0) - 100) .. "%"
+	end
+
+	-- Data.Source is the gearbox ahead whose reduction multiplies the most torque into this one
+	local function SizingCause(Data)
+		local Source = Data.Source
+
+		if not IsValid(Source) then return "" end
+
+		return " Gearbox [" .. Source:EntIndex() .. "] multiplies torque by " .. (Data.Multiplier or "?") .. "x."
+	end
+
+	Register("gearbox_undersized", {
+		Title  = "Undersized",
 		Detail = function(Data)
-			return "The load exceeds this gearbox's " .. (Data.Rating or "?") .. " Nm rating " .. (Data.Percent or "?") .. "% of the time, capping delivery."
+			return SizingExceeded(Data) .. ", set scale to " .. (Data.Scale or "?") .. "." .. SizingCause(Data)
 		end,
-		Help   = "Torque past the limit is lost, so increase the gearbox scale, use fewer gears or split the load between more gearboxes.",
+		Help   = "Increase this gearbox's scale, or move the reduction from the gearboxes before it into this " ..
+			"gearbox or a later one.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
+	-- No scale is sufficient here, so the detail leaves the scale out
+	Register("gearbox_undersized_max", {
+		Title  = "Undersized at Max Scale",
+		Detail = function(Data)
+			return SizingExceeded(Data) .. " at max scale." .. SizingCause(Data)
+		end,
+		Help   = "Even the largest scale can't take this much torque. Move the reduction from the gearboxes " ..
+			"before it into this gearbox or a later one, or split the load between several gearboxes.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
+	Register("gearbox_oversized", {
+		Title  = "Oversized",
+		Detail = function(Data)
+			return "Uses " .. (Data.Percent or "?") .. "% of its rating, scale " .. (Data.Scale or "?") .. " is enough."
+		end,
+		Help   = "This gearbox is bigger than it needs to be. Lower its scale to save on mass and cost.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 

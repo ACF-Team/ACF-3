@@ -9,7 +9,7 @@ do
 
 		for Gearbox in pairs(Controller.GearboxEnds) do
 			if IsValid(Gearbox) then
-				for Wheel, Link in pairs(Gearbox:ACF_GetUserVar("Wheels")) do
+				for Wheel, Link in pairs(Gearbox:GetDrivenWheels()) do
 					local Phys = IsValid(Wheel) and Wheel:GetPhysicsObject()
 
 					if IsValid(Phys) then
@@ -57,14 +57,13 @@ do
 		ACF.Hints.Set(self, "controller_no_baseplate", not HasBaseplate)
 		ACF.Hints.Set(self, "controller_no_gearbox", HasEngines and not HasGearbox)
 
-		-- Automatic gearboxes shift themselves, the controller only picks drive or reverse for them
-		local Manual   = Analyzed and not Gearbox.Automatic
+		-- Automatics and CVTs shift themselves and need no shift RPMs
+		local Manual   = Analyzed and not Gearbox.ClassData.ShiftsItself
 		local ShiftRPM = Manual and not self:GetDisableAutoShifter() and self:GetShiftMinRPM() == self:GetShiftMaxRPM()
 
 		ACF.Hints.Set(self, "controller_shift_rpm", ShiftRPM, ShiftRPM and { RPM = self:GetShiftMinRPM() } or nil)
 
-		-- With transfers, reversing is done by the transfer gearboxes rather than a reverse gear on the main one
-		ACF.Hints.Set(self, "controller_no_reverse", Manual and not self.HasTransfers and not (self.ReverseGears and self.ReverseGears[1]))
+		ACF.Hints.Set(self, "controller_no_reverse", Analyzed and not next(self.Reversers))
 
 		UpdateWheelSides(self, Analyzed)
 	end

@@ -4,10 +4,6 @@ local Queued	= {}
 
 include("shared.lua")
 
-function ENT:Update()
-	self.HitBoxes = ACF.GetHitboxes(self:GetModel())
-end
-
 do	-- NET SURFER 2.0
 	net.Receive("ACF_InvalidateEngineInfo", function()
 		local Engine	= ACF.ReadEntity()
@@ -25,13 +21,11 @@ do	-- NET SURFER 2.0
 		local Driveshaft	= net.ReadVector()
 		local Outputs		= {}
 		local Fuel			= {}
-		local OutputLen		= net.ReadUInt(6)
+		local OutputLen		= net.ReadUInt(8)
 		local FuelLen		= net.ReadUInt(6)
 
-		if OutputLen > 0 then
-			for I = 1, OutputLen do
-				Outputs[I] = net.ReadUInt(MAX_EDICT_BITS)
-			end
+		for I = 1, OutputLen do
+			Outputs[I] = { Index = net.ReadUInt(MAX_EDICT_BITS), Pos = net.ReadVector() }
 		end
 
 		if FuelLen > 0 then
@@ -43,13 +37,11 @@ do	-- NET SURFER 2.0
 		local OutEnts	= {}
 		local FuelTanks	= {}
 
-		for _, E in ipairs(Outputs) do
-			local Ent = Entity(E)
+		for _, Output in ipairs(Outputs) do
+			local Ent = Entity(Output.Index)
 
 			if IsValid(Ent) then
-				local Pos = Ent:WorldToLocal(Ent:GetAttachment(Ent:LookupAttachment("input")).Pos)
-
-				OutEnts[#OutEnts + 1] = {Ent = Ent, Pos = Pos}
+				OutEnts[#OutEnts + 1] = {Ent = Ent, Pos = Output.Pos}
 			end
 		end
 

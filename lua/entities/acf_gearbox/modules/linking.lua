@@ -1,52 +1,19 @@
 local ACF         	 = ACF
 local Mobility    	 = ACF.Mobility
 local MobilityObj 	 = Mobility.Objects
+local Drivetrain  	 = Mobility.Drivetrain
+local Ports       	 = Mobility.Ports
 local MaxDistance 	 = ACF.MobilityLinkDistance * ACF.MobilityLinkDistance
 local ANGLE_MARGIN   = 0.8 -- Share of the driveshaft angle limit past which a link is about to break
 
 local IsEntityValid  = ACF.Optimizations.IsEntityValid
 
 do -- Linking ------------------------------------------
-	local function CheckLoopedGearbox(This, Target)
-		local Queued = { [Target] = true }
-		local Checked = {}
-		local Entity
-
-		while next(Queued) do
-			Entity = next(Queued)
-
-			if Entity == This then
-				return true
-			end
-
-			Checked[Entity] = true
-			Queued[Entity]  = nil
-
-			for Gearbox in pairs(Entity:ACF_GetUserVar("GearboxOut")) do
-				if not Checked[Gearbox] then
-					Queued[Gearbox] = true
-				end
-			end
-		end
-
-		return false
-	end
-
 	local function GenerateLinkTable(Entity, Target)
 		local InPos = Target.In and Target.In.Pos or Vector()
 		local InPosWorld = Target:LocalToWorld(InPos)
-		local OutPos, Side
-
-		local Plane
-		if Entity:WorldToLocal(InPosWorld).y < 0 then
-			Plane = Entity.OutL
-			OutPos = Entity.OutL.Pos
-			Side = 0
-		else
-			Plane = Entity.OutR
-			OutPos = Entity.OutR.Pos
-			Side = 1
-		end
+		local Side, Plane = Ports.GetSide(Entity, InPosWorld)
+		local OutPos = Plane.Pos
 
 		local OutPosWorld = Entity:LocalToWorld(OutPos)
 		local Excessive, Angle = ACF.IsDriveshaftAngleExcessive(Target, Target.In, Entity, Plane)
@@ -79,10 +46,6 @@ do -- Linking ------------------------------------------
 
 		if not Link then return false, "Cannot link due to excessive driveshaft angle! (" .. math.Round(DriveshaftAngle) .. " deg)" end
 
-		Link.LastVel   = 0
-		Link.AntiSpazz = 0
-		Link.IsBraking = false
-
 		Gearbox:ACF_GetUserVar("Wheels")[Wheel] = Link
 		if not Wheel.ACF_Gearboxes then Wheel.ACF_Gearboxes = {} end
 		Wheel.ACF_Gearboxes[Gearbox] = Link
@@ -96,22 +59,24 @@ do -- Linking ------------------------------------------
 		Mobility.BrokenLinks.Clear(Gearbox, Wheel)
 
 		ACF.UpdateWheelAxes(Wheel)
+		Drivetrain.Invalidate(Gearbox)
 
 		Gearbox:UpdateLinkHints()
 		Gearbox:InvalidateClientInfo()
 
-		return true, "Wheel linked successfully!"
+		return Drivetrain.ConfirmLink(Gearbox, Wheel, "Wheel linked successfully!")
 	end
 
+	-- The gearbox picked first drives the other, from its output into the other's input
 	local function LinkGearbox(Gearbox, Target)
-		if Gearbox:ACF_GetUserVar("GearboxOut")[Target] then return false, "These gearboxes are already linked to each other!" end
-		if Target.GearboxIn[Gearbox] then return false, "These gearboxes are already linked to each other!" end
+		if Gearbox:ACF_GetUserVar("GearboxOut")[Target] or Target:ACF_GetUserVar("GearboxOut")[Gearbox] then
+			return false, "These gearboxes are already linked to each other!"
+		end
 		if Gearbox:GetPos():DistToSqr(Target:GetPos()) > MaxDistance then
 			Mobility.LinkFailure.Distance(Gearbox, Target)
 
 			return false, "These gearboxes are too far away from each other!"
 		end
-		if CheckLoopedGearbox(Gearbox, Target) then return false, "You cannot link gearboxes in a loop!" end
 
 		local Link, DriveshaftAngle = GenerateLinkTable(Gearbox, Target)
 
@@ -121,12 +86,14 @@ do -- Linking ------------------------------------------
 		Target.GearboxIn[Gearbox]  = true
 
 		Mobility.BrokenLinks.Clear(Gearbox, Target)
+		Drivetrain.Invalidate(Gearbox, Target)
 
 		Gearbox:UpdateLinkHints()
 		Target:UpdateLinkHints()
 		Gearbox:InvalidateClientInfo()
 
-		return true, "Gearbox linked successfully!"
+		return Drivetrain.ConfirmLink(Gearbox, Target,
+			("Gearbox linked, the %s drives the %s."):format(Gearbox.Name, Target.Name))
 	end
 
 	ACF.RegisterClassLink("acf_gearbox", "prop_physics", LinkWheel)
@@ -151,6 +118,7 @@ do -- Unlinking ----------------------------------------
 			Wheel:RemoveCallOnRemove("ACF_GearboxUnlink" .. Gearbox:EntIndex())
 
 			ACF.UpdateWheelAxes(Wheel)
+			Drivetrain.Invalidate(Gearbox)
 
 			Gearbox:UpdateLinkHints()
 			Gearbox:InvalidateClientInfo()
@@ -180,6 +148,8 @@ do -- Unlinking ----------------------------------------
 			Gearbox:ACF_GetUserVar("GearboxOut")[Target] = nil
 			Target.GearboxIn[Gearbox]  = nil
 			Target:ACF_GetUserVar("GearboxOut")[Gearbox] = nil
+
+			Drivetrain.Invalidate(Gearbox, Target)
 
 			Gearbox:UpdateLinkHints()
 			Target:UpdateLinkHints()
@@ -278,13 +248,44 @@ do	-- NET SURFER 2.0
 					end
 				end
 
-				net.WriteBool(Entity.ACF_Hints and Entity.ACF_Hints.gearbox_overloaded ~= nil or false)
+				local Hints = Entity.ACF_Hints
+
+				local Sizing = Hints and (Hints.gearbox_undersized or Hints.gearbox_undersized_max)
+
+				net.WriteBool(Sizing ~= nil)
 			net.Send(Ply)
 		end
 	end)
 end
 
 do -- Link interface -------------------------------------
+	--- Every engine and gearbox linked to it, whichever way the drive runs. An engine answers the same.
+	--- @return table ... # Sets keyed by entity
+	function ENT:GetDrivetrainLinks()
+		return self.Engines, self.GearboxIn, self.ACF_LiveData.GearboxOut
+	end
+
+	--- @return table # The gearboxes it drives, each to its link
+	function ENT:GetDrivenGearboxes()
+		return self.ACF_LiveData.GearboxOut
+	end
+
+	--- @return table # The wheels it drives, each to its link
+	function ENT:GetDrivenWheels()
+		return self.ACF_LiveData.Wheels
+	end
+
+	--- @return table # The effectors it drives, each to its link
+	function ENT:GetDrivenEffectors()
+		return self.ACF_LiveData.Effectors
+	end
+
+	--- What its positive torque turns a wheel about, which all its wheels share.
+	--- @return vector
+	function ENT:GetDriveDir()
+		return self:GetRight()
+	end
+
 	ACF.RegisterLinkSource("acf_gearbox", "GearboxIn")
 	ACF.RegisterLinkSource("acf_gearbox", "GearboxOut", nil, true)
 	ACF.RegisterLinkSource("acf_gearbox", "Engines")

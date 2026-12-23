@@ -41,18 +41,19 @@ end
 -- How many entities the player currently has selected for linking (0 = not in linking mode). Kept in
 -- sync by the server; drives which instruction set the tool HUD shows.
 ACF.Menu.LinkSelected   = ACF.Menu.LinkSelected or 0
-ACF.Menu.LinkGearboxes  = ACF.Menu.LinkGearboxes or {}
+-- The selected gearboxes and engines, each with what it turns a wheel about, local to it
+ACF.Menu.LinkDrivers    = ACF.Menu.LinkDrivers or {}
 
 net.Receive("ACF_MenuLinkState", function()
-	local Gearboxes = {}
+	local Drivers = {}
 
 	ACF.Menu.LinkSelected = net.ReadUInt(16)
 
 	for I = 1, net.ReadUInt(8) do
-		Gearboxes[I] = net.ReadEntity()
+		Drivers[I] = { Entity = net.ReadEntity(), Dir = net.ReadVector() }
 	end
 
-	ACF.Menu.LinkGearboxes = Gearboxes
+	ACF.Menu.LinkDrivers = Drivers
 end)
 
 --- Clears the player's link selection server-side (used when leaving the linking context: holstering
@@ -61,8 +62,8 @@ end)
 function ACF.Menu.SendLinkClear()
 	if (ACF.Menu.LinkSelected or 0) == 0 then return end
 
-	ACF.Menu.LinkSelected  = 0
-	ACF.Menu.LinkGearboxes = {}
+	ACF.Menu.LinkSelected = 0
+	ACF.Menu.LinkDrivers  = {}
 
 	net.Start("ACF_MenuLinkClear")
 	net.SendToServer()

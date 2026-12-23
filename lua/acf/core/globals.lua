@@ -174,6 +174,9 @@ do -- ACF global vars
 	-- The deviation of the input direction from the shaft + the output direction from the shaft cannot exceed this
 	ACF.DefineSetting("MaxDriveshaftAngle",   85,    nil, ACF.FloatDataCallback(85, 180, 0), 360)
 
+	-- Server-wide, as players would set a per-vehicle value to zero for speed
+	ACF.DefineSetting("RollingResistance",    0.06,  "Rolling resistance has been set to %.3f.", ACF.FloatDataCallback(0, 0.3, 3))
+
 	ACF.DefineSetting("EnableKillFeedCost",   true,   "Kill feed cost display has been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("KillLogFlushInterval", 30,    "Kill log disk-write interval has been set to %s seconds.", ACF.FloatDataCallback(15, 600, 0))
 	ACF.DefineSetting("KillLogMaxSessions",   20,    "Kill log max retained sessions has been set to %s.", ACF.FloatDataCallback(1, 500, 0))
@@ -219,6 +222,7 @@ do -- ACF global vars
 	ACF.NmToFtLb             = 0.73756 -- Newton meters to foot-pounds
 	ACF.KwToHp               = 1.341 -- Kilowatts to horsepower
 	ACF.LToGal               = 0.264172 -- Liters to gallons
+	ACF.RPMToRadS            = math.pi / 30 -- Revolutions per minute to radians per second
 
 	-- Fuzes
 	ACF.MinFuzeCaliber       = 25 -- Minimum caliber in millimeters that can be fuzed
@@ -439,7 +443,14 @@ do -- ACF global vars
 
 	ACF.InitReloadDelay		= 10		-- Delay after spawning that belt feds are loaded
 
-	ACF.EngineKwPerPoint = 25.5 -- Engine cost is based off of power
+	-- Engine cost grows slower than power, so one big engine costs less than several of the same total. It
+	-- grows faster with power density, as a compact engine needs less armor around it. Turbines grow denser
+	-- with size, so the density exponent stays under 1 minus the power exponent and a split still costs more.
+	ACF.EngineCostRef      = 23.6 -- At the reference power and density
+	ACF.EnginePowerRef     = 1000 -- kW
+	ACF.EnginePowerExp     = 0.7
+	ACF.EngineDensityRef   = 380 -- kW per m^3 of the engine's box, a 14 L V12 diesel's
+	ACF.EngineDensityExp   = 0.25
 
 	-- Gearboxes
 	ACF.GearboxMinSize     = 0.75 -- Defines the smallest possible multiplier for the scale of a gearbox
@@ -448,8 +459,6 @@ do -- ACF global vars
 	ACF.GearboxTorqueScale = 3 -- The exponent to determine the gearbox's torque in proportion to its scale
 	-- One gear set on a shaft, priced alike: clutches, differentials and transfer cases
 	ACF.GearSetCost        = { Base = 0.25, PerGear = 0, PerKNm = 0.05, Exponent = 0.5 }
-	-- The arbitrary multiplier for the final amount of torque; TODO: we should probably implement this in a better way
-	ACF.DefineSetting("TorqueMult", 2.5, "Arbitrary torque multiplier has been set to a factor of %.2f. Stopgap measure until a future engine update.", ACF.FloatDataCallback(0, 10, 2))
 	ACF.MinGearRatio       = -10 -- The minimum value that a gear's ratio can be set to
 	ACF.MaxGearRatio       = 10 -- The maximum value that a gear's ratio can be set to
 	ACF.MinCVTRatio        = 1 -- The minimum value that a CVT's ratio can be set to (realistic)

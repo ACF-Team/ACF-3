@@ -223,6 +223,16 @@ do -- Mobility functions
 		return Cost.Base + Cost.PerGear * (Gears or 0) + Cost.PerKNm * (Rating * 1e-3) ^ Cost.Exponent
 	end
 
+	--- @param PeakPower number kW
+	--- @param Volume number m^3 of the engine's box
+	--- @return number
+	function ACF.GetEngineCost(PeakPower, Volume)
+		local Density = Volume and Volume > 0 and PeakPower / Volume / ACF.EngineDensityRef or 1
+
+		return ACF.EngineCostRef * (PeakPower / ACF.EnginePowerRef) ^ ACF.EnginePowerExp
+			* Density ^ ACF.EngineDensityExp
+	end
+
 	--- Returns the minimum and max gear ratio limits depending on whether realistic ratios are used.
 	function ACF.GetGearRatioLimits(UseRealisticRatios)
 		if UseRealisticRatios then return ACF.MinGearRatio, ACF.MaxGearRatio end

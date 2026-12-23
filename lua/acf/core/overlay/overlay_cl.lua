@@ -694,6 +694,7 @@ do
         OverlayMatrix:Translate(OverlayOffset)
         OverlayMatrix:Scale(OverlayScale)
         Overlay.PlacePageArrows(XScale, YScale)
+        Overlay.PlaceSliders(XScale, YScale)
 
         local BoxX, BoxY, BoxW, BoxH = TargetX - (TotalW / (2 / XScale)), TargetY - (TotalH / (2 / YScale)), TotalW * XScale, TotalH * YScale
         Overlay.DrawFrameBackground(BoxX, BoxY, BoxW, BoxH)
@@ -716,6 +717,7 @@ do
 
     hook.Add("HUDPaint", "ACF_OverlayRender", function()
         Overlay.ResetPageArrows()
+        Overlay.UpdateSliders()
 
         if Overlay.UpdateHelpExpand then Overlay.UpdateHelpExpand() end
         if HideInfoBubble() then return end

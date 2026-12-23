@@ -102,13 +102,13 @@ RegisterServerModule(include("modules/seat.lua"))
 RegisterServerModule(include("modules/camera.lua"))
 RegisterServerModule(include("modules/fire_control.lua"))
 RegisterServerModule(include("modules/drivetrain.lua"))
+RegisterServerModule(include("modules/drivetrain_analysis.lua"))
+RegisterServerModule(include("modules/drivetrain_hints.lua"))
 RegisterServerModule(include("modules/ammo.lua"))
 RegisterServerModule(include("modules/receivers.lua"))
 RegisterServerModule(include("modules/radar.lua"))
 RegisterServerModule(include("modules/hud.lua"))
 RegisterServerModule(include("modules/overlay.lua"))
-RegisterServerModule(include("modules/drivetrain_analysis.lua"))
-RegisterServerModule(include("modules/drivetrain_hints.lua"))
 
 do
 	-- Menu spawn requests the default network-var config; stash it for PostUpdate to apply.

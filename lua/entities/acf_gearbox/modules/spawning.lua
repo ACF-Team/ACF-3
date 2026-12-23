@@ -1,6 +1,6 @@
 local ACF         	 = ACF
 local Contraption 	 = ACF.Contraption
-local Clamp       	 = math.Clamp
+local Mobility    	 = ACF.Mobility
 
 local IsEntityValid  = ACF.Optimizations.IsEntityValid
 local IsPhysObjValid = ACF.Optimizations.IsPhysObjValid
@@ -117,6 +117,8 @@ do -- Spawn and Update functions -----------------------
 		Entity.SoundPath    = Entity.SoundPath or Gearbox.Sound
 		Entity.SwitchTime   = math.Clamp(Gearbox.Switch * Scale, 0.1, 1)
 		Entity.MaxTorque    = TorqueRating
+		Entity.RatedEfficiency = Gearbox.Efficiency
+		Entity.BaseTorque   = Gearbox.MaxTorque
 		Entity.MinGear      = Gearbox.Gears.Min
 		Entity.MaxGear      = MaxGear
 		Entity.GearCount    = Entity.MaxGear
@@ -125,7 +127,11 @@ do -- Spawn and Update functions -----------------------
 		Entity.In           = ACF.LocalPlane(Entity:WorldToLocal(Entity:GetAttachment(Entity:LookupAttachment("input")).Pos), Entity.Shape == "T" and -vector_forward or vector_right)
 		Entity.OutL         = ACF.LocalPlane(Entity:WorldToLocal(Entity:GetAttachment(Entity:LookupAttachment("driveshaftL")).Pos), Entity.Shape == "ST" and vector_left or vector_right)
 		Entity.OutR         = ACF.LocalPlane(Entity:WorldToLocal(Entity:GetAttachment(Entity:LookupAttachment("driveshaftR")).Pos), vector_left)
+		Entity.SingleOutput = Entity.OutL.Pos == Entity.OutR.Pos -- Both attachments mark the same shaft end
 		Entity.HitBoxes     = ACF.GetHitboxes(Gearbox.Model, Scale)
+
+		-- A straight clutch's left plane faces back past its input
+		if Entity.SingleOutput then Entity.OutL = Entity.OutR end
 
 		if CanDualClutch and Entity.DualClutch then
 			Entity.Name = Entity.Name .. ", Dual Clutch"
@@ -151,30 +157,9 @@ do -- Spawn and Update functions -----------------------
 	end
 
 	function ENT:UpdateDriverMod()
-		local Contraption = self:CFW_GetContraption()
-		local Baseplate = Contraption and Contraption.ACF_Baseplate
-		local HasBaseplate = IsEntityValid(Baseplate)
-		local Val = HasBaseplate and Baseplate.DriverCrewMod or ACF.CrewFallbackCoef
-		self.DriverCrewMod = Clamp(Val, ACF.CrewFallbackCoef, 1)
+		local Live = self.ACF_LiveData -- Not there yet while spawning
 
-		-- Only the torque sent to wheels and effectors is cut, so gearboxes feeding other gearboxes are left alone
-		local Penalized = self.DriverCrewMod < 1 and (next(self:ACF_GetUserVar("Wheels") or {}) or next(self:ACF_GetUserVar("Effectors") or {}))
-
-		if Penalized then
-			local Penalty = HasBaseplate and Baseplate.DriverPenalty
-
-			self:SetRequirement("gearbox_driver", false, {
-				Percent    = math.Round(self.DriverCrewMod * 100),
-				Reason     = Penalty and Penalty.Reason or "not part of a baseplate's contraption",
-				Baseplate  = HasBaseplate and Baseplate or nil,
-				Drivers    = Penalty and Penalty.Drivers,
-				Misaligned = Penalty and Penalty.Misaligned,
-			})
-		else
-			self:SetRequirement("gearbox_driver", true)
-		end
-
-		return self.DriverCrewMod
+		return Mobility.Driver.Update(self, Live and (next(Live.Wheels) or next(Live.Effectors)))
 	end
 
 	function ENT:ACF_SetupWireIO(Inputs, Outputs)
@@ -188,11 +173,11 @@ do -- Spawn and Update functions -----------------------
 		if self.DualClutch then
 			Inputs[#Inputs + 1] = "Left Clutch (Sets the percentage of power, from 0 to 1, that will not be passed to the left side output.)"
 			Inputs[#Inputs + 1] = "Right Clutch (Sets the percentage of power, from 0 to 1, that will not be passed to the right side output.)"
-			Inputs[#Inputs + 1] = "Left Brake (Sets the amount of power given to the left side brakes.)"
-			Inputs[#Inputs + 1] = "Right Brake (Sets the amount of power given to the right side brakes.)"
+			Inputs[#Inputs + 1] = "Left Brake (Sets the brake torque, in Nm, on each left side wheel.)"
+			Inputs[#Inputs + 1] = "Right Brake (Sets the brake torque, in Nm, on each right side wheel.)"
 		else
 			Inputs[#Inputs + 1] = "Clutch (Sets the percentage of power, from 0 to 1, that will not be passed to the output.)"
-			Inputs[#Inputs + 1] = "Brake (Sets the amount of power given to the brakes.)"
+			Inputs[#Inputs + 1] = "Brake (Sets the brake torque, in Nm, on each wheel.)"
 		end
 	end
 
@@ -214,15 +199,12 @@ do -- Spawn and Update functions -----------------------
 		self.GearboxIn      = {}
 		self.TotalReqTq     = 0
 		self.TorqueOutput   = 0
-		self.LoadTicks      = 0
-		self.CappedTicks    = 0
 		self.LBrake         = 0
 		self.RBrake         = 0
 		self.ChangeFinished = 0
 		self.InGear         = false
 		self.Braking        = false
 		self.LastBrake      = 0
-		self.LastActive     = 0
 		self.LClutch        = 1
 		self.RClutch        = 1
 
@@ -266,20 +248,15 @@ do -- Spawn and Update functions -----------------------
 		CleanupData(self)
 
 		-- A reconfigure can invalidate existing links (no-op on a fresh spawn).
-		if next(self.Engines) then
-			for Engine in pairs(self.Engines) do self:Unlink(Engine) self:Link(Engine) end
+		for _, Engine in ipairs(table.GetKeys(self.Engines)) do self:Unlink(Engine) self:Link(Engine) end
+		for _, Wheel in ipairs(table.GetKeys(self:ACF_GetUserVar("Wheels"))) do
+			self:Unlink(Wheel)
+			self:Link(Wheel)
 		end
-
-		if next(self:ACF_GetUserVar("Wheels")) then
-			for Wheel in pairs(self:ACF_GetUserVar("Wheels")) do self:Unlink(Wheel) self:Link(Wheel) end
-		end
-
-		if next(self.GearboxIn) then
-			for Box in pairs(self.GearboxIn) do Box:Unlink(self) Box:Link(self) end
-		end
-
-		if next(self:ACF_GetUserVar("GearboxOut")) then
-			for Box in pairs(self:ACF_GetUserVar("GearboxOut")) do self:Unlink(Box) self:Link(Box) end
+		for _, Box in ipairs(table.GetKeys(self.GearboxIn)) do Box:Unlink(self) Box:Link(self) end
+		for _, Box in ipairs(table.GetKeys(self:ACF_GetUserVar("GearboxOut"))) do
+			self:Unlink(Box)
+			self:Link(Box)
 		end
 
 		self:UpdateLinkHints()
