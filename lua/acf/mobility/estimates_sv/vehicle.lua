@@ -25,7 +25,7 @@ end
 --- What moves a vehicle and what holds it back, nil if it has no contraption. Rough figures for builders from
 --- the drivetrain as linked.
 --- @param Baseplate entity
---- @return table|nil # Mass and PhysicalMass (kg), Rolling (N). With driven wheels also Climb (degrees of slope in the lowest gear), GripCaps (tire grip caps the climb), TopSpeed (km/h), Drag (N at that speed), Gearing (redline in top gear caps the top speed), Times (s to reach each even step up to the top speed)
+--- @return table|nil # Mass and PhysicalMass (kg), Rolling (N). With driven wheels also Climb (degrees of slope in the lowest gear), GripCaps (tire grip caps the climb), TopSpeed (km/h), Gearing (redline in top gear caps the top speed), Times (s to reach each even step up to the top speed)
 function Estimates.ForVehicle(Baseplate)
 	local Con = Baseplate:CFW_GetContraption()
 
@@ -72,8 +72,7 @@ function Estimates.ForVehicle(Baseplate)
 
 	local Force     = Drive.Torque / Drive.Radius -- At the largest wheel, where the torque pushes the least
 	local GearSpeed = Drive.GearSpeed
-	local DragAtOne = Contraption.GetDrivingDrag(Con, Baseplate, 1)
-	local Speed     = min(Estimates.SolveSpeed(Power, Rolling, DragAtOne), GearSpeed)
+	local Speed     = Rolling > 0 and min(Power / Rolling, GearSpeed) or GearSpeed
 
 	-- What's left of the push once rolling resistance is overcome lifts the vehicle up the slope
 	local Spare = Mass > 0 and Force / (Mass * GRAVITY) - ACF.RollingResistance or 0
@@ -83,10 +82,9 @@ function Estimates.ForVehicle(Baseplate)
 	Result.Climb    = Round(min(Climb, MAX_GRIP_CLIMB))
 	Result.GripCaps = Climb > MAX_GRIP_CLIMB
 	Result.TopSpeed = Round(Speed * MS_TO_KMH)
-	Result.Drag     = Round(Contraption.GetDrivingDrag(Con, Baseplate, Speed), -1)
 	Result.Gearing  = Speed >= GearSpeed
 	Result.Times    = Estimates.GetTimes(Mass, min(Force, Drive.Grip * Mass * GRAVITY), Power, Rolling,
-		DragAtOne, Speed, Result.Gearing)
+		Speed, Result.Gearing)
 
 	return Result
 end

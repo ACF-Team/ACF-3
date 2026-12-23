@@ -40,8 +40,8 @@ do -- MARK: Damping
 	end
 
 	--- Velocity damping slows a body at a rate that grows with its speed, so with the mass ratio it holds a
-	--- heavy vehicle far below its power's top speed. Rolling resistance and air drag take its place, so
-	--- physics drag goes too. Any damping is cleared, as what slows a vehicle is no longer the builder's to set.
+	--- heavy vehicle far below its power's top speed. Rolling resistance takes its place, so physics
+	--- drag goes too. Any damping is cleared, as what slows a vehicle is no longer the builder's to set.
 	--- @param Entity entity
 	--- @param Baseplate entity? # The vehicle's, where its contraption may not have it yet
 	function Contraption.ClearEntityDamping(Entity, Baseplate)

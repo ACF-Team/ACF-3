@@ -46,8 +46,7 @@ function ENT:ACF_UpdateOverlayState(State)
 	State:AddKeyValue("Max Climb", Estimate.Climb .. " degrees in the lowest gear" ..
 		(Estimate.GripCaps and ", limited by grip" or ""))
 	State:AddKeyValue("Theoretical Top Speed", ("About %s km/h, limited by %s"):format(Estimate.TopSpeed,
-		Estimate.Gearing and "gearing at redline" or "drag and rolling resistance"))
-	State:AddKeyValue("Air Drag at Top Speed", ForceText(Estimate.Drag))
+		Estimate.Gearing and "gearing at redline" or "rolling resistance"))
 
 	if Estimate.Times then State:AddSpeedSlider("Acceleration", Estimate.TopSpeed, unpack(Estimate.Times)) end
 end
