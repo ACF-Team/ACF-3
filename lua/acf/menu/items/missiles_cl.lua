@@ -175,7 +175,7 @@ end
 ACF.Menu.RegisterPage({
 	ID       = "acf_rack",
 	Category = "#acf.menu.weaponry",
-	Name     = "Missiles",
+	Name     = "#acf.menu.missiles",
 	Icon     = "wand",
 	Order    = 101,
 

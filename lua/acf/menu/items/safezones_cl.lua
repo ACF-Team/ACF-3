@@ -483,7 +483,7 @@ do
 	end)
 
 	local function CreateMenu(Menu)
-		Menu:AddTitle("Safezones")
+		Menu:AddTitle("#acf.menu.permissions.safezones")
 
 		local SafezonesBase = Menu:AddCollapsible("#acf.menu.permissions.safezones", nil, "icon16/lock_edit.png")
 		SafezonesBase:AddCheckBox("#acf.menu.permissions.safezones.enable"):LinkToServerData("EnableSafezones")
@@ -516,7 +516,7 @@ do
 	ACF.Menu.RegisterPage({
 		ID       = "acf_safezones",
 		Category = "#acf.menu.permissions",
-		Name     = "Safezones",
+		Name     = "#acf.menu.permissions.safezones",
 		Icon     = "shield",
 		Order    = 3,
 		Build    = CreateMenu,

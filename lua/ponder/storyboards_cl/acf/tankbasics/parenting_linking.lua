@@ -26,7 +26,7 @@ Chapter:AddInstruction("PlacePanel", {
 }):DelayByLength()
 Chapter:AddInstruction("ACF.CreateMenuCPanel", {Name = "MainMenuCPanel", Label = "ACF Menu"}):DelayByLength()
 Chapter:AddInstruction("ACF.InitializeMainMenu", {Name = "MainMenuCPanel"}):DelayByLength()
-Chapter:AddInstruction("ACF.SelectMenuTreeNode", {Name = "MainMenuCPanel", Select = "Controllers"}):DelayByLength()
+Chapter:AddInstruction("ACF.SelectMenuTreeNode", {Name = "MainMenuCPanel", Select = "#acf.menu.controllers"}):DelayByLength()
 Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "An All In One (AIO) controller lets you drive and fight with your vehicle without any wiring. Select Controllers in the ACF menu."}))
 Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Press Mouse1 (Left Click) to spawn one on your baseplate."}))
 Chapter:AddInstruction("MoveToolgunTo", {Target = "Base", Easing = math.ease.InOutQuad}):DelayByLength()

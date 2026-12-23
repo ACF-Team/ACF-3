@@ -49,7 +49,7 @@ local CooldownPadding = 1
 local QueryChunks = {}
 
 local function CreateMenu(Menu)
-    Menu:AddTitle("Kill Log")
+    Menu:AddTitle("#acf.menu.kill_log")
     Menu:AddLabel("Pick a session, then optionally check specific players to narrow the results. Leaving all players unchecked matches everyone in the session.")
 
     local SessionList = Menu:AddListView()
@@ -301,4 +301,4 @@ local function CreateMenu(Menu)
     RequestSessions()
 end
 
-ACF.AddMenuItem(401, nil, "Kill Log", "chart_bar", CreateMenu)
+ACF.AddMenuItem(401, nil, "#acf.menu.kill_log", "chart_bar", CreateMenu)

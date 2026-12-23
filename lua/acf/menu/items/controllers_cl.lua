@@ -46,7 +46,7 @@ end
 ACF.Menu.RegisterPage({
 	ID       = "acf_controller",
 	Category = "#acf.menu.entities",
-	Name     = "Controllers",
+	Name     = "#acf.menu.controllers",
 	Icon     = "joystick",
 	Order    = 62,
 
