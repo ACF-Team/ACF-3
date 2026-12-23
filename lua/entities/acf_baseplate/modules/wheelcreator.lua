@@ -7,6 +7,7 @@ local WheelAngle = Angle(0, 90, 0)
 local MaxLength = 480 + 48
 local MaxWidth  = 240 + 48
 local MaxCount  = 20
+local MaxYaw    = 90
 
 local function Clamp(Value, Min, Max) return math.Clamp(Value == Value and Value or 0, Min, Max) end
 
@@ -24,21 +25,23 @@ local function Normalize(Settings)
         Width   = Clamp(Settings.Width, 0, MaxWidth),
         XOffset = Clamp(Settings.XOffset, -MaxLength / 2, MaxLength / 2),
         ZOffset = Clamp(Settings.ZOffset, -MaxWidth / 2, MaxWidth / 2),
+        Yaw     = Clamp(Settings.Yaw, -MaxYaw, MaxYaw),
         Count   = math.floor(Clamp(Settings.Count, 1, MaxCount)),
         Model   = GetModel(Settings.Model),
     }
 end
 
--- Wheels are spaced evenly along the baseplate's length and sit Width / 2 either side, the offsets move the whole set forward and up
+-- Wheels are spaced evenly along the baseplate's length and sit Width / 2 either side, the offsets move the whole set forward and up, positive yaw toes out
 local function GetTransforms(Baseplate, Settings)
     local Center = Baseplate:OBBCenter()
-    local Ang    = Baseplate:LocalToWorldAngles(WheelAngle)
     local Result = {}
 
     for I = 1, Settings.Count do
         local X = Settings.Count > 1 and (-Settings.Length / 2 + Settings.Length * (I - 1) / (Settings.Count - 1)) or 0
 
         for _, Side in ipairs({-1, 1}) do
+            local Ang = Baseplate:LocalToWorldAngles(WheelAngle + Angle(0, Side * Settings.Yaw, 0))
+
             Result[#Result + 1] = {Pos = Baseplate:LocalToWorld(Center + Vector(X + Settings.XOffset, Side * Settings.Width / 2, Settings.ZOffset)), Ang = Ang}
         end
     end
@@ -96,7 +99,7 @@ if SERVER then
 
     net.Receive("ACF_Baseplate_CreateWheels", function(_, Player)
         local Baseplate = net.ReadEntity()
-        local Settings  = Normalize({Length = net.ReadFloat(), Width = net.ReadFloat(), XOffset = net.ReadFloat(), ZOffset = net.ReadFloat(), Count = net.ReadUInt(8), Model = net.ReadString()})
+        local Settings  = Normalize({Length = net.ReadFloat(), Width = net.ReadFloat(), XOffset = net.ReadFloat(), ZOffset = net.ReadFloat(), Yaw = net.ReadFloat(), Count = net.ReadUInt(8), Model = net.ReadString()})
 
         if not IsValid(Baseplate) or not Baseplate.IsACFBaseplate then return end
         if not Baseplate:CPPICanTool(Player, "") then return end
@@ -116,6 +119,7 @@ return function()
         Length  = CreateClientConVar("acf_wheelcreator_length", 200, true, false, "", 0, MaxLength),
         Width   = CreateClientConVar("acf_wheelcreator_width", 72, true, false, "", 0, MaxWidth),
         XOffset = CreateClientConVar("acf_wheelcreator_xoffset", 0, true, false, "", -MaxLength / 2, MaxLength / 2),
+        Yaw     = CreateClientConVar("acf_wheelcreator_yaw", 0, true, false, "", -MaxYaw, MaxYaw),
         ZOffset = CreateClientConVar("acf_wheelcreator_zoffset", 0, true, false, "", -MaxWidth / 2, MaxWidth / 2),
         Count   = CreateClientConVar("acf_wheelcreator_count", 4, true, false, "", 1, MaxCount),
         Model   = CreateClientConVar("acf_wheelcreator_model", DefaultModel, true, false),
@@ -124,7 +128,7 @@ return function()
     local Cyan = Color(0, 255, 255, 120)
 
     local function ReadSettings()
-        return Normalize({Length = ConVars.Length:GetFloat(), Width = ConVars.Width:GetFloat(), XOffset = ConVars.XOffset:GetFloat(), ZOffset = ConVars.ZOffset:GetFloat(), Count = ConVars.Count:GetInt(), Model = ConVars.Model:GetString()})
+        return Normalize({Length = ConVars.Length:GetFloat(), Width = ConVars.Width:GetFloat(), XOffset = ConVars.XOffset:GetFloat(), ZOffset = ConVars.ZOffset:GetFloat(), Yaw = ConVars.Yaw:GetFloat(), Count = ConVars.Count:GetInt(), Model = ConVars.Model:GetString()})
     end
 
     local function SendCreate(Baseplate, Settings)
@@ -134,6 +138,7 @@ return function()
             net.WriteFloat(Settings.Width)
             net.WriteFloat(Settings.XOffset)
             net.WriteFloat(Settings.ZOffset)
+            net.WriteFloat(Settings.Yaw)
             net.WriteUInt(Settings.Count, 8)
             net.WriteString(Settings.Model)
         net.SendToServer()
@@ -188,7 +193,7 @@ return function()
             if IsValid(Window) then Window:Remove() end
 
             local Frame = g_ContextMenu:Add("DFrame")
-            Frame:SetSize(380, 440)
+            Frame:SetSize(380, 480)
             Frame:SetTitle("Wheel Creator [" .. Ent:EntIndex() .. "]")
             Frame:Center()
             Frame:SetSizable(true)
@@ -230,6 +235,7 @@ return function()
             Base:AddSlider("Width", 0, MaxWidth, 1):SetConVar("acf_wheelcreator_width")
             Base:AddSlider("X Offset", -MaxLength / 2, MaxLength / 2, 1):SetConVar("acf_wheelcreator_xoffset")
             Base:AddSlider("Z Offset", -MaxWidth / 2, MaxWidth / 2, 1):SetConVar("acf_wheelcreator_zoffset")
+            Base:AddSlider("Yaw Offset", -MaxYaw, MaxYaw, 1):SetConVar("acf_wheelcreator_yaw")
             Base:AddSlider("Wheel Count", 1, MaxCount, 0):SetConVar("acf_wheelcreator_count")
 
             Base:AddButton("Create Wheels", function() SendCreate(Ent, ReadSettings()) end)
