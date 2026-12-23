@@ -1,0 +1,40 @@
+{
+	"packid": "bathroom_pass",
+	"name": "Bathroom Pass",
+	"author": "Plab (Balp)",
+	"contact": "",
+	"dupes": [
+		{
+			"path": "ur_inal",
+			"name": "Ur Inal",
+			"type": "MBT",
+			"mobility": "Tracked",
+			"description": "A cheap main battle tank made in an even cheaper warehouse. Versatile?",
+			"measured": {
+				"cost": 410.93,
+				"weight": 36950,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 44,
+				"crc": "1950615306"
+			}
+		},
+		{
+			"path": "to_let_bol",
+			"name": "To Let Bol",
+			"type": "SPG",
+			"mobility": "Tracked",
+			"description": "Not a shed.",
+			"measured": {
+				"cost": 454.92,
+				"weight": 43893,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 42,
+				"crc": "1476978467"
+			}
+		}
+	]
+}

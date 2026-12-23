@@ -1,7 +1,0 @@
--- Insert pack
-INSERT INTO PackData (packid, packname, author, contact)
-VALUES ('quad_ak47_toyot', 'Quad ak47 Toyot', 'ImARobot', 'ImARobot5252');
-
--- Insert dupes using the string packid
-INSERT INTO DupeData (path, name, cost, weight, type, mobility, packid, description) VALUES
-('quad_ak47_toyota_hilux', 'Quad ak47 Toyota hilux', 73.93, 5285, 'AA', 'Wheeled', 'quad_ak47_toyot', 'A good early game vehicle for lightly armored aircraft and infantry. 12mm RHA armor all round and 25mm for the grill  R unlocks/locks the turret');

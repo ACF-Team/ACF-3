@@ -1,0 +1,23 @@
+{
+	"packid": "quad_ak47_toyot",
+	"name": "Quad ak47 Toyot",
+	"author": "ImARobot",
+	"contact": "ImARobot5252",
+	"dupes": [
+		{
+			"path": "quad_ak47_toyota_hilux",
+			"name": "Quad ak47 Toyota hilux",
+			"type": "AA",
+			"mobility": "Wheeled",
+			"description": "A good early game vehicle for lightly armored aircraft and infantry. 12mm RHA armor all round and 25mm for the grill  R unlocks/locks the turret",
+			"measured": {
+				"cost": 73.93,
+				"weight": 5285,
+				"travel": {
+					"ground": true
+				},
+				"crc": "1237345859"
+			}
+		}
+	]
+}
