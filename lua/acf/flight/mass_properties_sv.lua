@@ -334,14 +334,13 @@ function Flight.RebuildMassProperties(State)
 	end
 
 	local All, Phys = NewSums(), NewSums()
-	local UseDetached = ACF.DetachedPhysmassRatio
 	local Count = 0
 
 	for _, Entry in pairs(State.Bodies) do
 		local Kind = Entry.Kind
 
 		Add(All, Entry)
-		if Kind == PHYSICAL or (Kind == DETACHED and UseDetached) then Add(Phys, Entry) end
+		if Kind == PHYSICAL then Add(Phys, Entry) end
 
 		Count = Count + 1
 	end

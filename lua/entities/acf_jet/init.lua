@@ -96,18 +96,6 @@ function ENT:CanBurn(FuelType)
 	return self.Fuels and self.Fuels[FuelType] or false
 end
 
--- A tank on the same parent holding something this engine burns
-local function FindFuel(SelfTbl, Parent)
-	local Group = ACF.Mobility.Fuel.Groups[Parent]
-	if not Group then return end
-
-	local Fuels = SelfTbl.Fuels
-
-	for Tank in pairs(Group.Tanks) do
-		if IsValid(Tank) and Fuels[Tank.FuelType] and Tank:CanConsume() then return Tank end
-	end
-end
-
 -- Whether its own aircraft covers the engine's face, then it breathes through its intakes. Open pods breathe through the front
 function ENT:CheckBuried(SelfTbl)
 	local Con = self:CFW_GetContraption()
@@ -195,7 +183,7 @@ function ENT:ACF_FlightTick(State)
 		Lit, SelfTbl.FlameoutUntil = false, Now + Relight
 	end
 
-	local Tank = Lit and FindFuel(SelfTbl, self:GetParent()) or nil
+	local Tank = Lit and ACF.Mobility.Fuel.FindOnParent(self:GetParent(), SelfTbl.Fuels) or nil
 	if not Tank and ACF.RequireFuel then Lit = false end
 
 	local Air2 = Lit and Breathing(SelfTbl, self, Air, Speed) or 0

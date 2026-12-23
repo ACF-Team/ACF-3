@@ -25,6 +25,32 @@ function Fuel.Notify(Tank)
 	end
 end
 
+--- The fuel tanks parented to something. Jets and burners draw from the ones on their own parent, without links.
+--- @param Parent entity
+--- @return table # Set of fuel tanks
+function Fuel.GetParentTanks(Parent)
+	local Tanks = {}
+	if not IsValid(Parent) then return Tanks end
+
+	for Tank in pairs(ACF.FuelTanks) do
+		if IsValid(Tank) and Tank:GetParent() == Parent then Tanks[Tank] = true end
+	end
+
+	return Tanks
+end
+
+--- A fuel tank on this parent with one of these fuel types that can give some
+--- @param Parent entity
+--- @param Types table # Set of fuel types
+--- @return entity? # Nothing when there's none
+function Fuel.FindOnParent(Parent, Types)
+	if not IsValid(Parent) then return end
+
+	for Tank in pairs(ACF.FuelTanks) do
+		if IsValid(Tank) and Types[Tank.FuelType] and Tank:GetParent() == Parent and Tank:CanConsume() then return Tank end
+	end
+end
+
 local REVISION = 2026121801 -- Engines saved before it drew from the tanks sharing their parent
 
 --- Whether an engine was saved before engines had fuel links.
