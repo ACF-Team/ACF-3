@@ -49,22 +49,13 @@ function ENT:CanBurn(FuelType)
 	return Fuels[FuelType] or false
 end
 
-local function FindFuel(Parent)
-	local Group = ACF.Mobility.Fuel.Groups[Parent]
-	if not Group then return end
-
-	for Tank in pairs(Group.Tanks) do
-		if IsValid(Tank) and Fuels[Tank.FuelType] and Tank:CanConsume() then return Tank end
-	end
-end
-
 --- Called by the flight core every tick. Heats every hot air envelope on the aircraft
 function ENT:ACF_FlightTick(State)
 	local Burn = self.Burn or 0
 	local Heat, Use = 0, 0
 
 	if Burn > 0 and not ACF.IsDestroyed(self) then
-		local Tank = FindFuel(self:GetParent())
+		local Tank = ACF.Mobility.Fuel.FindOnParent(self:GetParent(), Fuels)
 
 		if Tank or not ACF.RequireFuel then
 			Heat = self.Power * Burn
