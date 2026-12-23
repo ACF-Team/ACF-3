@@ -99,6 +99,10 @@ function Engine:GetIdle()
 	return EntTbl.Active and EntTbl.IdleRPM or 0
 end
 
+function Engine:IsOff()
+	return self.Type:IsOff(self.EntTbl)
+end
+
 function Engine:IsResting()
 	return self.Type:IsResting(self.EntTbl, self.Shaft.Omega)
 end

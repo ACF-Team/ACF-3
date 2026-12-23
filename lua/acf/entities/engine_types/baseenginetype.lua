@@ -317,9 +317,14 @@ Classes.DefineClass("ACF.EngineTypes.BaseEngineType", function(CLASS)
 		--- @param DeltaTime number
 		function CLASS:PostStep() end
 
+		--- Whether it is off and puts out nothing of its own, even if its wheels turn it.
+		function CLASS:IsOff(EntTbl)
+			return not EntTbl.Active
+		end
+
 		--- Whether it is off and stopped, so nothing it reaches needs stepping for its sake.
 		function CLASS:IsResting(EntTbl, Omega)
-			return not EntTbl.Active and abs(Omega) < REST_OMEGA
+			return self:IsOff(EntTbl) and abs(Omega) < REST_OMEGA
 		end
 	end
 end)

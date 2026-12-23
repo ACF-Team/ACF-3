@@ -156,8 +156,9 @@ Classes.DefineClass("ACF.EngineTypes.Turbine", "ACF.EngineTypes.BaseEngineType",
 			return Spool * (Idle + (EntTbl.LimitRPM - Idle) * Load), Load, Spool
 		end
 
-		function CLASS:IsResting(EntTbl, Omega)
-			return EntTbl.Spool == 0 and EntTbl.GasGenerator == 0 and BASE.IsResting(self, EntTbl, Omega)
+		-- Its gas generator still drives it while running down
+		function CLASS:IsOff(EntTbl)
+			return EntTbl.Spool == 0 and EntTbl.GasGenerator == 0 and BASE.IsOff(self, EntTbl)
 		end
 	end
 end)

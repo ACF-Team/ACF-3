@@ -155,12 +155,14 @@ function Quiet:Find(Chassis)
 	return self.Any and self.Set or nil
 end
 
---- Whether every engine is off and still, so the drivetrain can only hold its wheels. False without engines.
+--- Whether every engine is off, so the drivetrain can only hold its wheels. One its wheels turn still counts:
+--- a vehicle settling on its suspension turns it, and would keep rocking if that ended this. False without
+--- engines.
 function Quiet:IsParked()
 	local Sources = self.Sources
 
 	for I = 1, #Sources do
-		if not Sources[I]:IsResting() then return false end
+		if not Sources[I]:IsOff() then return false end
 	end
 
 	return Sources[1] ~= nil

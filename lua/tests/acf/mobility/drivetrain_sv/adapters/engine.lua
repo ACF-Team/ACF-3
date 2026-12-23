@@ -133,6 +133,40 @@ return {
         },
 
         {
+            name = "A switched off engine stays parked while its wheels turn it",
+            func = function()
+                local _, EntTbl, Shaft, _, Engine = Rig( PISTON, { Active = false, Firing = false } )
+                local Quiet = Drivetrain.Quiet.New( { Clutches = {}, Touching = {} }, { Engine } )
+
+                Shaft.Omega = IDLE
+
+                expect( Engine:IsResting() ).to.beFalse()
+                expect( Quiet:IsParked() ).to.beTrue()
+
+                EntTbl.Active = true
+
+                expect( Quiet:IsParked() ).to.beFalse()
+            end
+        },
+
+        {
+            name = "A switched off turbine is parked only once its gas generator has run down",
+            func = function()
+                local Step, EntTbl, _, _, Engine = Rig( TURBINE, { Active = false, Firing = false } )
+                local Quiet = Drivetrain.Quiet.New( { Clutches = {}, Touching = {} }, { Engine } )
+
+                Step()
+
+                expect( Quiet:IsParked() ).to.beFalse()
+
+                EntTbl.Spool        = 0
+                EntTbl.GasGenerator = 0
+
+                expect( Quiet:IsParked() ).to.beTrue()
+            end
+        },
+
+        {
             name = "The idle governor holds a light load just under idle",
             func = function()
                 local Step, EntTbl, Shaft = Rig( PISTON )

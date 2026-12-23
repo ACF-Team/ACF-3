@@ -37,7 +37,7 @@ function Powertrain.New(Root, System, Adapters, Engines, Shafts)
 		Quiet       = false, -- Which adapters may skip steps, from the first step on
 		Stale       = false,
 		Resting     = false,
-		Parked      = false, -- Has engines, and every one is off and still. Updated every step
+		Parked      = false, -- Has engines, and every one is off. Updated every step
 		MassRatio   = 1,
 		Steps       = 0,
 		SpinChassis = false,
