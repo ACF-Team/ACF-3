@@ -25,7 +25,7 @@ Classes.DefineClass("ACF.Missiles.Fuze.Timed", "ACF.Missiles.Fuze.Contact", func
 		function CLASS:AddMenuControls(Base, ToolData, ...)
 			BASE.AddMenuControls(self, Base, ToolData, ...)
 
-			local Timer = Base:AddSlider("Fuze Timer", self.MinTime, self.MaxTime, 2)
+			local Timer = Base:AddSlider("#acf.menu.fields.fuzes.fuze_timer", self.MinTime, self.MaxTime, 2)
 			ACF.MissileMenu.FuzeSlider(Timer, "FuzeTimer")
 		end
 	else

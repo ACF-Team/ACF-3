@@ -39,10 +39,10 @@ function PANEL:Init()
 	self:CreateBar()
 
 	local AddButton = self:Add("DButton")
-	AddButton:SetText("Add Round")
+	AddButton:SetText("#acf.menu.components.add_round")
 	AddButton:SetFont(ENTRY_FONT)
 	AddButton:SetImage("icon16/add.png")
-	AddButton:SetTooltip("Adds a copy of the selected round, change its type and settings below")
+	AddButton:SetTooltip("#acf.menu.components.add_round_desc")
 
 	function AddButton.DoClick()
 		if self.OnAddRound then self:OnAddRound(self.Selected) end
@@ -331,7 +331,7 @@ do -- MARK: Rows
 			local Count = Row:Add("DTextEntry")
 			Count:SetFont(ENTRY_FONT)
 			Count:SetNumeric(true)
-			Count:SetTooltip("How many rounds of this kind the crate holds")
+			Count:SetTooltip("#acf.menu.components.round_count")
 
 			function Count:OnGetFocus()
 				DTextEntry.OnGetFocus(self)
@@ -354,7 +354,7 @@ do -- MARK: Rows
 
 			local ColorButton = Row:Add("DButton")
 			ColorButton:SetText("")
-			ColorButton:SetTooltip("Tracer color")
+			ColorButton:SetTooltip("#acf.menu.components.tracer_color")
 
 			-- Top half tracer, bottom half smoke
 			function ColorButton:Paint(W, H)
@@ -430,7 +430,7 @@ do -- MARK: Rows
 			Lock:SetAlpha(not Lock:IsEnabled() and 60 or Kind.Locked and 255 or 130)
 			Lock:SetVisible(self.CanAdd)
 
-			Row.ColorButton:SetTooltip(Kind.HasSmoke and "Tracer and smoke color" or "Tracer color")
+			Row.ColorButton:SetTooltip(Kind.HasSmoke and "#acf.menu.components.tracer_smoke_color" or "#acf.menu.components.tracer_color")
 			Row.CopyButton:SetEnabled(self.CanAdd and Amount < self.MaxKinds)
 			Row.UpButton:SetEnabled(Index > 1)
 			Row.DownButton:SetEnabled(Index < Amount)

@@ -12,8 +12,8 @@ local Zap     = "weapons/physcannon/superphys_small_zap%s.wav"
 
 SWEP.Author = "Lazermaniac"
 SWEP.Contact = "lazermaniac@gmail.com"
-SWEP.Instructions = "Primary to repair.\nSecondary to damage."
-SWEP.Purpose = "Used to clear barricades and repair vehicles."
+SWEP.Instructions = CLIENT and language.GetPhrase("acf.torch.instructions") or ""
+SWEP.Purpose = CLIENT and language.GetPhrase("acf.torch.purpose") or ""
 
 SWEP.Weight = 5
 SWEP.AutoSwitchTo = false

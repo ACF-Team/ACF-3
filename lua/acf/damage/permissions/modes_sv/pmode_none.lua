@@ -7,7 +7,7 @@ local modename = "none"
 
 local perms = ACF.Permissions
 -- a short description of what the mode does
-local modedescription = "Completely disables damage protection."
+local modedescription = "#acf.menu.permissions.mode_desc.none"
 
 --[[
 	Defines the behaviour of ACF damage protection under this protection mode.

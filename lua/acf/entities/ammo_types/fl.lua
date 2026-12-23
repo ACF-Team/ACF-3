@@ -312,7 +312,7 @@ Classes.DefineClass("ACF.Ammunition.FL", "ACF.Ammunition.AP", function(CLASS, BA
 			local InnerLengthMm = math.Round(BulletData.ProjLength * 0.8 * 10)
 			local InnerDiameterMm = math.Round(Radius * 2 * 10)
 
-			Panel:AddRegion(InnerX, CenterY - BoreDiaPx * 0.5, InnerW, BoreDiaPx, ("%d Flechettes (Steel Darts)\n%dx%d mm"):format(BulletData.Flechettes or 0, InnerDiameterMm, InnerLengthMm))
+			Panel:AddRegion(InnerX, CenterY - BoreDiaPx * 0.5, InnerW, BoreDiaPx, language.GetPhrase("acf.menu.ammo.flechette_region"):format(BulletData.Flechettes or 0, InnerDiameterMm, InnerLengthMm))
 		end
 	end
 end)

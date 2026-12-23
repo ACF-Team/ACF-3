@@ -3,8 +3,8 @@ local Classes = ACF.Classes
 
 -- An active infrared searchlight of the early Cold War night sights, which needed one to see much; its range follows the gunner's sights it served
 Classes.DefineClass("ACF.Components.IRLamp", "ACF.Components.BaseComponent", function(CLASS)
-	local Text = "Beam Width : %s degrees\nLighting Range : %s m\nMass : %s kg\nCost : %s\n"
-	local Help = "While Active is on, it lights what its X axis points at, visible only in night vision. Anyone looking at it through night vision or thermal sees a bright light, even from far away."
+	local Text = "acf.menu.components.irlamp_stats"
+	local Help = "#acf.menu.components.irlamp_help"
 
 	CLASS.Name        = "IR Lamp"
 	CLASS.Description = "An infrared searchlight that lights targets for night sights."
@@ -19,7 +19,7 @@ Classes.DefineClass("ACF.Components.IRLamp", "ACF.Components.BaseComponent", fun
 	CLASS.Preview     = { FOV = 100 }
 
 	function CLASS.CreateMenu(Item, Menu)
-		Menu:AddLabel(Text:format(Item.BeamWidth, Item.Range, Item.Mass, ACF.FormatCost(Item.Cost)))
+		Menu:AddLabel(language.GetPhrase(Text):format(Item.BeamWidth, Item.Range, Item.Mass, ACF.FormatCost(Item.Cost)))
 		Menu:AddHelp(Help)
 	end
 end)

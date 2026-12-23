@@ -155,7 +155,7 @@ do	-- Overlay
 
 		local OutTextPos = self:LocalToWorld(SelfTbl.Driveshaft):ToScreen()
 		cam.Start2D()
-			draw.SimpleTextOutlined("Power Source", "ACF_Title", OutTextPos.x, OutTextPos.y, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+			draw.SimpleTextOutlined(language.GetPhrase("acf.hud.power_source"), "ACF_Title", OutTextPos.x, OutTextPos.y, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
 		cam.End2D()
 	end
 end

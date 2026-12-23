@@ -93,7 +93,7 @@ local function CreateBuild(PAGE, ClassName)
 
 			if CustomMenu then
 				local TutorialURL = Data.TutorialURL or ClassData.TutorialURL
-				if TutorialURL then Base:AddWikiLink(Data.Name, TutorialURL) end
+				if TutorialURL then Base:AddWikiLink(Data.WikiName or Data.Name, TutorialURL) end
 
 				CustomMenu(Data, Base, Ctx)
 			end
@@ -116,8 +116,8 @@ local function RegisterComponentPage(ClassName, Category, Name, Icon, Order)
 		Contexts = { Component = ClassName },
 
 		Actions = {
-			{ Bind = "left",  Context = "Component", Preview = true, Desc = "Spawn a new component, or update the one you're aiming at." },
-			{ Bind = "right", Commit = "link", Desc = "Select entities, then a component, to link them (hold R to unlink)." },
+			{ Bind = "left",  Context = "Component", Preview = true, Desc = "#acf.menu.action.component_spawn" },
+			{ Bind = "right", Commit = "link", Desc = "#acf.menu.action.component_link" },
 		},
 
 		Build = CreateBuild(ClassName, ClassName),

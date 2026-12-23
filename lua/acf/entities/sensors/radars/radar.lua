@@ -18,10 +18,10 @@ Classes.DefineClass("ACF.Sensors.Radar.Standard", "ACF.Sensors.Radar", function(
 	-- Radars count against both this and the shared sensor limit, see acf_radar's ACF_CheckSpawnLimit
 	Classes.AddSboxLimit(CLASS.LimitConVar)
 
-	local Text            = "View Cone : %s degrees\nView Range : %s\nMin. Target Size (at max range) : %s\nMass : %s kg\nCost : %s\n"
+	local Text            = "acf.menu.components.radar_stats"
 	local SizeColor       = Color(255, 0, 0)
-	local FormulaText     = "The minimum target size a radar can detect shrinks the closer a target gets. Smaller radars can only see small targets up close, while larger radars can see small targets much further out. A target smaller than the curve at its current distance won't be detected.\n\nMinimum detectable size = Min. Target Size x (Distance / View Range) ^ 2"
-	local DetectTypesText = "Radars can be set to detect Contraptions, Missiles, or both. Radars that can only detect one target type receive a slight cost discount."
+	local FormulaText     = "#acf.menu.components.radar_formula"
+	local DetectTypesText = "#acf.menu.components.radar_types"
 
 	-- Mirrors GetMinDetectableSize in helpers_sv.lua; a target smaller than this, at this distance, won't be seen.
 	local MinSizeExponent = 2
@@ -36,8 +36,8 @@ Classes.DefineClass("ACF.Sensors.Radar.Standard", "ACF.Sensors.Radar", function(
 	--- @param Ctx table The acf_radar entity's spawn context
 	function CLASS.CreateMenu(Item, Menu, Ctx)
 		local ViewCone  = (Item.ViewCone or 180) * 2
-		local ViewRange = Item.Range and (math.Round(Item.Range * ACF.InchToMeter) .. " m") or "Unlimited"
-		local MinSize   = Item.MinSizeAtRange and (Item.MinSizeAtRange .. " in") or "N/A"
+		local ViewRange = Item.Range and (math.Round(Item.Range * ACF.InchToMeter) .. " m") or language.GetPhrase("acf.menu.components.unlimited")
+		local MinSize   = Item.MinSizeAtRange and (Item.MinSizeAtRange .. " in") or language.GetPhrase("acf.menu.components.not_available")
 
 		local Stats = Menu:AddLabel("")
 
@@ -49,7 +49,7 @@ Classes.DefineClass("ACF.Sensors.Radar.Standard", "ACF.Sensors.Radar", function(
 				Cost = Cost - ACF.RadarSingleTypeDiscount
 			end
 
-			Stats:SetText(Text:format(ViewCone, ViewRange, MinSize, Item.Mass, ACF.FormatCost(Cost)))
+			Stats:SetText(language.GetPhrase(Text):format(ViewCone, ViewRange, MinSize, Item.Mass, ACF.FormatCost(Cost)))
 		end
 
 		UpdateStats()
@@ -65,15 +65,15 @@ Classes.DefineClass("ACF.Sensors.Radar.Standard", "ACF.Sensors.Radar", function(
 			local Wide      = Menu:GetParent():GetParent():GetWide()
 
 			SizeGraph:SetSize(Wide, Wide / 2)
-			SizeGraph:SetXLabel("Distance (m)")
-			SizeGraph:SetYLabel("Min. target size (in)")
+			SizeGraph:SetXLabel("#acf.menu.components.distance")
+			SizeGraph:SetYLabel("#acf.menu.components.min_target_size")
 			SizeGraph:SetXRange(0, RangeMeters)
 			SizeGraph:SetYRange(0, math.max(MaxSizeInches, 1))
 			SizeGraph:SetXSpacing(math.max(math.Round(RangeMeters / 10, -1), 10))
 			SizeGraph:SetYSpacing(math.max(math.Round(MaxSizeInches / 5, 1), 1))
 			SizeGraph:SetFidelity(8)
 
-			SizeGraph:PlotFunction("Min. size", SizeColor, function(X)
+			SizeGraph:PlotFunction(language.GetPhrase("acf.menu.components.min_size"), SizeColor, function(X)
 				local DistInches = (X / ACF.InchToMeter)
 
 				return MinDetectableSize(Item.MinSizeAtRange, Item.Range, DistInches)
@@ -83,8 +83,8 @@ Classes.DefineClass("ACF.Sensors.Radar.Standard", "ACF.Sensors.Radar", function(
 		Menu:AddHelp(DetectTypesText)
 
 		-- A radar must detect at least one target type. Turning the last one off switches the other back on.
-		local DetectContraptions = Menu:AddCheckBox("Detect Contraptions")
-		local DetectMissiles     = Menu:AddCheckBox("Detect Missiles")
+		local DetectContraptions = Menu:AddCheckBox("#acf.menu.components.detect_contraptions")
+		local DetectMissiles     = Menu:AddCheckBox("#acf.menu.components.detect_missiles")
 
 		function DetectContraptions:OnChange(Value)
 			if not Value and not DetectMissiles:GetChecked() then

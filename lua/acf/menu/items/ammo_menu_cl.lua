@@ -911,8 +911,8 @@ local function AddPenetrationTable(Base, ToolData)
 
 	local PenTable = Base:AddTable(5, 6)
 	PenTable.SetCellsSize(55, 20)
-	PenTable.SetCellValue(1, 1, "Range")
-	PenTable.SetCellValue(2, 1, "Velocity")
+	PenTable.SetCellValue(1, 1, language.GetPhrase("acf.menu.ammo.pen_table_range"))
+	PenTable.SetCellValue(2, 1, language.GetPhrase("acf.menu.ammo.pen_table_velocity"))
 	PenTable.SetCellValue(3, 1, "0 " .. language.GetPhrase("acf.menu.ammo.pen_table_deg"))
 	PenTable.SetCellValue(4, 1, "30 " .. language.GetPhrase("acf.menu.ammo.pen_table_deg"))
 	PenTable.SetCellValue(5, 1, "60 " .. language.GetPhrase("acf.menu.ammo.pen_table_deg"))
@@ -1344,10 +1344,10 @@ function ACF.CreateAmmoMenu(Menu, Context)
 	AmmoCtx:OnChange("ScopedAmmoSave", "RoundCounts", QueueScopedSave)
 	AmmoCtx:OnChange("RoundRepair", RepairSelectedRound)
 
-	local ContainerBase = Menu:AddCollapsible("Container Settings", true, "icon16/box.png")
+	local ContainerBase = Menu:AddCollapsible("#acf.menu.components.container_settings", true, "icon16/box.png")
 
 	local ShapeList = ContainerBase:AddComboBox()
-	ShapeList:AddChoice("Crate", "Box")
+	ShapeList:AddChoice(language.GetPhrase("acf.menu.components.shape.crate"), "Box")
 
 	local ShapeIDs = {Box = 1}
 
@@ -1358,12 +1358,12 @@ function ACF.CreateAmmoMenu(Menu, Context)
 		table.sort(Keys)
 
 		for Index, Key in ipairs(Keys) do
-			ShapeList:AddChoice(ACF.DrumLayouts[Key].Name, Key)
+			ShapeList:AddChoice(language.GetPhrase("acf.menu.components.shape." .. string.lower(ACF.DrumLayouts[Key].Name)), Key)
 			ShapeIDs[Key] = Index + 1 -- "Crate" occupies slot 1
 		end
 	end
 
-	ShapeList:AddChoice("Cassette", "Cassette")
+	ShapeList:AddChoice(language.GetPhrase("acf.menu.components.shape.cassette"), "Cassette")
 	ShapeIDs.Cassette = table.Count(ShapeIDs) + 1
 	Menu.AmmoShapeList = ShapeList
 	ShapeList:ChooseOptionID(ShapeIDs[GetShapeName()] or 1)
@@ -1446,7 +1446,7 @@ function ACF.CreateAmmoMenu(Menu, Context)
 	local Capacity = ContainerBase:AddLabel("")
 	local function CapText()
 		local RoundCount = GetRoundCount(GetCount("X"), GetCount("Y"), GetCount("Z"))
-		return "Capacity: " .. RoundCount .. (RoundCount == 1 and " round" or " rounds")
+		return language.GetPhrase(RoundCount == 1 and "acf.menu.components.capacity_one" or "acf.menu.components.capacity_many"):format(RoundCount)
 	end
 	Capacity:SetText(CapText())
 	AmmoCtx:OnChange(Capacity, nil, function() if IsValid(Capacity) then Capacity:SetText(CapText()) end end)
@@ -1456,9 +1456,9 @@ function ACF.CreateAmmoMenu(Menu, Context)
 	local function SizeText()
 		UpdateBoxSizeFromProjectileCounts(BuildToolData())
 		if IsDrum() then
-			return ("Drum Size: Diameter %.2f x Height %.2f"):format(math.Round(BoxSize.x, 2), math.Round(BoxSize.z, 2))
+			return language.GetPhrase("acf.menu.components.drum_size"):format(math.Round(BoxSize.x, 2), math.Round(BoxSize.z, 2))
 		end
-		return ("Crate Size: %.2f x %.2f x %.2f"):format(math.Round(BoxSize.x, 2), math.Round(BoxSize.y, 2), math.Round(BoxSize.z, 2))
+		return language.GetPhrase("acf.menu.components.crate_size"):format(math.Round(BoxSize.x, 2), math.Round(BoxSize.y, 2), math.Round(BoxSize.z, 2))
 	end
 	Size:SetText(SizeText())
 	AmmoCtx:OnChange(Size, nil, function() if IsValid(Size) then Size:SetText(SizeText()) end end)

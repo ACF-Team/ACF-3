@@ -7,7 +7,7 @@ ACF.Classes.DefineClass("ACF.Baseplates.Aircraft", "ACF.Baseplates.BaseplateType
 
 	function CLASS.CreateMenu(SubMenu, NestedData, PushData)
 		local Opts  = ACF.Classes.GetTypeFieldByName(CLASS, "GForceTicks").Options
-		local Ticks = SubMenu:AddSlider("G-Force Sample Rate", Opts.Min, Opts.Max, Opts.Decimals)
+		local Ticks = SubMenu:AddSlider("#acf.menu.components.gforce_rate", Opts.Min, Opts.Max, Opts.Decimals)
 		Ticks:SetValue(NestedData.GForceTicks or Opts.Default or 1)
 		function Ticks:OnValueChanged(Value)
 			NestedData.GForceTicks = math.Round(Value, Opts.Decimals or 0)

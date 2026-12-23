@@ -476,7 +476,6 @@ do -- Client and server settings
 		local PreHook  = "ACF_PreLoad" .. Realm .. "Settings"
 		local OnHook   = "ACF_OnLoad" .. Realm .. "Settings"
 		local PostHook = "ACF_PostLoad" .. Realm .. "Settings"
-		local Message  = "No %sside settings have been registered."
 
 		local function CreateSection(Menu, Name, Data)
 			local Result = hook.Run(PreHook, Name)
@@ -522,8 +521,8 @@ do -- Client and server settings
 			if not ispanel(Menu) then return end
 
 			if not next(Destiny) then
-				Menu:AddTitle("Nothing to see here.")
-				Menu:AddLabel(Message:format(Realm))
+				Menu:AddTitle("#acf.menu.settings.nothing_title")
+				Menu:AddLabel("#acf.menu.settings.nothing_" .. Realm:lower())
 
 				return
 			end

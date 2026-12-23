@@ -541,9 +541,9 @@ function PANEL:AddPonderAddonCategory(AddonID, CategoryID)
 end
 
 function PANEL:AddWikiLink(Name, RelativeURL)
-	local Text = language.GetPhrase("See Wiki Page For %s")
+	local Text = language.GetPhrase("acf.menu.wiki_page")
 
-	local Button = self:AddButton(Text:format(Name))
+	local Button = self:AddButton(Text:format(language.GetPhrase(Name)))
 
 	function Button:DoClick()
 		ACF.OpenWikiArticle(RelativeURL)

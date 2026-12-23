@@ -3,12 +3,12 @@
 -- Axes are ordered/rotated so KE/CE sit at the top, density/health at the sides, and cost/spall at the bottom.
 
 local Axes = {
-	{ Key = "ChemicalMul", Label = "CE",      Tooltip = "Chemical effectiveness." },
-	{ Key = "Density",     Label = "Density", Tooltip = "Mass per volume." },
-	{ Key = "CostMul",     Label = "Cost",    Tooltip = "Points per cubic meter." },
-	{ Key = "SpallMul",    Label = "Spall",   Tooltip = "Spall fragment mass." },
-	{ Key = "HealthMul",   Label = "Health",  Tooltip = "Health per volume." },
-	{ Key = "KineticMul",  Label = "KE",      Tooltip = "Kinetic effectiveness." },
+	{ Key = "ChemicalMul", Label = "CE",      Tooltip = "#acf.menu.armormesh.stat.chemical_desc" },
+	{ Key = "Density",     Label = "#acf.menu.armormesh.graph.density", Tooltip = "#acf.menu.armormesh.stat.density_desc" },
+	{ Key = "CostMul",     Label = "#acf.menu.armormesh.graph.cost",    Tooltip = "#acf.menu.armormesh.stat.cost_desc" },
+	{ Key = "SpallMul",    Label = "#acf.menu.armormesh.graph.spall",   Tooltip = "#acf.menu.armormesh.stat.spall_desc" },
+	{ Key = "HealthMul",   Label = "#acf.menu.armormesh.graph.health",  Tooltip = "#acf.menu.armormesh.stat.health_desc" },
+	{ Key = "KineticMul",  Label = "KE",      Tooltip = "#acf.menu.armormesh.stat.kinetic_desc" },
 }
 
 local function GetAxisValue(Data, Key)
@@ -87,7 +87,7 @@ return function(Base, RawList)
 	local NormalizeBox = Base:AddPanel("DComboBox")
 	NormalizeBox:Dock(TOP)
 	NormalizeBox:DockMargin(0, 0, 0, 5)
-	NormalizeBox:SetValue("Normalize on...")
+	NormalizeBox:SetValue("#acf.menu.armormesh.normalize")
 	NormalizeBox:SetSortItems(false)
 	NormalizeBox:AddChoice("---", "")
 
@@ -102,7 +102,7 @@ return function(Base, RawList)
 		NormalizeKey = Key ~= "" and Key or nil
 
 		if not NormalizeKey then
-			self:SetValue("Normalize on...")
+			self:SetValue("#acf.menu.armormesh.normalize")
 		end
 	end
 

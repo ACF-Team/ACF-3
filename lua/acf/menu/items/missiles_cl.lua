@@ -38,24 +38,20 @@ local function GetListed(List)
 	return Result
 end
 
-local BaseText    = "Caliber : %s\nMass : %s"
-local RackText    = BaseText .. "\nCost : %s\nMunitions : %s%s\n"
-local MissileText = BaseText .. "\nArming Delay : %ss%s%s"
-
 local function GetMissileText(Data)
-	local Seek = Data.SeekCone and ("\nSeek Cone : " .. Data.SeekCone * 2 .. " degrees") or ""
-	local View = Data.ViewCone and ("\nView Cone : " .. Data.ViewCone * 2 .. " degrees") or ""
+	local Seek = Data.SeekCone and language.GetPhrase("acf.menu.missiles.seek_cone"):format(Data.SeekCone * 2) or ""
+	local View = Data.ViewCone and language.GetPhrase("acf.menu.missiles.view_cone"):format(Data.ViewCone * 2) or ""
 
-	return MissileText:format(Data.Caliber .. "mm", ACF.FormatMass(Data.Mass or 10), Data.ArmDelay, Seek, View)
+	return language.GetPhrase("acf.menu.missiles.stats"):format(Data.Caliber, ACF.FormatMass(Data.Mass or 10), Data.ArmDelay) .. Seek .. View
 end
 
 local function GetRackText(Data)
-	local Caliber = Data.Caliber and (Data.Caliber .. "mm") or "Any caliber"
-	local Protect = Data.ProtectMissile and "\n\nThis rack will protect its payload from getting destroyed." or ""
+	local Caliber = Data.Caliber and (Data.Caliber .. "mm") or language.GetPhrase("acf.menu.missiles.any_caliber")
+	local Protect = Data.ProtectMissile and language.GetPhrase("acf.menu.missiles.protects") or ""
 
 	local Cost = Data.Cost or Data.MagSize * (Data.CostPerSlot or 1.8) -- Mirrors acf_rack's GetCost
 
-	return RackText:format(Caliber, ACF.FormatMass(Data.Mass or 0), ACF.FormatCost(Cost), Data.MagSize, Protect)
+	return language.GetPhrase("acf.menu.missiles.rack_stats"):format(Caliber, ACF.FormatMass(Data.Mass or 0), ACF.FormatCost(Cost), Data.MagSize) .. Protect .. "\n"
 end
 
 local function Build(Menu, Contexts)
@@ -64,24 +60,24 @@ local function Build(Menu, Contexts)
 
 	local Entries = GetListed(Classes.GetChildren(Classes.GetTypeByName(MISSILE_BASE)))
 
-	Menu:AddTitle("Missile Settings")
+	Menu:AddTitle("#acf.menu.missiles.settings")
 
 	local MissileTypes = Menu:AddComboBox()
 	local MissileList  = Menu:AddComboBox()
 
-	local MissileBase    = Menu:AddCollapsible("Missile Information")
+	local MissileBase    = Menu:AddCollapsible("#acf.menu.missiles.info")
 	local MissileTitle   = MissileBase:AddTitle()
 	local MissileClass   = MissileBase:AddLabel()
 	local MissileDesc    = MissileBase:AddLabel()
 	local MissilePreview = MissileBase:AddModelPreview(nil, true)
 	local MissileInfo    = MissileBase:AddLabel()
 
-	Menu:AddTitle("Rack Settings")
+	Menu:AddTitle("#acf.menu.missiles.rack_settings")
 	Menu:AddPresets(Rack)
 
 	local RackList = Menu:AddComboBox()
 
-	local RackBase    = Menu:AddCollapsible("Rack Information")
+	local RackBase    = Menu:AddCollapsible("#acf.menu.missiles.rack_info")
 	local RackTitle   = RackBase:AddTitle()
 	local RackDesc    = RackBase:AddLabel()
 	local RackPreview = RackBase:AddModelPreview(nil, true, "Primary")
@@ -147,7 +143,7 @@ local function Build(Menu, Contexts)
 		BreechIndex:Clear()
 		if Data.BreechConfigs then
 			for Idx, Config in ipairs(Data.BreechConfigs.Locations) do
-				BreechIndex:AddChoice("Loaded At: " .. Config.Name, Idx)
+				BreechIndex:AddChoice(ACF.GetLoadedAtText(Config.Name), Idx)
 			end
 
 			BreechIndex:SetVisible(true)
@@ -175,7 +171,7 @@ end
 ACF.Menu.RegisterPage({
 	ID       = "acf_rack",
 	Category = "#acf.menu.weaponry",
-	Name     = "Missiles",
+	Name     = "#acf.menu.missiles",
 	Icon     = "wand",
 	Order    = 101,
 
@@ -196,9 +192,9 @@ ACF.Menu.RegisterPage({
 	end,
 
 	Actions = {
-		{ Bind = "left",       Context = "Rack", Preview = true, Desc = "Spawn a new missile rack, or update the one you're aiming at." },
-		{ Bind = "shift+left", Context = "Ammo", Preview = true, Send = function(...) ACF.AmmoMenu.SendCrate(...) end, Desc = "Spawn a new ammo crate, or update the one you're aiming at." },
-		{ Bind = "right",      Commit = "link", Desc = "Select entities, then a rack/crate, to link them (hold R to unlink)." },
+		{ Bind = "left",       Context = "Rack", Preview = true, Desc = "#acf.menu.missiles.spawn_rack" },
+		{ Bind = "shift+left", Context = "Ammo", Preview = true, Send = function(...) ACF.AmmoMenu.SendCrate(...) end, Desc = "#acf.menu.missiles.spawn_crate" },
+		{ Bind = "right",      Commit = "link", Desc = "#acf.menu.missiles.link" },
 	},
 
 	Build = Build,

@@ -145,7 +145,7 @@ Classes.DefineClass("ACF.Ammunition.FLR", "ACF.Ammunition.AP", function(CLASS, B
 			ACF.AmmoMenu.Reactive(RoundStats, function()
 				self:UpdateRoundData()
 
-				local Text		= "Muzzle Velocity : %s m/s\nProjectile Mass : %s\nPropellant Mass : %s\nFlare Filler Mass : %s"
+				local Text		= language.GetPhrase("acf.menu.ammo.round_stats_flare")
 				local MuzzleVel	= math.Round(BulletData.MuzzleVel * ACF.Scale, 2)
 				local ProjMass	= ACF.FormatMass(BulletData.ProjMass)
 				local PropMass	= ACF.FormatMass(BulletData.PropMass)
@@ -158,7 +158,7 @@ Classes.DefineClass("ACF.Ammunition.FLR", "ACF.Ammunition.AP", function(CLASS, B
 			ACF.AmmoMenu.Reactive(FillerStats, function()
 				self:UpdateRoundData()
 
-				local Text		= "Burn Rate : %s/s\nBurn Duration : %s s\nDistraction Chance : %s"
+				local Text		= language.GetPhrase("acf.menu.ammo.burn_stats_flare")
 				local Rate		= ACF.FormatMass(BulletData.BurnRate)
 				local Duration	= math.Round(BulletData.BurnTime, 2)
 				local Chance	= math.Round(BulletData.DistractChance * 100, 2) .. "%"

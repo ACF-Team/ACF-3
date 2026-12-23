@@ -21,9 +21,6 @@ local Queued	= {}
 
 include("shared.lua")
 
-language.Add("Cleanup_acf_rack", "ACF Racks")
-language.Add("Cleaned_acf_rack", "Cleaned up all ACF Racks")
-language.Add("SBoxLimit__acf_rack", "You've hit the ACF Rack limit!")
 
 do	-- Overlay/networking
 	function ENT:RequestRackInfo()
@@ -129,7 +126,7 @@ do	-- Overlay/networking
 			cam.Start2D()
 				for _, T in ipairs(SelfTbl.MountPoints) do
 					local Pos = self:LocalToWorld(T.Pos):ToScreen()
-					draw.SimpleTextOutlined("Mount " .. T.Index, "ACF_Title", Pos.x, Pos.y, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+					draw.SimpleTextOutlined(language.GetPhrase("acf.hud.mount"):format(T.Index), "ACF_Title", Pos.x, Pos.y, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
 				end
 			cam.End2D()
 		end

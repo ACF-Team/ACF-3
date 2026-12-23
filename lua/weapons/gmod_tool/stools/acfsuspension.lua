@@ -9,15 +9,14 @@ local Notify = ACF.Utilities.Notify
 local IsValid = IsValid
 
 TOOL.Category	 = (ACF.CustomToolCategory and ACF.CustomToolCategory:GetBool()) and "ACF" or "Construction"
-TOOL.Name		 = "ACF Suspension Tool"
+TOOL.Name		 = "#tool.acfsuspension.name"
 TOOL.Command	 = nil
 TOOL.ConfigName	 = ""
 TOOL.Information = {
-	-- Note: desc is not a valid property, I just use it to generate language descriptions. (See language.Add)
-	{name = "right1shift", stage = 0, desc = "[SHIFT] Select a base/steer plate", icon2 = "gui/key.png"},
-	{name = "right1ctrl", stage = 0, desc = "[Ctrl] Select the hydraulic controller plate", icon2 = "gui/key.png"},
-	{name = "right1", stage = 0, desc = "Select a wheel"},
-	{name = "reload", desc = "Reset the tool", icon2 = "gui/refresh.png"}
+	{name = "right1shift", stage = 0, icon2 = "gui/key.png"},
+	{name = "right1ctrl", stage = 0, icon2 = "gui/key.png"},
+	{name = "right1", stage = 0},
+	{name = "reload", icon2 = "gui/refresh.png"}
 }
 
 TOOL.Selections = {}				-- Holds the selections
@@ -30,13 +29,6 @@ TOOL.Selections.PlatesToWheels = {}	-- Holds the wheels for each plate
 -- MakeWireHydraulic
 local EmptyTable = {}
 if CLIENT then
-	-- Add descriptions to tool info
-	language.Add("tool.acfsuspension.name", "ACF Suspension Tool")
-	language.Add("tool.acfsuspension.desc", "Aids in setting up basic suspensions.")
-
-	for _, v in pairs(TOOL.Information) do
-		language.Add("tool.acfsuspension." .. v.name, v.desc)
-	end
 
 	CreateClientConVar("acf_sus_tool_makespherical", 1, true, true)
 	CreateClientConVar("acf_sus_tool_disablecollisions", 1, true, true)
@@ -131,15 +123,15 @@ if CLIENT then
 		if not IsValid(Baseplate) then return end
 		for PlateIndex, Plate in ipairs(Selections.Plates or EmptyTable) do
 			if not IsValid(Plate) then continue end
-			if PlateIndex == 1 then DrawEntText(Plate, "Baseplate", purple)
-			else DrawEntText(Plate, "Steer plate", cyan) end
+			if PlateIndex == 1 then DrawEntText(Plate, language.GetPhrase("tool.acfsuspension.label.baseplate"), purple)
+			else DrawEntText(Plate, language.GetPhrase("tool.acfsuspension.label.steer_plate"), cyan) end
 
 			-- For each wheel of the plate...
 			for Wheel, _ in pairs(Selections.PlatesToWheels[Plate] or EmptyTable) do
 				if not IsValid(Wheel) then continue end
 				if ShowWheelInfo == 1 then
 					DrawEntLink(Plate, Wheel, yellow)
-					DrawEntText(Wheel, "Wheel", red)
+					DrawEntText(Wheel, language.GetPhrase("tool.acfsuspension.label.wheel"), red)
 				end
 
 				local Mirror = Wheel:GetPos().x < Baseplate:GetPos().x and 1 or -1
@@ -160,7 +152,7 @@ if CLIENT then
 			end
 		end
 
-		if IsValid(Selections.ControlPlate) then DrawEntText(Selections.ControlPlate, "Control plate", green) end
+		if IsValid(Selections.ControlPlate) then DrawEntText(Selections.ControlPlate, language.GetPhrase("tool.acfsuspension.label.control_plate"), green) end
 	end
 
 	-- Toolgun beam will show even if nothing happens serverside. I don't wanna fix this :(...

@@ -5,7 +5,7 @@ local ACF = ACF
 -- sql.Query results come back as strings for every column, numeric or not.
 local function FormatTime(UnixTime)
     UnixTime = tonumber(UnixTime)
-    return UnixTime and os.date("%Y-%m-%d %H:%M:%S", UnixTime) or "Unknown"
+    return UnixTime and os.date("%Y-%m-%d %H:%M:%S", UnixTime) or language.GetPhrase("acf.menu.kill_log.unknown")
 end
 
 local function FormatCost(Cost)
@@ -49,18 +49,18 @@ local CooldownPadding = 1
 local QueryChunks = {}
 
 local function CreateMenu(Menu)
-    Menu:AddTitle("Kill Log")
-    Menu:AddLabel("Pick a session, then optionally check specific players to narrow the results. Leaving all players unchecked matches everyone in the session.")
+    Menu:AddTitle("#acf.menu.kill_log")
+    Menu:AddLabel("#acf.menu.kill_log.desc")
 
     local SessionList = Menu:AddListView()
-    SessionList:AddColumn("Session")
+    SessionList:AddColumn("#acf.menu.kill_log.session")
     SessionList:SetTall(120)
 
-    Menu:AddButton("Refresh Sessions", RequestSessions)
+    Menu:AddButton("#acf.menu.kill_log.refresh", RequestSessions)
 
     local SizeLabel = Menu:AddHelp("")
 
-    local PlayersBase = Menu:AddCollapsible("Players", true)
+    local PlayersBase = Menu:AddCollapsible("#acf.menu.kill_log.players", true)
     local PlayerChecks = {}
 
     local CurrentSession = nil
@@ -81,7 +81,7 @@ local function CreateMenu(Menu)
         NextQueryTime = CurTime() + ACF.KillLogQueryCooldown + CooldownPadding
     end
 
-    local QueryButton = Menu:AddButton("Run Query", function()
+    local QueryButton = Menu:AddButton("#acf.menu.kill_log.run", function()
         if not CurrentSession then return end
         if CurTime() < NextQueryTime then return end
 
@@ -114,20 +114,20 @@ local function CreateMenu(Menu)
     end
 
     local SummaryList = Menu:AddListView()
-    SummaryList:AddColumn("Player")
-    SummaryList:AddColumn("Kills")
-    SummaryList:AddColumn("K-Pts")
-    SummaryList:AddColumn("Deaths")
-    SummaryList:AddColumn("D-Pts")
+    SummaryList:AddColumn("#acf.menu.kill_log.player")
+    SummaryList:AddColumn("#acf.menu.kill_log.kills")
+    SummaryList:AddColumn("#acf.menu.kill_log.kill_points")
+    SummaryList:AddColumn("#acf.menu.kill_log.deaths")
+    SummaryList:AddColumn("#acf.menu.kill_log.death_points")
     SummaryList:SetTall(100)
 
     local KillList = Menu:AddListView()
-    KillList:AddColumn("Time")
-    KillList:AddColumn("Attacker")
-    KillList:AddColumn("Attacker Cost")
-    KillList:AddColumn("Victim")
-    KillList:AddColumn("Victim Cost")
-    KillList:AddColumn("Weapon")
+    KillList:AddColumn("#acf.menu.kill_log.time")
+    KillList:AddColumn("#acf.menu.kill_log.attacker")
+    KillList:AddColumn("#acf.menu.kill_log.attacker_cost")
+    KillList:AddColumn("#acf.menu.kill_log.victim")
+    KillList:AddColumn("#acf.menu.kill_log.victim_cost")
+    KillList:AddColumn("#acf.menu.kill_log.weapon")
 
     SessionList.OnRowSelected = function(_, _, Line)
         CurrentSession = Line.Session
@@ -145,8 +145,8 @@ local function CreateMenu(Menu)
 
         if IsValid(SizeLabel) then
             -- The log lives in SQLite now, so point at the file and estimate the log's share of it
-            local Text = string.format("%s kills logged, using roughly %s of garrysmod/sv.db", string.Comma(Count), FormatSize(Bytes))
-            if DBSize > 0 then Text = Text .. string.format(" (%s in total)", FormatSize(DBSize)) end
+            local Text = string.format(language.GetPhrase("acf.menu.kill_log.size"), string.Comma(Count), FormatSize(Bytes))
+            if DBSize > 0 then Text = Text .. string.format(language.GetPhrase("acf.menu.kill_log.size_total"), FormatSize(DBSize)) end
 
             SizeLabel:SetText(Text)
         end
@@ -229,7 +229,7 @@ local function CreateMenu(Menu)
         local DeathCount, DeathPoints = 0, 0
 
         for _, Kill in ipairs(Kills) do
-            local Victim = tonumber(Kill.IsDrone) == 1 and (Kill.Victim .. "'s Drone") or Kill.Victim
+            local Victim = tonumber(Kill.IsDrone) == 1 and language.GetPhrase("acf.menu.kill_log.drone"):format(Kill.Victim) or Kill.Victim
             local Points = tonumber(Kill.VictimCost) or 0
 
             KillList:AddLine(FormatTime(Kill.Time), Kill.Attacker or "-", FormatCost(Kill.AttackerCost), Victim, FormatCost(Kill.VictimCost), Kill.Inflictor or "-")
@@ -265,7 +265,7 @@ local function CreateMenu(Menu)
                 SummaryList:AddLine(Name, Stats.Kills, math.Round(Stats.KillPoints), Stats.Deaths, math.Round(Stats.DeathPoints))
             end
 
-            SummaryList:AddLine("Total", KillCount, math.Round(KillPoints), DeathCount, math.Round(DeathPoints))
+            SummaryList:AddLine("#acf.menu.kill_log.total", KillCount, math.Round(KillPoints), DeathCount, math.Round(DeathPoints))
         end
 
         KillList:SetTall(400) -- Cap the height; the list scrolls internally past this
@@ -288,11 +288,11 @@ local function CreateMenu(Menu)
 
     -- The server checks this again on receive; hiding the button just keeps it out of the way
     if LocalPlayer():IsSuperAdmin() then
-        local WipeButton = Menu:AddButton("Clear All Sessions", function()
-            Derma_Query("Permanently delete every logged session? This cannot be undone.", "Clear Kill Log", "Clear", function()
+        local WipeButton = Menu:AddButton("#acf.menu.kill_log.clear_all", function()
+            Derma_Query("#acf.menu.kill_log.clear_query", "#acf.menu.kill_log.clear_title", "#acf.menu.kill_log.clear", function()
                 net.Start("ACF_KillLog_Wipe")
                 net.SendToServer()
-            end, "Cancel")
+            end, "#acf.menu.kill_log.cancel")
         end)
 
         WipeButton:SetTextColor(Color(180, 40, 40))
@@ -301,4 +301,4 @@ local function CreateMenu(Menu)
     RequestSessions()
 end
 
-ACF.AddMenuItem(401, nil, "Kill Log", "chart_bar", CreateMenu)
+ACF.AddMenuItem(401, nil, "#acf.menu.kill_log", "chart_bar", CreateMenu)

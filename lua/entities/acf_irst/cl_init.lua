@@ -1,8 +1,5 @@
 include("shared.lua")
 
-language.Add("Cleanup_acf_irst", "ACF Infrared Search & Track Sensors")
-language.Add("Cleaned_acf_irst", "Cleaned up all ACF Infrared Search & Track Sensors")
-language.Add("SBoxLimit__acf_irst", "You've hit the ACF Infrared Search & Track Sensor limit!")
 
 local Length    = 2000 -- Purely visual, the sensor's range is unlimited
 local ViewColor = Color(0, 255, 255)

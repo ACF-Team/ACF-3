@@ -115,7 +115,7 @@ if CLIENT then
 
 		local Sign = Dir:Dot(Wheel:LocalToWorld(ACF.WheelAxes[Chosen]) - Origin) < 0 and "-" or "+"
 
-		draw.SimpleTextOutlined(("Torque axis: %s%s (%s)"):format(Sign, ACF.WheelAxisName[Chosen], Defined and "defined" or "auto"), "GModToolHelp", Screen.x, Screen.y, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM, 1, color_black)
+		draw.SimpleTextOutlined(language.GetPhrase("acf.hud.torque_axis"):format(Sign, ACF.WheelAxisName[Chosen], language.GetPhrase(Defined and "acf.hud.axis_defined" or "acf.hud.axis_auto")), "GModToolHelp", Screen.x, Screen.y, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM, 1, color_black)
 	end
 
 	function TOOL:DrawHUD()

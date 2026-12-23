@@ -15,8 +15,8 @@ function ACF.CreateSuspensionToolMenu(Panel)
         Menu:ClearAll()
     end
 
-    local Reload = Menu:AddButton("Reload Menu")
-    Reload:SetTooltip("You can also type 'acf_reload_suspension_menu' in console.")
+    local Reload = Menu:AddButton("#acf.menu.suspension.reload_menu")
+    Reload:SetTooltip("#acf.menu.suspension.you_can_also_type_acf")
     function Reload:DoClickInternal()
         RunConsoleCommand("acf_reload_suspension_menu")
     end
@@ -26,71 +26,71 @@ end
 
 --- Creates/recreates the menu for this tool
 function ACF.CreateSuspensionToolMenuHeadless(Menu)
-    Menu:AddTitle("ACF Suspension Tool")
-    Menu:AddLabel("This tool helps create constraints for basic drivetrains.")
-    Menu:AddLabel("You can hover over any of these elements to see their description.")
-    Menu:AddLabel("This tool is mostly stable, but may need further testing.")
+    Menu:AddTitle("#acf.menu.suspension.acf_suspension_tool")
+    Menu:AddLabel("#acf.menu.suspension.this_tool_helps_create_constraints")
+    Menu:AddLabel("#acf.menu.suspension.you_can_hover_over_any")
+    Menu:AddLabel("#acf.menu.suspension.this_tool_is_mostly_stable")
 
-    local GeneralSettings = Menu:AddCollapsible("General Settings", true)
+    local GeneralSettings = Menu:AddCollapsible("#acf.menu.suspension.general_settings", true)
 
-    local MakeSpherical = GeneralSettings:AddCheckBox("Make Spherical", "acf_sus_tool_makespherical")
-    MakeSpherical:SetTooltip("If checked, makespherical is applied to the wheels.\nShould have the same affect as the makespherical tool.")
+    local MakeSpherical = GeneralSettings:AddCheckBox("#acf.menu.suspension.make_spherical", "acf_sus_tool_makespherical")
+    MakeSpherical:SetTooltip("#acf.menu.suspension.if_checked_makespherical_is_applied")
 
-    local DisableCollisions = GeneralSettings:AddCheckBox("Disable Collisions", "acf_sus_tool_disablecollisions")
-    DisableCollisions:SetTooltip("If checked, the wheels will not collide with anything else.\nSame thing as doing it via the context menu.")
+    local DisableCollisions = GeneralSettings:AddCheckBox("#acf.menu.suspension.disable_collisions", "acf_sus_tool_disablecollisions")
+    DisableCollisions:SetTooltip("#acf.menu.suspension.if_checked_the_wheels_will")
 
-    local DoubleSocket = GeneralSettings:AddCheckBox("Double Socket", "acf_sus_tool_doublesocket")
-    DoubleSocket:SetTooltip("If checked, adds an additional inverted ballsocket to each wheel to increase rotational stability.")
+    local DoubleSocket = GeneralSettings:AddCheckBox("#acf.menu.suspension.double_socket", "acf_sus_tool_doublesocket")
+    DoubleSocket:SetTooltip("#acf.menu.suspension.if_checked_adds_an_additional")
 
     -- Spring related
     local SpringType = GeneralSettings:AddComboBox()
     SpringType:SetName("Spring Type")
-    SpringType:AddChoice("Spring Type: Rigid (None)", 1)
-    SpringType:AddChoice("Spring Type: Hydraulic", 2)
-    SpringType:AddChoice("Spring Type: Elastic", 3)
+    SpringType:AddChoice(language.GetPhrase("acf.menu.suspension.spring_type_rigid_none"), 1)
+    SpringType:AddChoice(language.GetPhrase("acf.menu.suspension.spring_type_hydraulic"), 2)
+    SpringType:AddChoice(language.GetPhrase("acf.menu.suspension.spring_type_elastic"), 3)
 
-    local SpringGeneral = GeneralSettings:AddCollapsible("General Spring Settings", true)
+    local SpringGeneral = GeneralSettings:AddCollapsible("#acf.menu.suspension.general_spring_settings", true)
 
     -- Generate spring specific settings
     function SpringType:OnSelect(_, _, Data)
         GetConVar("acf_sus_tool_springtype"):SetInt(Data)
         SpringGeneral:ClearAll()
         if Data ~= 1 then
-            local SpringSpecific = SpringGeneral:AddCollapsible("Specific Spring Settings", true)
+            local SpringSpecific = SpringGeneral:AddCollapsible("#acf.menu.suspension.specific_spring_settings", true)
             if Data == 2 then
                 -- Hydraulic Specific
-                local InOutSpeedMul = SpringSpecific:AddSlider("In/Out Speed Multiplier", 4, 120)
+                local InOutSpeedMul = SpringSpecific:AddSlider("#acf.menu.suspension.in_out_speed_multiplier", 4, 120)
                 InOutSpeedMul:SetConVar("acf_sus_tool_inoutspeedmul")
-                InOutSpeedMul:SetTooltip("How fast it changes the length.")
+                InOutSpeedMul:SetTooltip("#acf.menu.suspension.how_fast_it_changes_the")
             elseif Data == 3 then
                 -- Elastic Specific
-                local Elasticity = SpringSpecific:AddSlider("Elasticity", 0, 4000)
+                local Elasticity = SpringSpecific:AddSlider("#acf.menu.suspension.elasticity", 0, 4000)
                 Elasticity:SetConVar("acf_sus_tool_elasticity")
-                Elasticity:SetTooltip("Stiffness of the elastic. The larger the number the less the elastic will stretch.")
+                Elasticity:SetTooltip("#acf.menu.suspension.stiffness_of_the_elastic_the")
 
-                local Dampening = SpringSpecific:AddSlider("Damping", 0, 50)
+                local Dampening = SpringSpecific:AddSlider("#acf.menu.suspension.damping", 0, 50)
                 Dampening:SetConVar("acf_sus_tool_damping")
-                Dampening:SetTooltip("How much energy the elastic loses. The larger the number, the less bouncy the elastic.")
+                Dampening:SetTooltip("#acf.menu.suspension.how_much_energy_the_elastic")
 
-                local RelativeDampening = SpringSpecific:AddSlider("Relative Damping", 0, 1, 2)
+                local RelativeDampening = SpringSpecific:AddSlider("#acf.menu.suspension.relative_damping", 0, 1, 2)
                 RelativeDampening:SetConVar("acf_sus_tool_relativedamping")
-                RelativeDampening:SetTooltip("The amount of energy the elastic loses proportional to the relative velocity of the two objects the elastic is attached to.")
+                RelativeDampening:SetTooltip("#acf.menu.suspension.the_amount_of_energy_the")
             end
 
-            local SpringX = SpringGeneral:AddSlider("Spring X", -100, 100, 2)
+            local SpringX = SpringGeneral:AddSlider("#acf.menu.suspension.spring_x", -100, 100, 2)
             SpringX:SetConVar("acf_sus_tool_springx")
 
-            local SpringY = SpringGeneral:AddSlider("Spring Y", -100, 100, 2)
+            local SpringY = SpringGeneral:AddSlider("#acf.menu.suspension.spring_y", -100, 100, 2)
             SpringY:SetConVar("acf_sus_tool_springy")
 
-            local SpringZ = SpringGeneral:AddSlider("Spring Z", -100, 100, 2)
+            local SpringZ = SpringGeneral:AddSlider("#acf.menu.suspension.spring_z", -100, 100, 2)
             SpringZ:SetConVar("acf_sus_tool_springz")
 
             -- Arm related
             local ArmType = SpringGeneral:AddComboBox()
-            ArmType:AddChoice("Arm Type: Forward Lever", 1)
-            ArmType:AddChoice("Arm Type: Sideways Lever", 2)
-            ArmType:AddChoice("Arm Type: Fork", 3)
+            ArmType:AddChoice(language.GetPhrase("acf.menu.suspension.arm_type_forward_lever"), 1)
+            ArmType:AddChoice(language.GetPhrase("acf.menu.suspension.arm_type_sideways_lever"), 2)
+            ArmType:AddChoice(language.GetPhrase("acf.menu.suspension.arm_type_fork"), 3)
 
             function ArmType:OnSelect(_, _, Data)
                 GetConVar("acf_sus_tool_armtype"):SetInt(Data)
@@ -98,25 +98,25 @@ function ACF.CreateSuspensionToolMenuHeadless(Menu)
 
             ArmType:ChooseOptionID(GetConVar("acf_sus_tool_armtype"):GetInt())
 
-            local ArmX = SpringGeneral:AddSlider("Arm X", -100, 100, 2)
+            local ArmX = SpringGeneral:AddSlider("#acf.menu.suspension.arm_x", -100, 100, 2)
             ArmX:SetConVar("acf_sus_tool_armx")
 
-            local ArmY = SpringGeneral:AddSlider("Arm Y", -100, 100, 2)
+            local ArmY = SpringGeneral:AddSlider("#acf.menu.suspension.arm_y", -100, 100, 2)
             ArmY:SetConVar("acf_sus_tool_army")
 
-            local ArmZ = SpringGeneral:AddSlider("Arm Z", -100, 100, 2)
+            local ArmZ = SpringGeneral:AddSlider("#acf.menu.suspension.arm_z", -100, 100, 2)
             ArmZ:SetConVar("acf_sus_tool_armz")
 
-            local LimiterLength = SpringGeneral:AddSlider("Limiter Length", 0, 100, 2)
+            local LimiterLength = SpringGeneral:AddSlider("#acf.menu.suspension.limiter_length", 0, 100, 2)
             LimiterLength:SetConVar("acf_sus_tool_limiterlength")
-            LimiterLength:SetTooltip("Limits the distance the wheel can move from its default position")
+            LimiterLength:SetTooltip("#acf.menu.suspension.limits_the_distance_the_wheel")
         end
     end
 
     SpringType:ChooseOptionID(GetConVar("acf_sus_tool_springtype"):GetInt())
 
-    local Create = Menu:AddButton("Create Drivetrain")
-    Create:SetTooltip("Creates a new drivetrain with the selected entitites.")
+    local Create = Menu:AddButton("#acf.menu.suspension.create_drivetrain")
+    Create:SetTooltip("#acf.menu.suspension.creates_a_new_drivetrain_with")
 
     function Create:DoClickInternal()
         net.Start("ACF_Sus_Tool")
@@ -124,8 +124,8 @@ function ACF.CreateSuspensionToolMenuHeadless(Menu)
         net.SendToServer()
     end
 
-    local Clear = Menu:AddButton("Clear Drivetrain")
-    Clear:SetTooltip("Clears all constraints on selected entities.")
+    local Clear = Menu:AddButton("#acf.menu.suspension.clear_drivetrain")
+    Clear:SetTooltip("#acf.menu.suspension.clears_all_constraints_on_selected")
 
     function Clear:DoClickInternal()
         net.Start("ACF_Sus_Tool")
@@ -133,16 +133,16 @@ function ACF.CreateSuspensionToolMenuHeadless(Menu)
         net.SendToServer()
     end
 
-    local SettingsVisual = Menu:AddCollapsible("Visual Settings", true)
-    SettingsVisual:AddCheckBox("Show Wheel Info", "acf_sus_tool_showwheelinfo")
-    SettingsVisual:AddCheckBox("Show Arms Info", "acf_sus_tool_showarminfo")
-    SettingsVisual:AddCheckBox("Show Springs Info", "acf_sus_tool_showspringinfo")
+    local SettingsVisual = Menu:AddCollapsible("#acf.menu.suspension.visual_settings", true)
+    SettingsVisual:AddCheckBox("#acf.menu.suspension.show_wheel_info", "acf_sus_tool_showwheelinfo")
+    SettingsVisual:AddCheckBox("#acf.menu.suspension.show_arms_info", "acf_sus_tool_showarminfo")
+    SettingsVisual:AddCheckBox("#acf.menu.suspension.show_springs_info", "acf_sus_tool_showspringinfo")
 
-    local InstructionsGeneral = Menu:AddCollapsible("Instructions", true)
-    InstructionsGeneral:AddLabel("1. Select the baseplate with SHIFT + RMB")
-    InstructionsGeneral:AddLabel("2. Select all the wheels you want attached to your baseplate with RMB.")
-    InstructionsGeneral:AddLabel("3. (Optional) Selecting a new plate with SHIFT + RMB will select a new steer plate.\nWheels selected afterwards will belong to this new plate.")
-    InstructionsGeneral:AddLabel("4. (Optional) For hydraulic suspension, select the control plate with CTRL + RMB.")
-    InstructionsGeneral:AddLabel("(Optional) If applicable, press the cleanup button in the menu to remove old constraints.")
-    InstructionsGeneral:AddLabel("(Optional) If applicable, press the create button in the menu to create the suspension.")
+    local InstructionsGeneral = Menu:AddCollapsible("#acf.menu.suspension.instructions", true)
+    InstructionsGeneral:AddLabel("#acf.menu.suspension.1_select_the_baseplate_with")
+    InstructionsGeneral:AddLabel("#acf.menu.suspension.2_select_all_the_wheels")
+    InstructionsGeneral:AddLabel("#acf.menu.suspension.3_optional_selecting_a_new")
+    InstructionsGeneral:AddLabel("#acf.menu.suspension.4_optional_for_hydraulic_suspension")
+    InstructionsGeneral:AddLabel("#acf.menu.suspension.optional_if_applicable_press_the")
+    InstructionsGeneral:AddLabel("#acf.menu.suspension.optional_if_applicable_press_the_more")
 end

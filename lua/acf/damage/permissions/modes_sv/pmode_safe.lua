@@ -7,7 +7,7 @@ local modename = "safe"
 
 local perms = ACF.Permissions
 -- a short description of what the mode does
-local modedescription = "Completely disables damage upon everything."
+local modedescription = "#acf.menu.permissions.mode_desc.safe"
 
 --[[
 	Defines the behaviour of ACF damage protection under this protection mode.

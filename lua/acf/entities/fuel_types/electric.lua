@@ -7,18 +7,18 @@ ACF.Classes.DefineClass("ACF.FuelTypes.Electric", "ACF.FuelTypes.FuelType", func
     CLASS.FixedMass  = true -- A pack weighs the same charged or flat
 
     function CLASS.ConsumptionText(PeakkW, _, Efficiency)
-        local Text = "Peak Energy Consumption :\n%s kW - %s MJ/min"
+        local Text = "acf.menu.components.electric_consumption"
         local Rate = ACF.FuelRate * PeakkW / Efficiency
 
-        return Text:format(math.Round(Rate, 2), math.Round(Rate * 0.06, 2))
+        return language.GetPhrase(Text):format(math.Round(Rate, 2), math.Round(Rate * 0.06, 2))
     end
 
     function CLASS.FuelTankText(Capacity, Mass)
-        local Text = "Charge : %s kW per hour - %s MJ\nMass : %s"
+        local Text = "acf.menu.components.electric_tank"
         local kWh = math.Round(Capacity * ACF.LiIonED, 2)
         local MJ = math.Round(Capacity * ACF.LiIonED * 3.6, 2)
 
-        return Text:format(kWh, MJ, ACF.FormatMass(Mass))
+        return language.GetPhrase(Text):format(kWh, MJ, ACF.FormatMass(Mass))
     end
 
     function CLASS.FuelTankOverlay(Fuel, State)

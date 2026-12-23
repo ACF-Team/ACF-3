@@ -72,13 +72,13 @@ do
 		if List then
 			for ID, Line in pairs(List:GetLines()) do
 				if Line:GetValue(1) == CurrentPermission then
-					List:GetLine(ID):SetValue(2, "Yes")
+					List:GetLine(ID):SetValue(2, language.GetPhrase("acf.menu.permissions.yes"))
 				else
 					List:GetLine(ID):SetValue(2, "")
 				end
 
 				if Line:GetValue(1) == DefaultPermission then
-					List:GetLine(ID):SetValue(3, "Yes")
+					List:GetLine(ID):SetValue(3, language.GetPhrase("acf.menu.permissions.yes"))
 				else
 					List:GetLine(ID):SetValue(3, "")
 				end

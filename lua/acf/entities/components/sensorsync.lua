@@ -17,6 +17,6 @@ Classes.DefineClass("ACF.Components.SensorSync", "ACF.Components.BaseComponent",
 	}
 
 	function CLASS.CreateMenu(Data, Menu)
-		Menu:AddLabel("Mass : " .. Data.Mass .. " kg\nCost : " .. ACF.FormatCost(ACF.SensorSyncCost) .. "\n\nLink sensors to this entity to combine their detection zones into its outputs.")
+		Menu:AddLabel(language.GetPhrase("acf.menu.components.sensorsync"):format(Data.Mass, ACF.FormatCost(ACF.SensorSyncCost)))
 	end
 end)

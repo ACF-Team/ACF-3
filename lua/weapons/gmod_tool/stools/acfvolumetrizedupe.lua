@@ -9,11 +9,7 @@ TOOL.Information = {
 	{ name = "right0", stage = 0 },
 }
 
-if CLIENT then
-	language.Add("tool.acfvolumetrizedupe.name", "ACF Volumetrize Dupe")
-	language.Add("tool.acfvolumetrizedupe.desc", "Converts a dupe using its BASEPLATE by changing props into primitives and setting their thickness to match.")
-	language.Add("tool.acfvolumetrizedupe.right0", "Convert a dupe using the BASEPLATE")
-elseif SERVER then
+if SERVER then
 	local Notify = ACF.Utilities.Notify
 
 	local SpropPrimitiveConversions = {}

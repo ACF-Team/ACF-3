@@ -200,7 +200,7 @@ local function Build(Menu, Contexts)
 	end
 
 	Menu:AddTitle("#acf.menu.weapons.settings")
-	Menu:AddWikiLink("Weapons", "docs/acf_tutorials/weapons.html")
+	Menu:AddWikiLink("#acf.menu.wiki.weapons", "docs/acf_tutorials/weapons.html")
 
 	local WeaponBase = Menu:AddCollapsible("#acf.menu.weapons.weapon_info", true, "icon16/monitor_edit.png")
 
@@ -247,7 +247,7 @@ local function Build(Menu, Contexts)
 		BreechIndex:Clear()
 		if Data.BreechConfigs then
 			for Idx, Config in ipairs(Data.BreechConfigs.Locations) do
-				BreechIndex:AddChoice("Loaded At: " .. Config.Name, Idx)
+				BreechIndex:AddChoice(ACF.GetLoadedAtText(Config.Name), Idx)
 			end
 
 			BreechIndex:SetVisible(true)
@@ -321,9 +321,9 @@ ACF.Menu.RegisterPage({
 	end,
 
 	Actions = {
-		{ Bind = "left",       Context = "Gun",  Preview = true, Desc = "Spawn a new weapon, or update the one you're aiming at." },
-		{ Bind = "shift+left", Context = "Ammo", Preview = true, Send = function(...) ACF.AmmoMenu.SendCrate(...) end, Desc = "Spawn a new ammo crate with the round list, or update the one you're aiming at." },
-		{ Bind = "right",      Commit = "link", Desc = "Select entities, then a weapon/crate, to link them (hold R to unlink)." },
+		{ Bind = "left",       Context = "Gun",  Preview = true, Desc = "#acf.menu.action.weapon_spawn" },
+		{ Bind = "shift+left", Context = "Ammo", Preview = true, Send = function(...) ACF.AmmoMenu.SendCrate(...) end, Desc = "#acf.menu.action.crate_spawn" },
+		{ Bind = "right",      Commit = "link", Desc = "#acf.menu.action.weapon_link" },
 	},
 
 	Build = Build,

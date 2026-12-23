@@ -183,7 +183,7 @@ return function()
     local Window
 
     properties.Add("acf_wheelcreator", {
-        MenuLabel = "Wheel Creator",
+        MenuLabel = "#acf.menu.wheels.name",
         Order     = 99998,
         MenuIcon  = "icon16/cog_add.png",
 
@@ -194,7 +194,7 @@ return function()
 
             local Frame = g_ContextMenu:Add("DFrame")
             Frame:SetSize(380, 480)
-            Frame:SetTitle("Wheel Creator [" .. Ent:EntIndex() .. "]")
+            Frame:SetTitle(language.GetPhrase("acf.menu.wheels.window"):format(Ent:EntIndex()))
             Frame:Center()
             Frame:SetSizable(true)
             Frame:SetDraggable(true)
@@ -220,25 +220,25 @@ return function()
             Base:Dock(FILL)
             Base:DockMargin(4, 4, 4, 4)
 
-            Base:AddLabel("Spawns evenly spaced wheels around this baseplate. The ghosts preview the result while this window is open.")
+            Base:AddLabel("#acf.menu.wheels.desc")
 
-            local _, _, Model = Base:AddTextEntry("Model")
+            local _, _, Model = Base:AddTextEntry("#acf.menu.wheels.model")
             Model:SetValue(ConVars.Model:GetString())
-            Model:SetTooltip("Model used for the wheels. The wheel's axle is assumed to be along its local X.")
+            Model:SetTooltip("#acf.menu.wheels.model_desc")
             function Model:OnValueChange(Value) RunConsoleCommand("acf_wheelcreator_model", Value) end
             function Model:OnLoseFocus()
                 DTextEntry.OnLoseFocus(self)
                 self:OnValueChange(self:GetText())
             end
 
-            Base:AddSlider("Length", 0, MaxLength, 1):SetConVar("acf_wheelcreator_length")
-            Base:AddSlider("Width", 0, MaxWidth, 1):SetConVar("acf_wheelcreator_width")
-            Base:AddSlider("X Offset", -MaxLength / 2, MaxLength / 2, 1):SetConVar("acf_wheelcreator_xoffset")
-            Base:AddSlider("Z Offset", -MaxWidth / 2, MaxWidth / 2, 1):SetConVar("acf_wheelcreator_zoffset")
-            Base:AddSlider("Yaw Offset", -MaxYaw, MaxYaw, 1):SetConVar("acf_wheelcreator_yaw")
-            Base:AddSlider("Wheel Count", 1, MaxCount, 0):SetConVar("acf_wheelcreator_count")
+            Base:AddSlider("#acf.menu.wheels.length", 0, MaxLength, 1):SetConVar("acf_wheelcreator_length")
+            Base:AddSlider("#acf.menu.wheels.width", 0, MaxWidth, 1):SetConVar("acf_wheelcreator_width")
+            Base:AddSlider("#acf.menu.wheels.x_offset", -MaxLength / 2, MaxLength / 2, 1):SetConVar("acf_wheelcreator_xoffset")
+            Base:AddSlider("#acf.menu.wheels.z_offset", -MaxWidth / 2, MaxWidth / 2, 1):SetConVar("acf_wheelcreator_zoffset")
+            Base:AddSlider("#acf.menu.wheels.yaw_offset", -MaxYaw, MaxYaw, 1):SetConVar("acf_wheelcreator_yaw")
+            Base:AddSlider("#acf.menu.wheels.count", 1, MaxCount, 0):SetConVar("acf_wheelcreator_count")
 
-            Base:AddButton("Create Wheels", function() SendCreate(Ent, ReadSettings()) end)
+            Base:AddButton("#acf.menu.wheels.create", function() SendCreate(Ent, ReadSettings()) end)
 
             Ent:CallOnRemove("ACF_WheelCreator_Cleanup", function()
                 if IsValid(Frame) then Frame:Remove() end

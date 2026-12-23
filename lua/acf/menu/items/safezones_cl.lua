@@ -265,7 +265,7 @@ function Gizmo_mt_methods:Draw()
 		local x, y = Pos2D.x, Pos2D.y
 		local w, h = 48, 32
 		draw.RoundedBox(2, x - (w / 2), y - (h / 2), w, h, BACKGROUND)
-		draw.SimpleText(self.ID == 1 and "Min" or "Max", "DermaLarge", x, y, TEXT, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		draw.SimpleText(language.GetPhrase(self.ID == 1 and "acf.menu.permissions.safezones.min" or "acf.menu.permissions.safezones.max"), "DermaLarge", x, y, TEXT, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 	cam.End2D()
 end
 
@@ -416,11 +416,11 @@ local function BeginEditSafezone(_, SafezoneName, Min, Max)
 	UI:SetPaintBackground(false)
 
 	local Save = UI:Add("DButton")
-	Save:SetText(SafezoneName and "Save safezone '" .. SafezoneName .. "'" or "Save new safezone")
+	Save:SetText(SafezoneName and language.GetPhrase("acf.menu.permissions.safezones.save_named"):format(SafezoneName) or "#acf.menu.permissions.safezones.save_new")
 	Save:SetSize(300, 48)
 
 	local Cancel = UI:Add("DButton")
-	Cancel:SetText("Cancel")
+	Cancel:SetText("#acf.menu.permissions.safezones.cancel")
 	Cancel:SetSize(300, 48)
 
 	function Save:DoClick()
@@ -433,16 +433,16 @@ local function BeginEditSafezone(_, SafezoneName, Min, Max)
 				Name = string.Trim(Name)
 
 				if not Name or #Name == 0 then
-					Derma_Query("Must provide a name!", "No name provided", "Back to Editor", function() end, "Try Again", TryPrompt)
+					Derma_Query("#acf.menu.permissions.safezones.name_missing", "#acf.menu.permissions.safezones.name_missing_title", "#acf.menu.permissions.safezones.back", function() end, "#acf.menu.permissions.safezones.retry", TryPrompt)
 				elseif Permissions.Safezones[Name] then
-					Derma_Query("A safezone with the name '" .. Name .. "' already exists.", "Safezone name not unique", "Back to Editor", function() end, "Try Again", TryPrompt)
+					Derma_Query(language.GetPhrase("acf.menu.permissions.safezones.name_taken"):format(Name), "#acf.menu.permissions.safezones.name_taken_title", "#acf.menu.permissions.safezones.back", function() end, "#acf.menu.permissions.safezones.retry", TryPrompt)
 				else
 					EditName = Name
 					SaveSafezone()
 				end
 			end
 			function TryPrompt()
-				Derma_StringRequest("Enter a name for the safezone.", "Must be unique!", "", function() end, TryEnter, "Back to Editor", "Save")
+				Derma_StringRequest("#acf.menu.permissions.safezones.name_prompt", "#acf.menu.permissions.safezones.name_prompt_title", "", function() end, TryEnter, "#acf.menu.permissions.safezones.back", "#acf.menu.permissions.safezones.confirm")
 			end
 			TryPrompt()
 		end
@@ -483,7 +483,7 @@ do
 	end)
 
 	local function CreateMenu(Menu)
-		Menu:AddTitle("Safezones")
+		Menu:AddTitle("#acf.menu.permissions.safezones")
 
 		local SafezonesBase = Menu:AddCollapsible("#acf.menu.permissions.safezones", nil, "icon16/lock_edit.png")
 		SafezonesBase:AddCheckBox("#acf.menu.permissions.safezones.enable"):LinkToServerData("EnableSafezones")
@@ -516,7 +516,7 @@ do
 	ACF.Menu.RegisterPage({
 		ID       = "acf_safezones",
 		Category = "#acf.menu.permissions",
-		Name     = "Safezones",
+		Name     = "#acf.menu.permissions.safezones",
 		Icon     = "shield",
 		Order    = 3,
 		Build    = CreateMenu,

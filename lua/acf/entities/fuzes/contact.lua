@@ -36,7 +36,7 @@ Classes.DefineClass("ACF.Missiles.Fuze.Contact", "ACF.Missiles.Fuze", function(C
 		function CLASS:AddMenuControls(Base, ToolData)
 			local Min = ACF.GetGunValue(ToolData.Weapon, "ArmDelay") or self.MinDelay
 
-			local Delay = Base:AddSlider("Arming Delay", Min, self.MaxDelay, 2)
+			local Delay = Base:AddSlider("#acf.menu.fields.fuzes.arming_delay", Min, self.MaxDelay, 2)
 			ACF.MissileMenu.FuzeSlider(Delay, "ArmingDelay")
 		end
 	else

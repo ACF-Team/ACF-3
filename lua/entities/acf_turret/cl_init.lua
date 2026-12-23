@@ -180,9 +180,9 @@ do	-- Overlay
 		local CoMPos	= (CoM - Vector(0, 0, 2)):ToScreen()
 
 		cam.Start2D()
-			draw.SimpleTextOutlined("Stroke: " .. Stroke .. "in", "ACF_Control", EndPos.x, EndPos.y - 16, arcColor, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
-			draw.SimpleTextOutlined("Current: " .. Extension .. "in", "ACF_Title", CurPos.x, CurPos.y, curColor, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
-			draw.SimpleTextOutlined("Mass: " .. SelfTbl.Mass .. "kg", "ACF_Control", CoMPos.x, CoMPos.y, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+			draw.SimpleTextOutlined(language.GetPhrase("acf.hud.stroke"):format(Stroke), "ACF_Control", EndPos.x, EndPos.y - 16, arcColor, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+			draw.SimpleTextOutlined(language.GetPhrase("acf.hud.extension"):format(Extension), "ACF_Title", CurPos.x, CurPos.y, curColor, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+			draw.SimpleTextOutlined(language.GetPhrase("acf.hud.mass"):format(SelfTbl.Mass), "ACF_Control", CoMPos.x, CoMPos.y, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
 		cam.End2D()
 	end
 
@@ -319,16 +319,16 @@ do	-- Overlay
 		local CoMPos = (self.Rotator:LocalToWorld(self.LocalCoM) - Vector(0, 0, 2)):ToScreen()
 
 		cam.Start2D()
-			draw.SimpleTextOutlined("Home", "ACF_Title", HomePos.x, HomePos.y, orange, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
-			draw.SimpleTextOutlined("Current: " .. CurAng, "ACF_Title", CurPos.x, CurPos.y, curColor, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
-			draw.SimpleTextOutlined("Aim: " .. AimAng, "ACF_Title", AimPos.x, AimPos.y, magenta, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+			draw.SimpleTextOutlined(language.GetPhrase("acf.hud.home"), "ACF_Title", HomePos.x, HomePos.y, orange, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+			draw.SimpleTextOutlined(language.GetPhrase("acf.hud.current"):format(CurAng), "ACF_Title", CurPos.x, CurPos.y, curColor, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+			draw.SimpleTextOutlined(language.GetPhrase("acf.hud.aim"):format(AimAng), "ACF_Title", AimPos.x, AimPos.y, magenta, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
 
-			draw.SimpleTextOutlined("Mass: " .. SelfTbl.Mass .. "kg", "ACF_Control", CoMPos.x, CoMPos.y, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
-			draw.SimpleTextOutlined("Lateral Distance: " .. SelfTbl.CoMDist .. "u", "ACF_Control", CoMPos.x, CoMPos.y + 16, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+			draw.SimpleTextOutlined(language.GetPhrase("acf.hud.mass"):format(SelfTbl.Mass), "ACF_Control", CoMPos.x, CoMPos.y, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+			draw.SimpleTextOutlined(language.GetPhrase("acf.hud.lateral_distance"):format(SelfTbl.CoMDist), "ACF_Control", CoMPos.x, CoMPos.y + 16, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
 
 			if SelfTbl.HasArc then
-				draw.SimpleTextOutlined("Min: " .. SelfTbl.MinDeg, "ACF_Control", MinArcPos.x, MinArcPos.y, red, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
-				draw.SimpleTextOutlined("Max: " .. SelfTbl.MaxDeg, "ACF_Control", MaxArcPos.x, MaxArcPos.y, green, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+				draw.SimpleTextOutlined(language.GetPhrase("acf.hud.min"):format(SelfTbl.MinDeg), "ACF_Control", MinArcPos.x, MinArcPos.y, red, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+				draw.SimpleTextOutlined(language.GetPhrase("acf.hud.max"):format(SelfTbl.MaxDeg), "ACF_Control", MaxArcPos.x, MaxArcPos.y, green, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
 			end
 		cam.End2D()
 	end

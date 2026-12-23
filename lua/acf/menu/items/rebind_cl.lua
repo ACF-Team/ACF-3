@@ -25,7 +25,7 @@ local function StartCapture(Btn, Bind)
 	local Held = {}
 	local Captured = {}
 
-	Btn:SetText("Press keys...")
+	Btn:SetText("#acf.menu.aio.press_keys")
 	Btn:SetKeyboardInputEnabled(true)
 	Btn:RequestFocus()
 
@@ -67,7 +67,7 @@ end
 -- Window must be a plain docking panel, an ACF_Panel sizes itself to its children and fights FILL docking
 local function BuildBindsPanel(Window)
 	local Help = Window:Add("DLabel")
-	Help:SetText("Click a bind to set it. Hold multiple keys together for a combo, Escape cancels.")
+	Help:SetText("#acf.menu.aio.binds_help")
 	Help:SetFont("ACF_Label")
 	Help:SetDark(true)
 	Help:SetWrap(true)
@@ -76,7 +76,7 @@ local function BuildBindsPanel(Window)
 	Help:DockMargin(5, 5, 5, 5)
 
 	local Search = Window:Add("DTextEntry")
-	Search:SetPlaceholderText("Search binds...")
+	Search:SetPlaceholderText(language.GetPhrase("acf.menu.aio.search_binds"))
 	Search:Dock(TOP)
 	Search:DockMargin(5, 0, 5, 5)
 
@@ -84,7 +84,7 @@ local function BuildBindsPanel(Window)
 
 	-- Docked before Scroll so BOTTOM reserves its space first; FILL (added after) then fills the rest.
 	local Reset = Window:Add("DButton")
-	Reset:SetText("Reset All to Defaults")
+	Reset:SetText("#acf.menu.aio.reset_binds")
 	Reset:Dock(BOTTOM)
 	Reset:DockMargin(5, 5, 5, 5)
 	Reset.DoClick = function()
@@ -125,7 +125,7 @@ local function BuildBindsPanel(Window)
 		Text = string.lower(Text or "")
 
 		for _, Entry in ipairs(Rows) do
-			Entry.Panel:SetVisible(Text == "" or string.find(string.lower(Entry.Bind.Label), Text, 1, true) ~= nil)
+			Entry.Panel:SetVisible(Text == "" or string.find(string.lower(language.GetPhrase(Entry.Bind.Label)), Text, 1, true) ~= nil)
 		end
 
 		Scroll:InvalidateLayout()
@@ -136,7 +136,7 @@ end
 function ACF.OpenControllerBindsMenu()
 	local Window = vgui.Create("DFrame")
 	Window:SetSize(420, 480)
-	Window:SetTitle("AIO Controller Binds")
+	Window:SetTitle("#acf.menu.aio.binds_window")
 	Window:Center()
 	Window:SetSizable(true)
 	Window:MakePopup()

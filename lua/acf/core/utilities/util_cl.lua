@@ -40,7 +40,7 @@ do
 		Back:Dock(TOP)
 		Back:SetPaintBackground(false)
 		Back:SetColor(BackColor)
-		Back:SetText("Exit")
+		Back:SetText("#acf.menu.exit")
 		Back:SetFont("ACF_Title")
 		function Back:DoClick()
 			Panel:Remove()
@@ -94,6 +94,14 @@ end
 
 do -- Panel helpers
 	local Sorted = {}
+
+	--- "Loaded At: Breech" in the player's language, positions from other addons keep their own name
+	function ACF.GetLoadedAtText(Name)
+		local Key      = "acf.menu.breech." .. Name:lower():gsub(" ", "_")
+		local Position = language.GetPhrase(Key)
+
+		return language.GetPhrase("acf.menu.loaded_at"):format(Position == Key and Name or Position)
+	end
 
 	function ACF.LoadSortedList(Panel, List, Member, IconMember, LabelMember)
 		local Data = Sorted[List]

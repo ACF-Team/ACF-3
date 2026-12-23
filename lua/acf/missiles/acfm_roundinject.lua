@@ -101,7 +101,7 @@ if CLIENT then
 
 		function GuidanceList:OnSelect(Index, Name, Data)
 			if self.Selected == Data then return end
-			self:SetText("Guidance: " .. Name)
+			self:SetText(language.GetPhrase("acf.menu.fields.missiles.guidance") .. ": " .. language.GetPhrase(Name))
 			self.ListData.Index = Index
 			self.Selected = Data
 
@@ -124,7 +124,7 @@ if CLIENT then
 
 		function FuzeList:OnSelect(Index, Name, Data)
 			if self.Selected == Data then return end
-			self:SetText("Fuze: " .. Name)
+			self:SetText(language.GetPhrase("acf.menu.fields.missiles.fuze") .. ": " .. language.GetPhrase(Name))
 			self.ListData.Index = Index
 			self.Selected = Data
 

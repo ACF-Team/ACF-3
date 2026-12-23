@@ -3,18 +3,18 @@
 -- alongside the raw value of the remaining stats.
 
 local Axes = {
-	{ Key = "KineticMul",  Label = "KE", FullLabel = "Kinetic Multiplier",  Tooltip = "Kinetic effectiveness." },
-	{ Key = "ChemicalMul", Label = "CE", FullLabel = "Chemical Multiplier", Tooltip = "Chemical effectiveness." },
-	{ Key = "CostMul",     Label = "$",  FullLabel = "Cost Multiplier",        Tooltip = "Points per cubic meter." },
-	{ Key = "HealthMul",   Label = "HP", FullLabel = "Health Multiplier",      Tooltip = "Health per volume." },
-	{ Key = "Density",     Label = "Rh", FullLabel = "Density",                Tooltip = "Mass per volume." },
-	{ Key = "SpallMul",    Label = "Sp", FullLabel = "Spall Multiplier",       Tooltip = "Spall fragment mass." },
+	{ Key = "KineticMul",  Label = "KE", FullLabel = "#acf.menu.armormesh.stat.kinetic",  Tooltip = "#acf.menu.armormesh.stat.kinetic_desc" },
+	{ Key = "ChemicalMul", Label = "CE", FullLabel = "#acf.menu.armormesh.stat.chemical", Tooltip = "#acf.menu.armormesh.stat.chemical_desc" },
+	{ Key = "CostMul",     Label = "$",  FullLabel = "#acf.menu.armormesh.stat.cost",        Tooltip = "#acf.menu.armormesh.stat.cost_desc" },
+	{ Key = "HealthMul",   Label = "HP", FullLabel = "#acf.menu.armormesh.stat.health",      Tooltip = "#acf.menu.armormesh.stat.health_desc" },
+	{ Key = "Density",     Label = "Rh", FullLabel = "#acf.menu.armormesh.stat.density",                Tooltip = "#acf.menu.armormesh.stat.density_desc" },
+	{ Key = "SpallMul",    Label = "Sp", FullLabel = "#acf.menu.armormesh.stat.spall",       Tooltip = "#acf.menu.armormesh.stat.spall_desc" },
 }
 
 return function(CostBase, RawList)
 	local Numerator   = CostBase:AddComboBox()
 	local Denominator = CostBase:AddComboBox()
-	local FlipButton  = CostBase:AddButton("Flip")
+	local FlipButton  = CostBase:AddButton("#acf.menu.armormesh.flip")
 
 	for _, Axis in ipairs(Axes) do
 		Numerator:AddChoice(Axis.FullLabel, Axis, Axis == Axes[1])
@@ -33,7 +33,7 @@ return function(CostBase, RawList)
 			local Den = Data[DenKey] or 0
 
 			local Row = {
-				Name  = Data.ShortName or Data.Name,
+				Name  = language.GetPhrase(Data.ShortName or Data.Name),
 				Ratio = Den ~= 0 and (Num / Den) or math.huge,
 			}
 
@@ -67,8 +67,8 @@ return function(CostBase, RawList)
 
 		CostList = CostBase:AddListView()
 
-		CostList:AddColumn("Name").Header:SetTooltip("The armor type's name.")
-		CostList:AddColumn("Ratio").Header:SetTooltip(NumAxis.Label .. "/" .. DenAxis.Label .. ": " .. NumAxis.Tooltip .. " over " .. DenAxis.Tooltip)
+		CostList:AddColumn("#acf.menu.armormesh.column.name").Header:SetTooltip("#acf.menu.armormesh.column.name_desc")
+		CostList:AddColumn("#acf.menu.armormesh.column.ratio").Header:SetTooltip(language.GetPhrase("acf.menu.armormesh.column.ratio_desc"):format(NumAxis.Label, DenAxis.Label, language.GetPhrase(NumAxis.Tooltip), language.GetPhrase(DenAxis.Tooltip)))
 
 		for _, Axis in ipairs(LeftoverAxes) do
 			CostList:AddColumn(Axis.Label).Header:SetTooltip(Axis.Tooltip)

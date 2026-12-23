@@ -15,15 +15,15 @@ function ACF.CreateAutoloaderMenu(_, Menu, Ctx)
         local R, H = AutoloaderSize.y, AutoloaderSize.x
         local Volume = math.pi * R * R * H
 
-        MassLabel:SetText(string.format("Mass : %s", ACF.FormatMass(Volume * 250)))
-        CostLabel:SetText(string.format("Cost : %s", ACF.FormatCost(Caliber * 0.16)))
+        MassLabel:SetText(language.GetPhrase("acf.menu.components.formatted_mass"):format(ACF.FormatMass(Volume * 250)))
+        CostLabel:SetText(language.GetPhrase("acf.menu.turrets.cost_text"):format(ACF.FormatCost(Caliber * 0.16)))
 
         if Menu.ComponentPreview then
             Menu.ComponentPreview:SetModelScale(AutoloaderSize, true)
         end
     end
 
-    local CaliberSlider = Menu:AddSlider("Max Caliber (mm)", ACF.MinAutoloaderCaliber, ACF.MaxAutoloaderCaliber, 2)
+    local CaliberSlider = Menu:AddSlider("#acf.menu.components.max_caliber", ACF.MinAutoloaderCaliber, ACF.MaxAutoloaderCaliber, 2)
     function CaliberSlider:OnValueChanged(Value)
         local Size = math.Round(Value, 2)
 
@@ -39,7 +39,7 @@ function ACF.CreateAutoloaderMenu(_, Menu, Ctx)
     end
     CaliberSlider:SetValue(Ctx:Get("AutoloaderCaliber") or ACF.MinAutoloaderCaliber)
 
-    local LengthSlider = Menu:AddSlider("Length (cm)", ACF.MinAutoloaderLength, ACF.MaxAutoloaderLength, 2)
+    local LengthSlider = Menu:AddSlider("#acf.menu.components.length_cm", ACF.MinAutoloaderLength, ACF.MaxAutoloaderLength, 2)
     function LengthSlider:OnValueChanged(Value)
         local Length = math.Round(Value, 2)
 
@@ -54,11 +54,11 @@ function ACF.CreateAutoloaderMenu(_, Menu, Ctx)
     LengthSlider:SetValue(Ctx:Get("AutoloaderLength") or ACF.MinAutoloaderLength)
 
     -- Helper text
-    Menu:AddLabel("Set the max caliber and length to the dimensions of your shell (See ammo crate overlay).")
-    Menu:AddLabel("They can link to multiple ammo crates, but only one gun.")
-    Menu:AddLabel("They must have the same parent as their ammo crates.")
-    Menu:AddLabel("They must be aligned with the gun's breech.")
-    Menu:AddLabel("Aiming at the autoloader with the menu tool will show a line between the autoloader and the gun's breech. Use this to help align them.")
+    Menu:AddLabel("#acf.menu.components.autoloader_1")
+    Menu:AddLabel("#acf.menu.components.autoloader_2")
+    Menu:AddLabel("#acf.menu.components.autoloader_3")
+    Menu:AddLabel("#acf.menu.components.autoloader_4")
+    Menu:AddLabel("#acf.menu.components.autoloader_5")
 end
 
 Classes.DefineClass("ACF.Components.Autoloader", "ACF.Components.BaseComponent", function(CLASS)
@@ -68,5 +68,6 @@ Classes.DefineClass("ACF.Components.Autoloader", "ACF.Components.BaseComponent",
     CLASS.Model        = "models/acf/autoloader_tractorbeam.mdl"
     CLASS.Entity       = "acf_autoloader"
     CLASS.TutorialURL  = "docs/acf_tutorials/autoloaders.html"
+    CLASS.WikiName     = "#acf.menu.wiki.autoloader"
     CLASS.CreateMenu   = ACF.CreateAutoloaderMenu
 end)

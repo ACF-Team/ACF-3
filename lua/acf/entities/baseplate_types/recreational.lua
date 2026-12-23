@@ -10,7 +10,7 @@ ACF.Classes.DefineClass("ACF.Baseplates.Recreational", "ACF.Baseplates.Baseplate
 
 	function CLASS.CreateMenu(SubMenu, NestedData, PushData)
 		local Opts = ACF.Classes.GetTypeFieldByName(CLASS, "ExplodeOnCollisions").Options
-		local Box  = SubMenu:AddCheckBox("Explode on Collisions")
+		local Box  = SubMenu:AddCheckBox("#acf.menu.components.explode_on_collisions")
 		local Init = NestedData.ExplodeOnCollisions
 		if Init == nil then Init = Opts.Default or false end
 		Box:SetValue(Init)

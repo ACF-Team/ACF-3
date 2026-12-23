@@ -7,18 +7,18 @@ return function(ArmorTrace, GetClassFilter)
 		local Layers, TotalKE, TotalCE = ArmorTrace.GetArmorLayers(InitialTrace, Dir, GetClassFilter())
 
 		if #Layers == 0 then
-			Messages.PrintChat("Info", "No armor layers found along the trace.")
+			Messages.PrintChat("Info", "#acf.menu.armormesh.trace.empty")
 			return true
 		end
 
-		Messages.PrintChat("Normal", "--- Recursive Armor Trace ---")
+		Messages.PrintChat("Normal", "#acf.menu.armormesh.trace.title")
 
 		for Index, Layer in ipairs(Layers) do
 			local Ent    = Layer.Entity
 			local EntStr = string.format("%s [%d]", Ent:GetClass(), Ent:EntIndex())
 
 			if Layer.Terminal then
-				Messages.PrintChat("Normal", string.format("End: %s", EntStr))
+				Messages.PrintChat("Normal", string.format(language.GetPhrase("acf.menu.armormesh.trace.end"), EntStr))
 			else
 				Messages.PrintChat("Normal", string.format(
 					"L%d: %s | %s | %.1f mm KE | %.1f mm CE",
@@ -28,7 +28,7 @@ return function(ArmorTrace, GetClassFilter)
 		end
 
 		Messages.PrintChat("Normal", string.format(
-			"Total: %.1f mm effective (KE) | %.1f mm effective (CE)",
+			language.GetPhrase("acf.menu.armormesh.trace.total"),
 			TotalKE, TotalCE
 		))
 

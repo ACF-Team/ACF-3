@@ -76,7 +76,7 @@ local function Build(Menu, Contexts)
 	local TankSize = Vector(Fuel:Get("FuelSizeX") or 24, Fuel:Get("FuelSizeY") or 24, Fuel:Get("FuelSizeZ") or 24)
 
 	Menu:AddTitle("#acf.menu.engines.settings")
-	Menu:AddWikiLink("Engines", "docs/acf_tutorials/engines.html")
+	Menu:AddWikiLink("#acf.menu.wiki.engines", "docs/acf_tutorials/engines.html")
 	Menu:AddPresets(Engine)
 
 	local EngineClass = Menu:AddComboBox()
@@ -102,9 +102,9 @@ local function Build(Menu, Contexts)
 
 	local FuelType  = Menu:AddComboBox()
 	local FuelShape = Menu:AddComboBox()
-	FuelShape:AddChoice("Box", "ACF.ContainerShapes.Box")
-	FuelShape:AddChoice("Sphere", "ACF.ContainerShapes.Sphere")
-	FuelShape:AddChoice("Cylinder", "ACF.ContainerShapes.Cylinder")
+	FuelShape:AddChoice(language.GetPhrase("acf.menu.components.shape.box"), "ACF.ContainerShapes.Box")
+	FuelShape:AddChoice(language.GetPhrase("acf.menu.components.shape.sphere"), "ACF.ContainerShapes.Sphere")
+	FuelShape:AddChoice(language.GetPhrase("acf.menu.components.shape.cylinder"), "ACF.ContainerShapes.Cylinder")
 
 	local Min = ACF.ContainerMinSize
 	local Max = ACF.ContainerMaxSize
@@ -139,7 +139,7 @@ local function Build(Menu, Contexts)
 			FuelText = Text:format(math.Round(Capacity, 2), math.Round(Capacity * ACF.LToGal, 2), ACF.FormatMass(Mass))
 		end
 
-		FuelDesc:SetText("Scalable Fuel Tank\n\nShape: " .. (Shape.Name or "Box"))
+		FuelDesc:SetText(language.GetPhrase("acf.menu.components.fuel_shape"):format(language.GetPhrase("acf.menu.components.shape." .. string.lower(Shape.Name or "Box"))))
 		FuelInfo:SetText(FuelText)
 	end
 
@@ -251,9 +251,9 @@ ACF.Menu.RegisterPage({
 	Contexts = { Engine = "acf_engine", Fuel = "acf_fueltank" },
 
 	Actions = {
-		{ Bind = "left",       Context = "Engine", Preview = true, Desc = "Spawn a new engine, or update the one you're aiming at." },
-		{ Bind = "shift+left", Context = "Fuel",   Preview = true, Desc = "Spawn a new fuel tank, or update the one you're aiming at." },
-		{ Bind = "right",      Commit = "link", Desc = "Select entities, then an engine, to link them (hold R to unlink)." },
+		{ Bind = "left",       Context = "Engine", Preview = true, Desc = "#acf.menu.action.engine_spawn" },
+		{ Bind = "shift+left", Context = "Fuel",   Preview = true, Desc = "#acf.menu.action.fueltank_spawn" },
+		{ Bind = "right",      Commit = "link", Desc = "#acf.menu.action.engine_link" },
 	},
 
 	Build = Build,

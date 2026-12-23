@@ -2,7 +2,7 @@ local ACF        = ACF
 local Classes    = ACF.Classes
 
 function ACF.CreateWaterjetMenu(_, Menu, Ctx)
-    local SizeX = Menu:AddSlider("Size", 0.5, 1, 2)
+    local SizeX = Menu:AddSlider("#acf.menu.components.size", 0.5, 1, 2)
     function SizeX:OnValueChanged(Value)
         local X = math.Round(Value, 2)
 
@@ -24,5 +24,6 @@ Classes.DefineClass("ACF.Components.Waterjet", "ACF.Components.BaseComponent", f
     CLASS.Model        = "models/maxofs2d/hover_propeller.mdl"
     CLASS.Entity       = "acf_waterjet"
     CLASS.TutorialURL  = "docs/acf_tutorials/waterjets.html"
+    CLASS.WikiName     = "#acf.menu.wiki.water_jet"
     CLASS.CreateMenu   = ACF.CreateWaterjetMenu
 end)

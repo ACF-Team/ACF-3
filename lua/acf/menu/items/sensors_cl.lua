@@ -85,15 +85,15 @@ local function RegisterSensorPage(ClassName, BaseName, Name, Icon, Order, WikiNa
 		Contexts = { Sensor = ClassName },
 
 		Actions = {
-			{ Bind = "left",  Context = "Sensor", Preview = true, Desc = "Spawn a new sensor, or update the one you're aiming at." },
-			{ Bind = "right", Commit = "link", Desc = "Select entities, then a sensor, to link them (hold R to unlink)." },
+			{ Bind = "left",  Context = "Sensor", Preview = true, Desc = "#acf.menu.action.sensor_spawn" },
+			{ Bind = "right", Commit = "link", Desc = "#acf.menu.action.sensor_link" },
 		},
 
 		Build = CreateBuild(ClassName, BaseName, WikiName, WikiURL),
 	})
 end
 
-RegisterSensorPage("acf_radar", "ACF.Sensors.Radar", "#acf.menu.sensors.radar", "transmit_blue", 1, "Radars", "docs/acf_missiles_tutorials/radars.html")
+RegisterSensorPage("acf_radar", "ACF.Sensors.Radar", "#acf.menu.sensors.radar", "transmit_blue", 1, "#acf.menu.wiki.radars", "docs/acf_missiles_tutorials/radars.html")
 RegisterSensorPage("acf_irst", "ACF.Sensors.IRST", "#acf.menu.sensors.irst", "eye", 2)
 RegisterSensorPage("acf_optic", "ACF.Sensors.Optic", "#acf.menu.sensors.optics", "camera", 3)
-RegisterSensorPage("acf_receiver", "ACF.Sensors.Receiver", "#acf.menu.sensors.receivers", "transmit_go", 4, "Warning Receivers", "docs/acf_missiles_tutorials/warning_receivers.html")
+RegisterSensorPage("acf_receiver", "ACF.Sensors.Receiver", "#acf.menu.sensors.receivers", "transmit_go", 4, "#acf.menu.wiki.warning_receivers", "docs/acf_missiles_tutorials/warning_receivers.html")

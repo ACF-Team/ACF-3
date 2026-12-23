@@ -1,10 +1,10 @@
 local ACF        = ACF
 local Classes   = ACF.Classes
 
-local GroundLoaderText = "Mass : %s kg\n"
+local GroundLoaderText = "acf.menu.components.groundloader_stats"
 
 function ACF.CreateGroundLoaderMenu(Data, Menu)
-    Menu:AddLabel(GroundLoaderText:format(Data.Mass))
+    Menu:AddLabel(language.GetPhrase(GroundLoaderText):format(Data.Mass))
 
     if Menu.ComponentPreview then
         local Settings = {

@@ -222,18 +222,18 @@ do -- Serverside settings
 		Base:AddSlider("#acf.menu.settings.weapons.squishy_mult"):           LinkToServerData("SquishyDamageMult")
 	end)
 
-	ACF.AddServerSettings(76, "Kill Feed & Log", function(Base)
-		Base:AddCheckBox("Kill Feed Cost Display"):LinkToServerData("EnableKillFeedCost")
-			Base:AddHelp("Shows each player's contraption point cost next to their name in the kill feed.")
+	ACF.AddServerSettings(76, "#acf.menu.settings.kill_log", function(Base)
+		Base:AddCheckBox("#acf.menu.settings.kill_log.cost_display"):LinkToServerData("EnableKillFeedCost")
+			Base:AddHelp("#acf.menu.settings.kill_log.cost_display_desc")
 
-		Base:AddSlider("Kill Log Disk-Write Interval (Seconds)"):LinkToServerData("KillLogFlushInterval")
-			Base:AddHelp("How often pending kills are flushed to disk.")
+		Base:AddSlider("#acf.menu.settings.kill_log.flush_interval"):LinkToServerData("KillLogFlushInterval")
+			Base:AddHelp("#acf.menu.settings.kill_log.flush_interval_desc")
 
-		Base:AddSlider("Kill Log Max Sessions"):LinkToServerData("KillLogMaxSessions")
-			Base:AddHelp("How many past sessions the kill log keeps before deleting the oldest.")
+		Base:AddSlider("#acf.menu.settings.kill_log.max_sessions"):LinkToServerData("KillLogMaxSessions")
+			Base:AddHelp("#acf.menu.settings.kill_log.max_sessions_desc")
 
-		Base:AddSlider("Kill Log Query Cooldown (Seconds)"):LinkToServerData("KillLogQueryCooldown")
-			Base:AddHelp("How long a player must wait between kill log queries.")
+		Base:AddSlider("#acf.menu.settings.kill_log.query_cooldown"):LinkToServerData("KillLogQueryCooldown")
+			Base:AddHelp("#acf.menu.settings.kill_log.query_cooldown_desc")
 	end)
 
 	ACF.AddServerSettings(101, "#acf.menu.settings.entity_pushing", function(Base)
@@ -291,8 +291,14 @@ do -- Serverside settings
 			local LimitSlider = Base:AddSlider(LimitName, LimitData.Min or 0, LimitData.Max or 64)
 			LimitSlider:SetConVar("sbox_max" .. Limit)
 
-			if LimitData.Text and LimitData.Text ~= "" then
-				LimitSlider:SetTooltip(LimitData.Text)
+			-- The limit's own text is its server convar help, so the translation is looked up by name
+			local Key     = "acf.menu.limits." .. LimitName
+			local Tooltip = language.GetPhrase(Key)
+
+			if Tooltip == Key then Tooltip = LimitData.Text end
+
+			if Tooltip and Tooltip ~= "" then
+				LimitSlider:SetTooltip(Tooltip)
 			end
 		end
 	end)

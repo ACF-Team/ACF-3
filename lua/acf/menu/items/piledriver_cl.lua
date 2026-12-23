@@ -81,8 +81,8 @@ ACF.Menu.RegisterPage({
 	Contexts = { Gun = "acf_piledriver" },
 
 	Actions = {
-		{ Bind = "left",  Context = "Gun", Preview = true, Desc = "Spawn a new piledriver, or update the one you're aiming at." },
-		{ Bind = "right", Commit = "link", Desc = "Select entities, then a piledriver, to link them (hold R to unlink)." },
+		{ Bind = "left",  Context = "Gun", Preview = true, Desc = "#acf.menu.action.piledriver_spawn" },
+		{ Bind = "right", Commit = "link", Desc = "#acf.menu.action.piledriver_link" },
 	},
 
 	Build = Build,

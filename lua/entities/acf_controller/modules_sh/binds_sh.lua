@@ -1,20 +1,20 @@
 -- Rebindable AIO controller actions, Default is a BUTTON_CODE combo held in full. Ammo keys are never rebindable.
 ACF.ControllerBinds = {
-	{ ID = "MoveForward",      Label = "Move Forward",    Default = { KEY_W } },
-	{ ID = "MoveBack",         Label = "Move Back",       Default = { KEY_S } },
-	{ ID = "TurnLeft",         Label = "Turn Left",       Default = { KEY_A } },
-	{ ID = "TurnRight",        Label = "Turn Right",      Default = { KEY_D } },
-	{ ID = "Brake",            Label = "Brake",           Default = { KEY_SPACE } },
-	{ ID = "Fire1",            Label = "Fire Primary",    Default = { MOUSE_LEFT } },
-	{ ID = "Fire2",            Label = "Fire Secondary",  Default = { MOUSE_RIGHT } },
-	{ ID = "Fire3",            Label = "Fire Tertiary",   Default = { KEY_LALT } },
-	{ ID = "FireSmoke",        Label = "Fire Smoke",      Default = { KEY_LSHIFT } },
-	{ ID = "ToggleTurretLock", Label = "Toggle Turret Lock", Default = { KEY_R } },
-	{ ID = "CameraCycle",      Label = "Cycle Camera",    Default = { KEY_LCONTROL }, Clientside = true },
-	{ ID = "RadarLock",        Label = "Lock Radar Target", Default = { KEY_F }, Clientside = true },
-	{ ID = "Lase",             Label = "Lase Ballistic Computer", Default = { MOUSE_MIDDLE } },
+	{ ID = "MoveForward",      Label = "#acf.menu.aio.bind.moveforward",    Default = { KEY_W } },
+	{ ID = "MoveBack",         Label = "#acf.menu.aio.bind.moveback",       Default = { KEY_S } },
+	{ ID = "TurnLeft",         Label = "#acf.menu.aio.bind.turnleft",       Default = { KEY_A } },
+	{ ID = "TurnRight",        Label = "#acf.menu.aio.bind.turnright",      Default = { KEY_D } },
+	{ ID = "Brake",            Label = "#acf.menu.aio.bind.brake",           Default = { KEY_SPACE } },
+	{ ID = "Fire1",            Label = "#acf.menu.aio.bind.fire1",    Default = { MOUSE_LEFT } },
+	{ ID = "Fire2",            Label = "#acf.menu.aio.bind.fire2",  Default = { MOUSE_RIGHT } },
+	{ ID = "Fire3",            Label = "#acf.menu.aio.bind.fire3",   Default = { KEY_LALT } },
+	{ ID = "FireSmoke",        Label = "#acf.menu.aio.bind.firesmoke",      Default = { KEY_LSHIFT } },
+	{ ID = "ToggleTurretLock", Label = "#acf.menu.aio.bind.toggleturretlock", Default = { KEY_R } },
+	{ ID = "CameraCycle",      Label = "#acf.menu.aio.bind.cameracycle",    Default = { KEY_LCONTROL }, Clientside = true },
+	{ ID = "RadarLock",        Label = "#acf.menu.aio.bind.radarlock", Default = { KEY_F }, Clientside = true },
+	{ ID = "Lase",             Label = "#acf.menu.aio.bind.lase", Default = { MOUSE_MIDDLE } },
 	-- A strict superset of Lase's combo, so it takes precedence over Lase while both are held
-	{ ID = "LaseReset",        Label = "Reset Ballistic Computer Lase", Default = { MOUSE_MIDDLE, KEY_LCONTROL } },
+	{ ID = "LaseReset",        Label = "#acf.menu.aio.bind.lasereset", Default = { MOUSE_MIDDLE, KEY_LCONTROL } },
 }
 
 -- Bits used to network an action as its index into ACF.ControllerBinds instead of its ID string

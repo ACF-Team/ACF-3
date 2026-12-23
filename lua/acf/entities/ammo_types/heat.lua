@@ -646,7 +646,7 @@ Classes.DefineClass("ACF.Ammunition.HEAT", "ACF.Ammunition.AP", function(CLASS, 
 
 				surface.SetDrawColor(255, 200, 60, 120)
 				surface.DrawRect(X, CenterY - BoreDiaPx * 0.25, StandoffPx, BoreDiaPx * 0.5)
-				Panel:AddRegion(X, CenterY - BoreDiaPx * 0.25, StandoffPx, BoreDiaPx * 0.5, ("Standoff Probe\n%dx%d mm"):format(StandoffDiameterMm, StandoffMm))
+				Panel:AddRegion(X, CenterY - BoreDiaPx * 0.25, StandoffPx, BoreDiaPx * 0.5, language.GetPhrase("acf.menu.ammo.standoff_probe"):format(StandoffDiameterMm, StandoffMm))
 			end
 		end
 	end

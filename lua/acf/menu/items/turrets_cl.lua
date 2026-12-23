@@ -88,8 +88,8 @@ local function RegisterTurretPage(Page)
 		end or nil,
 
 		Actions = {
-			{ Bind = "left",  Context = "Component", Preview = true, Desc = "Spawn a new turret component, or update the one you're aiming at." },
-			{ Bind = "right", Commit = "link", Desc = "Select entities, then a turret component, to link them (hold R to unlink)." },
+			{ Bind = "left",  Context = "Component", Preview = true, Desc = "#acf.menu.action.turret_spawn" },
+			{ Bind = "right", Commit = "link", Desc = "#acf.menu.action.turret_link" },
 		},
 
 		Build = CreateBuild(Page.ID, Group, Page.ShowGuide),

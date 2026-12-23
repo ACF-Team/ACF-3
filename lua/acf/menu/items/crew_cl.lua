@@ -41,14 +41,14 @@ local function OpenPmSelector(PlayerModelTxtbox, PlayerModelBodygroups, PlayerMo
 		DFrame.Paint(self, w, h)
 	end
 	Selector:SetIcon("icon16/user_suit.png")
-	Selector:SetTitle("ACF - Crew Playermodel Selector")
+	Selector:SetTitle("#acf.menu.crew.pm_selector")
 
 	local Sheet = Selector:Add("DPropertySheet")
 	Sheet:Dock(FILL)
 
 	do
 		local PlayermodelsPanel = Sheet:Add("DPanel")
-		Sheet:AddSheet("Standard Playermodels", PlayermodelsPanel, "icon16/user.png")
+		Sheet:AddSheet("#acf.menu.crew.pm_standard", PlayermodelsPanel, "icon16/user.png")
 
 		local ModelView = PlayermodelsPanel:Add("DModelPanel")
 		ModelView:Dock(LEFT)
@@ -104,7 +104,7 @@ local function OpenPmSelector(PlayerModelTxtbox, PlayerModelBodygroups, PlayerMo
 			ExtraModelInfo:Clear()
 			local SkinSlider = ExtraModelInfo:Add("DNumSlider")
 			SkinSlider:Dock(TOP)
-			SkinSlider:SetText("Skin")
+			SkinSlider:SetText("#acf.menu.components.skin")
 			SkinSlider:SetDark(true)
 			SkinSlider:SetTall(48)
 			SkinSlider:SetDecimals(0)
@@ -215,14 +215,14 @@ local function Build(Menu, Contexts)
 	SelectBtn:Dock(RIGHT)
 	SelectBtn:DockMargin(2, 0, 0, 1)
 	SelectBtn:SetText("")
-	SelectBtn:SetTooltip("Playermodel Selector...")
+	SelectBtn:SetTooltip("#acf.menu.components.playermodel_selector")
 	SelectBtn:SetImage("icon16/user_suit.png")
 	SelectBtn:SetSize(17, 32)
 	PlayerModel:MoveToFront()
 
 	-- Pose selector.
 	local PoseBase = Base:AddPanel("ACF_Panel")
-	local PoseLabel = PoseBase:AddLabel("Pose")
+	local PoseLabel = PoseBase:AddLabel("#acf.menu.components.pose")
 	PoseLabel:Dock(LEFT)
 	PoseLabel:DockMargin(5, 5, 0, 5)
 
@@ -242,7 +242,7 @@ local function Build(Menu, Contexts)
 		self:OnValueChange(self:GetText())
 	end
 
-	local PlayerModelSkin = Base:AddField(Crew, "CrewPlayerModelSkin", { Title = "Skin", wang = true })
+	local PlayerModelSkin = Base:AddField(Crew, "CrewPlayerModelSkin", { Title = "#acf.menu.components.skin", wang = true })
 
 	SelectBtn.DoClick = function() OpenPmSelector(PlayerModel, PlayerModelBodygroups, PlayerModelSkin) end
 
@@ -348,8 +348,8 @@ ACF.Menu.RegisterPage({
 	Contexts = { Crew = "acf_crew" },
 
 	Actions = {
-		{ Bind = "left",  Context = "Crew", Preview = true, Desc = "Spawn a new crew member, or update the one you're aiming at." },
-		{ Bind = "right", Commit = "link", Desc = "Select entities, then a crew member, to link them (hold R to unlink)." },
+		{ Bind = "left",  Context = "Crew", Preview = true, Desc = "#acf.menu.action.crew_spawn" },
+		{ Bind = "right", Commit = "link", Desc = "#acf.menu.action.crew_link" },
 	},
 
 	Build = Build,

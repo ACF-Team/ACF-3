@@ -24,7 +24,7 @@ Classes.DefineClass("ACF.Missiles.Fuze.Optical", "ACF.Missiles.Fuze.Contact", fu
 		function CLASS:AddMenuControls(Base, ToolData, ...)
 			BASE.AddMenuControls(self, Base, ToolData, ...)
 
-			local Distance = Base:AddSlider("Fuze Distance", self.MinDistance, self.MaxDistance, 2)
+			local Distance = Base:AddSlider("#acf.menu.fields.fuzes.fuze_distance", self.MinDistance, self.MaxDistance, 2)
 			ACF.MissileMenu.FuzeSlider(Distance, "FuzeDistance")
 		end
 	else

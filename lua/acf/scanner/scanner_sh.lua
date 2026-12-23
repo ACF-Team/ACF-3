@@ -123,49 +123,49 @@ local function DefineScannerType(class, nickname, color, marker, adv)
 end
 
 --local unknowntype   = DefineScannerType(nil, "Unknown",        Color(255, 255, 255), "?",  {})
-local baseplateC    = DefineScannerType(nil, "Baseplate",      Color(255, 150, 255), "BP", {})
-local playerC       = DefineScannerType(nil, "Player",         Color(150, 200, 200), "PL", {})
-DefineScannerType("prop_vehicle_prisoner_pod", "Seat/Pod",                  Color(130, 255, 100), "P",   {drawModelOverlay = true})
+local baseplateC    = DefineScannerType(nil, "acf.scanner.type.baseplate",                 Color(255, 150, 255), "BP", {})
+local playerC       = DefineScannerType(nil, "acf.scanner.type.player",                    Color(150, 200, 200), "PL", {})
+DefineScannerType("prop_vehicle_prisoner_pod", "acf.scanner.type.seat_pod",                  Color(130, 255, 100), "P",   {drawModelOverlay = true})
 
-DefineScannerType("acf_gun",                   "ACF Gun",                   Color(100, 130, 255), "G",   {drawModelOverlay = true})
-DefineScannerType("acf_ammo",                  "ACF Ammo Crate",            Color(255, 50, 35),   "A",   {drawBounds = true, drawMarker = true})
+DefineScannerType("acf_gun",                   "acf.scanner.type.acf_gun",                   Color(100, 130, 255), "G",   {drawModelOverlay = true})
+DefineScannerType("acf_ammo",                  "acf.scanner.type.acf_ammo_crate",            Color(255, 50, 35),   "A",   {drawBounds = true, drawMarker = true})
 
-DefineScannerType("acf_rack",                  "ACF Missile Rack",          Color(100, 230, 255), "RK",  {drawModelOverlay = true})
-DefineScannerType("acf_radar",                 "ACF Radar",                 Color(255, 200, 50),  "R",   {drawModelOverlay = true})
+DefineScannerType("acf_rack",                  "acf.scanner.type.acf_missile_rack",          Color(100, 230, 255), "RK",  {drawModelOverlay = true})
+DefineScannerType("acf_radar",                 "acf.scanner.type.acf_radar",                 Color(255, 200, 50),  "R",   {drawModelOverlay = true})
 
-DefineScannerType("acf_engine",                "ACF Engine",                Color(200, 255, 100), "E",   {drawModelOverlay = true})
-DefineScannerType("acf_gearbox",               "ACF Gearbox",               Color(148, 148, 20),  "GB",  {drawModelOverlay = true, drawOverlay = true})
-DefineScannerType("acf_fueltank",              "ACF Fueltank",              Color(200, 180, 230), "F",   {drawBounds = true})
+DefineScannerType("acf_engine",                "acf.scanner.type.acf_engine",                Color(200, 255, 100), "E",   {drawModelOverlay = true})
+DefineScannerType("acf_gearbox",               "acf.scanner.type.acf_gearbox",               Color(148, 148, 20),  "GB",  {drawModelOverlay = true, drawOverlay = true})
+DefineScannerType("acf_fueltank",              "acf.scanner.type.acf_fueltank",              Color(200, 180, 230), "F",   {drawBounds = true})
 
-DefineScannerType("acf_piledriver",            "ACF Piledriver",            Color(255, 100, 90),  "PD",  {})
-DefineScannerType("acf_computer",              "ACF Computer",              Color(235, 235, 255), "E",   {drawModelOverlay = true})
+DefineScannerType("acf_piledriver",            "acf.scanner.type.acf_piledriver",            Color(255, 100, 90),  "PD",  {})
+DefineScannerType("acf_computer",              "acf.scanner.type.acf_computer",              Color(235, 235, 255), "E",   {drawModelOverlay = true})
 
-DefineScannerType("acf_turret",                "ACF Turret",                Color(155, 215, 255), "T",   {drawModelOverlay = true, drawMesh = true})
-DefineScannerType("acf_turret_motor",          "ACF Turret Motor",          Color(155, 215, 255), "TM",  {drawModelOverlay = true, drawMesh = true})
-DefineScannerType("acf_turret_gyro",           "ACF Turret Gyroscope",      Color(155, 215, 255), "TG",  {drawModelOverlay = true, drawMesh = true})
-DefineScannerType("acf_turret_computer",       "ACF Turret Computer",       Color(155, 215, 255), "TC",  {drawModelOverlay = true, drawMesh = true})
+DefineScannerType("acf_turret",                "acf.scanner.type.acf_turret",                Color(155, 215, 255), "T",   {drawModelOverlay = true, drawMesh = true})
+DefineScannerType("acf_turret_motor",          "acf.scanner.type.acf_turret_motor",          Color(155, 215, 255), "TM",  {drawModelOverlay = true, drawMesh = true})
+DefineScannerType("acf_turret_gyro",           "acf.scanner.type.acf_turret_gyroscope",      Color(155, 215, 255), "TG",  {drawModelOverlay = true, drawMesh = true})
+DefineScannerType("acf_turret_computer",       "acf.scanner.type.acf_turret_computer",       Color(155, 215, 255), "TC",  {drawModelOverlay = true, drawMesh = true})
 
-DefineScannerType("acf_baseplate",             "ACF Baseplate",             Color(255, 65, 160),  "ABP", {drawBounds = true, drawMarker = true})
-DefineScannerType("acf_crew",                  "ACF Crew Member",           Color(211, 33, 196),  "CR",  {drawModelOverlay = true})
-DefineScannerType("acf_controller",            "ACF Controller",            Color(156, 0, 177),   "CON", {drawModelOverlay = true})
+DefineScannerType("acf_baseplate",             "acf.scanner.type.acf_baseplate",             Color(255, 65, 160),  "ABP", {drawBounds = true, drawMarker = true})
+DefineScannerType("acf_crew",                  "acf.scanner.type.acf_crew_member",           Color(211, 33, 196),  "CR",  {drawModelOverlay = true})
+DefineScannerType("acf_controller",            "acf.scanner.type.acf_controller",            Color(156, 0, 177),   "CON", {drawModelOverlay = true})
 
-DefineScannerType("acf_supply",                "ACF Supply Crate",          Color(255, 171, 164), "SC",  {drawModelOverlay = true})
-DefineScannerType("acf_waterjet",              "ACF Waterjet",              Color(160, 236, 255), "WJ",  {drawModelOverlay = true})
-DefineScannerType("acf_autoloader",            "ACF Autoloader",            Color(168, 39, 27),   "AL",  {drawModelOverlay = true})
-DefineScannerType("acf_receiver",              "ACF Warning Receiver",      Color(241, 255, 164), "WR",  {drawModelOverlay = true})
-DefineScannerType("acf_groundloader",          "ACF Ground Loader",         Color(255, 166, 0),   "GL",  {})
+DefineScannerType("acf_supply",                "acf.scanner.type.acf_supply_crate",          Color(255, 171, 164), "SC",  {drawModelOverlay = true})
+DefineScannerType("acf_waterjet",              "acf.scanner.type.acf_waterjet",              Color(160, 236, 255), "WJ",  {drawModelOverlay = true})
+DefineScannerType("acf_autoloader",            "acf.scanner.type.acf_autoloader",            Color(168, 39, 27),   "AL",  {drawModelOverlay = true})
+DefineScannerType("acf_receiver",              "acf.scanner.type.acf_warning_receiver",      Color(241, 255, 164), "WR",  {drawModelOverlay = true})
+DefineScannerType("acf_groundloader",          "acf.scanner.type.acf_ground_loader",         Color(255, 166, 0),   "GL",  {})
 
-DefineScannerType("gmod_wire_expression2",     "Expression 2 Chip",         Color(230, 40, 40),   "E2",  {})
-DefineScannerType("gmod_wire_customprop",      "Expression 2-Created Prop", Color(255, 139, 139), "EP",  {drawMesh = true})
-DefineScannerType("starfall_processor",        "Starfall Chip",             Color(100, 140, 230), "SF",  {})
-DefineScannerType("starfall_prop",             "Starfall-Created Prop",     Color(160, 200, 255), "SP",  {drawMesh = true})
+DefineScannerType("gmod_wire_expression2",     "acf.scanner.type.expression_2_chip",         Color(230, 40, 40),   "E2",  {})
+DefineScannerType("gmod_wire_customprop",      "acf.scanner.type.expression_2_created_prop", Color(255, 139, 139), "EP",  {drawMesh = true})
+DefineScannerType("starfall_processor",        "acf.scanner.type.starfall_chip",             Color(100, 140, 230), "SF",  {})
+DefineScannerType("starfall_prop",             "acf.scanner.type.starfall_created_prop",     Color(160, 200, 255), "SP",  {drawMesh = true})
 
-DefineScannerType("primitive_shape",           "Primitive Shape",           Color(200, 200, 255), "PR",  {drawMesh = true})
-DefineScannerType("primitive_staircase",       "Primitive Staircase",       Color(200, 200, 255), "PRs", {drawMesh = true})
-DefineScannerType("primitive_ladder",          "Primitive Ladder",          Color(200, 200, 255), "PRl", {drawMesh = true})
-DefineScannerType("primitive_rail_slider",     "Primitive Rail Slider",     Color(200, 200, 255), "PRr", {drawMesh = true})
-DefineScannerType("primitive_airfoil",         "Primitive Airfoil",         Color(200, 200, 255), "PRa", {drawMesh = true})
-DefineScannerType("primitive_convex_hull",     "Primitive Convex Hull",     Color(200, 200, 255), "PRc", {drawMesh = true})
+DefineScannerType("primitive_shape",           "acf.scanner.type.primitive_shape",           Color(200, 200, 255), "PR",  {drawMesh = true})
+DefineScannerType("primitive_staircase",       "acf.scanner.type.primitive_staircase",       Color(200, 200, 255), "PRs", {drawMesh = true})
+DefineScannerType("primitive_ladder",          "acf.scanner.type.primitive_ladder",          Color(200, 200, 255), "PRl", {drawMesh = true})
+DefineScannerType("primitive_rail_slider",     "acf.scanner.type.primitive_rail_slider",     Color(200, 200, 255), "PRr", {drawMesh = true})
+DefineScannerType("primitive_airfoil",         "acf.scanner.type.primitive_airfoil",         Color(200, 200, 255), "PRa", {drawMesh = true})
+DefineScannerType("primitive_convex_hull",     "acf.scanner.type.primitive_convex_hull",     Color(200, 200, 255), "PRc", {drawMesh = true})
 
 local function NetStart(n)
     net_Start("ACF_Scanning_NetworkPacket")
@@ -310,7 +310,7 @@ if SERVER then
         if scanningPlayers[ply] then
             scanning.EndScanning(ply)
             NetStart("ForceScanningEnd")
-            net_WriteString("You cannot scan a target while being in a vehicle.")
+            net_WriteString("#acf.menu.scanner.in_vehicle")
             net_Send(ply)
         end
     end)
@@ -596,15 +596,15 @@ if CLIENT then
                 end
                 return btn
             end
-            makeButton("End Scanning", function(_, panel)
+            makeButton(language.GetPhrase("acf.scanner.end_scanning"), function(_, panel)
                 local _ = panel.OnEndPressed and panel:OnEndPressed()
             end)
 
-            makeButton("Teleport to Target", function(_, panel)
+            makeButton(language.GetPhrase("acf.scanner.teleport"), function(_, panel)
                 local _ = panel.OnTeleportPressed and panel:OnTeleportPressed()
             end)
 
-            makeButton("Open Legend", function(self, panel)
+            makeButton(language.GetPhrase("acf.scanner.open_legend"), function(self, panel)
                 local _ = panel.OnLegendPressed and panel:OnLegendPressed(self)
             end)
         end
@@ -870,8 +870,8 @@ if CLIENT then
 
             if self.GetScrollSpeed then
                 local sp = self:GetScrollSpeed()
-                draw_SimpleTextRGBA("Speed [Mouse Scroll]: " .. sp .. " su/s", "ACF_Scanner_Font2", w / 2, h / 2, 255, 255, 255, 255, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
-                draw_SimpleTextRGBA("Hold [C] to release the mouse pointer", "ACF_Scanner_Font3", w / 2, h / 2, 255, 255, 255, 255, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+                draw_SimpleTextRGBA(language.GetPhrase("acf.scanner.speed"):format(sp), "ACF_Scanner_Font2", w / 2, h / 2, 255, 255, 255, 255, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
+                draw_SimpleTextRGBA(language.GetPhrase("acf.scanner.release_mouse"), "ACF_Scanner_Font3", w / 2, h / 2, 255, 255, 255, 255, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
             end
         end
     end)
@@ -892,7 +892,7 @@ if CLIENT then
         function PANEL:Paint(w, h)
             BASE.Paint(self, w, h)
 
-            draw_SimpleTextRGBA("Press [F] to hide aimed at entity", "ACF_Scanner_Font3", w / 2, h / 2, 255, 255, 255, 255, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            draw_SimpleTextRGBA(language.GetPhrase("acf.scanner.hide_entity"), "ACF_Scanner_Font3", w / 2, h / 2, 255, 255, 255, 255, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
         end
     end)
 
@@ -912,7 +912,7 @@ if CLIENT then
 
             function self:Paint(w, h)
                 BASE.Paint(self, w, h)
-                draw_SimpleTextRGBA("Legend", "DermaDefault", w / 2, 12, 255, 255, 255, 255, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                draw_SimpleTextRGBA(language.GetPhrase("acf.scanner.legend"), "DermaDefault", w / 2, 12, 255, 255, 255, 255, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
             end
         end
     end)
@@ -1031,25 +1031,25 @@ if CLIENT then
 
         local legend
         function mainButtons:OnLegendPressed(btn)
-            btn:SetText(IsValid(legend) and "Open Legend" or "Close Legend")
+            btn:SetText(language.GetPhrase(IsValid(legend) and "acf.scanner.open_legend" or "acf.scanner.close_legend"))
             if IsValid(legend) then
                 legend:Remove()
                 return
             end
             legend = scanning.AddPanel("ACF_Scanner_Legend")
-            legend:SetSize(512, 700)
+            legend:SetSize(700, 700)
             legend:Center()
             legend:SetX(legend:GetX() + (ScrW() / 2) - (legend:GetWide() / 2) - 8)
         end
 
         local tabSelector = scanning.AddPanel("ACF_Scanner_TabSelector")
 
-        local overview = tabSelector:AddTab("Overview") overview:AddLabel("WIP")
+        local overview = tabSelector:AddTab(language.GetPhrase("acf.scanner.overview")) overview:AddLabel(language.GetPhrase("acf.scanner.wip"))
 
-        local selector = tabSelector:AddTab("Select")
-        selector:AddLabel(#contraptions .. " contraptions available to select.")
+        local selector = tabSelector:AddTab(language.GetPhrase("acf.scanner.select"))
+        selector:AddLabel(language.GetPhrase("acf.scanner.available"):format(#contraptions))
 
-        local filter   = tabSelector:AddTab("Filter")
+        local filter   = tabSelector:AddTab(language.GetPhrase("acf.scanner.filter"))
         for _, scanDef in ipairs(scannerTypesSeq) do
             filter:AddMarker(scanDef)
         end
@@ -1069,11 +1069,11 @@ if CLIENT then
 
     function scanning.BeginScanning(target)
         if LocalPlayer():InVehicle() then
-            Derma_Message("You cannot scan a target while being in a vehicle. Exit the vehicle, then try again.", "Scanning Blocked", "OK")
+            Derma_Message("#acf.menu.scanner.exit_vehicle", "#acf.menu.scanner.blocked_title", "OK")
         return end
         local canScan, whyNot = hook.Run("ACF_PreBeginScanning", LocalPlayer())
         if not canScan then
-            Derma_Message("Scanning has been blocked by the server: " .. (whyNot or "<no reason provided>"), "Scanning Blocked", "OK")
+            Derma_Message(language.GetPhrase("acf.menu.scanner.blocked"):format(whyNot or language.GetPhrase("acf.menu.scanner.no_reason")), "#acf.menu.scanner.blocked_title", "OK")
         return end
 
         SelectedFilter = {}
@@ -1148,7 +1148,7 @@ if CLIENT then
     end)
     NetReceive("ForceScanningEnd", function()
         local why = net_ReadString() or "No reason provided."
-        notification.AddLegacy("The server ended your scanning session: " .. why, NOTIFY_ERROR, 7)
+        notification.AddLegacy(language.GetPhrase("acf.menu.scanner.session_ended"):format(why), NOTIFY_ERROR, 7)
         scanning.EndScanning()
     end)
 
@@ -1517,25 +1517,25 @@ if CLIENT then
     })
 
     local collision_group_conv = {
-        [1] = "Debris",
-        [2] = "Debris Trigger",
-        [3] = "Interactive Debris",
-        [4] = "Interactive",
-        [5] = "Player",
-        [6] = "Breakable Glass",
-        [7] = "Vehicle",
-        [8] = "Player Movement",
-        [9] = "NPC",
-        [10] = "In Vehicle",
-        [11] = "Weapon",
-        [12] = "Vehicle Clip",
-        [13] = "Projectile",
-        [14] = "Door Blocker",
-        [15] = "Passable Door",
-        [16] = "Dissolving",
-        [17] = "Pushaway",
-        [18] = "NPC Actor",
-        [19] = "NPC Scripted"
+        [1] = "acf.scanner.collision_group.debris",
+        [2] = "acf.scanner.collision_group.debris_trigger",
+        [3] = "acf.scanner.collision_group.interactive_debris",
+        [4] = "acf.scanner.collision_group.interactive",
+        [5] = "acf.scanner.collision_group.player",
+        [6] = "acf.scanner.collision_group.breakable_glass",
+        [7] = "acf.scanner.collision_group.vehicle",
+        [8] = "acf.scanner.collision_group.player_movement",
+        [9] = "acf.scanner.collision_group.npc",
+        [10] = "acf.scanner.collision_group.in_vehicle",
+        [11] = "acf.scanner.collision_group.weapon",
+        [12] = "acf.scanner.collision_group.vehicle_clip",
+        [13] = "acf.scanner.collision_group.projectile",
+        [14] = "acf.scanner.collision_group.door_blocker",
+        [15] = "acf.scanner.collision_group.passable_door",
+        [16] = "acf.scanner.collision_group.dissolving",
+        [17] = "acf.scanner.collision_group.pushaway",
+        [18] = "acf.scanner.collision_group.npc_actor",
+        [19] = "acf.scanner.collision_group.npc_scripted"
     }
 
     local cornerX = 2
@@ -1554,7 +1554,7 @@ if CLIENT then
             method = function(ent)
                 local group = ent:GetCollisionGroup()
                 if collision_group_conv[group] then
-                    return "[" .. group .. "] " .. collision_group_conv[group]
+                    return "[" .. group .. "] " .. language.GetPhrase(collision_group_conv[group])
                 end
             end
         },
@@ -1565,7 +1565,7 @@ if CLIENT then
                 local clips = getClips(ent)
                 local clipL = #clips
                 if clipL > 0 then
-                    return clipL .. " clip" .. (clipL > 1 and "s" or "")
+                    return language.GetPhrase(clipL > 1 and "acf.scanner.clips" or "acf.scanner.clip"):format(clipL)
                 end
             end
         },
@@ -1620,7 +1620,7 @@ if CLIENT then
         surface.SetFont("ACF_Scanner_FontPxMed")
 
         for _, scanDef in ipairs(scannerTypesSeq) do
-            local tX, _ = surface.GetTextSize(scanDef.nickname)
+            local tX, _ = surface.GetTextSize(language.GetPhrase(scanDef.nickname))
             if tX > wipTextSize then wipTextSize = tX end
 
             yOffset = yOffset + 1
@@ -1641,7 +1641,7 @@ if CLIENT then
         y = y + (markerSizeH / 2)
         for _, scanDef in ipairs(scannerTypesSeq) do
             DrawMarker(scanDef, x + xOffsetFull, y + (yOffset * 34))
-            draw.SimpleText(scanDef.nickname, "ACF_Scanner_FontPxMed", x + xOffsetFull + (markerSizeW / 2) + 10, y + (yOffset * 34), scanDef.colorLegendText, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+            draw.SimpleText(language.GetPhrase(scanDef.nickname), "ACF_Scanner_FontPxMed", x + xOffsetFull + (markerSizeW / 2) + 10, y + (yOffset * 34), scanDef.colorLegendText, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
             yOffset = yOffset + 1
             if yOffset >= markersPerLine then
                 xOffsetFull = xOffsetFull + pageTextSizes[xOffset + 1] + 64

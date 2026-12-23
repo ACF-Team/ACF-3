@@ -11,13 +11,11 @@ Classes.DefineClass("ACF.Missiles.Fuze.Cluster", "ACF.Missiles.Fuze.Optical", fu
     CLASS.MaxBomblets = 30
 
     if CLIENT then
-        local ClusterText = "Bomblets : %s\n"
-
         function CLASS:AddMenuControls(Base, ToolData, Ammo, BulletData, ...)
             BASE.AddMenuControls(self, Base, ToolData, Ammo, BulletData, ...)
 
             local Bomblets = math.Clamp(math.floor(BulletData.ProjMass / BulletData.Caliber), self.MinBomblets, self.MaxBomblets)
-            Base:AddLabel(ClusterText:format(Bomblets))
+            Base:AddLabel(language.GetPhrase("acf.menu.missiles.bomblets"):format(Bomblets))
         end
     else
         function CLASS:PrepareBullet(BulletData)

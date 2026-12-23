@@ -171,7 +171,7 @@ Classes.DefineClass("ACF.Ammunition.GLATGM", "ACF.Ammunition.HEATFS", function(C
 			ACF.AmmoMenu.Reactive(RoundStats, function()
 				self:UpdateRoundData()
 
-				local Text		= "Peak Velocity: %s m/s\nLaunch Velocity: %s m/s\nAcceleration: %s s\nProjectile Mass : %s\nPropellant Mass : %s\nExplosive Mass : %s"
+				local Text		= language.GetPhrase("acf.menu.ammo.round_stats_glatgm")
 				local Velocity  = math.Clamp(BulletData.MuzzleVel / ACF.Scale, 200, 1600) -- Minimum initial launch velocity of 40m/s and lowest peak at 100m/s while top speed is 800m/s
 				local PeakVel	= math.Round(Velocity * 0.5, 2)
 				local LaunchVel = math.Round(Velocity * 0.2, 2)
@@ -187,7 +187,7 @@ Classes.DefineClass("ACF.Ammunition.GLATGM", "ACF.Ammunition.HEATFS", function(C
 			ACF.AmmoMenu.Reactive(FillerStats, function()
 				self:UpdateRoundData()
 
-				local Text	   = "Blast Radius : %s m\nFragments : %s\nFragment Mass : %s\nFragment Velocity : %s m/s"
+				local Text	   = language.GetPhrase("acf.menu.ammo.filler_stats_glatgm")
 				local Blast	   = math.Round(self.GUIData.BlastRadius, 2)
 				local FragMass = ACF.FormatMass(self.GUIData.FragMass)
 				local FragVel  = math.Round(self.GUIData.FragVel, 2)
@@ -199,7 +199,7 @@ Classes.DefineClass("ACF.Ammunition.GLATGM", "ACF.Ammunition.HEATFS", function(C
 			ACF.AmmoMenu.Reactive(Penetrator, function()
 				self:UpdateRoundData()
 
-				local Text     = "Copper mass : %s g\nJet mass : %s g\nJet velocity : %s m/s - %s m/s"
+				local Text     = language.GetPhrase("acf.menu.ammo.liner_stats_glatgm")
 				local CuMass   = math.Round(BulletData.LinerMass * 1e3, 0)
 				local JetMass  = math.Round(BulletData.JetMass * 1e3, 0)
 				local MinVel   = math.Round(BulletData.JetMinVel, 0)
@@ -212,7 +212,7 @@ Classes.DefineClass("ACF.Ammunition.GLATGM", "ACF.Ammunition.HEATFS", function(C
 			ACF.AmmoMenu.Reactive(PenStats, function()
 				self:UpdateRoundData()
 
-				local Text   = "Penetration at passive standoff :\nAt %s mm : %s mm RHA\nMaximum penetration :\nAt %s mm : %s mm RHA"
+				local Text   = language.GetPhrase("acf.menu.ammo.pen_stats_glatgm")
 				local Standoff1 = math.Round(BulletData.Standoff * 1e3, 0)
 				local Pen1 = math.Round(self:GetPenetration(BulletData, BulletData.Standoff), 1)
 				local Standoff2 = math.Round(BulletData.BreakupDist * 1e3, 0)

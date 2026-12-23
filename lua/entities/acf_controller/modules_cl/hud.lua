@@ -381,10 +381,10 @@ return function(State)
             local TurretYaw = HeadingOf(IsValid(Gun) and Gun:GetForward() or LocalPlayer():EyeAngles():Forward())
 
             SetDrawColor(Col)
-            DrawText("N", Font, CenterX, PanelY + 1 * Scale, Col, TEXT_ALIGN_CENTER)
-            DrawText("S", Font, CenterX, PanelY + PanelH - 15 * Scale, Col, TEXT_ALIGN_CENTER)
-            DrawText("W", Font, PanelX + 5 * Scale, CenterY - 7 * Scale, Col, TEXT_ALIGN_LEFT)
-            DrawText("E", Font, PanelX + PanelW - 5 * Scale, CenterY - 7 * Scale, Col, TEXT_ALIGN_RIGHT)
+            DrawText(language.GetPhrase("acf.hud.north"), Font, CenterX, PanelY + 1 * Scale, Col, TEXT_ALIGN_CENTER)
+            DrawText(language.GetPhrase("acf.hud.south"), Font, CenterX, PanelY + PanelH - 15 * Scale, Col, TEXT_ALIGN_CENTER)
+            DrawText(language.GetPhrase("acf.hud.west"), Font, PanelX + 5 * Scale, CenterY - 7 * Scale, Col, TEXT_ALIGN_LEFT)
+            DrawText(language.GetPhrase("acf.hud.east"), Font, PanelX + PanelW - 5 * Scale, CenterY - 7 * Scale, Col, TEXT_ALIGN_RIGHT)
 
             -- Points are (forward, right) offsets from the center, rotated so world yaw 0 (east) points right on screen
             local function Poly(Yaw, Points)
@@ -409,14 +409,14 @@ return function(State)
 
             -- Speed, Gear, Fuel, Crew
             local unit = State.MyController:GetSpeedUnit() == 0 and " KPH" or " MPH"
-            DrawText("SPD: " .. State.MyController:GetNWFloat("AHS_Speed") .. unit, Font, x + 310 * Scale, y + 210 * Scale, Col, TEXT_ALIGN_LEFT)
-            DrawText("Gear: " .. State.MyController:GetNWFloat("AHS_Gear"), Font, x + 310 * Scale, y + 230 * Scale, Col, TEXT_ALIGN_LEFT)
+            DrawText(language.GetPhrase("acf.hud.speed") .. ": " .. State.MyController:GetNWFloat("AHS_Speed") .. unit, Font, x + 310 * Scale, y + 210 * Scale, Col, TEXT_ALIGN_LEFT)
+            DrawText(language.GetPhrase("acf.hud.gear") .. ": " .. State.MyController:GetNWFloat("AHS_Gear"), Font, x + 310 * Scale, y + 230 * Scale, Col, TEXT_ALIGN_LEFT)
             DrawText("RPM: " .. State.MyController:GetNWFloat("AHS_RPM"), Font, x + 310 * Scale, y + 250 * Scale, Col, TEXT_ALIGN_LEFT)
 
             local unit = State.MyController:GetFuelUnit() == 0 and " L" or " G"
             local Fuel = State.MyController:GetNWFloat("AHS_Fuel")
             local FuelCap = State.MyController:GetNWFloat("AHS_FuelCap")
-            DrawText("Fuel: " .. Fuel .. " / " .. FuelCap .. unit, Font, x + 310 * Scale, y + 270 * Scale, Col, TEXT_ALIGN_LEFT)
+            DrawText(language.GetPhrase("acf.hud.fuel") .. ": " .. Fuel .. " / " .. FuelCap .. unit, Font, x + 310 * Scale, y + 270 * Scale, Col, TEXT_ALIGN_LEFT)
 
             -- Ballistic Computer, Smoke Launchers, Crew
             local ax, ay = x + 268 * Scale, y - 246 * Scale

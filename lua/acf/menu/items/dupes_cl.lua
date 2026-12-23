@@ -1,21 +1,3 @@
-local DefaultDescription = [[
-!Some vehicles may not have everything listed below!
-
-Look at baseplate or wheels with physgun and press R to unfreeze. Then press ALT + E anywhere on the vehicle to enter.
-
-W/A/S/D/Space for movement and brakes
-R to toggle turret lock
-Mouse3 for ballistic computer lase
-F for radar lock
-
-Mouse1 for primary weapon
-Mouse2 for secondary weapon
-Left Alt for tertiary weapon
-Shift for smokes
-
-Number 1/2/3/... to select the next ammo type to load, double press to force a reload
-]]
-
 -- Returns the information header and the remaining dupe string of an ad2 file without deserializing the dupe
 local function GetInfo(str)
 	local last = str:find("\2")
@@ -53,7 +35,7 @@ local function LoadDupe(name, path)
 
 	if success then
 		AdvDupe2.SendFile(name, read)
-		AdvDupe2.Notify("Dupe Loaded: " .. name, NOTIFY_GENERIC)
+		AdvDupe2.Notify(language.GetPhrase("acf.menu.dupe.loaded"):format(name), NOTIFY_GENERIC)
 
 		-- Yes, this sucks, but there doesn't seem to be a way to detect when ActivateTool is correct otherwise,
 		-- the other hooks are predicted which would introduce headache in singleplayer, etc. So this is the best solution I have for now...
@@ -76,8 +58,13 @@ local function LoadDupe(name, path)
 		end)
 		spawnmenu.ActivateTool("advdupe2")
 	else
-		AdvDupe2.Notify("File could not be decoded. (" .. dupe .. ") Upload Canceled.", NOTIFY_ERROR)
+		AdvDupe2.Notify(language.GetPhrase("acf.menu.dupe.decode_failed"):format(dupe), NOTIFY_ERROR)
 	end
+end
+
+-- "Name: value" line in the info panels
+local function Field(Name, Value)
+	return language.GetPhrase("acf.menu.dupe.field." .. string.lower(Name)) .. ": " .. (Value or "")
 end
 
 local function CreateMenu(Menu)
@@ -88,7 +75,7 @@ local function CreateMenu(Menu)
 	local CurrentDupeName = nil
 	local CurrentDupePath = nil
 
-	local OpenDupeWindow = Menu:AddButton("Open Dupe Browser")
+	local OpenDupeWindow = Menu:AddButton("#acf.menu.dupe.open")
 
 	function OpenDupeWindow:DoClick()
 		local DupePath = "data_static/acf_public_dupes"
@@ -131,7 +118,7 @@ local function CreateMenu(Menu)
 
 		-- Main Window (Still a Frame, but we'll use ACF_Panel for the guts)
 		local DupeFrame = vgui.Create("DFrame")
-		DupeFrame:SetTitle("ACF Community Dupe Browser")
+		DupeFrame:SetTitle("#acf.menu.dupe.window")
 		DupeFrame:SetSize(WinW, WinH)
 		DupeFrame:Center()
 		DupeFrame:MakePopup()
@@ -143,26 +130,26 @@ local function CreateMenu(Menu)
 		InfoPanel:SetWide(SideW)
 
 		-- File Info Section
-		local FileInfoContent, FileInfoCat = InfoPanel:AddCollapsible("Dupe Information (File)", true)
+		local FileInfoContent, FileInfoCat = InfoPanel:AddCollapsible("#acf.menu.dupe.info_file", true)
 		FileInfoCat.Header:SetFont("ACF_Dupe_Title")
 		FileInfoCat.Header:SetTall(CollH)
 		local DupeLabels = {}
 		for _, name in ipairs({"Name", "Date", "Time", "Size"}) do
-			DupeLabels[name] = FileInfoContent:AddLabel(name .. ": ")
+			DupeLabels[name] = FileInfoContent:AddLabel(Field(name))
 			DupeLabels[name]:SetFont("ACF_Dupe_Label")
 		end
 
-		local MetaInfoContent, MetaInfoCat = InfoPanel:AddCollapsible("Dupe Information (Meta)", true)
+		local MetaInfoContent, MetaInfoCat = InfoPanel:AddCollapsible("#acf.menu.dupe.info_meta", true)
 		MetaInfoCat.Header:SetFont("ACF_Dupe_Title")
 		MetaInfoCat.Header:SetTall(CollH)
 		local MetaLabels = {}
 		for _, name in ipairs({"Author", "Type", "Weight", "Cost", "Description"}) do
-			MetaLabels[name] = MetaInfoContent:AddLabel(name .. ": ")
+			MetaLabels[name] = MetaInfoContent:AddLabel(Field(name))
 			MetaLabels[name]:SetFont("ACF_Dupe_Label")
 		end
 
 		-- Load Button
-		local DupeLoadButton = InfoPanel:AddButton("Load Selected")
+		local DupeLoadButton = InfoPanel:AddButton("#acf.menu.dupe.load")
 		DupeLoadButton:SetFont("ACF_Dupe_Control")
 		DupeLoadButton:SetTall(ElemH)
 		DupeLoadButton:Dock(BOTTOM)
@@ -187,17 +174,17 @@ local function CreateMenu(Menu)
 			local success, info = pcall(GetInfo, readData:sub(7))
 
 			if success then
-				DupeLabels.Name:SetText("Name: " .. (New.Data.name or "Unknown"))
-				DupeLabels.Date:SetText("Date: " .. (info.date or "Unknown"))
-				DupeLabels.Time:SetText("Time: " .. (info.time or "Unknown"))
-				DupeLabels.Size:SetText("Size: " .. string.NiceSize(tonumber(info.size or 0)))
+				DupeLabels.Name:SetText(Field("Name", New.Data.name or language.GetPhrase("acf.menu.dupe.unknown")))
+				DupeLabels.Date:SetText(Field("Date", info.date or language.GetPhrase("acf.menu.dupe.unknown")))
+				DupeLabels.Time:SetText(Field("Time", info.time or language.GetPhrase("acf.menu.dupe.unknown")))
+				DupeLabels.Size:SetText(Field("Size", string.NiceSize(tonumber(info.size or 0))))
 
 				for name, label in pairs(MetaLabels) do
-					label:SetText(name .. ": " .. (New.Data[string.lower(name)] or "Unknown"))
+					label:SetText(Field(name, New.Data[string.lower(name)] or language.GetPhrase("acf.menu.dupe.unknown")))
 				end
 
-				local Description = New.Data.description ~= "" and New.Data.description or DefaultDescription
-				MetaLabels.Description:SetText("Description: " .. Description)
+				local Description = New.Data.description ~= "" and New.Data.description or language.GetPhrase("acf.menu.dupe.default_description")
+				MetaLabels.Description:SetText(Field("Description", Description))
 
 				CurrentDupeName = New.Data.name
 				CurrentDupePath = FilePath
@@ -205,7 +192,7 @@ local function CreateMenu(Menu)
 		end
 
 		local ListContainer = vgui.Create("DPanel")
-		DupeSheet:AddSheet("All Dupes", ListContainer, "icon16/shape_square.png")
+		DupeSheet:AddSheet("#acf.menu.dupe.all", ListContainer, "icon16/shape_square.png")
 
 		local DupeList = vgui.Create("DPanelSelect", ListContainer)
 		DupeList:Dock(FILL)
@@ -238,24 +225,24 @@ local function CreateMenu(Menu)
 		FilterPanel:Dock(LEFT)
 		FilterPanel:SetWide(SideW)
 
-		local FilterContent, FilterCat = FilterPanel:AddCollapsible("Dupe Filters", true)
+		local FilterContent, FilterCat = FilterPanel:AddCollapsible("#acf.menu.dupe.filters", true)
 		FilterCat.Header:SetFont("ACF_Dupe_Title")
 		FilterCat.Header:SetTall(CollH)
 
-		local FilterAuthor = FilterContent:AddComboBox("Author")
+		local FilterAuthor = FilterContent:AddComboBox("#acf.menu.dupe.field.author")
 		FilterAuthor:SetFont("ACF_Dupe_Control")
 		FilterAuthor:SetTall(ElemH)
-		FilterAuthor:AddChoice("Any Author", nil)
+		FilterAuthor:AddChoice("#acf.menu.dupe.any_author", nil)
 		FilterAuthor:ChooseOptionID(1)
 		local Authors = sql.Query("SELECT DISTINCT author FROM PackData")
 		if Authors then
 			for _, author in ipairs(Authors) do FilterAuthor:AddChoice(author.author, author.author) end
 		end
 
-		local FilterType = FilterContent:AddComboBox("Type")
+		local FilterType = FilterContent:AddComboBox("#acf.menu.dupe.field.type")
 		FilterType:SetFont("ACF_Dupe_Control")
 		FilterType:SetTall(ElemH)
-		FilterType:AddChoice("Any Type", nil)
+		FilterType:AddChoice("#acf.menu.dupe.any_type", nil)
 		FilterType:ChooseOptionID(1)
 		local Types = sql.Query("SELECT DISTINCT type FROM DupeData")
 		if Types then
@@ -264,28 +251,28 @@ local function CreateMenu(Menu)
 
 		local WeightData = sql.QueryRow("SELECT min(weight) AS Min, max(weight) AS Max FROM DupeData")
 		local WMin, WMax = WeightData.Min, WeightData.Max
-		local FilterWeightMin = FilterContent:AddSlider("Min Weight", WMin, WMax)
+		local FilterWeightMin = FilterContent:AddSlider("#acf.menu.dupe.min_weight", WMin, WMax)
 		FilterWeightMin.Label:SetFont("ACF_Dupe_Control")
 		FilterWeightMin:SetTall(SliderH)
-		local FilterWeightMax = FilterContent:AddSlider("Max Weight", WMin, WMax)
+		local FilterWeightMax = FilterContent:AddSlider("#acf.menu.dupe.max_weight", WMin, WMax)
 		FilterWeightMax.Label:SetFont("ACF_Dupe_Control")
 		FilterWeightMax:SetTall(SliderH)
 		FilterWeightMax:SetValue(WMax)
 
 		local CostData = sql.QueryRow("SELECT min(cost) AS Min, max(cost) AS Max FROM DupeData")
 		local CMin, CMax = CostData.Min, CostData.Max
-		local FilterCostMin = FilterContent:AddSlider("Min Cost", CMin, CMax)
+		local FilterCostMin = FilterContent:AddSlider("#acf.menu.dupe.min_cost", CMin, CMax)
 		FilterCostMin.Label:SetFont("ACF_Dupe_Control")
 		FilterCostMin:SetTall(SliderH)
-		local FilterCostMax = FilterContent:AddSlider("Max Cost", CMin, CMax)
+		local FilterCostMax = FilterContent:AddSlider("#acf.menu.dupe.max_cost", CMin, CMax)
 		FilterCostMax.Label:SetFont("ACF_Dupe_Control")
 		FilterCostMax:SetTall(SliderH)
 		FilterCostMax:SetValue(CMax)
 
-		local FilterMobility = FilterContent:AddComboBox("Mobility")
+		local FilterMobility = FilterContent:AddComboBox("#acf.menu.dupe.field.mobility")
 		FilterMobility:SetFont("ACF_Dupe_Control")
 		FilterMobility:SetTall(ElemH)
-		FilterMobility:AddChoice("Any Mobility", nil)
+		FilterMobility:AddChoice("#acf.menu.dupe.any_mobility", nil)
 		FilterMobility:ChooseOptionID(1)
 		local MobilityOptions = sql.Query("SELECT DISTINCT mobility FROM DupeData")
 		if MobilityOptions then
@@ -302,7 +289,7 @@ local function CreateMenu(Menu)
 			return Icon
 		end
 
-		local ApplyFilter = FilterPanel:AddButton("Apply Filters")
+		local ApplyFilter = FilterPanel:AddButton("#acf.menu.dupe.apply")
 		ApplyFilter:SetFont("ACF_Dupe_Control")
 		ApplyFilter:SetTall(ElemH)
 		ApplyFilter:Dock(BOTTOM)

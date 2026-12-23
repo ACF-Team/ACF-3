@@ -7,9 +7,9 @@ local GCmToKgIn      = ACF.gCmToKgIn
 
 -- Units the thickness setting can be entered in, MmPer is how many millimetres make up one of that unit
 local ThicknessUnits = {
-	mm     = { Name = "Millimetres", MmPer = 1,    Decimals = 0 },
-	cm     = { Name = "Centimetres", MmPer = 10,   Decimals = 1 },
-	["in"] = { Name = "Inches",      MmPer = 25.4, Decimals = 2 },
+	mm     = { Name = "#acf.menu.armormesh.unit.mm", MmPer = 1,    Decimals = 0 },
+	cm     = { Name = "#acf.menu.armormesh.unit.cm", MmPer = 10,   Decimals = 1 },
+	["in"] = { Name = "#acf.menu.armormesh.unit.in",      MmPer = 25.4, Decimals = 2 },
 }
 
 local function GetThicknessMmPer(Tool)
@@ -66,12 +66,6 @@ function TOOL:CheckForReload()
 end
 
 if CLIENT then
-	language.Add("tool.acfarmormesh.name", "ACF Armor Mesh")
-	language.Add("tool.acfarmormesh.desc", "Applies armor materials to individual convexes of an ACF volumetric mesh")
-	language.Add("tool.acfarmormesh.left0", "Apply the selected material to the convex under your crosshair (Shift: apply to all convexes)")
-	language.Add("tool.acfarmormesh.right0", "Copy the material of the convex under your crosshair")
-	language.Add("tool.acfarmormesh.reload0", "Show contraption readout (Shift: cost breakdown, Ctrl: recursive armor trace, Ctrl+Shift: orthographic armor scan)")
-
 	local ThicknessMin, ThicknessMax           = 0, 1000 -- In millimetres, scaled to the selected unit
 	local SphereRadiusMin, SphereRadiusMax     = 0, 2000
 	local AlphaMin, AlphaMax                   = 0, 255
@@ -151,7 +145,7 @@ if CLIENT then
 
 		local CategoryHelp = Menu:AddHelp("")
 
-		local Base = Menu:AddCollapsible("Material Info", true)
+		local Base = Menu:AddCollapsible("#acf.menu.armormesh.material_info", true)
 		local MatName     = Base:AddTitle()
 		local MatDesc     = Base:AddLabel()
 		local MatDensity  = Base:AddLabel()
@@ -161,10 +155,10 @@ if CLIENT then
 		local MatSpall    = Base:AddLabel()
 		local MatCost     = Base:AddLabel()
 
-		local StatsGraphBase = Menu:AddCollapsible("Stats Graph", false)
+		local StatsGraphBase = Menu:AddCollapsible("#acf.menu.armormesh.stats_graph", false)
 		BuildStatsGraph(StatsGraphBase, ArmorTypeList)
 
-		local CostBase = Menu:AddCollapsible("Armor Comparison", false)
+		local CostBase = Menu:AddCollapsible("#acf.menu.armormesh.comparison", false)
 		BuildArmorComparison(CostBase, ArmorTypeList)
 
 		local MaterialNodes = {}
@@ -180,12 +174,12 @@ if CLIENT then
 
 			MatName:SetText(Data.Name)
 			MatDesc:SetText(Data.Description)
-			MatDensity:SetText(string.format("Density: %g g/cm^3", Data.Density))
-			MatHealth:SetText(string.format("Health Multiplier: %gx", Data.HealthMul))
-			MatKinetic:SetText(string.format("Kinetic Multiplier: %gx", Data.KineticMul))
-			MatChemical:SetText(string.format("Chemical Multiplier: %gx", Data.ChemicalMul))
-			MatSpall:SetText(string.format("Spall Multiplier: %gx", Data.SpallMul))
-			MatCost:SetText(string.format("Cost: %g points/m^3", Data.CostMul))
+			MatDensity:SetText(language.GetPhrase("acf.menu.armormesh.info.density"):format(Data.Density))
+			MatHealth:SetText(language.GetPhrase("acf.menu.armormesh.info.health_mul"):format(Data.HealthMul))
+			MatKinetic:SetText(language.GetPhrase("acf.menu.armormesh.info.kinetic_mul"):format(Data.KineticMul))
+			MatChemical:SetText(language.GetPhrase("acf.menu.armormesh.info.chemical_mul"):format(Data.ChemicalMul))
+			MatSpall:SetText(language.GetPhrase("acf.menu.armormesh.info.spall_mul"):format(Data.SpallMul))
+			MatCost:SetText(language.GetPhrase("acf.menu.armormesh.info.cost_mul"):format(Data.CostMul))
 
 			if not SkipCommand then RunConsoleCommand("acfarmormesh_material", Data.ID) end
 		end
@@ -240,11 +234,11 @@ if CLIENT then
 			SelectMaterial(Node, true)
 		end, "ACF_ArmorMeshMenu")
 
-		Menu:AddCheckBox("Apply material", "acfarmormesh_apply_material")
-		Menu:AddCheckBox("Apply thickness", "acfarmormesh_apply_thickness")
+		Menu:AddCheckBox("#acf.menu.armormesh.apply_material", "acfarmormesh_apply_material")
+		Menu:AddCheckBox("#acf.menu.armormesh.apply_thickness", "acfarmormesh_apply_thickness")
 
 		local ThicknessUnitBox = Menu:AddComboBox()
-		local ThicknessSlider  = Menu:AddSlider("Thickness", ThicknessMin, ThicknessMax, 0)
+		local ThicknessSlider  = Menu:AddSlider("#acf.menu.armormesh.thickness", ThicknessMin, ThicknessMax, 0)
 		ThicknessSlider:SetConVar("acfarmormesh_thickness")
 
 		local ThicknessUnitConVar = GetConVar("acfarmormesh_thickness_units")
@@ -278,40 +272,40 @@ if CLIENT then
 			RunConsoleCommand("acfarmormesh_thickness", math.Round(Mm / ThicknessUnits[Unit].MmPer, ThicknessUnits[Unit].Decimals))
 		end
 
-		Menu:AddHelp("Left/right click will set/get the thickness of the primitive entity you are looking at, and the material of the convex under your crosshair, for each of the checked options.")
+		Menu:AddHelp("#acf.menu.armormesh.apply_desc")
 
 		local SphereRadiusSlider = Menu:AddSlider("#tool.acfarmormesh.sphere_search_radius", SphereRadiusMin, SphereRadiusMax, 0)
 		SphereRadiusSlider:SetConVar("acfarmormesh_sphere_radius")
 		Menu:AddHelp("#tool.acfarmormesh.sphere_search_radius_desc")
 
-		Menu:AddCheckBox("Color entity by material", "acfarmormesh_color_entity")
-		Menu:AddHelp("When enabled, color codes the entity based on its material.")
+		Menu:AddCheckBox("#acf.menu.armormesh.color_entity", "acfarmormesh_color_entity")
+		Menu:AddHelp("#acf.menu.armormesh.color_entity_desc")
 
-		Menu:AddCheckBox("Ignore camera elevation", "acfarmormesh_ignore_elevation")
-		Menu:AddHelp("When enabled, the recursive armor trace fires horizontally toward the hit point, as if the camera had no pitch angle.")
+		Menu:AddCheckBox("#acf.menu.armormesh.ignore_elevation", "acfarmormesh_ignore_elevation")
+		Menu:AddHelp("#acf.menu.armormesh.ignore_elevation_desc")
 
-		local AppearanceSection = Menu:AddCollapsible("Appearance", false)
+		local AppearanceSection = Menu:AddCollapsible("#acf.menu.armormesh.appearance", false)
 
-		local AlphaSlider = AppearanceSection:AddSlider("Overlay Alpha", AlphaMin, AlphaMax, 0)
+		local AlphaSlider = AppearanceSection:AddSlider("#acf.menu.armormesh.alpha", AlphaMin, AlphaMax, 0)
 		AlphaSlider:SetConVar("acfarmormesh_alpha")
-		AppearanceSection:AddHelp("Overlay transparency.")
+		AppearanceSection:AddHelp("#acf.menu.armormesh.alpha_desc")
 
-		local NudgeSlider = AppearanceSection:AddSlider("Overlay Nudge", NudgeExponentMin, NudgeExponentMax, 2)
+		local NudgeSlider = AppearanceSection:AddSlider("#acf.menu.armormesh.nudge", NudgeExponentMin, NudgeExponentMax, 2)
 		NudgeSlider:SetConVar("acfarmormesh_nudge_exponent")
-		AppearanceSection:AddHelp("Pushes the overlay outward to prevent z-fighting.")
+		AppearanceSection:AddHelp("#acf.menu.armormesh.nudge_desc")
 
-		local ScanSection = Menu:AddCollapsible("Orthographic Armor Scan", false)
+		local ScanSection = Menu:AddCollapsible("#acf.menu.armormesh.scan", false)
 
-		local ScanResolutionSlider = ScanSection:AddSlider("Scan Resolution", ScanResolutionMin, ScanResolutionMax, 0)
+		local ScanResolutionSlider = ScanSection:AddSlider("#acf.menu.armormesh.scan_resolution", ScanResolutionMin, ScanResolutionMax, 0)
 		ScanResolutionSlider:SetConVar("acfarmormesh_scan_resolution")
-		ScanSection:AddHelp("Number of cells per side in the orthographic scan grid.")
+		ScanSection:AddHelp("#acf.menu.armormesh.scan_resolution_desc")
 
-		local ScanSizeSlider = ScanSection:AddSlider("Scan Area Size (in)", ScanSizeMin, ScanSizeMax, 0)
+		local ScanSizeSlider = ScanSection:AddSlider("#acf.menu.armormesh.scan_size", ScanSizeMin, ScanSizeMax, 0)
 		ScanSizeSlider:SetConVar("acfarmormesh_scan_size")
-		ScanSection:AddHelp("Total side length of the scan area in world inches.")
+		ScanSection:AddHelp("#acf.menu.armormesh.scan_size_desc")
 
-		local FilterSection = Menu:AddCollapsible("Recursive Armor Class Filter", false)
-		FilterSection:AddHelp("When enabled, entities of the selected classes will not stop the recursive armor trace.")
+		local FilterSection = Menu:AddCollapsible("#acf.menu.armormesh.class_filter", false)
+		FilterSection:AddHelp("#acf.menu.armormesh.class_filter_desc")
 
 		local function AddFilterCheckBox(Class)
 			local Check = FilterSection:AddCheckBox(Class)
@@ -353,7 +347,7 @@ if CLIENT then
 			surface.SetDrawColor(ScreenBlack)
 			surface.DrawRect(0, 0, 256, 256)
 
-			draw.SimpleTextOutlined("ACF Stats", "torchfont", 128, 48, ScreenText, Center, Center, 4, ScreenBlack)
+			draw.SimpleTextOutlined(language.GetPhrase("acf.menu.armormesh.screen_title"), "torchfont", 128, 48, ScreenText, Center, Center, 4, ScreenBlack)
 
 			if MaxHealth > 0 then
 				draw.SimpleTextOutlined("#acf.menu.health", "torchfont", 128, 120, ScreenText, Center, Center, 4, ScreenBlack)
@@ -477,7 +471,7 @@ if CLIENT then
 			local EffKE = ConvexHit.GeoThick * ArmorType.KineticMul
 			local EffCE = ConvexHit.GeoThick * ArmorType.ChemicalMul
 
-			local Text = string.format("Mat: %s\nNominal (mm): %.2f\nEff (mm): %.2f (KE) %.2f (CE)\nHP: %.2f / %.2f\nVolume (in^3): %.2f\nMass (kg): %.2f\nCost (points): %.2f", ArmorType.Name, Nominal, EffKE, EffCE, Health, MaxHealth, Volume, Mass, Cost)
+			local Text = language.GetPhrase("acf.menu.armormesh.world_tip"):format(language.GetPhrase(ArmorType.Name), Nominal, EffKE, EffCE, Health, MaxHealth, Volume, Mass, Cost)
 			AddWorldTip(Entity, Text, nil, Trace.HitPos)
 		end
 	end)
@@ -622,7 +616,7 @@ elseif SERVER then
 		if not Entity.ACF_Volumetric_Mesh then return false end
 
 		if Entity.ACF_PreventArmoring then
-			ACF.Utilities.Messages.SendChat(self:GetOwner(), "Error", "This entity's armor material cannot be changed.")
+			ACF.Utilities.Messages.SendChat(self:GetOwner(), "Error", "#acf.menu.armormesh.locked_material")
 			return false
 		end
 

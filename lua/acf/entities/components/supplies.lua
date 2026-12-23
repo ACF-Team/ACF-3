@@ -13,6 +13,7 @@ Classes.DefineClass("ACF.Components.SupplyCrate", "ACF.Components.BaseComponent"
 	CLASS.Preview = {FOV = 120}
 	CLASS.Entity = "acf_supply"
 	CLASS.TutorialURL = "docs/acf_tutorials/refills.html"
+	CLASS.WikiName    = "#acf.menu.wiki.supply_crate"
 	CLASS.LimitConVar = {
 		Name   = "_acf_supply",
 		Amount = 4,
@@ -23,9 +24,9 @@ Classes.DefineClass("ACF.Components.SupplyCrate", "ACF.Components.BaseComponent"
 		-- "Shape" field; no string->class translation needed at spawn time.
 		local SupplyShape = Menu:AddComboBox()
 
-		SupplyShape:AddChoice("Box", "ACF.ContainerShapes.Box")
-		SupplyShape:AddChoice("Sphere", "ACF.ContainerShapes.Sphere")
-		SupplyShape:AddChoice("Cylinder", "ACF.ContainerShapes.Cylinder")
+		SupplyShape:AddChoice(language.GetPhrase("acf.menu.components.shape.box"), "ACF.ContainerShapes.Box")
+		SupplyShape:AddChoice(language.GetPhrase("acf.menu.components.shape.sphere"), "ACF.ContainerShapes.Sphere")
+		SupplyShape:AddChoice(language.GetPhrase("acf.menu.components.shape.cylinder"), "ACF.ContainerShapes.Cylinder")
 
 		-- Current shape (a live ContainerShapes instance on the context), as an FQN.
 		local ShapeInst    = Ctx:Get("Shape")
@@ -49,7 +50,7 @@ Classes.DefineClass("ACF.Components.SupplyCrate", "ACF.Components.BaseComponent"
 			local Capacity = Volume * ACF.gCmToKgIn
 			local TransferRate = ACF.SupplyMassRate * (Volume / 1000)
 
-			CapacityLabel:SetText(string.format("Capacity : %s kg\nTransfer Rate : %s kg/s\nMass (full) : %s\nCost : %s", math.Round(Capacity, 2), math.Round(TransferRate, 2), ACF.FormatMass(Capacity), ACF.FormatCost(Capacity * 0.01)))
+			CapacityLabel:SetText(language.GetPhrase("acf.menu.components.supply_stats"):format(math.Round(Capacity, 2), math.Round(TransferRate, 2), ACF.FormatMass(Capacity), ACF.FormatCost(Capacity * 0.01)))
 
 			if Menu.ComponentPreview then
 				Menu.ComponentPreview:SetModelScale(SupplySize)
@@ -68,7 +69,7 @@ Classes.DefineClass("ACF.Components.SupplyCrate", "ACF.Components.BaseComponent"
 		end
 		SupplyShape:ChooseOptionID(SelectedShape == "ACF.ContainerShapes.Sphere" and 2 or SelectedShape == "ACF.ContainerShapes.Cylinder" and 3 or 1)
 
-		local SizeX = Menu:AddSlider("Length", Min, Max)
+		local SizeX = Menu:AddSlider("#acf.menu.components.length", Min, Max)
 		function SizeX:OnValueChanged(Value)
 			local X = math.Round(Value)
 			self:SetValue(X)
@@ -78,7 +79,7 @@ Classes.DefineClass("ACF.Components.SupplyCrate", "ACF.Components.BaseComponent"
 		end
 		SizeX:SetValue(SupplySize.x)
 
-		local SizeY = Menu:AddSlider("Width", Min, Max)
+		local SizeY = Menu:AddSlider("#acf.menu.components.width", Min, Max)
 		function SizeY:OnValueChanged(Value)
 			local Y = math.Round(Value)
 			self:SetValue(Y)
@@ -88,7 +89,7 @@ Classes.DefineClass("ACF.Components.SupplyCrate", "ACF.Components.BaseComponent"
 		end
 		SizeY:SetValue(SupplySize.y)
 
-		local SizeZ = Menu:AddSlider("Height", Min, Max)
+		local SizeZ = Menu:AddSlider("#acf.menu.components.height", Min, Max)
 		function SizeZ:OnValueChanged(Value)
 			local Z = math.Round(Value)
 			self:SetValue(Z)

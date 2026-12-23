@@ -107,8 +107,8 @@ if CLIENT then
 end
 
 local CopyActions = {
-	{ Bind = "alt+left",       Commit = "copy",              Desc = "Copy the entity you're aiming at into the menu." },
-	{ Bind = "alt+shift+left", Commit = "copy", Pick = true, Desc = "Pick what to copy from the entity you're aiming at." },
+	{ Bind = "alt+left",       Commit = "copy",              Desc = "#acf.menu.action.copy" },
+	{ Bind = "alt+shift+left", Commit = "copy", Pick = true, Desc = "#acf.menu.action.copy_pick" },
 }
 
 -- After the page's own left click actions

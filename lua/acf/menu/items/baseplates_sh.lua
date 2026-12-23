@@ -14,11 +14,11 @@ ACF.Menu.RegisterPage({
 			Bind    = "left",
 			Context = "Plate",
 			Preview = true,
-			Desc    = "Spawn a new baseplate, or update the one you're aiming at.",
+			Desc    = "#acf.menu.action.baseplate_spawn",
 		},
 		{
 			Bind = "right",
-			Desc = "Convert the entity you're aiming at into a baseplate.",
+			Desc = "#acf.menu.action.baseplate_convert",
 			Func = function(Player, Trace)
 				if CLIENT then return end
 
@@ -38,7 +38,7 @@ ACF.Menu.RegisterPage({
 		local Plate = Contexts.Plate
 
 		Menu:AddTitle("#acf.menu.baseplates.settings")
-		Menu:AddWikiLink("Baseplates", "docs/getting_started/first_tank/baseplate_aio.html")
+		Menu:AddWikiLink("#acf.menu.wiki.baseplates", "docs/getting_started/first_tank/baseplate_aio.html")
 		Menu:AddLabel("#acf.menu.baseplates.desc")
 		Menu:AddPresets(Plate)
 

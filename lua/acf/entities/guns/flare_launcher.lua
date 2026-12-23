@@ -61,7 +61,3 @@ ACF.SetCustomAttachment("models/missiles/blackjellypod.mdl", "muzzle", Vector(6,
 cleanup.Register("acf_flarelauncher")
 
 if SERVER then return end
-
-language.Add("Cleanup_acf_flarelauncher", "ACF Flare Launchers")
-language.Add("Cleaned_acf_flarelauncher", "Cleaned up all ACF Flare Launchers")
-language.Add("SBoxLimit__acf_flarelauncher", "You've reached the ACF Flare Launcher limit!")

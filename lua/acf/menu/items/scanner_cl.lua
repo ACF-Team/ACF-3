@@ -103,6 +103,6 @@ ACF.Menu.RegisterPage({
     Icon     = "transmit",
     Order    = 401,
     Build    = function(Panel)
-        Panel:AddTitle("This functionality has been moved to the Context Menu.")
+        Panel:AddTitle("#acf.menu.scanner.moved")
     end,
 })

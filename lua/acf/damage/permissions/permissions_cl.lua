@@ -50,8 +50,8 @@ do -- Safezones logic
 	function Permissions.RenderSafezoneText()
 		for Name, Coords in pairs(Permissions.Safezones) do
 			local ZoneCenter = ((Coords[1] + Coords[2]) / 2):ToScreen()
-			local ZoneMins = "Start: (" .. Coords[1].x .. ", " .. Coords[1].y .. ", " .. Coords[1].z .. ")"
-			local ZoneMaxs = "End: (" .. Coords[2].x .. ", " .. Coords[2].y .. ", " .. Coords[2].z .. ")"
+			local ZoneMins = language.GetPhrase("acf.menu.permissions.safezones.start"):format(Coords[1].x, Coords[1].y, Coords[1].z)
+			local ZoneMaxs = language.GetPhrase("acf.menu.permissions.safezones.end"):format(Coords[2].x, Coords[2].y, Coords[2].z)
 
 			draw.SimpleTextOutlined(Name, "ACF_Title", ZoneCenter.x, ZoneCenter.y, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
 			draw.SimpleTextOutlined(ZoneMins, "ACF_Title", ZoneCenter.x, ZoneCenter.y + 35, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)

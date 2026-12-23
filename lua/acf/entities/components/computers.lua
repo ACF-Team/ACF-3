@@ -72,7 +72,7 @@ if SERVER then
 end
 
 do -- Joystick
-	local MenuText = "Joystick bounds : +-%s degrees\nJoystick speed : %s degrees/s\nMass : %s kg\nCost : %s"
+	local MenuText = "acf.menu.components.joystick_stats"
 
 	Classes.DefineClass("ACF.Components.Joystick", "ACF.Components.GuidanceComputer", function(CLASS)
 		CLASS.Name        = "Joystick"
@@ -95,7 +95,7 @@ do -- Joystick
 			local Speed = Data.Speed
 			local Mass  = Data.Mass
 
-			Menu:AddLabel(MenuText:format(Angle, Speed, Mass, ACF.FormatCost(Data.Cost or 0)))
+			Menu:AddLabel(language.GetPhrase(MenuText):format(Angle, Speed, Mass, ACF.FormatCost(Data.Cost or 0)))
 		end
 		-- Serverside actions
 		CLASS.OnUpdate = function(Entity, _, _, Computer)
@@ -265,7 +265,7 @@ do -- Joystick
 end
 
 do -- Optical guidance computer
-	local MenuText  = "Pitch bounds : +-%s degrees\nYaw bounds : +-%s degrees\nAim speed : %s degrees/s\nFocus speed : %s m/s\nMass : %s kg\nCost : %s"
+	local MenuText  = "acf.menu.components.gyro_computer_stats"
 	local TraceData = { start = true, endpos = true, filter = true }
 	local Computers = {}
 
@@ -316,7 +316,7 @@ do -- Optical guidance computer
 			local Focus = Data.FocusSpeed
 			local Mass  = Data.Mass
 
-			Menu:AddLabel(MenuText:format(Pitch, Yaw, Speed, Focus, Mass, ACF.FormatCost(Data.Cost or 0)))
+			Menu:AddLabel(language.GetPhrase(MenuText):format(Pitch, Yaw, Speed, Focus, Mass, ACF.FormatCost(Data.Cost or 0)))
 		end
 		-- Serverside actions
 		CLASS.OnUpdate = function(Entity, _, _, Computer)
@@ -505,7 +505,7 @@ do -- Optical guidance computer
 end
 
 do -- Laser guidance computer
-	local MenuText  = "Pitch bounds : +-%s degrees\nYaw bounds : +-%s degrees\nAim speed : %s degrees/s\nMass : %s kg\nCost : %s"
+	local MenuText  = "acf.menu.components.laser_computer_stats"
 	local Clock     = ACF.Utilities.Clock
 
 	Classes.DefineClass("ACF.Components.LaserGuidanceComputer", "ACF.Components.GuidanceComputer", function(CLASS)
@@ -536,7 +536,7 @@ do -- Laser guidance computer
 			local Speed    = Data.Speed
 			local Mass     = Data.Mass
 
-			Menu:AddLabel(MenuText:format(Pitch, Yaw, Speed, Mass, ACF.FormatCost(Data.Cost or 0)))
+			Menu:AddLabel(language.GetPhrase(MenuText):format(Pitch, Yaw, Speed, Mass, ACF.FormatCost(Data.Cost or 0)))
 		end
 		-- Serverside actions
 		CLASS.OnUpdate = function(Entity, _, _, Computer)
@@ -770,7 +770,7 @@ do -- GPS transmitter
 			FOV = 80,
 		}
 		CLASS.CreateMenu = function(Data, Menu)
-			Menu:AddLabel("Mass : " .. Data.Mass .. " kg")
+			Menu:AddLabel(language.GetPhrase("acf.menu.components.mass"):format(Data.Mass))
 			--Menu:AddLabel("This entity can be jammed.") -- Not yet
 		end
 		-- Serverside actions

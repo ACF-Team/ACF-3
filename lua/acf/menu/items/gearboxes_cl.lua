@@ -20,7 +20,7 @@ local function Build(Menu, Contexts)
 	local Entries = Classes.GetChildren(GetType(GEARBOX_BASE))
 
 	Menu:AddTitle("#acf.menu.gearboxes.settings")
-	Menu:AddWikiLink("Gearboxes", "docs/acf_tutorials/gearboxes.html")
+	Menu:AddWikiLink("#acf.menu.wiki.gearboxes", "docs/acf_tutorials/gearboxes.html")
 	Menu:AddPresets(Ctx)
 
 	local GearboxInverted = Menu:AddCheckBox("#acf.menu.gearboxes.inverted")
@@ -180,8 +180,8 @@ ACF.Menu.RegisterPage({
 	Contexts = { Gearbox = "acf_gearbox" },
 
 	Actions = {
-		{ Bind = "left",  Context = "Gearbox", Preview = true, Desc = "Spawn a new gearbox, or update the one you're aiming at." },
-		{ Bind = "right", Commit = "link", Desc = "Select a gearbox, then entities, to link them (hold R to unlink)." },
+		{ Bind = "left",  Context = "Gearbox", Preview = true, Desc = "#acf.menu.action.gearbox_spawn" },
+		{ Bind = "right", Commit = "link", Desc = "#acf.menu.action.gearbox_link" },
 	},
 
 	Build = Build,

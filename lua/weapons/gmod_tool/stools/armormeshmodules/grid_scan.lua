@@ -24,7 +24,7 @@ return function(ArmorTrace, GetClassFilter, ResolutionMin, ResolutionMax, SizeMi
 		local ActualGrid = math.max(2, math.floor(512 / Resolution)) * Resolution
 
 		ScanPanel = vgui.Create("DFrame")
-		ScanPanel:SetTitle("Armor Scan (" .. Resolution .. "x" .. Resolution .. ")")
+		ScanPanel:SetTitle(language.GetPhrase("acf.menu.armormesh.scan_title"):format(Resolution, Resolution))
 		ScanPanel:SetSize(ActualGrid, ActualGrid + 82)
 		ScanPanel:Center()
 		ScanPanel:MakePopup()
@@ -73,7 +73,7 @@ return function(ArmorTrace, GetClassFilter, ResolutionMin, ResolutionMax, SizeMi
 		SlidersPanel:SetPaintBackground(false)
 
 		local PenSlider = SlidersPanel:Add("DNumSlider")
-		PenSlider:SetText("Pen (mm)")
+		PenSlider:SetText("#acf.menu.armormesh.scan_pen")
 		PenSlider:SetMin(PenMin)
 		PenSlider:SetMax(PenMax)
 		PenSlider:SetDecimals(0)
@@ -85,7 +85,7 @@ return function(ArmorTrace, GetClassFilter, ResolutionMin, ResolutionMax, SizeMi
 		end
 
 		local AlphaSlider = SlidersPanel:Add("DNumSlider")
-		AlphaSlider:SetText("Transparency (%)")
+		AlphaSlider:SetText("#acf.menu.armormesh.scan_transparency")
 		AlphaSlider:SetMin(TransparencyMin)
 		AlphaSlider:SetMax(TransparencyMax)
 		AlphaSlider:SetDecimals(0)
@@ -164,7 +164,7 @@ return function(ArmorTrace, GetClassFilter, ResolutionMin, ResolutionMax, SizeMi
 			HoverCell = Cells[I]
 			if HoverCell then
 				InfoLabel:SetText(string.format(
-					"Cell (%d, %d)  —  KE: %.1f mm  |  CE: %.1f mm",
+					language.GetPhrase("acf.menu.armormesh.scan_cell"),
 					C + 1, R + 1, HoverCell.KE, HoverCell.CE
 				))
 			end
@@ -207,7 +207,7 @@ return function(ArmorTrace, GetClassFilter, ResolutionMin, ResolutionMax, SizeMi
 		local CameraPos      = HitPos - Dir * CameraDistance
 
 		Messages.PrintChat("Info", string.format(
-			"Running armor scan (%dx%d, %.0f in wide)...", Resolution, Resolution, ScanSize
+			language.GetPhrase("acf.menu.armormesh.scan_running"), Resolution, Resolution, ScanSize
 		))
 
 		local Cells        = {}
