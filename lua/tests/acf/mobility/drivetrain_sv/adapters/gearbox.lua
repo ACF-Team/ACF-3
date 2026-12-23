@@ -15,6 +15,15 @@ local function Link( Speed, Slipping, Engaged )
     return { Clutch = Clutch, Target = { HoldsSpeed = function() return true end } }
 end
 
+-- The same link to a gearbox driving the given links of its own
+local function BoxLink( Speed, Slipping, ... )
+    local Record = Link( Speed, Slipping )
+
+    Record.Target = setmetatable( { Links = { ... } }, Drivetrain.Adapters.Gearbox )
+
+    return Record
+end
+
 local function LockedRPM( ... )
     return Drivetrain.Adapters.Gearbox.GetLockedRPM( { Links = { ... } } )
 end
@@ -42,6 +51,25 @@ return {
             func = function()
                 expect( LockedRPM( Link( 50 ), Link( 30, false, false ) ) ).to.aboutEqual( 50 / RPM_TO_RADS, 1e-6 )
                 expect( LockedRPM( Link( 50, false, false ) ) ).to.equal( nil )
+            end
+        },
+
+        {
+            name = "A gearbox declutched from its wheels spins freely, so the one still driving sets the speed",
+            func = function()
+                local Free    = BoxLink( 300, false, Link( 0, false, false ) )
+                local Driving = BoxLink( 30, true, Link( 30 ) )
+
+                expect( LockedRPM( Free, Driving ) ).to.aboutEqual( 30 / RPM_TO_RADS, 1e-6 )
+                expect( LockedRPM( Free, Free ) ).to.equal( nil )
+            end
+        },
+
+        {
+            name = "A gearbox reaching a wheel through another sets a speed only while both are engaged",
+            func = function()
+                expect( LockedRPM( BoxLink( 50, false, BoxLink( 50, false, Link( 50 ) ) ) ) ).to.aboutEqual( 50 / RPM_TO_RADS, 1e-6 )
+                expect( LockedRPM( BoxLink( 50, false, BoxLink( 50, false, Link( 0, false, false ) ) ) ) ).to.equal( nil )
             end
         },
     }

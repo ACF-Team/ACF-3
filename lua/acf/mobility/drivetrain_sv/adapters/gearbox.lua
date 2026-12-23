@@ -63,8 +63,18 @@ do -- MARK: As an output
 		Clutch.OutputCapacity = self.EntTbl.MaxTorque
 	end
 
+	--- Only while something it drives does. Declutched from its wheels it spins freely, and a CVT following
+	--- it would shift tall as the engine revs.
 	function Gearbox:HoldsSpeed()
-		return true
+		local Records = self.Links
+
+		for I = 1, #Records do
+			local Record = Records[I]
+
+			if Record.Clutch:IsActive() and Record.Target:HoldsSpeed() then return true end
+		end
+
+		return false
 	end
 end
 
