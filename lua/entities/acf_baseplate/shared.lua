@@ -2,6 +2,7 @@ DEFINE_BASECLASS "acf_base_scalable"
 
 ENT.ACF_Limit      		= 2
 ENT.ACF_PreventArmoring = false
+ENT.ConvexMaterial      = "Default" -- Leaves the weight up to the player until an armor material is applied
 
 ACF.Entities.AutoRegister(2026091001, function()
 	MENU_FIELD("ACF.Baseplates.BaseplateType", 	"BaseplateType", 			{Title = "#acf.menu.fields.acf_baseplate.baseplate_type", OnlyAllowSubtypes = true, InstantiateTypeForDefault = "ACF.Baseplates.GroundVehicle"})
