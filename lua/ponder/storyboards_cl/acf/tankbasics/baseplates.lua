@@ -1,16 +1,16 @@
 local Storyboard = Ponder.API.NewStoryboard("acf", "tankbasics", "baseplates")
-Storyboard:WithName("Baseplates")
+Storyboard:WithName("acf.ponder.tankbasics.baseplates.name")
 Storyboard:WithBaseEntity(nil)
 Storyboard:WithModelIcon("models/hunter/plates/plate1x2.mdl")
-Storyboard:WithDescription("Learn the basics of baseplates.")
+Storyboard:WithDescription("acf.ponder.tankbasics.baseplates.desc")
 Storyboard:WithIndexOrder(100)
 
 -------------------------------------------------------------------------------------------------
-local Chapter = Storyboard:Chapter("Selecting")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.baseplates.chapter.selecting"))
 Chapter:AddDelay(1)
 
-Chapter:AddInstruction("Caption", {
-    Text = "Start by selecting the ACF Menu tool, then in the menu, select Baseplates.",
+Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.baseplates.01",
     Length = 3
 })
 
@@ -28,16 +28,16 @@ Chapter:AddInstruction("PlacePanel", {
     Length = 0.25,
 }):DelayByLength()
 
-Chapter:AddInstruction("ACF.CreateMenuCPanel", {Name = "MainMenuCPanel", Label = "ACF Menu"}):DelayByLength()
+Chapter:AddInstruction("ACF.CreateMenuCPanel", {Name = "MainMenuCPanel", Label = "#acf.ponder.panel.acf_menu"}):DelayByLength()
 Chapter:AddInstruction("ACF.InitializeMainMenu", {Name = "MainMenuCPanel"}):DelayByLength()
 Chapter:AddInstruction("ACF.SelectMenuTreeNode", {Name = "MainMenuCPanel", Select = "#acf.menu.baseplates"}):DelayByLength()
 
 Chapter:AddDelay(1)
-local Chapter = Storyboard:Chapter("Options")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.baseplates.chapter.options"))
 Chapter:AddDelay(1)
 
-Chapter:AddInstruction("Caption", {
-    Text = "Scroll down and set the Length and Width to your desired size. For this example, use 240x96x1.5.",
+Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.baseplates.02",
     TextLength = 3,
 })
 
@@ -47,17 +47,17 @@ Chapter:AddInstruction("ACF.SetPanelSlider", {Name = "MainMenuCPanel", SliderNam
 Chapter:AddInstruction("ACF.SetPanelSlider", {Name = "MainMenuCPanel", SliderName = "#acf.menu.baseplates.plate_width", Value = 96}):DelayByLength()
 Chapter:AddInstruction("ACF.SetPanelSlider", {Name = "MainMenuCPanel", SliderName = "#acf.menu.baseplates.plate_thickness", Value = 1.5}):DelayByLength()
 
-Chapter:AddInstruction("Caption", {
-    Text = "Average tank baseplates are typically around 144x78x1.5. This depends on the size of your tank.",
+Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.baseplates.03",
     TextLength = 3,
 })
 
 Chapter:AddDelay(1)
-local Chapter = Storyboard:Chapter("Spawning")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.baseplates.chapter.spawning"))
 Chapter:AddDelay(1)
 
-Chapter:AddInstruction("Caption", {
-    Text = "Press Mouse1 (Left Click) to spawn a baseplate where you're aiming.",
+Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.baseplates.04",
     TextLength = 3,
 })
 
@@ -79,13 +79,13 @@ Chapter:AddInstruction("RemovePanel", {Name = "MainMenuCPanel", Length = 1}):Del
 Chapter:AddInstruction("HideToolgun", {}):DelayByLength()
 
 Chapter:AddDelay(1)
-local Chapter = Storyboard:Chapter("Orientation")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.baseplates.chapter.orientation"))
 Chapter:AddDelay(1)
 
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "It should have automatically faced north when spawned.\nAlways build with them facing north."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.baseplates.05"}))
 
-Chapter:AddInstruction("Caption", {
-    Text = "North",
+Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.baseplates.06",
     Horizontal = TEXT_ALIGN_RIGHT,
     Position = Vector(0, -100, 0),
     ParentTo = "Baseplate1",
@@ -93,8 +93,8 @@ Chapter:AddInstruction("Caption", {
     UseEntity = true,
 })
 
-Chapter:AddInstruction("Caption", {
-    Text = "South",
+Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.baseplates.07",
     Horizontal = TEXT_ALIGN_RIGHT,
     Position = Vector(0, 100, 0),
     ParentTo = "Baseplate1",
@@ -102,8 +102,8 @@ Chapter:AddInstruction("Caption", {
     UseEntity = true,
 })
 
-Chapter:AddInstruction("Caption", {
-    Text = "East",
+Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.baseplates.08",
     Horizontal = TEXT_ALIGN_RIGHT,
     Position = Vector(-100, 0, 0),
     ParentTo = "Baseplate1",
@@ -111,8 +111,8 @@ Chapter:AddInstruction("Caption", {
     UseEntity = true,
 })
 
-Chapter:AddInstruction("Caption", {
-    Text = "West",
+Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.baseplates.09",
     Horizontal = TEXT_ALIGN_RIGHT,
     Position = Vector(100, 0, 0),
     ParentTo = "Baseplate1",
@@ -125,31 +125,31 @@ Chapter:AddDelay(2)
 Chapter:AddInstruction("MoveCameraLookAt", {Length = 1,  Angle = 55, Distance = 1300, Height = 600}):DelayByLength()
 
 Chapter:AddDelay(1)
-local Chapter = Storyboard:Chapter("Info")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.baseplates.chapter.info"))
 Chapter:AddDelay(1)
 
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Baseplates are the core of any ACF contraption and are REQUIRED for your vehicles to work."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.baseplates.10"}))
 
 Chapter:AddDelay(1)
-local Chapter = Storyboard:Chapter("Baseplate Seats")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.baseplates.chapter.baseplate_seats"))
 Chapter:AddDelay(1)
 
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Baseplates contain seats which are invisible to damage and view.\nPress ALT + E to sit in them."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.baseplates.11"}))
 
 local AltKey = Chapter:AddInstruction("KeyPress", {Name = "AltKey", Key = "Alt", Position = Vector(0.45, 0.85, 0), Hold = 1})
 Chapter:AddInstruction("KeyPress", {Name = "EKey", Key = "E", Position = Vector(0.55, 0.85, 0), Hold = 1})
 AltKey:DelayByLength()
 
 Chapter:AddDelay(1)
-local Chapter = Storyboard:Chapter("Baseplate Seats (Wiremod)")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.baseplates.chapter.baseplate_seats_wiremod"))
 Chapter:AddDelay(1)
 
-Chapter:AddInstruction("Caption", {Text = "(Optional) If you are familiar with Wiremod, you can link Pod/Cam/EGP controllers by right click linking them to the baseplate with the wire tool."})
+Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.baseplates.12"})
 
 -- Spawn in pod controller
 Chapter:AddInstruction("PlaceModel", {
     Name = "Pod1",
-    IdentifyAs = "Pod Controller",
+    IdentifyAs = "#acf.ponder.identify.pod_controller",
     Model = "models/jaanus/wiretool/wiretool_range.mdl",
     Position = Vector(-80, 0, 0),
     ComeFrom = Vector(0, 0, 30)
@@ -169,10 +169,10 @@ Chapter:AddDelay(1)
 Chapter:AddInstruction("RemoveModel", {Name = "Pod1"}):DelayByLength()
 
 Chapter:AddDelay(1)
-local Chapter = Storyboard:Chapter("Baseplate Collisions")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.baseplates.chapter.baseplate_collisions"))
 Chapter:AddDelay(1)
 
-Chapter:AddInstruction("Caption", {Text = "Baseplates will collide with other baseplates."})
+Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.baseplates.13"})
 
 Chapter:AddInstruction("MoveCameraLookAt", {Length = 1,  Angle = 45, Distance = 3000}):DelayByLength()
 

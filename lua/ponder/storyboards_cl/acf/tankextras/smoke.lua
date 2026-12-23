@@ -1,123 +1,123 @@
 local Storyboard = Ponder.API.NewStoryboard("acf", "tankextras", "smoke")
-Storyboard:WithName("Smoke")
+Storyboard:WithName("acf.ponder.tankextras.smoke.name")
 Storyboard:WithModelIcon("models/bluemetaknight/laser_detector.mdl")
-Storyboard:WithDescription("Learn how smoke clouds block optics, lasers and IRST.")
+Storyboard:WithDescription("acf.ponder.tankextras.smoke.desc")
 Storyboard:WithIndexOrder(5)
 
 -------------------------------------------------------------------------------------------------
-local Chapter = Storyboard:Chapter("Laser Warning Receiver")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankextras.smoke.chapter.laser_warning_receiver"))
 Chapter:AddInstruction("MoveCameraLookAt", {Length = 1, Angle = -225, Distance = 1800}):DelayByLength()
 
 Chapter:AddDelay(Chapter:AddInstruction("PlaceModels", {
     Length = 0.5,
     Models = {
-        {Name = "Receiver", IdentifyAs = "Laser Warning Receiver", Model = "models/bluemetaknight/laser_detector.mdl", Angles = Angle(0, -90, 0), Position = Vector(0, 200, 15), ComeFrom = Vector(0, 0, 50), },
+        {Name = "Receiver", IdentifyAs = "#acf.ponder.identify.laser_warning_receiver", Model = "models/bluemetaknight/laser_detector.mdl", Angles = Angle(0, -90, 0), Position = Vector(0, 200, 15), ComeFrom = Vector(0, 0, 50), },
     }
 }))
 
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "A Laser Warning Receiver watches for laser light crossing its trace to the source, then warns you when one does."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankextras.smoke.01"}))
 
 -------------------------------------------------------------------------------------------------
-local Chapter = Storyboard:Chapter("Triggering the Receiver")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankextras.smoke.chapter.triggering_the_receiver"))
 
 Chapter:AddDelay(Chapter:AddInstruction("PlaceModels", {
     Length = 0.5,
     Models = {
-        {Name = "LaserComputer", IdentifyAs = "Laser Guidance Computer", Model = "models/props_lab/monitor01b.mdl", Angles = Angle(0, 90, 0), Position = Vector(-40, -200, 15), ComeFrom = Vector(0, 0, 50), },
-        {Name = "OpticalComputer", IdentifyAs = "Optical Guidance Computer", Model = "models/props_lab/monitor01b.mdl", Angles = Angle(0, 90, 0), Position = Vector(40, -200, 15), ComeFrom = Vector(0, 0, 50), },
+        {Name = "LaserComputer", IdentifyAs = "#acf.ponder.identify.laser_guidance_computer", Model = "models/props_lab/monitor01b.mdl", Angles = Angle(0, 90, 0), Position = Vector(-40, -200, 15), ComeFrom = Vector(0, 0, 50), },
+        {Name = "OpticalComputer", IdentifyAs = "#acf.ponder.identify.optical_guidance_computer", Model = "models/props_lab/monitor01b.mdl", Angles = Angle(0, 90, 0), Position = Vector(40, -200, 15), ComeFrom = Vector(0, 0, 50), },
     }
 }))
 
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "A Laser Guidance Computer actively lases its target. That laser light is exactly what a Warning Receiver listens for."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankextras.smoke.02"}))
 Chapter:AddInstruction("DebugLine", {Name = "LaserTrace", Start = Vector(-40, -200, 15), End = Vector(0, 200, 15), Color = Color(255, 170, 60, 255)}):DelayByLength()
 Chapter:AddInstruction("AddHalo", {Target = "Receiver", Color = Color(255, 220, 100, 255)})
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "The receiver reacts and warns you."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankextras.smoke.03"}))
 Chapter:AddInstruction("RemoveHalo", {Target = "Receiver"})
 Chapter:AddInstruction("RemoveDebugOverlay", {Name = "LaserTrace"})
 
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "An Optical Guidance Computer tracks its target visually instead. No laser involved, so it never trips a Laser Warning Receiver."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankextras.smoke.04"}))
 Chapter:AddInstruction("DebugLine", {Name = "OpticalTrace", Start = Vector(40, -200, 15), End = Vector(0, 200, 15), Color = Color(150, 150, 150, 255)}):DelayByLength()
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "No warning. The receiver only reacts to laser light, not any other way of tracking a target."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankextras.smoke.05"}))
 Chapter:AddInstruction("RemoveDebugOverlay", {Name = "OpticalTrace"})
 
 Chapter:AddInstruction("RemoveModel", {Name = "OpticalComputer"}):DelayByLength()
 
 -------------------------------------------------------------------------------------------------
-local Chapter = Storyboard:Chapter("Smoke Blocks the Warning Receiver")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankextras.smoke.chapter.smoke_blocks_the_warning_receiver"))
 
 Chapter:AddInstruction("RemoveModel", {Name = "LaserComputer"}):DelayByLength()
 Chapter:AddDelay(Chapter:AddInstruction("PlaceModels", {
     Length = 0.5,
     Models = {
-        {Name = "LaserComputer", IdentifyAs = "Laser Guidance Computer", Model = "models/props_lab/monitor01b.mdl", Angles = Angle(0, 90, 0), Position = Vector(0, -200, 15), ComeFrom = Vector(0, 0, 50), },
+        {Name = "LaserComputer", IdentifyAs = "#acf.ponder.identify.laser_guidance_computer", Model = "models/props_lab/monitor01b.mdl", Angles = Angle(0, 90, 0), Position = Vector(0, -200, 15), ComeFrom = Vector(0, 0, 50), },
     }
 }))
 
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "A smoke cloud is a volume of particles, created when Smoke ammunition detonates. It isn't an entity, just an area that blocks certain traces."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankextras.smoke.06"}))
 
 Chapter:AddInstruction("DebugLine", {Name = "Trace", Start = Vector(0, -200, 15), End = Vector(0, 200, 15), Color = Color(100, 255, 100, 255)}):DelayByLength()
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "With nothing in the way, the laser's trace reaches the receiver and triggers it."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankextras.smoke.07"}))
 Chapter:AddInstruction("RemoveDebugOverlay", {Name = "Trace"})
 
 Chapter:AddInstruction("DebugSphere", {Name = "Cloud", Position = Vector(0, 0, 20), Radius = 55, Color = Color(200, 200, 200, 120)}):DelayByLength()
 Chapter:AddInstruction("DebugLine", {Name = "Trace", Start = Vector(0, -200, 15), End = Vector(0, -55, 17), Color = Color(255, 170, 60, 255)}):DelayByLength()
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "A smoke cloud between them clips that trace short, stopping it at the near edge of the cloud instead."}))
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Even with an active lock, the laser never reaches the receiver, so smoke keeps you from being warned."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankextras.smoke.08"}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankextras.smoke.09"}))
 Chapter:AddInstruction("RemoveDebugOverlay", {Name = "Trace"})
 
 Chapter:AddInstruction("RemoveModel", {Name = "LaserComputer"}):DelayByLength()
 Chapter:AddInstruction("RemoveModel", {Name = "Receiver"}):DelayByLength()
 
 -------------------------------------------------------------------------------------------------
-local Chapter = Storyboard:Chapter("IRST")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankextras.smoke.chapter.irst"))
 
 Chapter:AddInstruction("RemoveDebugOverlay", {Name = "Cloud"})
 
 Chapter:AddDelay(Chapter:AddInstruction("PlaceModels", {
     Length = 0.5,
     Models = {
-        {Name = "IRST", IdentifyAs = "IRST", Model = "models/props_lab/monitor01b.mdl", Angles = Angle(0, 90, 0), Position = Vector(-70, -200, 15), ComeFrom = Vector(0, 0, 50), },
-        {Name = "Radar", IdentifyAs = "Radar", Model = "models/radar/radar_sml.mdl", Angles = Angle(0, 90, 0), Position = Vector(70, -200, 15), ComeFrom = Vector(0, 0, 50), },
+        {Name = "IRST", IdentifyAs = "#acf.ponder.identify.irst", Model = "models/props_lab/monitor01b.mdl", Angles = Angle(0, 90, 0), Position = Vector(-70, -200, 15), ComeFrom = Vector(0, 0, 50), },
+        {Name = "Radar", IdentifyAs = "#acf.ponder.identify.radar", Model = "models/radar/radar_sml.mdl", Angles = Angle(0, 90, 0), Position = Vector(70, -200, 15), ComeFrom = Vector(0, 0, 50), },
         {Name = "TargetBase", IdentifyAs = "", Model = "models/hunter/plates/plate2x5.mdl", Angles = Angle(0, 0, 0), Position = Vector(0, 200, 0), ComeFrom = Vector(0, 0, 50), Scale = Vector(0.4, 0.4, 1), },
-        {Name = "TargetCrate", IdentifyAs = "Ammo Crate", Model = "models/acf/core/s_ammo.mdl", Angles = Angle(0, 0, 0), Position = Vector(0, 200, 16), ComeFrom = Vector(0, 0, 50), Scale = Vector(1.5, 1.5, 1), },
-        {Name = "TargetCannon", IdentifyAs = "Cannon", Model = "models/tankgun_new/tankgun_100mm.mdl", Angles = Angle(0, -90, 0), Position = Vector(0, 200, 40), ComeFrom = Vector(0, 0, 50), },
+        {Name = "TargetCrate", IdentifyAs = "#acf.ponder.identify.ammo_crate", Model = "models/acf/core/s_ammo.mdl", Angles = Angle(0, 0, 0), Position = Vector(0, 200, 16), ComeFrom = Vector(0, 0, 50), Scale = Vector(1.5, 1.5, 1), },
+        {Name = "TargetCannon", IdentifyAs = "#acf.ponder.identify.cannon", Model = "models/tankgun_new/tankgun_100mm.mdl", Angles = Angle(0, -90, 0), Position = Vector(0, 200, 40), ComeFrom = Vector(0, 0, 50), },
     }
 }))
 
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "The IRST relies on a clear trace to each target it's scanning."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankextras.smoke.10"}))
 Chapter:AddInstruction("DebugLine", {Name = "IRSTTrace", Start = Vector(-70, -200, 15), End = Vector(0, 200, 16), Color = Color(100, 255, 100, 255)}):DelayByLength()
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "With nothing in the way, that trace reaches the target and the IRST detects it."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankextras.smoke.11"}))
 Chapter:AddInstruction("RemoveDebugOverlay", {Name = "IRSTTrace"})
 
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "A smoke cloud between them hides anything behind it."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankextras.smoke.12"}))
 Chapter:AddInstruction("DebugSphere", {Name = "Cloud", Position = Vector(0, 0, 20), Radius = 55, Color = Color(200, 200, 200, 120)}):DelayByLength()
 Chapter:AddInstruction("DebugLine", {Name = "IRSTTrace", Start = Vector(-70, -200, 15), End = Vector(-41, -36, 15), Color = Color(255, 80, 80, 255)}):DelayByLength()
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "The IRST's trace clips short at the cloud's edge, so it never sees the target."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankextras.smoke.13"}))
 
 Chapter:AddInstruction("DebugLine", {Name = "RadarTrace", Start = Vector(70, -200, 15), End = Vector(0, 200, 16), Color = Color(100, 255, 100, 255)}):DelayByLength()
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "A radar doesn't rely on that trace, so the same smoke cloud doesn't stop it from locking on."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankextras.smoke.14"}))
 
 Chapter:AddInstruction("RemoveDebugOverlay", {Name = "IRSTTrace"})
 Chapter:AddInstruction("RemoveDebugOverlay", {Name = "RadarTrace"})
 Chapter:AddInstruction("RemoveDebugOverlay", {Name = "Cloud"})
 
 -------------------------------------------------------------------------------------------------
-local Chapter = Storyboard:Chapter("AIO Controller")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankextras.smoke.chapter.aio_controller"))
 Chapter:AddDelay(Chapter:AddInstruction("RemoveModels", {Models = {{Name = "IRST"}, {Name = "Radar"}, {Name = "TargetBase"}, {Name = "TargetCrate"}, {Name = "TargetCannon"}}}))
 Chapter:AddInstruction("MoveCameraLookAt", {Length = 1, Angle = -225, Distance = 800}):DelayByLength()
 Chapter:AddDelay(Chapter:AddInstruction("PlaceModels", {
     Length = 0.5,
     Models = {
-        {Name = "AIO", IdentifyAs = "AIO Controller", Model = "models/hunter/plates/plate025x025.mdl", Angles = Angle(0, 0, 0), Position = Vector(0, 0, 3), ComeFrom = Vector(0, 0, 50), },
-        {Name = "Receiver", IdentifyAs = "Laser Warning Receiver", Model = "models/bluemetaknight/laser_detector.mdl", Angles = Angle(0, -90, 0), Position = Vector(-40, 0, 15), ComeFrom = Vector(0, 0, 50), },
-        {Name = "Launcher", IdentifyAs = "Smoke Launcher", Model = "models/launcher/40mmsl.mdl", Angles = Angle(-30, 90, 0), Position = Vector(40, 0, 15), ComeFrom = Vector(0, 0, 50), },
+        {Name = "AIO", IdentifyAs = "#acf.ponder.identify.aio_controller", Model = "models/hunter/plates/plate025x025.mdl", Angles = Angle(0, 0, 0), Position = Vector(0, 0, 3), ComeFrom = Vector(0, 0, 50), },
+        {Name = "Receiver", IdentifyAs = "#acf.ponder.identify.laser_warning_receiver", Model = "models/bluemetaknight/laser_detector.mdl", Angles = Angle(0, -90, 0), Position = Vector(-40, 0, 15), ComeFrom = Vector(0, 0, 50), },
+        {Name = "Launcher", IdentifyAs = "#acf.ponder.identify.smoke_launcher", Model = "models/launcher/40mmsl.mdl", Angles = Angle(-30, 90, 0), Position = Vector(40, 0, 15), ComeFrom = Vector(0, 0, 50), },
     }
 }))
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Link warning receivers and smoke launchers to an AIO controller. Warnings show on its HUD, and Shift fires the launchers."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankextras.smoke.15"}))
 Chapter:AddInstruction("ShowToolgun", {Tool = language.GetPhrase("tool.acf_menu.menu_name")}):DelayByLength()
 Chapter:AddDelay(Chapter:AddInstruction("ACF Menu", {Children = {"Receiver", "Launcher"}, Target = "AIO", Easing = math.ease.InOutQuad, Length = 2}))
 Chapter:AddInstruction("HideToolgun", {}):DelayByLength()
 Chapter:AddDelay(Chapter:AddInstruction("ACF.ShowAIOMenu", {Target = "AIO"}))
 Chapter:AddInstruction("ACF.SetAIOSetting", {Name = "AIOMenu", Setting = "SmokeFuse"}):DelayByLength()
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "SmokeFuse sets how many seconds after firing the smoke bursts."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankextras.smoke.16"}))
 Chapter:AddInstruction("RemovePanel", {Name = "AIOMenu", Length = 0.5}):DelayByLength()
