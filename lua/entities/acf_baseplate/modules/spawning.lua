@@ -4,8 +4,12 @@ local Con = ACF.Contraption
 
 function ENT:ACF_PostUpdateEntityData()
 	self.BaseplateSize = Vector(self:ACF_GetUserVar("Length"), self:ACF_GetUserVar("Width"), self:ACF_GetUserVar("Thickness"))
+
+	-- Resizing makes a new physics object, which would lose the weight set by the player
+	local Mass = self:GetPhysicsObject():GetMass()
 	self:SetSize(self.BaseplateSize)
-	Con.ClearEntityDamping(self) -- Resizing makes a new physics object
+	self:GetPhysicsObject():SetMass(Mass)
+	Con.ClearEntityDamping(self) -- The new physics object starts with damping and drag
 
 	local BPTypeInst = self:ACF_GetUserVar("BaseplateType")
 	if BPTypeInst and BPTypeInst.OnInitialize then

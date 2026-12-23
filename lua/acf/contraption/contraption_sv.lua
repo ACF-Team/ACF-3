@@ -570,7 +570,7 @@ do -- ASSUMING DIRECT CONTROL
 				-- Required due for AD2 support, if this isn't present then entities will never get set to their required weight on dupe paste
 				if Ent.IsACFEntity and not Ent.ACF_UserWeighable and Ent.ACF then Contraption.SetMass(Ent, Ent.ACF.Mass) return end
 
-				if Ent.ACF_Volumetric_Mesh and not Ent.ACF_UserWeighable then
+				if Ent.ACF_Volumetric_Mesh then
 					local HasNonDefault = false
 					for _, MaterialID in pairs(Ent.ACF_Volumetric_Materials or {}) do
 						if MaterialID ~= "Default" then HasNonDefault = true break end
