@@ -3,6 +3,7 @@ local Classes   = ACF.Classes
 
 Classes.DefineClass("ACF.Ammunition.APCR", "ACF.Ammunition.AP", function(CLASS, BASE)
 	CLASS.Name		 = "Armor Piercing Composite Rigid"
+	CLASS.Label		 = "#acf.names.ammo_type.armor_piercing_composite_rigid"
 	CLASS.SpawnIcon   = "acf/icons/shell_apcr.png"
 	CLASS.Bodygroup   = 2 -- APCR bodygroup index
 	CLASS.Description = "#acf.descs.ammo.apcr"

@@ -6,7 +6,8 @@ Classes.DefineClass("ACF.Components.Exhaust", "ACF.Components.BaseComponent", fu
 	local Help = "acf.menu.components.exhaust_help"
 
 	CLASS.Name        = "Exhaust"
-	CLASS.Description = "An exhaust with an engine smoke system that lays a smoke screen behind the vehicle."
+	CLASS.Label        = "#acf.names.component.exhaust"
+	CLASS.Description = "#acf.descs.components.exhaust"
 	CLASS.Icon        = "icon16/weather_clouds.png"
 	CLASS.Model       = "models/sprops/trans/exhaust/tip_2.mdl"
 	CLASS.Entity      = "acf_exhaust"

@@ -3,11 +3,13 @@ local Classes = ACF.Classes
 
 Classes.DefineClass("ACF.Engines.I4", "ACF.Engines.BaseEngine", function(CLASS)
 	CLASS.Name = "Inline 4 Engine"
+	CLASS.GroupLabel = "#acf.names.engine_group.i4"
 end)
 
 do -- Petrol Engines
 	Classes.DefineClass("ACF.Engines.1.5-I4", "ACF.Engines.I4", function(CLASS)
 		CLASS.Name		 = "1.5L I4 Petrol"
+		CLASS.Label		 = "#acf.names.engine.1_5_i4"
 		CLASS.Description	 = "#acf.descs.engines.i4.1_5"
 		CLASS.Model		 = "models/engines/inline4s.mdl"
 		CLASS.Sound		 = "acf_base/engines/i4_petrolsmall2.wav"
@@ -27,6 +29,7 @@ do -- Petrol Engines
 
 	Classes.DefineClass("ACF.Engines.3.7-I4", "ACF.Engines.I4", function(CLASS)
 		CLASS.Name		 = "3.7L I4 Petrol"
+		CLASS.Label		 = "#acf.names.engine.3_7_i4"
 		CLASS.Description	 = "#acf.descs.engines.i4.3_7"
 		CLASS.Model		 = "models/engines/inline4m.mdl"
 		CLASS.Sound		 = "acf_base/engines/i4_petrolmedium2.wav"
@@ -46,6 +49,7 @@ do -- Petrol Engines
 
 	Classes.DefineClass("ACF.Engines.16.0-I4", "ACF.Engines.I4", function(CLASS)
 		CLASS.Name		 = "16.0L I4 Petrol"
+		CLASS.Label		 = "#acf.names.engine.16_0_i4"
 		CLASS.Description	 = "#acf.descs.engines.i4.16_0"
 		CLASS.Model		 = "models/engines/inline4l.mdl"
 		CLASS.Sound		 = "acf_base/engines/i4_petrollarge.wav"
@@ -67,6 +71,7 @@ end
 do -- Diesel Engines
 	Classes.DefineClass("ACF.Engines.1.6-I4", "ACF.Engines.I4", function(CLASS)
 		CLASS.Name		 = "1.6L I4 Diesel"
+		CLASS.Label		 = "#acf.names.engine.1_6_i4"
 		CLASS.Description	 = "#acf.descs.engines.i4.1_6"
 		CLASS.Model		 = "models/engines/inline4s.mdl"
 		CLASS.Sound		 = "acf_base/engines/i4_diesel2.wav"
@@ -86,6 +91,7 @@ do -- Diesel Engines
 
 	Classes.DefineClass("ACF.Engines.3.1-I4", "ACF.Engines.I4", function(CLASS)
 		CLASS.Name		 = "3.1L I4 Diesel"
+		CLASS.Label		 = "#acf.names.engine.3_1_i4"
 		CLASS.Description	 = "#acf.descs.engines.i4.3_1"
 		CLASS.Model		 = "models/engines/inline4m.mdl"
 		CLASS.Sound		 = "acf_base/engines/i4_dieselmedium.wav"
@@ -105,6 +111,7 @@ do -- Diesel Engines
 
 	Classes.DefineClass("ACF.Engines.15.0-I4", "ACF.Engines.I4", function(CLASS)
 		CLASS.Name		 = "15.0L I4 Diesel"
+		CLASS.Label		 = "#acf.names.engine.15_0_i4"
 		CLASS.Description	 = "#acf.descs.engines.i4.15_0"
 		CLASS.Model		 = "models/engines/inline4l.mdl"
 		CLASS.Sound		 = "acf_base/engines/i4_diesellarge.wav"

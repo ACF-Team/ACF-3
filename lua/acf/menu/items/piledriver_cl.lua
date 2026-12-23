@@ -47,7 +47,7 @@ local function Build(Menu, Contexts)
 		-- Penetration is reported on GUIData (via GetDisplayData), not on BulletData.
 		local MaxPen = (Ammo.GUIData and Ammo.GUIData.MaxPen) or 0
 
-		ClassName:SetText(language.GetPhrase("acf.menu.fun.piledrivers.class_name"):format(math.Round(Cal, 2), Class.Name))
+		ClassName:SetText(language.GetPhrase("acf.menu.fun.piledrivers.class_name"):format(math.Round(Cal, 2), language.GetPhrase(Class.Label or Class.Name)))
 		ClassInfo:SetText(language.GetPhrase("acf.menu.fun.piledrivers.stats"):format(Class.Mass * Scale, Class.Cyclic, Class.MagSize, Class.ChargeRate))
 		ClassStats:SetText(language.GetPhrase("acf.menu.fun.piledrivers.damage_stats"):format(math.Round(MaxPen, 2), math.Round(BulletData.MuzzleVel or 0, 2), BulletData.ProjLength or 0, ACF.FormatMass(BulletData.ProjMass or 0)))
 	end

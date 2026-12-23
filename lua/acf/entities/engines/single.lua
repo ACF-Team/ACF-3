@@ -3,11 +3,13 @@ local Classes = ACF.Classes
 
 Classes.DefineClass("ACF.Engines.I1", "ACF.Engines.BaseEngine", function(CLASS)
 	CLASS.Name = "Single Cylinder Engine"
+	CLASS.GroupLabel = "#acf.names.engine_group.i1"
 end)
 
 do
 	Classes.DefineClass("ACF.Engines.0.25-I1", "ACF.Engines.I1", function(CLASS)
 		CLASS.Name		 = "250cc Single Cylinder"
+		CLASS.Label		 = "#acf.names.engine.0_25_i1"
 		CLASS.Description	 = "#acf.descs.engines.i1.0_25"
 		CLASS.Model		 = "models/engines/1cylsml.mdl"
 		CLASS.Sound		 = "acf_base/engines/i1_small.wav"
@@ -27,6 +29,7 @@ do
 
 	Classes.DefineClass("ACF.Engines.0.5-I1", "ACF.Engines.I1", function(CLASS)
 		CLASS.Name		 = "500cc Single Cylinder"
+		CLASS.Label		 = "#acf.names.engine.0_5_i1"
 		CLASS.Description	 = "#acf.descs.engines.i1.0_5"
 		CLASS.Model		 = "models/engines/1cylmed.mdl"
 		CLASS.Sound		 = "acf_base/engines/i1_medium.wav"
@@ -46,6 +49,7 @@ do
 
 	Classes.DefineClass("ACF.Engines.1.3-I1", "ACF.Engines.I1", function(CLASS)
 		CLASS.Name		 = "1300cc Single Cylinder"
+		CLASS.Label		 = "#acf.names.engine.1_3_i1"
 		CLASS.Description	 = "#acf.descs.engines.i1.1_3"
 		CLASS.Model		 = "models/engines/1cylbig.mdl"
 		CLASS.Sound		 = "acf_base/engines/i1_large.wav"

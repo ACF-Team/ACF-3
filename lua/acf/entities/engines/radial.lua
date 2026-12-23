@@ -2,11 +2,13 @@ local ACF     = ACF
 local Classes = ACF.Classes
 Classes.DefineClass("ACF.Engines.R7", "ACF.Engines.BaseEngine", function(CLASS)
 	CLASS.Name = "Radial 7 Engine"
+	CLASS.GroupLabel = "#acf.names.engine_group.r7"
 end)
 
 do
 	Classes.DefineClass("ACF.Engines.3.8-R7", "ACF.Engines.R7", function(CLASS)
 		CLASS.Name		 = "3.8L R7 Petrol"
+		CLASS.Label		 = "#acf.names.engine.3_8_r7"
 		CLASS.Description	 = "#acf.descs.engines.r7.3_8"
 		CLASS.Model		 = "models/engines/radial7s.mdl"
 		CLASS.Sound		 = "acf_base/engines/r7_petrolsmall.wav"
@@ -26,6 +28,7 @@ do
 
 	Classes.DefineClass("ACF.Engines.11.0-R7", "ACF.Engines.R7", function(CLASS)
 		CLASS.Name		 = "11.0L R7 Petrol"
+		CLASS.Label		 = "#acf.names.engine.11_0_r7"
 		CLASS.Description	 = "#acf.descs.engines.r7.11_0"
 		CLASS.Model		 = "models/engines/radial7m.mdl"
 		CLASS.Sound		 = "acf_base/engines/r7_petrolmedium.wav"
@@ -45,6 +48,7 @@ do
 
 	Classes.DefineClass("ACF.Engines.8.0-R7", "ACF.Engines.R7", function(CLASS)
 		CLASS.Name		 = "8.0L R7 Diesel"
+		CLASS.Label		 = "#acf.names.engine.8_0_r7"
 		CLASS.Description	 = "#acf.descs.engines.r7.8_0"
 		CLASS.Model		 = "models/engines/radial7m.mdl"
 		CLASS.Sound		 = "acf_base/engines/r7_petrolmedium.wav"
@@ -64,6 +68,7 @@ do
 
 	Classes.DefineClass("ACF.Engines.24.0-R7", "ACF.Engines.R7", function(CLASS)
 		CLASS.Name		 = "24.0L R7 Petrol"
+		CLASS.Label		 = "#acf.names.engine.24_0_r7"
 		CLASS.Description	 = "#acf.descs.engines.r7.24_0"
 		CLASS.Model		 = "models/engines/radial7l.mdl"
 		CLASS.Sound		 = "acf_base/engines/r7_petrollarge.wav"

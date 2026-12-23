@@ -2,13 +2,14 @@ local ACF     = ACF
 local Classes = ACF.Classes
 Classes.DefineClass("ACF.Missiles.Fuze.Altitude", "ACF.Missiles.Fuze.Contact", function(CLASS)
 	CLASS.Name = "Altitude"
+	CLASS.Label = "#acf.names.fuze.altitude"
 	-- Shared so the ammo menu can price missile rounds clientside.
 	function CLASS:GetCost()
 		return 0.1
 	end
 
 	if CLIENT then
-		CLASS.Description = "This fuze tracks the guidance module's target and detonates once it crosses the altitude of the target position."
+		CLASS.Description = "#acf.descs.fuzes.altitude"
 	else
 
 		function CLASS:GetDetonate(Missile, Guidance)

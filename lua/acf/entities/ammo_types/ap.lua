@@ -3,6 +3,7 @@ local Classes   = ACF.Classes
 
 Classes.DefineClass("ACF.Ammunition.AP", "ACF.Ammunition.BaseAmmo", function(CLASS)
 	CLASS.Name		 = "Armor Piercing"
+	CLASS.Label		 = "#acf.names.ammo_type.armor_piercing"
 	CLASS.SpawnIcon   = "acf/icons/shell_ap.png"
 	CLASS.Description = "#acf.descs.ammo.ap"
 	CLASS.Blacklist = {

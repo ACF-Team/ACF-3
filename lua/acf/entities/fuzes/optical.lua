@@ -3,6 +3,7 @@ local Classes = ACF.Classes
 
 Classes.DefineClass("ACF.Missiles.Fuze.Optical", "ACF.Missiles.Fuze.Contact", function(CLASS, BASE)
 	CLASS.Name = "Optical"
+	CLASS.Label = "#acf.names.fuze.optical"
 	CLASS.MinDistance = 40
 	CLASS.MaxDistance = 2500
 
@@ -19,7 +20,7 @@ Classes.DefineClass("ACF.Missiles.Fuze.Optical", "ACF.Missiles.Fuze.Contact", fu
 	end
 
 	if CLIENT then
-		CLASS.Description = "This fuze fires a beam directly ahead and detonates when the beam hits something close-by. Distance in inches."
+		CLASS.Description = "#acf.descs.fuzes.optical"
 
 		function CLASS:AddMenuControls(Base, ToolData, ...)
 			BASE.AddMenuControls(self, Base, ToolData, ...)

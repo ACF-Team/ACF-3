@@ -27,6 +27,7 @@ end
 
 Classes.DefineClass("ACF.Gearboxes.Auto", "ACF.Gearboxes.BaseGearbox", function(CLASS)
 	CLASS.Name			= "Automatic"
+	CLASS.GroupLabel			= "#acf.names.gearbox_group.auto"
 	-- Costs more than a manual for shifting itself
 	CLASS.Cost			= { Base = 1, PerGear = 0.15, PerKNm = 0.6, Exponent = 0.5 }
 	CLASS.CreateMenu	= ACF.AutomaticGearboxMenu
@@ -123,8 +124,10 @@ end)
 do -- Scalable Gearboxes
 	Classes.DefineClass("ACF.Gearboxes.Auto-L", "ACF.Gearboxes.Auto", function(CLASS)
 		CLASS.Name			= "Automatic, Inline"
+		CLASS.Label			= "#acf.names.gearbox.auto_l"
 		CLASS.ModelName		= "Inline"
-		CLASS.Description	= "An inline gearbox capable of automatically shifting gears based on speed."
+		CLASS.ModelLabel		= "#acf.names.gearbox_shape.inline"
+		CLASS.Description	= "#acf.descs.gearboxes.auto_l"
 		CLASS.ID			= "Auto-L"
 		CLASS.Model			= "models/engines/linear_s.mdl"
 		CLASS.Mass			= Gear3SW
@@ -138,8 +141,10 @@ do -- Scalable Gearboxes
 
 	Classes.DefineClass("ACF.Gearboxes.Auto-T", "ACF.Gearboxes.Auto", function(CLASS)
 		CLASS.Name			= "Automatic, Transaxial"
+		CLASS.Label			= "#acf.names.gearbox.auto_t"
 		CLASS.ModelName		= "Transaxial"
-		CLASS.Description	= "A transaxial gearbox capable of automatically shifting gears based on speed."
+		CLASS.ModelLabel		= "#acf.names.gearbox_shape.transaxial"
+		CLASS.Description	= "#acf.descs.gearboxes.auto_t"
 		CLASS.ID			= "Auto-T"
 		CLASS.Model			= "models/engines/transaxial_s.mdl"
 		CLASS.Mass			= Gear3SW
@@ -153,8 +158,10 @@ do -- Scalable Gearboxes
 
 	Classes.DefineClass("ACF.Gearboxes.Auto-ST", "ACF.Gearboxes.Auto", function(CLASS)
 		CLASS.Name			= "Automatic, Straight"
+		CLASS.Label			= "#acf.names.gearbox.auto_st"
 		CLASS.ModelName		= "Straight"
-		CLASS.Description	= "A straight-through gearbox capable of automatically shifting gears based on speed."
+		CLASS.ModelLabel		= "#acf.names.gearbox_shape.straight"
+		CLASS.Description	= "#acf.descs.gearboxes.auto_st"
 		CLASS.ID			= "Auto-ST"
 		CLASS.Model			= "models/engines/t5small.mdl"
 		CLASS.Mass			= Gear3SW

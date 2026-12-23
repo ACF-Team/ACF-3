@@ -2,11 +2,13 @@ local ACF     = ACF
 local Classes = ACF.Classes
 Classes.DefineClass("ACF.Engines.V8", "ACF.Engines.BaseEngine", function(CLASS)
 	CLASS.Name = "V8 Engine"
+	CLASS.GroupLabel = "#acf.names.engine_group.v8"
 end)
 
 do -- Petrol Engines
 	Classes.DefineClass("ACF.Engines.5.7-V8", "ACF.Engines.V8", function(CLASS)
 		CLASS.Name		 = "5.7L V8 Petrol"
+		CLASS.Label		 = "#acf.names.engine.5_7_v8"
 		CLASS.Description	 = "#acf.descs.engines.v8.5_7"
 		CLASS.Model		 = "models/engines/v8s.mdl"
 		CLASS.Sound		 = "acf_base/engines/v8_petrolsmall.wav"
@@ -26,6 +28,7 @@ do -- Petrol Engines
 
 	Classes.DefineClass("ACF.Engines.9.0-V8", "ACF.Engines.V8", function(CLASS)
 		CLASS.Name		 = "9.0L V8 Petrol"
+		CLASS.Label		 = "#acf.names.engine.9_0_v8"
 		CLASS.Description	 = "#acf.descs.engines.v8.9_0"
 		CLASS.Model		 = "models/engines/v8m.mdl"
 		CLASS.Sound		 = "acf_base/engines/v8_petrolmedium.wav"
@@ -45,6 +48,7 @@ do -- Petrol Engines
 
 	Classes.DefineClass("ACF.Engines.18.0-V8", "ACF.Engines.V8", function(CLASS)
 		CLASS.Name		 = "18.0L V8 Petrol"
+		CLASS.Label		 = "#acf.names.engine.18_0_v8"
 		CLASS.Description	 = "#acf.descs.engines.v8.18_0"
 		CLASS.Model		 = "models/engines/v8l.mdl"
 		CLASS.Sound		 = "acf_base/engines/v8_petrollarge.wav"
@@ -66,6 +70,7 @@ end
 do -- Diesel Engines
 	Classes.DefineClass("ACF.Engines.4.5-V8", "ACF.Engines.V8", function(CLASS)
 		CLASS.Name		 = "4.5L V8 Diesel"
+		CLASS.Label		 = "#acf.names.engine.4_5_v8"
 		CLASS.Description	 = "#acf.descs.engines.v8.4_5"
 		CLASS.Model		 = "models/engines/v8s.mdl"
 		CLASS.Sound		 = "acf_base/engines/v8_dieselsmall.wav"
@@ -85,6 +90,7 @@ do -- Diesel Engines
 
 	Classes.DefineClass("ACF.Engines.7.8-V8", "ACF.Engines.V8", function(CLASS)
 		CLASS.Name		 = "7.8L V8 Diesel"
+		CLASS.Label		 = "#acf.names.engine.7_8_v8"
 		CLASS.Description	 = "#acf.descs.engines.v8.7_8"
 		CLASS.Model		 = "models/engines/v8m.mdl"
 		CLASS.Sound		 = "acf_base/engines/v8_dieselmedium2.wav"
@@ -104,6 +110,7 @@ do -- Diesel Engines
 
 	Classes.DefineClass("ACF.Engines.19.0-V8", "ACF.Engines.V8", function(CLASS)
 		CLASS.Name		 = "19.0L V8 Diesel"
+		CLASS.Label		 = "#acf.names.engine.19_0_v8"
 		CLASS.Description	 = "#acf.descs.engines.v8.19_0"
 		CLASS.Model		 = "models/engines/v8l.mdl"
 		CLASS.Sound		 = "acf_base/engines/v8_diesellarge.wav"

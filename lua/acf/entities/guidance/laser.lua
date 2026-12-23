@@ -2,6 +2,7 @@ local ACF       = ACF
 local Classes 	= ACF.Classes
 Classes.DefineClass("ACF.Missiles.Guidance.Laser", "ACF.Missiles.Guidance.RadioMCLOS", function(CLASS, BASE)
 	CLASS.Name = "Laser"
+	CLASS.Label = "#acf.names.guidance.laser"
 	function CLASS:Configure(Missile)
 		BASE.Configure(self, Missile)
 
@@ -19,7 +20,7 @@ Classes.DefineClass("ACF.Missiles.Guidance.Laser", "ACF.Missiles.Guidance.RadioM
 	end
 
 	if CLIENT then
-		CLASS.Description = "This guidance package reads a target-position from the launcher and guides the munition towards it."
+		CLASS.Description = "#acf.descs.guidance.laser"
 	else
 		local TraceData = { start = true, endpos = true, mask = MASK_SOLID_BRUSHONLY, filter = {} }
 		local Trace     = ACF.trace

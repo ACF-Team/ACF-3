@@ -1,8 +1,9 @@
 local Classes = ACF.Classes
 Classes.DefineClass("ACF.Missiles.UnguidedRocket", "ACF.Missiles.BaseMissile", function(CLASS)
 	CLASS.Name			= "Unguided Aerial Rockets"
+	CLASS.Label			= "#acf.names.missile_class.unguided_aerial_rockets"
 	CLASS.ID			= "UAR"
-	CLASS.Description	= "Rockets which fit in racks, useful for rocket artillery."
+	CLASS.Description	= "#acf.descs.missiles.unguidedrocket"
 	CLASS.Sound			= "acf_missiles/missiles/missile_rocket.mp3"
 	CLASS.Effect		= "Rocket Motor"
 	CLASS.Spread		= 0.2
@@ -16,7 +17,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.UnguidedRocket.RS82", "ACF.Missiles.UnguidedRocket", function(CLASS)
 	CLASS.Name			= "RS-82 Rocket"
-	CLASS.Description	= "A small, unguided rocket, often used in multiple-launch artillery as well as for attacking pinpoint ground targets."
+	CLASS.Description	= "#acf.descs.missiles.unguidedrocket_rs82"
 	CLASS.Model			= "models/missiles/rs82.mdl"
 	CLASS.Caliber		= 82
 	CLASS.Mass			= 7
@@ -72,7 +73,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.UnguidedRocket.HVAR", "ACF.Missiles.UnguidedRocket", function(CLASS)
 	CLASS.Name			= "HVAR Rocket"
-	CLASS.Description	= "A medium, unguided rocket. More bang than the RS82, at the cost of size and weight."
+	CLASS.Description	= "#acf.descs.missiles.unguidedrocket_hvar"
 	CLASS.Model			= "models/missiles/hvar.mdl"
 	CLASS.Caliber		= 127
 	CLASS.Mass			= 64
@@ -119,7 +120,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.UnguidedRocket.SPG-9", "ACF.Missiles.UnguidedRocket", function(CLASS)
 	CLASS.Name			= "SPG-9 Rocket"
-	CLASS.Description	= "A recoilless rocket launcher similar to an RPG or Grom."
+	CLASS.Description	= "#acf.descs.missiles.unguidedrocket_spg_9"
 	CLASS.Model			= "models/munitions/round_100mm_mortar_shot.mdl"
 	CLASS.Caliber		= 73
 	CLASS.Mass			= 5
@@ -164,7 +165,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.UnguidedRocket.S-24", "ACF.Missiles.UnguidedRocket", function(CLASS)
 	CLASS.Name			= "S-24 Rocket"
-	CLASS.Description	= "A big, unguided rocket. Mostly used by late cold war era attack planes and helicopters."
+	CLASS.Description	= "#acf.descs.missiles.unguidedrocket_s_24"
 	CLASS.Model			= "models/missiles/s24.mdl"
 	CLASS.Caliber		= 240
 	CLASS.Mass			= 235
@@ -207,7 +208,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.UnguidedRocket.RW61", "ACF.Missiles.UnguidedRocket", function(CLASS)
 	CLASS.Name			= "Raketenwerfer 61"
-	CLASS.Description	= "A heavy, demolition-oriented rocket-assisted mortar, devastating against field works but takes a very long time to load."
+	CLASS.Description	= "#acf.descs.missiles.unguidedrocket_rw61"
 	CLASS.Model			= "models/missiles/RW61M.mdl"
 	CLASS.Caliber		= 380
 	CLASS.Mass			= 476

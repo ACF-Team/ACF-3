@@ -18,6 +18,7 @@ end
 
 Classes.DefineClass("ACF.Gearboxes.CVT", "ACF.Gearboxes.BaseGearbox", function(CLASS)
 	CLASS.Name		= "CVT"
+	CLASS.GroupLabel		= "#acf.names.gearbox_group.cvt"
 	-- Linear in rating, as it gives any engine speed at any road speed and big ones are rare
 	CLASS.Cost		= { Base = 2, PerGear = 0, PerKNm = 1.5, Exponent = 1 }
 	CLASS.LowestRatio = 0.05 -- Lowest gear it picks for itself; a wired ratio goes down to ACF.MinCVTRatioLegacy
@@ -76,8 +77,10 @@ end)
 do -- Scalable Gearboxes
 	Classes.DefineClass("ACF.Gearboxes.CVT-L", "ACF.Gearboxes.CVT", function(CLASS)
 		CLASS.Name			= "CVT, Inline"
+		CLASS.Label			= "#acf.names.gearbox.cvt_l"
 		CLASS.ModelName		= "Inline"
-		CLASS.Description	= "An inline gearbox capable of keeping an engine within a specified RPM range by constantly adjusting the gear ratio."
+		CLASS.ModelLabel		= "#acf.names.gearbox_shape.inline"
+		CLASS.Description	= "#acf.descs.gearboxes.cvt_l"
 		CLASS.ID			= "CVT-L"
 		CLASS.Model			= "models/engines/linear_s.mdl"
 		CLASS.Mass			= GearCVTSW
@@ -91,8 +94,10 @@ do -- Scalable Gearboxes
 
 	Classes.DefineClass("ACF.Gearboxes.CVT-T", "ACF.Gearboxes.CVT", function(CLASS)
 		CLASS.Name			= "CVT, Transaxial"
+		CLASS.Label			= "#acf.names.gearbox.cvt_t"
 		CLASS.ModelName		= "Transaxial"
-		CLASS.Description	= "A transaxial gearbox capable of keeping an engine within a specified RPM range by constantly adjusting the gear ratio."
+		CLASS.ModelLabel		= "#acf.names.gearbox_shape.transaxial"
+		CLASS.Description	= "#acf.descs.gearboxes.cvt_t"
 		CLASS.ID			= "CVT-T"
 		CLASS.Model			= "models/engines/transaxial_s.mdl"
 		CLASS.Mass			= GearCVTSW
@@ -106,8 +111,10 @@ do -- Scalable Gearboxes
 
 	Classes.DefineClass("ACF.Gearboxes.CVT-ST", "ACF.Gearboxes.CVT", function(CLASS)
 		CLASS.Name			= "CVT, Straight"
+		CLASS.Label			= "#acf.names.gearbox.cvt_st"
 		CLASS.ModelName		= "Straight"
-		CLASS.Description	= "A straight-through gearbox capable of keeping an engine within a specified RPM range by constantly adjusting the gear ratio."
+		CLASS.ModelLabel		= "#acf.names.gearbox_shape.straight"
+		CLASS.Description	= "#acf.descs.gearboxes.cvt_st"
 		CLASS.ID			= "CVT-ST"
 		CLASS.Model			= "models/engines/t5small.mdl"
 		CLASS.Mass			= GearCVTSW

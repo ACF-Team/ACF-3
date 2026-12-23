@@ -7,7 +7,8 @@ Classes.DefineClass("ACF.Components.IRLamp", "ACF.Components.BaseComponent", fun
 	local Help = "#acf.menu.components.irlamp_help"
 
 	CLASS.Name        = "IR Lamp"
-	CLASS.Description = "An infrared searchlight that lights targets for night sights."
+	CLASS.Label        = "#acf.names.component.ir_lamp"
+	CLASS.Description = "#acf.descs.components.irlamp"
 	CLASS.Icon        = "icon16/lightbulb.png"
 	CLASS.Model       = "models/props_wasteland/light_spotlight02_lamp.mdl"
 	CLASS.Entity      = "acf_ir_lamp"

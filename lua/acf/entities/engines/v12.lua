@@ -2,11 +2,13 @@ local ACF     = ACF
 local Classes = ACF.Classes
 Classes.DefineClass("ACF.Engines.V12", "ACF.Engines.BaseEngine", function(CLASS)
 	CLASS.Name = "V12 Engine"
+	CLASS.GroupLabel = "#acf.names.engine_group.v12"
 end)
 
 do -- Petrol Engines
 	Classes.DefineClass("ACF.Engines.4.6-V12", "ACF.Engines.V12", function(CLASS)
 		CLASS.Name		 = "4.6L V12 Petrol"
+		CLASS.Label		 = "#acf.names.engine.4_6_v12"
 		CLASS.Description	 = "#acf.descs.engines.v12.4_6"
 		CLASS.Model		 = "models/engines/v12s.mdl"
 		CLASS.Sound		 = "acf_base/engines/v12_petrolsmall.wav"
@@ -26,6 +28,7 @@ do -- Petrol Engines
 
 	Classes.DefineClass("ACF.Engines.7.0-V12", "ACF.Engines.V12", function(CLASS)
 		CLASS.Name		 = "7.0L V12 Petrol"
+		CLASS.Label		 = "#acf.names.engine.7_0_v12"
 		CLASS.Description	 = "#acf.descs.engines.v12.7_0"
 		CLASS.Model		 = "models/engines/v12m.mdl"
 		CLASS.Sound		 = "acf_base/engines/v12_petrolmedium.wav"
@@ -45,6 +48,7 @@ do -- Petrol Engines
 
 	Classes.DefineClass("ACF.Engines.13.0-V12", "ACF.Engines.V12", function(CLASS)
 		CLASS.Name		 = "13.0L V12 Petrol"
+		CLASS.Label		 = "#acf.names.engine.13_0_v12"
 		CLASS.Description	 = "#acf.descs.engines.v12.13_0"
 		CLASS.Model		 = "models/engines/v12m.mdl"
 		CLASS.Sound		 = "acf_base/engines/v12_special.wav"
@@ -64,6 +68,7 @@ do -- Petrol Engines
 
 	Classes.DefineClass("ACF.Engines.23.0-V12", "ACF.Engines.V12", function(CLASS)
 		CLASS.Name		 = "23.0L V12 Petrol"
+		CLASS.Label		 = "#acf.names.engine.23_0_v12"
 		CLASS.Description	 = "#acf.descs.engines.v12.23_0"
 		CLASS.Model		 = "models/engines/v12l.mdl"
 		CLASS.Sound		 = "acf_base/engines/v12_petrollarge.wav"
@@ -85,6 +90,7 @@ end
 do -- Diesel Engines
 	Classes.DefineClass("ACF.Engines.4.0-V12", "ACF.Engines.V12", function(CLASS)
 		CLASS.Name		 = "4.0L V12 Diesel"
+		CLASS.Label		 = "#acf.names.engine.4_0_v12"
 		CLASS.Description	 = "#acf.descs.engines.v12.4_0"
 		CLASS.Model		 = "models/engines/v12s.mdl"
 		CLASS.Sound		 = "acf_base/engines/v12_dieselsmall.wav"
@@ -104,6 +110,7 @@ do -- Diesel Engines
 
 	Classes.DefineClass("ACF.Engines.9.2-V12", "ACF.Engines.V12", function(CLASS)
 		CLASS.Name		 = "9.2L V12 Diesel"
+		CLASS.Label		 = "#acf.names.engine.9_2_v12"
 		CLASS.Description	 = "#acf.descs.engines.v12.9_2"
 		CLASS.Model		 = "models/engines/v12m.mdl"
 		CLASS.Sound		 = "acf_base/engines/v12_dieselmedium.wav"
@@ -123,6 +130,7 @@ do -- Diesel Engines
 
 	Classes.DefineClass("ACF.Engines.21.0-V12", "ACF.Engines.V12", function(CLASS)
 		CLASS.Name		 = "21.0L V12 Diesel"
+		CLASS.Label		 = "#acf.names.engine.21_0_v12"
 		CLASS.Description	 = "#acf.descs.engines.v12.21_0"
 		CLASS.Model		 = "models/engines/v12l.mdl"
 		CLASS.Sound		 = "acf_base/engines/v12_diesellarge.wav"

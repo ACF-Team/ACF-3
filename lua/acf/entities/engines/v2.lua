@@ -2,11 +2,13 @@ local ACF     = ACF
 local Classes = ACF.Classes
 Classes.DefineClass("ACF.Engines.V2", "ACF.Engines.BaseEngine", function(CLASS)
 	CLASS.Name = "V-Twin Engine"
+	CLASS.GroupLabel = "#acf.names.engine_group.v2"
 end)
 
 do -- Petrol Engines
 	Classes.DefineClass("ACF.Engines.0.6-V2", "ACF.Engines.V2", function(CLASS)
 		CLASS.Name		 = "600cc V-Twin"
+		CLASS.Label		 = "#acf.names.engine.0_6_v2"
 		CLASS.Description	 = "#acf.descs.engines.v2.0_6"
 		CLASS.Model		 = "models/engines/v-twins2.mdl"
 		CLASS.Sound		 = "acf_base/engines/vtwin_small.wav"
@@ -26,6 +28,7 @@ do -- Petrol Engines
 
 	Classes.DefineClass("ACF.Engines.1.2-V2", "ACF.Engines.V2", function(CLASS)
 		CLASS.Name		 = "1200cc V-Twin"
+		CLASS.Label		 = "#acf.names.engine.1_2_v2"
 		CLASS.Description	 = "#acf.descs.engines.v2.1_2"
 		CLASS.Model		 = "models/engines/v-twinm2.mdl"
 		CLASS.Sound		 = "acf_base/engines/vtwin_medium.wav"
@@ -45,6 +48,7 @@ do -- Petrol Engines
 
 	Classes.DefineClass("ACF.Engines.2.4-V2", "ACF.Engines.V2", function(CLASS)
 		CLASS.Name		 = "2400cc V-Twin"
+		CLASS.Label		 = "#acf.names.engine.2_4_v2"
 		CLASS.Description	 = "#acf.descs.engines.v2.2_4"
 		CLASS.Model		 = "models/engines/v-twinl2.mdl"
 		CLASS.Sound		 = "acf_base/engines/vtwin_large.wav"

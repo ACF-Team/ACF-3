@@ -8,6 +8,7 @@ local MIN_BLAST_PULLBACK = 1 -- Inches; the impact point can sit inside the stru
 
 Classes.DefineClass("ACF.Ammunition.HEAT", "ACF.Ammunition.AP", function(CLASS, BASE)
 	CLASS.Name		 = "High Explosive Anti-Tank"
+	CLASS.Label		 = "#acf.names.ammo_type.high_explosive_anti_tank"
 	CLASS.SpawnIcon   = "acf/icons/shell_heat.png"
 	CLASS.Bodygroup   = 8 -- HEAT bodygroup index
 	CLASS.MortarBodygroup = 3 -- HEAT mortar submodel

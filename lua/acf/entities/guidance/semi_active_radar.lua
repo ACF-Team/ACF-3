@@ -1,13 +1,14 @@
 local Classes 	= ACF.Classes
 Classes.DefineClass("ACF.Missiles.Guidance.SemiActiveRadar", "ACF.Missiles.Guidance.AntiMissile", function(CLASS)
 	CLASS.Name = "Semi-active Radar"
+	CLASS.Label = "#acf.names.guidance.semi_active_radar"
 	-- Shared so the ammo menu can price missile rounds clientside.
 	function CLASS:GetCost()
 		return 5
 	end
 
 	if CLIENT then
-		CLASS.Description = "This guidance package uses a radar to detect contraptions and guides the munition towards the most centered one it can find."
+		CLASS.Description = "#acf.descs.guidance.semiactiveradar"
 	else
 		CLASS.RadarDetects = "DetectContraptions"
 

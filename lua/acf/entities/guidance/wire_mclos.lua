@@ -3,6 +3,7 @@ local Sounds    = ACF.Utilities.Sounds
 local Classes 	= ACF.Classes
 Classes.DefineClass("ACF.Missiles.Guidance.WireMCLOS", "ACF.Missiles.Guidance.RadioMCLOS", function(CLASS, BASE)
 	CLASS.Name = "Wire (MCLOS)"
+	CLASS.Label = "#acf.names.guidance.wire_mclos"
 
 	function CLASS:Configure(Missile)
 		BASE.Configure(self, Missile)
@@ -20,7 +21,7 @@ Classes.DefineClass("ACF.Missiles.Guidance.WireMCLOS", "ACF.Missiles.Guidance.Ra
 	end
 
 	if CLIENT then
-		CLASS.Description = "This guidance package allows you to manually control the direction of the missile."
+		CLASS.Description = "#acf.descs.guidance.wiremclos"
 	else
 		local SnapSound = "physics/metal/sawblade_stick%s.wav"
 

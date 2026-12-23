@@ -59,7 +59,7 @@ CreateSubMenu = function(Menu, Entries, UseRealisticRatios, Ctx)
 		self.Selected = Data
 		ACF.Menu.SaveClassCombo(PAGE, "group", Data)
 
-		ACF.Menu.LoadClassCombo(GearboxList, Classes.GetChildren(Data), "Name", "Model", PAGE, "item", "ModelName") -- The group is picked above, so only the shape is left
+		ACF.Menu.LoadClassCombo(GearboxList, Classes.GetChildren(Data), "Name", "Model", PAGE, "item", "ModelLabel") -- The group is picked above, so only the shape is left
 	end
 
 	function GearboxList:OnSelect(Index, _, Data)
@@ -70,7 +70,7 @@ CreateSubMenu = function(Menu, Entries, UseRealisticRatios, Ctx)
 
 		Ctx:Set("Gearbox", Classes.GetTypeName(Data))
 
-		GearboxName:SetText(Data.Name)
+		GearboxName:SetText(Data.Label or Data.Name)
 		GearboxDesc:SetText(Data.Description)
 
 		Current.Group     = GearboxClass.Selected
@@ -167,7 +167,7 @@ CreateSubMenu = function(Menu, Entries, UseRealisticRatios, Ctx)
 		GearboxList:UpdateSettings()
 	end
 
-	ACF.Menu.LoadClassCombo(GearboxClass, Entries, "Name", nil, PAGE, "group")
+	ACF.Menu.LoadClassCombo(GearboxClass, Entries, "Name", nil, PAGE, "group", "GroupLabel")
 end
 
 ACF.Menu.RegisterPage({

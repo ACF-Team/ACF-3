@@ -2,6 +2,7 @@ local ACF = ACF
 
 ACF.Classes.DefineClass("ACF.Piledrivers.Piledriver", function(CLASS)
 	CLASS.Name        	= "Piledriver"
+	CLASS.Label        = "#acf.names.weapon_class.piledriver"
 	CLASS.ShortName   	= "PD"
 	CLASS.Description 	= "#acf.descs.weapons.pd"
 	CLASS.Model       	= "models/piledriver/piledriver_100mm.mdl"

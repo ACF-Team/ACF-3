@@ -2,6 +2,7 @@ local ACF     = ACF
 
 ACF.Classes.DefineClass("ACF.Guns.SmokeLauncher", "ACF.Guns.BaseScalableGun", function(CLASS)
 	CLASS.Name        	= "Smoke Launcher"
+	CLASS.Label        = "#acf.names.weapon_class.smoke_launcher"
 	CLASS.ID 			= "SL"
 	CLASS.IsWeapon		= true
 	CLASS.Description 	= "#acf.descs.weapons.sl"

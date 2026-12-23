@@ -1,6 +1,7 @@
 local Classes 	= ACF.Classes
 Classes.DefineClass("ACF.Missiles.Guidance.Dumb", "ACF.Missiles.Guidance", function(CLASS)
 	CLASS.Name = "Dumb"
+	CLASS.Label = "#acf.names.guidance.dumb"
 
 	function CLASS:Configure() end
 
@@ -14,7 +15,7 @@ Classes.DefineClass("ACF.Missiles.Guidance.Dumb", "ACF.Missiles.Guidance", funct
 	end
 
 	if CLIENT then
-		CLASS.Description = "This guidance package is empty and provides no control."
+		CLASS.Description = "#acf.descs.guidance.dumb"
 	else
 		local Countermeasures = ACF.Countermeasures
 

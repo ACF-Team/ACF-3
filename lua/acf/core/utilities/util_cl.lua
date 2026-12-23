@@ -135,7 +135,7 @@ do -- Panel helpers
 		Panel:Clear()
 
 		for Index, Value in ipairs(Data.Choices) do
-			Panel:AddChoice(Value[LabelMember or "Name"], Value, Index == Current,
+			Panel:AddChoice(Value[LabelMember or "Name"] or Value.Name, Value, Index == Current,
 				IconMember and Value[IconMember] or nil)
 		end
 	end
@@ -1325,7 +1325,7 @@ do -- Default turret menus
 				MotorInfo:UpdateSim()
 			end
 
-			ACF.LoadSortedList(TurretType, ACF.GetTurretDrives(), "ID")
+			ACF.LoadSortedList(TurretType, ACF.GetTurretDrives(), "ID", nil, "Label")
 		end
 	end
 

@@ -7,6 +7,7 @@ local Clock 	= ACF.Utilities.Clock
 
 Classes.DefineClass("ACF.Ammunition.APHE", "ACF.Ammunition.AP", function(CLASS, BASE)
 	CLASS.Name		 = "Armor Piercing High Explosive"
+	CLASS.Label		 = "#acf.names.ammo_type.armor_piercing_high_explosive"
 	CLASS.SpawnIcon   = "acf/icons/shell_aphe.png"
 	CLASS.Bodygroup   = 1 -- APHE bodygroup index
 	CLASS.Description = "#acf.descs.ammo.aphe"

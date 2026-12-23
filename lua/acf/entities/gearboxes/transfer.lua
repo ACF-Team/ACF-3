@@ -7,6 +7,7 @@ local Gear2StSW = 105
 
 Classes.DefineClass("ACF.Gearboxes.Transfer", "ACF.Gearboxes.BaseGearbox", function(CLASS)
 	CLASS.Name			= "Transfer Case"
+	CLASS.GroupLabel			= "#acf.names.gearbox_group.transfer"
 	-- Simple enough to stay cheap at any size
 	CLASS.Cost          = ACF.GearSetCost
 	CLASS.CreateMenu	= ACF.ManualGearboxMenu
@@ -19,8 +20,10 @@ end)
 do -- Scalable gearboxes
 	Classes.DefineClass("ACF.Gearboxes.2Gear-L", "ACF.Gearboxes.Transfer", function(CLASS)
 		CLASS.Name			= "Transfer Case, Inline"
+		CLASS.Label			= "#acf.names.gearbox.2gear_l"
 		CLASS.ModelName		= "Inline"
-		CLASS.Description	= "2 speed gearbox. Useful for low/high range and tank turning."
+		CLASS.ModelLabel		= "#acf.names.gearbox_shape.inline"
+		CLASS.Description	= "#acf.descs.gearboxes.2gear_l"
 		CLASS.ID			= "2Gear-L"
 		CLASS.Model			= "models/engines/linear_s.mdl"
 		CLASS.Mass			= Gear2SW
@@ -34,8 +37,10 @@ do -- Scalable gearboxes
 
 	Classes.DefineClass("ACF.Gearboxes.2Gear-T", "ACF.Gearboxes.Transfer", function(CLASS)
 		CLASS.Name			= "Transfer Case, Transaxial"
+		CLASS.Label			= "#acf.names.gearbox.2gear_t"
 		CLASS.ModelName		= "Transaxial"
-		CLASS.Description	= "2 speed gearbox. Useful for low/high range and tank turning."
+		CLASS.ModelLabel		= "#acf.names.gearbox_shape.transaxial"
+		CLASS.Description	= "#acf.descs.gearboxes.2gear_t"
 		CLASS.ID			= "2Gear-T"
 		CLASS.Model			= "models/engines/transaxial_s.mdl"
 		CLASS.Mass			= Gear2SW
@@ -49,8 +54,10 @@ do -- Scalable gearboxes
 
 	Classes.DefineClass("ACF.Gearboxes.2Gear-ST", "ACF.Gearboxes.Transfer", function(CLASS)
 		CLASS.Name			= "Transfer Case, Straight"
+		CLASS.Label			= "#acf.names.gearbox.2gear_st"
 		CLASS.ModelName		= "Straight"
-		CLASS.Description	= "2 speed straight-through unit, such as a reverser ahead of a final drive. One output, so it can't steer."
+		CLASS.ModelLabel		= "#acf.names.gearbox_shape.straight"
+		CLASS.Description	= "#acf.descs.gearboxes.2gear_st"
 		CLASS.ID			= "2Gear-ST"
 		CLASS.Model			= "models/engines/flywheelclutchs.mdl"
 		CLASS.Mass			= Gear2StSW

@@ -1,8 +1,9 @@
 local Classes = ACF.Classes
 Classes.DefineClass("ACF.Missiles.AirToAir", "ACF.Missiles.BaseMissile", function(CLASS)
 	CLASS.Name			= "Air-To-Air Missiles"
+	CLASS.Label			= "#acf.names.missile_class.air_to_air_missiles"
 	CLASS.ID 			= "AAM"
-	CLASS.Description	= "Missiles specialized for air-to-air flight. They have varying range, but are agile, can be radar-guided, and withstand difficult launch angles well."
+	CLASS.Description	= "#acf.descs.missiles.airtoair"
 	CLASS.Sound			= "acf_missiles/missiles/missile_rocket.mp3"
 	CLASS.Effect		= "Rocket Motor"
 	CLASS.Spread		= 1
@@ -16,7 +17,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.AirToAir.AIM-9", "ACF.Missiles.AirToAir", function(CLASS)
 	CLASS.Name			= "AIM-9 Sidewinder"
-	CLASS.Description	= "Agile and reliable with a rather underwhelming effective range, this homing missile is the weapon of choice for dogfights."
+	CLASS.Description	= "#acf.descs.missiles.airtoair_aim_9"
 	CLASS.Model			= "models/missiles/aim9m.mdl"
 	CLASS.Length		= 289
 	CLASS.Caliber		= 127
@@ -60,7 +61,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.AirToAir.AIM-120", "ACF.Missiles.AirToAir", function(CLASS)
 	CLASS.Name			= "AIM-120 AMRAAM"
-	CLASS.Description	= "Burns hot and fast, with a good reach, but harder to lock with. This long-range missile is sure to deliver one heck of a blast upon impact."
+	CLASS.Description	= "#acf.descs.missiles.airtoair_aim_120"
 	CLASS.Model			= "models/missiles/aim120c.mdl"
 	CLASS.Length		= 370
 	CLASS.Caliber		= 180
@@ -104,7 +105,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.AirToAir.AIM-7", "ACF.Missiles.AirToAir", function(CLASS)
 	CLASS.Name        	= "AIM-7 Sparrow"
-	CLASS.Description 	= "This well-aged early BVR missile has been worn on the hip of every raging fighter since '53. But don't be mislead, this ain't your granddaddy's Sparrow"
+	CLASS.Description 	= "#acf.descs.missiles.airtoair_aim_7"
 	CLASS.Model       	= "models/missiles/aim7f.mdl"
 	CLASS.Length      	= 370
 	CLASS.Caliber     	= 200
@@ -148,7 +149,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.AirToAir.AIM-54", "ACF.Missiles.AirToAir", function(CLASS)
 	CLASS.Name			= "AIM-54 Phoenix"
-	CLASS.Description	= "A BEEFY god-tier anti-bomber weapon, made with Jimmy Carter's repressed rage. Getting hit with one of these is a significant emotional event that is hard to avoid if you're flying high."
+	CLASS.Description	= "#acf.descs.missiles.airtoair_aim_54"
 	CLASS.Model			= "models/missiles/aim54a.mdl"
 	CLASS.Length		= 400
 	CLASS.Caliber		= 380

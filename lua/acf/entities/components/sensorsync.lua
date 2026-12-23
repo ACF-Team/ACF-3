@@ -3,9 +3,10 @@ local Classes = ACF.Classes
 
 Classes.DefineClass("ACF.Components.SensorSync", "ACF.Components.BaseComponent", function(CLASS)
 	CLASS.Name        = "Sensor Synchronizer"
+	CLASS.Label        = "#acf.names.component.sensor_sync"
 	CLASS.Icon        = "icon16/transmit_blue.png"
 	CLASS.ID          = "SensorSync"
-	CLASS.Description = "Links to multiple sensors and performs one combined detection pass in their place, merging their detection zones into a single set of outputs."
+	CLASS.Description = "#acf.descs.components.sensorsync"
 	CLASS.Model       = "models/props_lab/reciever01d.mdl"
 	CLASS.Entity      = "acf_sensorsync"
 	CLASS.Mass        = 25

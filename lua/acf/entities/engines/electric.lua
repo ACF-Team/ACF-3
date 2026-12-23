@@ -4,11 +4,13 @@ local Classes = ACF.Classes
 do -- Electric Motors
 	Classes.DefineClass("ACF.Engines.EL", "ACF.Engines.BaseEngine", function(CLASS)
 		CLASS.Name		= "Electric Motor"
+		CLASS.GroupLabel		= "#acf.names.engine_group.el"
 		CLASS.Description	= "#acf.descs.engines.el"
 	end)
 
 	Classes.DefineClass("ACF.Engines.Electric-Small", "ACF.Engines.EL", function(CLASS)
 		CLASS.Name		 = "Small Electric Motor"
+		CLASS.Label		 = "#acf.names.engine.electric_small"
 		CLASS.Description	 = "#acf.descs.engines.el.small"
 		CLASS.Model		 = "models/engines/emotorsmall.mdl"
 		CLASS.Sound		 = "acf_base/engines/electric_small.wav"
@@ -30,6 +32,7 @@ do -- Electric Motors
 
 	Classes.DefineClass("ACF.Engines.Electric-Medium", "ACF.Engines.EL", function(CLASS)
 		CLASS.Name		 = "Medium Electric Motor"
+		CLASS.Label		 = "#acf.names.engine.electric_medium"
 		CLASS.Description	 = "#acf.descs.engines.el.medium"
 		CLASS.Model		 = "models/engines/emotormed.mdl"
 		CLASS.Sound		 = "acf_base/engines/electric_medium.wav"
@@ -51,6 +54,7 @@ do -- Electric Motors
 
 	Classes.DefineClass("ACF.Engines.Electric-Large", "ACF.Engines.EL", function(CLASS)
 		CLASS.Name		 = "Large Electric Motor"
+		CLASS.Label		 = "#acf.names.engine.electric_large"
 		CLASS.Description	 = "#acf.descs.engines.el.large"
 		CLASS.Model		 = "models/engines/emotorlarge.mdl"
 		CLASS.Sound		 = "acf_base/engines/electric_large.wav"
@@ -71,11 +75,13 @@ end
 do -- Electric Standalone Motors
 	Classes.DefineClass("ACF.Engines.EL-S", "ACF.Engines.BaseEngine", function(CLASS)
 		CLASS.Name		= "Electric Standalone Motor"
+		CLASS.GroupLabel		= "#acf.names.engine_group.el_s"
 		CLASS.Description	= "#acf.descs.engines.el.standalone"
 	end)
 
 	Classes.DefineClass("ACF.Engines.Electric-Tiny-NoBatt", "ACF.Engines.EL-S", function(CLASS)
 		CLASS.Name		 = "Tiny Electric Standalone Motor"
+		CLASS.Label		 = "#acf.names.engine.electric_tiny_nobatt"
 		CLASS.Description	 = "#acf.descs.engines.el.standalone.tiny"
 		CLASS.Model		 = "models/engines/emotor-standalone-tiny.mdl"
 		CLASS.Sound		 = "acf_base/engines/electric_small.wav"
@@ -97,6 +103,7 @@ do -- Electric Standalone Motors
 
 	Classes.DefineClass("ACF.Engines.Electric-Small-NoBatt", "ACF.Engines.EL-S", function(CLASS)
 		CLASS.Name		 = "Small Electric Standalone Motor"
+		CLASS.Label		 = "#acf.names.engine.electric_small_nobatt"
 		CLASS.Description	 = "#acf.descs.engines.el.standalone.small"
 		CLASS.Model		 = "models/engines/emotor-standalone-sml.mdl"
 		CLASS.Sound		 = "acf_base/engines/electric_small.wav"
@@ -118,6 +125,7 @@ do -- Electric Standalone Motors
 
 	Classes.DefineClass("ACF.Engines.Electric-Medium-NoBatt", "ACF.Engines.EL-S", function(CLASS)
 		CLASS.Name		 = "Medium Electric Standalone Motor"
+		CLASS.Label		 = "#acf.names.engine.electric_medium_nobatt"
 		CLASS.Description	 = "#acf.descs.engines.el.standalone.medium"
 		CLASS.Model		 = "models/engines/emotor-standalone-mid.mdl"
 		CLASS.Sound		 = "acf_base/engines/electric_medium.wav"
@@ -139,6 +147,7 @@ do -- Electric Standalone Motors
 
 	Classes.DefineClass("ACF.Engines.Electric-Large-NoBatt", "ACF.Engines.EL-S", function(CLASS)
 		CLASS.Name		 = "Large Electric Standalone Motor"
+		CLASS.Label		 = "#acf.names.engine.electric_large_nobatt"
 		CLASS.Description	 = "#acf.descs.engines.el.standalone.large"
 		CLASS.Model		 = "models/engines/emotor-standalone-big.mdl"
 		CLASS.Sound		 = "acf_base/engines/electric_large.wav"

@@ -3,11 +3,13 @@ local Classes = ACF.Classes
 
 Classes.DefineClass("ACF.Engines.I2", "ACF.Engines.BaseEngine", function(CLASS)
 	CLASS.Name = "Inline 2 Engine"
+	CLASS.GroupLabel = "#acf.names.engine_group.i2"
 end)
 
 do
 	Classes.DefineClass("ACF.Engines.0.8L-I2", "ACF.Engines.I2", function(CLASS)
 		CLASS.Name		 = "0.8L I2 Diesel"
+		CLASS.Label		 = "#acf.names.engine.0_8l_i2"
 		CLASS.Description	 = "#acf.descs.engines.i2.0_8"
 		CLASS.Model		 = "models/engines/inline2s.mdl"
 		CLASS.Sound		 = "acf_base/engines/i4_diesel2.wav"
@@ -27,6 +29,7 @@ do
 
 	Classes.DefineClass("ACF.Engines.10.0-I2", "ACF.Engines.I2", function(CLASS)
 		CLASS.Name		 = "10.0L I2 Diesel"
+		CLASS.Label		 = "#acf.names.engine.10_0_i2"
 		CLASS.Description	 = "#acf.descs.engines.i2.10_0"
 		CLASS.Model		 = "models/engines/inline2b.mdl"
 		CLASS.Sound		 = "acf_base/engines/vtwin_large.wav"

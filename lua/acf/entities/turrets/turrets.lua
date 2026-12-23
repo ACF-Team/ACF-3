@@ -168,6 +168,7 @@ do	-- Turret drives
 	do	-- Horizontal turret component
 		Classes.DefineClass("ACF.Turrets.Drive.Horizontal", "ACF.Turrets.Drive", function(CLASS)
 			CLASS.Name        = "Horizontal Turret"
+			CLASS.Label        = "#acf.names.turret.horizontal"
 			CLASS.ID          = "Turret-H"
 			CLASS.Description  = "#acf.descs.turrets.horizontal"
 			CLASS.Model       = "models/acf/core/t_ring.mdl"
@@ -275,6 +276,7 @@ do	-- Turret drives
 	do	-- Vertical turret component
 		Classes.DefineClass("ACF.Turrets.Drive.Vertical", "ACF.Turrets.Drive", function(CLASS)
 			CLASS.Name        = "Vertical Turret"
+			CLASS.Label        = "#acf.names.turret.vertical"
 			CLASS.ID          = "Turret-V"
 			CLASS.Description  = "#acf.descs.turrets.vertical"
 			CLASS.Model       = "models/acf/core/t_trun.mdl"
@@ -391,6 +393,7 @@ do	-- Turret servos
 
 	Classes.DefineClass("ACF.Turrets.Servo.Standard", "ACF.Turrets.Servo", function(CLASS)
 		CLASS.Name         = "Servo"
+		CLASS.Label         = "#acf.names.turret.servo"
 		CLASS.ID           = "Turret-S"
 		CLASS.Description  = "#acf.descs.servos.standard"
 		CLASS.Model        = "models/holograms/cylinder.mdl"
@@ -482,6 +485,7 @@ do	-- Linear actuators
 
 	Classes.DefineClass("ACF.Turrets.Actuator.Hydraulic", "ACF.Turrets.Actuator", function(CLASS)
 		CLASS.Name        = "Hydraulic Actuator"
+		CLASS.Label        = "#acf.names.turret.hydraulic_actuator"
 		CLASS.ID          = "Turret-L"
 		CLASS.Description = "#acf.descs.actuators.hydraulic"
 		CLASS.Model       = "models/holograms/cylinder.mdl"
@@ -577,6 +581,7 @@ do	-- Turret motors
 
 		Classes.DefineClass("ACF.Turrets.Motor.Electric", "ACF.Turrets.Motor", function(CLASS)
 			CLASS.Name        = "Electric Motor"
+			CLASS.Label        = "#acf.names.turret.electric_motor"
 			CLASS.ID          = "Motor-ELC"
 			CLASS.Description  = "#acf.descs.motors.electric"
 			CLASS.Model       = "models/acf/core/t_drive_e.mdl"
@@ -613,6 +618,7 @@ do	-- Turret motors
 
 		Classes.DefineClass("ACF.Turrets.Motor.Hydraulic", "ACF.Turrets.Motor", function(CLASS)
 			CLASS.Name        = "Hydraulic Motor"
+			CLASS.Label        = "#acf.names.turret.hydraulic_motor"
 			CLASS.ID          = "Motor-HYD"
 			CLASS.Description  = "#acf.descs.motors.hydraulic"
 			CLASS.Model       = "models/acf/core/t_drive_h.mdl"
@@ -667,6 +673,7 @@ do	-- Turret gyroscopes
 
 		Classes.DefineClass("ACF.Turrets.Gyro.Single", "ACF.Turrets.Gyro", function(CLASS)
 			CLASS.Name        = "Single Axis Turret Gyro"
+			CLASS.Label        = "#acf.names.turret.gyro_single"
 			CLASS.ID          = "1-Gyro"
 			CLASS.Description  = "#acf.descs.gyros.single"
 			CLASS.Model       = "models/bull/various/gyroscope.mdl"
@@ -681,6 +688,7 @@ do	-- Turret gyroscopes
 
 		Classes.DefineClass("ACF.Turrets.Gyro.Dual", "ACF.Turrets.Gyro", function(CLASS)
 			CLASS.Name        = "Dual Axis Turret Gyro"
+			CLASS.Label        = "#acf.names.turret.gyro_dual"
 			CLASS.ID          = "2-Gyro"
 			CLASS.Description  = "#acf.descs.gyros.dual"
 			CLASS.Model       = "models/acf/core/t_gyro.mdl"
@@ -716,6 +724,7 @@ do	-- Turret computers
 	do	-- Computers
 		Classes.DefineClass("ACF.Turrets.Computer.Direct", "ACF.Turrets.Computer", function(CLASS)
 			CLASS.Name        = "Direct Ballistics Computer"
+			CLASS.Label        = "#acf.names.turret.computer_direct"
 			CLASS.ID          = "DIR-BalComp"
 			CLASS.Description = "#acf.descs.computers.direct"
 			CLASS.Model       = "models/acf/core/t_computer.mdl"
@@ -752,6 +761,7 @@ do	-- Turret computers
 
 		Classes.DefineClass("ACF.Turrets.Computer.Indirect", "ACF.Turrets.Computer", function(CLASS)
 			CLASS.Name        = "Indirect Ballistics Computer"
+			CLASS.Label        = "#acf.names.turret.computer_indirect"
 			CLASS.ID          = "IND-BalComp"
 			CLASS.Description  = "#acf.descs.computers.indirect"
 			CLASS.Model       = "models/acf/core/t_computer.mdl"
@@ -795,6 +805,7 @@ do	-- Turret Controllers
 
 	Classes.DefineClass("ACF.Turrets.Controller.Remote", "ACF.Turrets.Controller", function(CLASS)
 		CLASS.Name        = "Remote Turret Controller"
+		CLASS.Label        = "#acf.names.turret.controller_remote"
 		CLASS.ID          = "Remote"
 		CLASS.LimitConVar = {
 			Name   = "_acf_turret_controller_remote",
@@ -811,6 +822,7 @@ do	-- Turret Controllers
 
 	Classes.DefineClass("ACF.Turrets.Controller.Lightweight", "ACF.Turrets.Controller", function(CLASS)
 		CLASS.Name        = "Lightweight Turret Controller"
+		CLASS.Label        = "#acf.names.turret.controller_lightweight"
 		CLASS.ID          = "Lightweight"
 		CLASS.LimitConVar = {
 			Name   = "_acf_turret_controller_lightweight",

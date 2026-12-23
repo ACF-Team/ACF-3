@@ -105,7 +105,7 @@ CreateControl = function(Base)
 			self:SetValue(Caliber)
 			self._Suppress = false
 
-			Title:SetText(language.GetPhrase("acf.menu.weapons.name_text"):format(Caliber, Current.Class.Name))
+			Title:SetText(language.GetPhrase("acf.menu.weapons.name_text"):format(Caliber, language.GetPhrase(Current.Class.Label or Current.Class.Name)))
 			Current.Caliber = Caliber
 			Current.Weapon  = nil
 
@@ -283,7 +283,7 @@ local function Build(Menu, Contexts)
 	Ammo:OnChange(EntData, nil, RefreshStats)
 	ClassBase.RefreshStats = RefreshStats
 
-	ACF.Menu.LoadClassCombo(ClassList, Entries, "Name", "Model", PAGE, "class")
+	ACF.Menu.LoadClassCombo(ClassList, Entries, "Name", "Model", PAGE, "class", "Label")
 	RefreshStats()
 end
 

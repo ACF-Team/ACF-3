@@ -3,11 +3,13 @@ local Classes = ACF.Classes
 
 Classes.DefineClass("ACF.Engines.B4", "ACF.Engines.BaseEngine", function(CLASS)
 	CLASS.Name = "Flat 4 Engine"
+	CLASS.GroupLabel = "#acf.names.engine_group.b4"
 end)
 
 do
 	Classes.DefineClass("ACF.Engines.1.4-B4", "ACF.Engines.B4", function(CLASS)
 		CLASS.Name		 = "1.4L Flat 4 Petrol"
+		CLASS.Label		 = "#acf.names.engine.1_4_b4"
 		CLASS.Description	 = "#acf.descs.engines.b4.1_4"
 		CLASS.Model		 = "models/engines/b4small.mdl"
 		CLASS.Sound		 = "acf_base/engines/b4_petrolsmall.wav"
@@ -27,6 +29,7 @@ do
 
 	Classes.DefineClass("ACF.Engines.2.1-B4", "ACF.Engines.B4", function(CLASS)
 		CLASS.Name		 = "2.1L Flat 4 Petrol"
+		CLASS.Label		 = "#acf.names.engine.2_1_b4"
 		CLASS.Description	 = "#acf.descs.engines.b4.2_1"
 		CLASS.Model		 = "models/engines/b4small.mdl"
 		CLASS.Sound		 = "acf_base/engines/b4_petrolmedium.wav"
@@ -46,6 +49,7 @@ do
 
 	Classes.DefineClass("ACF.Engines.2.4-B4", "ACF.Engines.B4", function(CLASS)
 		CLASS.Name		 = "2.4L Flat 4 Multifuel"
+		CLASS.Label		 = "#acf.names.engine.2_4_b4"
 		CLASS.Description	 = "#acf.descs.engines.b4.2_4"
 		CLASS.Model		 = "models/engines/b4small.mdl"
 		CLASS.Sound		 = "acf_extra/vehiclefx/engines/coh/ba11.wav"
@@ -65,6 +69,7 @@ do
 
 	Classes.DefineClass("ACF.Engines.3.2-B4", "ACF.Engines.B4", function(CLASS)
 		CLASS.Name		 = "3.2L Flat 4 Petrol"
+		CLASS.Label		 = "#acf.names.engine.3_2_b4"
 		CLASS.Description	 = "#acf.descs.engines.b4.3_2" -- Ok
 		CLASS.Model		 = "models/engines/b4med.mdl"
 		CLASS.Sound		 = "acf_base/engines/b4_petrollarge.wav"

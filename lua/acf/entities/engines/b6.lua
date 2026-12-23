@@ -3,11 +3,13 @@ local Classes = ACF.Classes
 
 Classes.DefineClass("ACF.Engines.B6", "ACF.Engines.BaseEngine", function(CLASS)
 	CLASS.Name = "Flat 6 Engine"
+	CLASS.GroupLabel = "#acf.names.engine_group.b6"
 end)
 
 do
 	Classes.DefineClass("ACF.Engines.2.8-B6", "ACF.Engines.B6", function(CLASS)
 		CLASS.Name		 = "2.8L Flat 6 Petrol"
+		CLASS.Label		 = "#acf.names.engine.2_8_b6"
 		CLASS.Description	 = "#acf.descs.engines.b6.2_8"
 		CLASS.Model		 = "models/engines/b6small.mdl"
 		CLASS.Sound		 = "acf_base/engines/b6_petrolsmall.wav"
@@ -27,6 +29,7 @@ do
 
 	Classes.DefineClass("ACF.Engines.5.0-B6", "ACF.Engines.B6", function(CLASS)
 		CLASS.Name		 = "5.0L Flat 6 Petrol"
+		CLASS.Label		 = "#acf.names.engine.5_0_b6"
 		CLASS.Description	 = "#acf.descs.engines.b6.5_0"
 		CLASS.Model		 = "models/engines/b6med.mdl"
 		CLASS.Sound		 = "acf_base/engines/b6_petrolmedium.wav"
@@ -46,6 +49,7 @@ do
 
 	Classes.DefineClass("ACF.Engines.8.3-B6", "ACF.Engines.B6", function(CLASS)
 		CLASS.Name		 = "8.3L Flat 6 Multifuel"
+		CLASS.Label		 = "#acf.names.engine.8_3_b6"
 		CLASS.Description	 = "#acf.descs.engines.b6.8_3"
 		CLASS.Model		 = "models/engines/b6med.mdl"
 		CLASS.Sound		 = "acf_base/engines/v8_diesel.wav"
@@ -65,6 +69,7 @@ do
 
 	Classes.DefineClass("ACF.Engines.15.8-B6", "ACF.Engines.B6", function(CLASS)
 		CLASS.Name		 = "15.8L Flat 6 Petrol"
+		CLASS.Label		 = "#acf.names.engine.15_8_b6"
 		CLASS.Description	 = "#acf.descs.engines.b6.15_8"
 		CLASS.Model		 = "models/engines/b6large.mdl"
 		CLASS.Sound		 = "acf_base/engines/b6_petrollarge.wav"
@@ -84,6 +89,7 @@ do
 
 	Classes.DefineClass("ACF.Engines.14.5-B6", "ACF.Engines.B6", function(CLASS)
 		CLASS.Name		 = "14.5L Flat 6 Diesel"
+		CLASS.Label		 = "#acf.names.engine.14_5_b6"
 		CLASS.Description	 = "#acf.descs.engines.b6.14_5"
 		CLASS.Model		 = "models/engines/b6large.mdl"
 		CLASS.Sound		 = "acf_base/engines/i6_diesellarge2.wav"

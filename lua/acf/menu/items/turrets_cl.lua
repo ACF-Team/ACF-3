@@ -44,7 +44,7 @@ local function CreateBuild(PAGE, GroupName, ShowGuide)
 			self.Selected = Data
 			ACF.Menu.SaveClassCombo(PAGE, "item", Data)
 
-			ComponentName:SetText(Data.Name)
+			ComponentName:SetText(Data.Label or Data.Name)
 			ComponentDesc:SetText(Data.Description or "#acf.menu.no_description_provided")
 			ComponentPreview:UpdateModel(Data.Model)
 			ComponentPreview:UpdateSettings(Data.Preview)
@@ -60,7 +60,7 @@ local function CreateBuild(PAGE, GroupName, ShowGuide)
 		-- Nothing to pick from a single choice
 		ComponentClass:SetVisible(table.Count(Items) > 1)
 
-		ACF.Menu.LoadClassCombo(ComponentClass, Items, "Name", "Model", PAGE, "item")
+		ACF.Menu.LoadClassCombo(ComponentClass, Items, "Name", "Model", PAGE, "item", "Label")
 	end
 end
 

@@ -372,7 +372,7 @@ local function GetInvalidReason(Round)
 	if not (Weapon and Weapon.GetType) then return end
 	if GetAmmoList(Weapon:GetType())[Classes.GetTypeName(Round:GetType())] then return end
 
-	return "This weapon can't fire " .. (Round.Name or "this round") .. ", it's left out of the crate."
+	return language.GetPhrase("acf.menu.ammo.cant_fire"):format(language.GetPhrase(Round.Label or Round.Name or "acf.menu.ammo.this_round"))
 end
 
 -- Locked weights are exact counts, the rest scale to fill what's left
@@ -1093,7 +1093,7 @@ local function ShowSelectedRound(Menu)
 
 	-- The weapon can't fire it, so it isn't in the combo
 	TypeList.Selected = Ammo:GetType()
-	TypeList:SetValue(Ammo.Name or Want)
+	TypeList:SetValue(Ammo.Label or Ammo.Name or Want)
 
 	ACF.UpdateAmmoMenu(Menu)
 end
@@ -1492,7 +1492,7 @@ function ACF.CreateAmmoMenu(Menu, Context)
 	local function UpdateTitle()
 		local Weapon  = AmmoCtx:Get("Weapon")
 		local Caliber = (Weapon and Weapon.Caliber) or 0
-		return language.GetPhrase("acf.menu.weapons.name_text"):format(Caliber, Ammo and Ammo.Name or "")
+		return language.GetPhrase("acf.menu.weapons.name_text"):format(Caliber, Ammo and language.GetPhrase(Ammo.Label or Ammo.Name) or "")
 	end
 	Title:SetText(UpdateTitle())
 	AmmoCtx:OnChange(Title, nil, function() if IsValid(Title) then Title:SetText(UpdateTitle()) end end)
@@ -1505,7 +1505,7 @@ function ACF.CreateAmmoMenu(Menu, Context)
 
 		-- Populate WITHOUT auto-firing OnSelect: AddChoice's select flag would otherwise fire OnSelect for
 		-- the first ammo type and reset the restored type's params (see ACF.Menu.PopulateCombo).
-		ACF.Menu.PopulateCombo(self, GetAmmoList(WeaponType), "Name", "SpawnIcon")
+		ACF.Menu.PopulateCombo(self, GetAmmoList(WeaponType), "Name", "SpawnIcon", "Label")
 
 		-- Restore the crate's current ammo type (from this class's memory) instead of defaulting to the
 		-- first entry. Falls back to the first entry if that type isn't valid for this weapon.

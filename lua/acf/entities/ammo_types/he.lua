@@ -2,6 +2,7 @@ local ACF   	= ACF
 local Classes   = ACF.Classes
 Classes.DefineClass("ACF.Ammunition.HE", "ACF.Ammunition.APHE", function(CLASS, BASE)
 	CLASS.Name		 = "High Explosive"
+	CLASS.Label		 = "#acf.names.ammo_type.high_explosive"
 	CLASS.SpawnIcon   = "acf/icons/shell_he.png"
 	CLASS.Bodygroup   = 5 -- HE bodygroup index
 	CLASS.MortarBodygroup = 0 -- HE mortar submodel

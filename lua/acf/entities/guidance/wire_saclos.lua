@@ -1,13 +1,14 @@
 local Classes = ACF.Classes
 Classes.DefineClass("ACF.Missiles.Guidance.WireSACLOS", "ACF.Missiles.Guidance.WireMCLOS", function(CLASS)
 	CLASS.Name = "Wire (SACLOS)"
+	CLASS.Label = "#acf.names.guidance.wire_saclos"
 	-- Shared so the ammo menu can price missile rounds clientside.
 	function CLASS:GetCost()
 		return 5
 	end
 
 	if CLIENT then
-		CLASS.Description = "This guidance package allows you to control the direction of the missile using a computer's aiming position."
+		CLASS.Description = "#acf.descs.guidance.wiresaclos"
 	else
 		local ZERO = Vector()
 

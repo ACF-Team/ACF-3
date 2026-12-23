@@ -4,6 +4,7 @@ local Clock   = ACF.Utilities.Clock
 
 Classes.DefineClass("ACF.Missiles.Fuze.Contact", "ACF.Missiles.Fuze", function(CLASS)
 	CLASS.Name = "Contact"
+	CLASS.Label = "#acf.names.fuze.contact"
 	CLASS.MinDelay = 0
 	CLASS.MaxDelay = 10
 
@@ -31,7 +32,7 @@ Classes.DefineClass("ACF.Missiles.Fuze.Contact", "ACF.Missiles.Fuze", function(C
 	end
 
 	if CLIENT then
-		CLASS.Description = "This fuze triggers upon direct contact against solid surfaces."
+		CLASS.Description = "#acf.descs.fuzes.contact"
 
 		function CLASS:AddMenuControls(Base, ToolData)
 			local Min = ACF.GetGunValue(ToolData.Weapon, "ArmDelay") or self.MinDelay

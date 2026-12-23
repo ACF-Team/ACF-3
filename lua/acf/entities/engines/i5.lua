@@ -3,11 +3,13 @@ local Classes = ACF.Classes
 
 Classes.DefineClass("ACF.Engines.I5", "ACF.Engines.BaseEngine", function(CLASS)
 	CLASS.Name = "Inline 5 Engine"
+	CLASS.GroupLabel = "#acf.names.engine_group.i5"
 end)
 
 do -- Petrol Engines
 	Classes.DefineClass("ACF.Engines.2.3-I5", "ACF.Engines.I5", function(CLASS)
 		CLASS.Name		 = "2.3L I5 Petrol"
+		CLASS.Label		 = "#acf.names.engine.2_3_i5"
 		CLASS.Description	 = "#acf.descs.engines.i5.2_3"
 		CLASS.Model		 = "models/engines/inline5s.mdl"
 		CLASS.Sound		 = "acf_base/engines/i5_petrolsmall.wav"
@@ -27,6 +29,7 @@ do -- Petrol Engines
 
 	Classes.DefineClass("ACF.Engines.3.9-I5", "ACF.Engines.I5", function(CLASS)
 		CLASS.Name		 = "3.9L I5 Petrol"
+		CLASS.Label		 = "#acf.names.engine.3_9_i5"
 		CLASS.Description	 = "#acf.descs.engines.i5.3_9"
 		CLASS.Model		 = "models/engines/inline5m.mdl"
 		CLASS.Sound		 = "acf_base/engines/i5_petrolmedium.wav"
@@ -48,6 +51,7 @@ end
 do -- Diesel Engines
 	Classes.DefineClass("ACF.Engines.2.9-I5", "ACF.Engines.I5", function(CLASS)
 		CLASS.Name		 = "2.9L I5 Diesel"
+		CLASS.Label		 = "#acf.names.engine.2_9_i5"
 		CLASS.Description	 = "#acf.descs.engines.i5.2_9"
 		CLASS.Model		 = "models/engines/inline5s.mdl"
 		CLASS.Sound		 = "acf_base/engines/i5_dieselsmall2.wav"
@@ -67,6 +71,7 @@ do -- Diesel Engines
 
 	Classes.DefineClass("ACF.Engines.4.1-I5", "ACF.Engines.I5", function(CLASS)
 		CLASS.Name		 = "4.1L I5 Diesel"
+		CLASS.Label		 = "#acf.names.engine.4_1_i5"
 		CLASS.Description	 = "#acf.descs.engines.i5.4_1"
 		CLASS.Model		 = "models/engines/inline5m.mdl"
 		CLASS.Sound		 = "acf_base/engines/i5_dieselmedium.wav"

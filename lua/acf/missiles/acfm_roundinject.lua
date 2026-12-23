@@ -65,7 +65,7 @@ if CLIENT then
 	-- crate's currently-configured instance -- so the menu reflects the context on open (like the ammo list),
 	-- and the select handler still runs once to (re)build the sub-controls.
 	local function RestoreTypeCombo(Combo, List, Current)
-		ACF.Menu.PopulateCombo(Combo, List, "Name")
+		ACF.Menu.PopulateCombo(Combo, List, "Name", nil, "Label")
 
 		local WantFQN = (Current and Current.GetType) and Classes.GetTypeName(Current:GetType()) or nil
 		local Choices = Combo.ListData and Combo.ListData.Choices

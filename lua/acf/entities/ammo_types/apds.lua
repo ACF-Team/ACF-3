@@ -3,6 +3,7 @@ local Classes   = ACF.Classes
 
 Classes.DefineClass("ACF.Ammunition.APDS", "ACF.Ammunition.AP", function(CLASS, BASE)
 	CLASS.Name		 = "Armor Piercing Discarding Sabot"
+	CLASS.Label		 = "#acf.names.ammo_type.armor_piercing_discarding_sabot"
 	CLASS.SpawnIcon   = "acf/icons/shell_apds.png"
 	CLASS.Bodygroup   = 3 -- APDS bodygroup index
 	CLASS.Description = "#acf.descs.ammo.apds"

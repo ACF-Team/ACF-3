@@ -21,9 +21,9 @@ Classes.DefineClass("ACF.ArmorTypes.BaseArmorType", function() end)
 -- Default special type. Does not set mass, but abysmal for armor usage
 Classes.DefineClass("ACF.ArmorTypes.Default", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "Default"
-    CLASS.Name        = "Default"
-    CLASS.ShortName   = "Default"
-    CLASS.Description = "Allows you to set a custom weight. Bad for armor."
+    CLASS.Name        = "#acf.names.armor_type.default"
+    CLASS.ShortName   = "#acf.names.armor_type.default.short"
+    CLASS.Description = "#acf.descs.armor_type.default"
     CLASS.Density     = 0.1
     CLASS.CostMul     = 5
     CLASS.HealthMul   = 1e-4
@@ -35,9 +35,9 @@ end)
 -- Flesh
 Classes.DefineClass("ACF.ArmorTypes.Flesh", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "Flesh"
-    CLASS.Name        = "Flesh"
-    CLASS.ShortName   = "Flesh"
-    CLASS.Description = "Soft tissue, used to represent crew members. Lab-grown for your convenience."
+    CLASS.Name        = "#acf.names.armor_type.flesh"
+    CLASS.ShortName   = "#acf.names.armor_type.flesh.short"
+    CLASS.Description = "#acf.descs.armor_type.flesh"
     CLASS.Density     = 1.1 -- https://www.sciencedirect.com/topics/immunology-and-microbiology/body-density
     CLASS.CostMul     = 4.5
     CLASS.HealthMul   = 0.005
@@ -49,9 +49,9 @@ end)
 -- Diesel
 Classes.DefineClass("ACF.ArmorTypes.Diesel", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "Diesel"
-    CLASS.Name        = "Diesel"
-    CLASS.ShortName   = "Diesel"
-    CLASS.Description = "Provides slight CE protection. Does not detonate."
+    CLASS.Name        = "#acf.names.armor_type.diesel"
+    CLASS.ShortName   = "#acf.names.armor_type.diesel.short"
+    CLASS.Description = "#acf.descs.armor_type.diesel"
     CLASS.SuppressLoad = true
     CLASS.Density     = 0.832 -- lua/acf/entities/fuel_types/diesel.lua (0.832 kg/L)
     CLASS.CostMul     = 1.8
@@ -64,9 +64,9 @@ end)
 -- Petrol
 Classes.DefineClass("ACF.ArmorTypes.Petrol", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "Petrol"
-    CLASS.Name        = "Petrol"
-    CLASS.ShortName   = "Petrol"
-    CLASS.Description = "Provides negligible protection. Prone to detonate when penetrated or damaged."
+    CLASS.Name        = "#acf.names.armor_type.petrol"
+    CLASS.ShortName   = "#acf.names.armor_type.petrol.short"
+    CLASS.Description = "#acf.descs.armor_type.petrol"
     CLASS.SuppressLoad = true
     CLASS.Density     = 0.745 -- lua/acf/entities/fuel_types/petrol.lua (0.745 kg/L)
     CLASS.CostMul     = 2.07
@@ -79,9 +79,9 @@ end)
 -- Li-Ion
 Classes.DefineClass("ACF.ArmorTypes.LiIon", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "LiIon"
-    CLASS.Name        = "Li-Ion Battery"
-    CLASS.ShortName   = "Li-Ion"
-    CLASS.Description = "Provides slight protection. Prone to detonate when penetrated or damaged."
+    CLASS.Name        = "#acf.names.armor_type.liion"
+    CLASS.ShortName   = "#acf.names.armor_type.liion.short"
+    CLASS.Description = "#acf.descs.armor_type.liion"
     CLASS.SuppressLoad = true
     CLASS.Density     = 2.6 -- lua/acf/entities/fuel_types/electric.lua (2.6 kg/L)
     CLASS.CostMul     = 7.2
@@ -93,9 +93,9 @@ end)
 
 Classes.DefineClass("ACF.ArmorTypes.Wing", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "Wing"
-    CLASS.Name        = "Aircraft Aluminum"
-    CLASS.ShortName   = "Aircraft Aluminum"
-    CLASS.Description = "For aircraft wings and similar hollow structures. Very light."
+    CLASS.Name        = "#acf.names.armor_type.wing"
+    CLASS.ShortName   = "#acf.names.armor_type.wing.short"
+    CLASS.Description = "#acf.descs.armor_type.wing"
     CLASS.Density     = 1.08 -- https://en.wikipedia.org/wiki/Aluminium
     CLASS.CostMul     = 10.8
     CLASS.HealthMul   = 0.055102
@@ -108,9 +108,9 @@ end)
 -- Aluminum
 Classes.DefineClass("ACF.ArmorTypes.Aluminum", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "Aluminum"
-    CLASS.Name        = "Aluminum"
-    CLASS.ShortName   = "Aluminum"
-    CLASS.Description = "Lower resistance than RHA, but substantially lighter."
+    CLASS.Name        = "#acf.names.armor_type.aluminum"
+    CLASS.ShortName   = "#acf.names.armor_type.aluminum.short"
+    CLASS.Description = "#acf.descs.armor_type.aluminum"
     CLASS.Density     = 2.7 -- https://en.wikipedia.org/wiki/Aluminium
     CLASS.CostMul     = 27
     CLASS.HealthMul   = 0.25
@@ -123,9 +123,9 @@ end)
 -- RHA
 Classes.DefineClass("ACF.ArmorTypes.RHA", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "RHA"
-    CLASS.Name        = "RHA"
-    CLASS.ShortName   = "RHA"
-    CLASS.Description = "Standard steel armor used mostly by WW2 and early cold war tanks."
+    CLASS.Name        = "#acf.names.armor_type.rha"
+    CLASS.ShortName   = "#acf.names.armor_type.rha.short"
+    CLASS.Description = "#acf.descs.armor_type.rha"
     CLASS.Density     = 7.84 -- https://metalzenith.com/blogs/steel-properties/rha-steel-properties-and-key-applications-in-defense
     CLASS.CostMul     = 38.7 -- Reference: 0.005 points/kg
     CLASS.HealthMul   = 1
@@ -138,9 +138,9 @@ end)
 -- HHRHA
 Classes.DefineClass("ACF.ArmorTypes.HHRHA", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "HHRHA"
-    CLASS.Name        = "Maraging Steel"
-    CLASS.ShortName   = "Maraging Steel"
-    CLASS.Description = "Higher resistance than RHA, but more expensive and less healthy."
+    CLASS.Name        = "#acf.names.armor_type.hhrha"
+    CLASS.ShortName   = "#acf.names.armor_type.hhrha.short"
+    CLASS.Description = "#acf.descs.armor_type.hhrha"
     CLASS.Density     = 7.85 -- https://metalzenith.com/blogs/steel-properties/rha-steel-properties-and-key-applications-in-defense
     CLASS.CostMul     = 59.4
     CLASS.HealthMul   = 0.1325
@@ -153,9 +153,9 @@ end)
 -- Gun Steel
 Classes.DefineClass("ACF.ArmorTypes.GunSteel", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "GunSteel"
-    CLASS.Name        = "Gun Steel"
-    CLASS.ShortName   = "Gun Steel"
-    CLASS.Description = "Material intended to represent guns. Much healthier than components, but worse in protection per unit volume for balance reasons."
+    CLASS.Name        = "#acf.names.armor_type.gunsteel"
+    CLASS.ShortName   = "#acf.names.armor_type.gunsteel.short"
+    CLASS.Description = "#acf.descs.armor_type.gunsteel"
     CLASS.SuppressLoad = true
     CLASS.Density     = 7.84 -- https://metalzenith.com/blogs/steel-properties/rha-steel-properties-and-key-applications-in-defense
     CLASS.CostMul     = 35.28
@@ -168,9 +168,9 @@ end)
 -- Component Material
 Classes.DefineClass("ACF.ArmorTypes.Component", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "Component"
-    CLASS.Name        = "Component"
-    CLASS.ShortName   = "Component"
-    CLASS.Description = "Material intended to represent components. Better protection than Gun Steel, but worse health for balance reasons."
+    CLASS.Name        = "#acf.names.armor_type.component"
+    CLASS.ShortName   = "#acf.names.armor_type.component.short"
+    CLASS.Description = "#acf.descs.armor_type.component"
     CLASS.SuppressLoad = true
     CLASS.Density     = 2.7 -- https://en.wikipedia.org/wiki/Aluminium
     CLASS.CostMul     = 16.11
@@ -183,9 +183,9 @@ end)
 -- Rubber
 Classes.DefineClass("ACF.ArmorTypes.Rubber", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "Rubber"
-    CLASS.Name        = "Rubber"
-    CLASS.ShortName   = "Rubber"
-    CLASS.Description = "Very cheap and light, but offers very little protection."
+    CLASS.Name        = "#acf.names.armor_type.rubber"
+    CLASS.ShortName   = "#acf.names.armor_type.rubber.short"
+    CLASS.Description = "#acf.descs.armor_type.rubber"
     CLASS.Density     = 1.5 -- * https://rubberandseal.com/what-is-the-density-of-rubber-sheets/
     CLASS.CostMul     = 13.5
     CLASS.HealthMul   = 0.35
@@ -198,9 +198,9 @@ end)
 -- Textolite
 Classes.DefineClass("ACF.ArmorTypes.Textolite", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "Textolite"
-    CLASS.Name        = "Textolite"
-    CLASS.ShortName   = "Textolite"
-    CLASS.Description = "Layered fibrous laminate material. Not much protection, but is cheap and light."
+    CLASS.Name        = "#acf.names.armor_type.textolite"
+    CLASS.ShortName   = "#acf.names.armor_type.textolite.short"
+    CLASS.Description = "#acf.descs.armor_type.textolite"
     CLASS.Density     = 1.8 -- * http://www.china-anza.com/2-1-7-textolite-3025.html
     CLASS.CostMul     = 31.5
     CLASS.HealthMul   = 0.2
@@ -213,9 +213,9 @@ end)
 -- Aramid
 Classes.DefineClass("ACF.ArmorTypes.Aramid", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "Aramid"
-    CLASS.Name        = "Aramid"
-    CLASS.ShortName   = "Aramid"
-    CLASS.Description = "Very poor resistance compared to RHA, but reduces spalling."
+    CLASS.Name        = "#acf.names.armor_type.aramid"
+    CLASS.ShortName   = "#acf.names.armor_type.aramid.short"
+    CLASS.Description = "#acf.descs.armor_type.aramid"
     CLASS.Density     = 1.44 -- https://en.wikipedia.org/wiki/Kevlar
     CLASS.CostMul     = 40.5
     CLASS.HealthMul   = 0.085
@@ -228,9 +228,9 @@ end)
 -- NERA
 Classes.DefineClass("ACF.ArmorTypes.NERA", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "NERA"
-    CLASS.Name        = "NERA"
-    CLASS.ShortName   = "NERA"
-    CLASS.Description = "Better chemical but worse kinetic performance compared to RHA. Light weight."
+    CLASS.Name        = "#acf.names.armor_type.nera"
+    CLASS.ShortName   = "#acf.names.armor_type.nera.short"
+    CLASS.Description = "#acf.descs.armor_type.nera"
     CLASS.Density     = 2.58
     CLASS.CostMul     = 31.5
     CLASS.HealthMul   = 0.125
@@ -243,9 +243,9 @@ end)
 -- DU
 Classes.DefineClass("ACF.ArmorTypes.DU", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "DU"
-    CLASS.Name        = "Depleted Uranium"
-    CLASS.ShortName   = "DU"
-    CLASS.Description = "Higher resistance than RHA, but heavy and slightly expensive."
+    CLASS.Name        = "#acf.names.armor_type.du"
+    CLASS.ShortName   = "#acf.names.armor_type.du.short"
+    CLASS.Description = "#acf.descs.armor_type.du"
     CLASS.Density     = 19.05 -- https://en.wikipedia.org/wiki/Uranium
     CLASS.CostMul     = 62.37
     CLASS.HealthMul   = 2.14668
@@ -258,9 +258,9 @@ end)
 -- Silicon Carbide
 Classes.DefineClass("ACF.ArmorTypes.SiliconCarbide", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "SiliconCarbide"
-    CLASS.Name        = "Silicon Carbide"
-    CLASS.ShortName   = "SiC"
-    CLASS.Description = "Very high resistance compared to RHA, but very brittle and expensive."
+    CLASS.Name        = "#acf.names.armor_type.siliconcarbide"
+    CLASS.ShortName   = "#acf.names.armor_type.siliconcarbide.short"
+    CLASS.Description = "#acf.descs.armor_type.siliconcarbide"
     CLASS.Density     = 3.21 -- https://en.wikipedia.org/wiki/Silicon_carbide
     CLASS.CostMul     = 72
     CLASS.HealthMul   = 0.025
@@ -273,9 +273,9 @@ end)
 -- Light ERA
 Classes.DefineClass("ACF.ArmorTypes.LightERA", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "LightERA"
-    CLASS.Name        = "Light ERA"
-    CLASS.ShortName   = "Light ERA"
-    CLASS.Description = "Better chemical resistance than RHA at the cost of worse kinetic performance and one time use."
+    CLASS.Name        = "#acf.names.armor_type.lightera"
+    CLASS.ShortName   = "#acf.names.armor_type.lightera.short"
+    CLASS.Description = "#acf.descs.armor_type.lightera"
     CLASS.Density     = 5 -- * https://below-the-turret-ring.blogspot.com/2016/04/explosive-reactive-armor-some-history.html
     CLASS.CostMul     = 25.011
     CLASS.HealthMul   = 0.115
@@ -295,9 +295,9 @@ end)
 -- Heavy ERA
 Classes.DefineClass("ACF.ArmorTypes.HeavyERA", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "HeavyERA"
-    CLASS.Name        = "Heavy ERA"
-    CLASS.ShortName   = "Heavy ERA"
-    CLASS.Description = "Better kinetic resistance than light ERA at the cost of being heavier and more expensive."
+    CLASS.Name        = "#acf.names.armor_type.heavyera"
+    CLASS.ShortName   = "#acf.names.armor_type.heavyera.short"
+    CLASS.Description = "#acf.descs.armor_type.heavyera"
     CLASS.Density     = 7.056 -- 90% of RHA (ballpark number) * https://below-the-turret-ring.blogspot.com/2016/04/explosive-reactive-armor-some-history.html
     CLASS.CostMul     = 42.39
     CLASS.HealthMul   = 0.275
@@ -317,9 +317,9 @@ end)
 -- Reinforced Concrete
 Classes.DefineClass("ACF.ArmorTypes.ReinforcedConcrete", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "ReinforcedConcrete"
-    CLASS.Name        = "Reinforced Concrete"
-    CLASS.ShortName   = "Reinforced Concrete"
-    CLASS.Description = "Decent protection per volume and cheap, but very heavy."
+    CLASS.Name        = "#acf.names.armor_type.reinforcedconcrete"
+    CLASS.ShortName   = "#acf.names.armor_type.reinforcedconcrete.short"
+    CLASS.Description = "#acf.descs.armor_type.reinforcedconcrete"
     CLASS.Density     = 2.5 -- https://www.civilengicon.com/2024/02/density-of-rcc-pcc-sand-cement.html
     CLASS.CostMul     = 5.85
     CLASS.HealthMul   = 0.1
@@ -332,9 +332,9 @@ end)
 -- Wood
 Classes.DefineClass("ACF.ArmorTypes.Wood", "ACF.ArmorTypes.BaseArmorType", function(CLASS)
     CLASS.ID          = "Wood"
-    CLASS.Name        = "Wood"
-    CLASS.ShortName   = "Wood"
-    CLASS.Description = "The cheapest and lightest material available. Offers almost no meaningful protection."
+    CLASS.Name        = "#acf.names.armor_type.wood"
+    CLASS.ShortName   = "#acf.names.armor_type.wood.short"
+    CLASS.Description = "#acf.descs.armor_type.wood"
     CLASS.Density     = 0.9 -- https://www.engineeringtoolbox.com/wood-density-d_40.html specifically oak.
     CLASS.CostMul     = 3.6
     CLASS.HealthMul   = 0.04

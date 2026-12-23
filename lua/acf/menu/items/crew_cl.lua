@@ -285,7 +285,7 @@ local function Build(Menu, Contexts)
 		self.ListData.Index = Index
 		self.Selected = Data
 
-		CrewName:SetText(Data.Name)
+		CrewName:SetText(Data.Label or Data.Name)
 		CrewJobDesc:SetText(Data.Description or "#acf.menu.no_description_provided")
 
 		Limits:SetText(language.GetPhrase("acf.menu.crew.max_per_contraption"):format(Data.LimitConVar.Amount))
@@ -328,9 +328,9 @@ local function Build(Menu, Contexts)
 		Crew:Set("CrewModelID", ShortID(Data))
 	end
 
-	ACF.LoadSortedList(PlayerPose, Classes.GetChildren(GetType(CREWPOSE_BASE)), "Name")
-	ACF.LoadSortedList(CrewJob, Classes.GetChildren(GetType(CREWTYPE_BASE)), "Name", "Icon")
-	ACF.LoadSortedList(CrewModel, Classes.GetChildren(GetType(CREWMODEL_BASE)), "Name")
+	ACF.LoadSortedList(PlayerPose, Classes.GetChildren(GetType(CREWPOSE_BASE)), "Name", nil, "Label")
+	ACF.LoadSortedList(CrewJob, Classes.GetChildren(GetType(CREWTYPE_BASE)), "Name", "Icon", "Label")
+	ACF.LoadSortedList(CrewModel, Classes.GetChildren(GetType(CREWMODEL_BASE)), "Name", nil, "Label")
 
 	-- Restore persisted selections (fires OnSelect to populate labels/preview).
 	SelectByShortID(PlayerPose, Crew:Get("CrewPoseID"))

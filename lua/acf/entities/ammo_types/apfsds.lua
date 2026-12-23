@@ -3,6 +3,7 @@ local Classes   = ACF.Classes
 
 Classes.DefineClass("ACF.Ammunition.APFSDS", "ACF.Ammunition.AP", function(CLASS, BASE)
 	CLASS.Name		 = "Armor Piercing Fin Stabilized"
+	CLASS.Label		 = "#acf.names.ammo_type.armor_piercing_fin_stabilized"
 	CLASS.SpawnIcon   = "acf/icons/shell_apfsds.png"
 	CLASS.Bodygroup   = 4 -- APFSDS bodygroup index
 	CLASS.Description = "#acf.descs.ammo.apfsds"

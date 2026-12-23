@@ -4,12 +4,14 @@ local Classes = ACF.Classes
 -- IsSpecial is a class field (set below); the engine entity reads it off the engine instance.
 Classes.DefineClass("ACF.Engines.SP", "ACF.Engines.BaseEngine", function(CLASS)
 	CLASS.Name = "Special Engine"
+	CLASS.GroupLabel = "#acf.names.engine_group.sp"
 	CLASS.IsSpecial = true
 end)
 
 do -- Special Rotary Engines
 	Classes.DefineClass("ACF.Engines.2.6L-Wankel", "ACF.Engines.SP", function(CLASS)
 		CLASS.Name		 = "2.6L Rotary"
+		CLASS.Label		 = "#acf.names.engine.2_6l_wankel"
 		CLASS.Description	 = "#acf.descs.engines.sp.2_6"
 		CLASS.Model		 = "models/engines/wankel_4_med.mdl"
 		CLASS.Sound		 = "acf_base/engines/wankel_large.wav"
@@ -31,6 +33,7 @@ end
 do -- Special I2 Engines
 	Classes.DefineClass("ACF.Engines.0.9L-I2", "ACF.Engines.SP", function(CLASS)
 		CLASS.Name		 = "0.9L I2 Petrol"
+		CLASS.Label		 = "#acf.names.engine.0_9l_i2"
 		CLASS.Description	 = "#acf.descs.engines.sp.0_9"
 		CLASS.Model		 = "models/engines/inline2s.mdl"
 		CLASS.Sound		 = "acf_extra/vehiclefx/engines/ponyengine.wav"
@@ -52,6 +55,7 @@ end
 do -- Special I4 Engines
 	Classes.DefineClass("ACF.Engines.1.0L-I4", "ACF.Engines.SP", function(CLASS)
 		CLASS.Name		 = "1.0L I4 Petrol"
+		CLASS.Label		 = "#acf.names.engine.1_0l_i4"
 		CLASS.Description	 = "#acf.descs.engines.sp.1_0"
 		CLASS.Model		 = "models/engines/inline4s.mdl"
 		CLASS.Sound		 = "acf_extra/vehiclefx/engines/l4/mini_onhigh.wav"
@@ -72,6 +76,7 @@ do -- Special I4 Engines
 
 	Classes.DefineClass("ACF.Engines.1.9L-I4", "ACF.Engines.SP", function(CLASS)
 		CLASS.Name		 = "1.9L I4 Petrol"
+		CLASS.Label		 = "#acf.names.engine.1_9l_i4"
 		CLASS.Description	 = "#acf.descs.engines.sp.1_9"
 		CLASS.Model		 = "models/engines/inline4s.mdl"
 		CLASS.Sound		 = "acf_base/engines/i4_special.wav"
@@ -93,6 +98,7 @@ end
 do -- Special V4 Engines
 	Classes.DefineClass("ACF.Engines.1.8L-V4", "ACF.Engines.SP", function(CLASS)
 		CLASS.Name		 = "1.8L V4 Petrol"
+		CLASS.Label		 = "#acf.names.engine.1_8l_v4"
 		CLASS.Description	 = "#acf.descs.engines.sp.1_8"
 		CLASS.Model		 = "models/engines/v4s.mdl"
 		CLASS.Sound		 = "acf_extra/vehiclefx/engines/l4/elan_onlow.wav"
@@ -114,6 +120,7 @@ end
 do -- Special I6 Engines
 	Classes.DefineClass("ACF.Engines.3.8-I6", "ACF.Engines.SP", function(CLASS)
 		CLASS.Name		 = "3.8L I6 Petrol"
+		CLASS.Label		 = "#acf.names.engine.3_8_i6"
 		CLASS.Description	 = "#acf.descs.engines.sp.3_8"
 		CLASS.Model		 = "models/engines/inline6m.mdl"
 		CLASS.Sound		 = "acf_base/engines/l6_special.wav"
@@ -135,6 +142,7 @@ end
 do -- Special V6 Engines
 	Classes.DefineClass("ACF.Engines.2.4L-V6", "ACF.Engines.SP", function(CLASS)
 		CLASS.Name		 = "2.4L V6 Petrol"
+		CLASS.Label		 = "#acf.names.engine.2_4l_v6"
 		CLASS.Description	 = "#acf.descs.engines.sp.2_4"
 		CLASS.Model		 = "models/engines/v6small.mdl"
 		CLASS.Sound		 = "acf_extra/vehiclefx/engines/l6/capri_onmid.wav"
@@ -156,6 +164,7 @@ end
 do -- Special V8 Engines
 	Classes.DefineClass("ACF.Engines.2.9-V8", "ACF.Engines.SP", function(CLASS)
 		CLASS.Name		 = "2.9L V8 Petrol"
+		CLASS.Label		 = "#acf.names.engine.2_9_v8"
 		CLASS.Description	 = "#acf.descs.engines.sp.2_9"
 		CLASS.Model		 = "models/engines/v8s.mdl"
 		CLASS.Sound		 = "acf_base/engines/v8_special.wav"
@@ -175,6 +184,7 @@ do -- Special V8 Engines
 
 	Classes.DefineClass("ACF.Engines.7.2-V8", "ACF.Engines.SP", function(CLASS)
 		CLASS.Name		 = "7.2L V8 Petrol"
+		CLASS.Label		 = "#acf.names.engine.7_2_v8"
 		CLASS.Description	 = "#acf.descs.engines.sp.7_2"
 		CLASS.Model		 = "models/engines/v8m.mdl"
 		CLASS.Sound		 = "acf_base/engines/v8_special2.wav"
@@ -196,6 +206,7 @@ end
 do -- Special V10 Engines
 	Classes.DefineClass("ACF.Engines.5.3-V10", "ACF.Engines.SP", function(CLASS)
 		CLASS.Name		 = "5.3L V10 Special"
+		CLASS.Label		 = "#acf.names.engine.5_3_v10"
 		CLASS.Description	 = "#acf.descs.engines.sp.5_3"
 		CLASS.Model		 = "models/engines/v10sml.mdl"
 		CLASS.Sound		 = "acf_base/engines/v10_special.wav"
@@ -217,6 +228,7 @@ end
 do -- Special V12 Engines
 	Classes.DefineClass("ACF.Engines.3.0-V12", "ACF.Engines.SP", function(CLASS)
 		CLASS.Name		 = "3.0L V12 Petrol"
+		CLASS.Label		 = "#acf.names.engine.3_0_v12"
 		CLASS.Description	 = "#acf.descs.engines.sp.3_0"
 		CLASS.Model		 = "models/engines/v12s.mdl"
 		CLASS.Sound		 = "acf_extra/vehiclefx/engines/v12/gtb4_onmid.wav"

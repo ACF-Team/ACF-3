@@ -1,6 +1,7 @@
 local Classes 	= ACF.Classes
 Classes.DefineClass("ACF.Missiles.Guidance.RadioMCLOS", "ACF.Missiles.Guidance.Dumb", function(CLASS)
 	CLASS.Name = "Radio (MCLOS)"
+	CLASS.Label = "#acf.names.guidance.radio_mclos"
 	-- Also runs on the crate holding the round, which has no launcher
 	function CLASS:Configure(Missile)
 		self.Source = ACF.Missiles.GetLauncherEntity(Missile)
@@ -12,7 +13,7 @@ Classes.DefineClass("ACF.Missiles.Guidance.RadioMCLOS", "ACF.Missiles.Guidance.D
 	end
 
 	if CLIENT then
-		CLASS.Description = "This guidance package allows you to manually control the direction of the missile."
+		CLASS.Description = "#acf.descs.guidance.radiomclos"
 	else
 		local TraceData = { start = true, endpos = true, mask = MASK_SOLID_BRUSHONLY }
 		local Trace     = ACF.trace

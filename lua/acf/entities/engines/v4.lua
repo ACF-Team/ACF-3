@@ -2,11 +2,13 @@ local ACF     = ACF
 local Classes = ACF.Classes
 Classes.DefineClass("ACF.Engines.V4", "ACF.Engines.BaseEngine", function(CLASS)
 	CLASS.Name = "V4 Engine"
+	CLASS.GroupLabel = "#acf.names.engine_group.v4"
 end)
 
 do -- Diesel Engines
 	Classes.DefineClass("ACF.Engines.1.9L-V4", "ACF.Engines.V4", function(CLASS)
 		CLASS.Name		 = "1.9L V4 Diesel"
+		CLASS.Label		 = "#acf.names.engine.1_9l_v4"
 		CLASS.Description	 = "#acf.descs.engines.v4.1_9"
 		CLASS.Model		 = "models/engines/v4s.mdl"
 		CLASS.Sound		 = "acf_base/engines/i4_diesel2.wav"
@@ -26,6 +28,7 @@ do -- Diesel Engines
 
 	Classes.DefineClass("ACF.Engines.3.3L-V4", "ACF.Engines.V4", function(CLASS)
 		CLASS.Name		 = "3.3L V4 Diesel"
+		CLASS.Label		 = "#acf.names.engine.3_3l_v4"
 		CLASS.Description	 = "#acf.descs.engines.v4.3_3"
 		CLASS.Model		 = "models/engines/v4m.mdl"
 		CLASS.Sound		 = "acf_base/engines/i4_dieselmedium.wav"

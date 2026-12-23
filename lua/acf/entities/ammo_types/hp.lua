@@ -3,6 +3,7 @@ local Classes   = ACF.Classes
 
 Classes.DefineClass("ACF.Ammunition.HP", "ACF.Ammunition.AP", function(CLASS, BASE)
 	CLASS.Name		 = "Hollow Point"
+	CLASS.Label		 = "#acf.names.ammo_type.hollow_point"
 	CLASS.SpawnIcon   = "acf/icons/shell_hp.png"
 	CLASS.Bodygroup   = 0 -- Use AP bodygroup (no specific HP variant)
 	CLASS.Description = "#acf.descs.ammo.hp"

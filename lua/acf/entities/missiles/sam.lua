@@ -1,8 +1,9 @@
 local Classes = ACF.Classes
 Classes.DefineClass("ACF.Missiles.SurfaceToAir", "ACF.Missiles.BaseMissile", function(CLASS)
 	CLASS.Name			= "Surface-To-Air Missiles"
+	CLASS.Label			= "#acf.names.missile_class.surface_to_air_missiles"
 	CLASS.ID			= "SAM"
-	CLASS.Description	= "Missiles specialized for surface-to-air operation, and well suited to lower altitude operation against ground attack aircraft."
+	CLASS.Description	= "#acf.descs.missiles.surfacetoair"
 	CLASS.Sound			= "acf_missiles/missiles/missile_rocket.mp3"
 	CLASS.Effect		= "Rocket Motor"
 	CLASS.Spread		= 1
@@ -16,7 +17,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.SurfaceToAir.FIM-92", "ACF.Missiles.SurfaceToAir", function(CLASS)
 	CLASS.Name			= "FIM-92 Stinger"
-	CLASS.Description	= "The FIM-92 Stinger is a lightweight and versatile close-range air defense missile."
+	CLASS.Description	= "#acf.descs.missiles.surfacetoair_fim_92"
 	CLASS.Model			= "models/missiles/fim_92.mdl"
 	CLASS.Length		= 152
 	CLASS.Caliber		= 70
@@ -59,7 +60,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.SurfaceToAir.Strela-1", "ACF.Missiles.SurfaceToAir", function(CLASS)
 	CLASS.Name			= "9M31 Strela-1"
-	CLASS.Description	= "The 9M31 Strela-1 (SA-9 Gaskin) is a medium-range homing SAM, best suited to ground vehicles or stationary units."
+	CLASS.Description	= "#acf.descs.missiles.surfacetoair_strela_1"
 	CLASS.Model			= "models/missiles/9m31.mdl"
 	CLASS.Length		= 180
 	CLASS.Caliber		= 120

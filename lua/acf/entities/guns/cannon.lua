@@ -2,6 +2,7 @@ local ACF = ACF
 
 ACF.Classes.DefineClass("ACF.Guns.Cannon", "ACF.Guns.BaseScalableGun", function(CLASS)
 	CLASS.Name        	= "Cannon"
+	CLASS.Label        = "#acf.names.weapon_class.cannon"
 	CLASS.ID		  	= "C"
 	CLASS.IsWeapon		= true
 	CLASS.Description 	= "#acf.descs.weapons.c"

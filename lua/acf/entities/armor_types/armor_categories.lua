@@ -7,37 +7,37 @@ Classes.DefineClass("ACF.ArmorCategories.BaseArmorCategory", function() end)
 -- Types      : FQNs (under ACF.ArmorTypes) of the armor types grouped under this category
 
 Classes.DefineClass("ACF.ArmorCategories.Base", "ACF.ArmorCategories.BaseArmorCategory", function(CLASS)
-    CLASS.Name        = "Base"
-    CLASS.Description = "Conventional, well rounded armor plating."
+    CLASS.Name        = "#acf.names.armor_category.base"
+    CLASS.Description = "#acf.descs.armor_category.base"
     CLASS.Types       = { "ACF.ArmorTypes.Default", "ACF.ArmorTypes.RHA", "ACF.ArmorTypes.Aluminum", "ACF.ArmorTypes.Wing" }
 end)
 
 Classes.DefineClass("ACF.ArmorCategories.KEAffinity", "ACF.ArmorCategories.BaseArmorCategory", function(CLASS)
-    CLASS.Name        = "KE Affinity"
-    CLASS.Description = "Favors protection against kinetic (e.g. AP) threats."
+    CLASS.Name        = "#acf.names.armor_category.keaffinity"
+    CLASS.Description = "#acf.descs.armor_category.keaffinity"
     CLASS.Types       = { "ACF.ArmorTypes.HHRHA", "ACF.ArmorTypes.DU", "ACF.ArmorTypes.SiliconCarbide" }
 end)
 
 Classes.DefineClass("ACF.ArmorCategories.CEAffinity", "ACF.ArmorCategories.BaseArmorCategory", function(CLASS)
-    CLASS.Name        = "CE Affinity"
-    CLASS.Description = "Favors protection against chemical energy (e.g. HEAT) threats."
+    CLASS.Name        = "#acf.names.armor_category.ceaffinity"
+    CLASS.Description = "#acf.descs.armor_category.ceaffinity"
     CLASS.Types       = { "ACF.ArmorTypes.Textolite", "ACF.ArmorTypes.NERA" }
 end)
 
 Classes.DefineClass("ACF.ArmorCategories.Reactive", "ACF.ArmorCategories.BaseArmorCategory", function(CLASS)
-    CLASS.Name        = "Explosive Reactive"
-    CLASS.Description = "Strong but single use and explodes on impact."
+    CLASS.Name        = "#acf.names.armor_category.reactive"
+    CLASS.Description = "#acf.descs.armor_category.reactive"
     CLASS.Types       = { "ACF.ArmorTypes.LightERA", "ACF.ArmorTypes.HeavyERA" }
 end)
 
 Classes.DefineClass("ACF.ArmorCategories.Special", "ACF.ArmorCategories.BaseArmorCategory", function(CLASS)
-    CLASS.Name        = "Special"
-    CLASS.Description = "Specialized armor types with unique properties."
+    CLASS.Name        = "#acf.names.armor_category.special"
+    CLASS.Description = "#acf.descs.armor_category.special"
     CLASS.Types       = { "ACF.ArmorTypes.ReinforcedConcrete", "ACF.ArmorTypes.Aramid" }
 end)
 
 Classes.DefineClass("ACF.ArmorCategories.Other", "ACF.ArmorCategories.BaseArmorCategory", function(CLASS)
-    CLASS.Name        = "Other"
-    CLASS.Description = "Not great for armor"
+    CLASS.Name        = "#acf.names.armor_category.other"
+    CLASS.Description = "#acf.descs.armor_category.other"
     CLASS.Types       = { "ACF.ArmorTypes.Flesh", "ACF.ArmorTypes.Wood", "ACF.ArmorTypes.Rubber" }
 end)

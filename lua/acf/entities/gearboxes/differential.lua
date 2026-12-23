@@ -5,6 +5,7 @@ local Gear1SW = 45 -- Matched to a transfer case's torque per kg
 
 Classes.DefineClass("ACF.Gearboxes.Differential", "ACF.Gearboxes.BaseGearbox", function(CLASS)
 	CLASS.Name			= "Differential"
+	CLASS.GroupLabel			= "#acf.names.gearbox_group.differential"
 	-- Simple enough to stay cheap at any size
 	CLASS.Cost          = ACF.GearSetCost
 	CLASS.CreateMenu	= ACF.ManualGearboxMenu
@@ -17,8 +18,10 @@ end)
 do -- Scalable Gearboxes
 	Classes.DefineClass("ACF.Gearboxes.1Gear-L", "ACF.Gearboxes.Differential", function(CLASS)
 		CLASS.Name			= "Differential, Inline"
+		CLASS.Label			= "#acf.names.gearbox.1gear_l"
 		CLASS.ModelName		= "Inline"
-		CLASS.Description	= "An inline gearbox used to connect power from another gearbox to the wheels."
+		CLASS.ModelLabel		= "#acf.names.gearbox_shape.inline"
+		CLASS.Description	= "#acf.descs.gearboxes.1gear_l"
 		CLASS.ID			= "1Gear-L"
 		CLASS.Model			= "models/engines/linear_s.mdl"
 		CLASS.Mass			= Gear1SW
@@ -32,8 +35,10 @@ do -- Scalable Gearboxes
 
 	Classes.DefineClass("ACF.Gearboxes.1Gear-T", "ACF.Gearboxes.Differential", function(CLASS)
 		CLASS.Name			= "Differential, Transaxial"
+		CLASS.Label			= "#acf.names.gearbox.1gear_t"
 		CLASS.ModelName		= "Transaxial"
-		CLASS.Description	= "A transaxial gearbox used to connect power from another gearbox to the wheels."
+		CLASS.ModelLabel		= "#acf.names.gearbox_shape.transaxial"
+		CLASS.Description	= "#acf.descs.gearboxes.1gear_t"
 		CLASS.ID			= "1Gear-T"
 		CLASS.Model			= "models/engines/transaxial_s.mdl"
 		CLASS.Mass			= Gear1SW

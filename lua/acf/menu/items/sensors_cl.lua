@@ -44,7 +44,7 @@ local function CreateBuild(PAGE, BaseName, WikiName, WikiURL)
 			local Children = Classes.GetChildren(Data)
 
 			SensorList:SetVisible(table.Count(Children) > 1)
-			ACF.Menu.LoadClassCombo(SensorList, Children, "ID", "Model", PAGE, "item")
+			ACF.Menu.LoadClassCombo(SensorList, Children, "ID", "Model", PAGE, "item", "Label")
 		end
 
 		function SensorList:OnSelect(Index, _, Data)
@@ -58,7 +58,7 @@ local function CreateBuild(PAGE, BaseName, WikiName, WikiURL)
 			-- Write the concrete sensor into the entity's nested "Sensor" field.
 			Ctx:Set("Sensor", { Type = Classes.GetTypeName(Data), Data = {} })
 
-			SensorName:SetText(Data.Name)
+			SensorName:SetText(Data.Label or Data.Name)
 			SensorDesc:SetText(Data.Description or "#acf.menu.no_description_provided")
 			SensorPreview:UpdateModel(Data.Model)
 			SensorPreview:UpdateSettings(Data.Preview)

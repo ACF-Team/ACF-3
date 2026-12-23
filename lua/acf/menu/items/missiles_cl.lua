@@ -113,7 +113,7 @@ local function Build(Menu, Contexts)
 			Ammo:Set("Weapon", { Type = Classes.GetTypeName(Data), Data = {} })
 		end
 
-		ACF.Menu.LoadClassCombo(RackList, GetRackList(Data), "MagSize", "Model", PAGE, "rack")
+		ACF.Menu.LoadClassCombo(RackList, GetRackList(Data), "MagSize", "Model", PAGE, "rack", "Label")
 
 		MissileTitle:SetText(Data.Name)
 		MissileDesc:SetText(Data.Description)
@@ -134,7 +134,7 @@ local function Build(Menu, Contexts)
 
 		Rack:Set("Rack", Classes.GetTypeName(Data))
 
-		RackTitle:SetText(Data.Name)
+		RackTitle:SetText(Data.Label or Data.Name)
 		RackDesc:SetText(Data.Description)
 		RackInfo:SetText(GetRackText(Data))
 		RackPreview:UpdateModel(Data.Model)
@@ -157,7 +157,7 @@ local function Build(Menu, Contexts)
 		end
 	end
 
-	ACF.Menu.LoadClassCombo(MissileTypes, Entries, "ID", "Model", PAGE, "group")
+	ACF.Menu.LoadClassCombo(MissileTypes, Entries, "ID", "Model", PAGE, "group", "Label")
 end
 
 --- Whether serialized ammo crate data is for a missile

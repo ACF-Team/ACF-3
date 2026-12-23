@@ -1,8 +1,9 @@
 local Classes = ACF.Classes
 Classes.DefineClass("ACF.Missiles.GlidingBomb", "ACF.Missiles.BaseMissile", function(CLASS)
 	CLASS.Name			= "Gliding Bombs"
+	CLASS.Label			= "#acf.names.missile_class.gliding_bombs"
 	CLASS.ID			= "GBOMB"
-	CLASS.Description	= "Similar to regular free falling bombs, gliding bombs are capable of travelling longer distances."
+	CLASS.Description	= "#acf.descs.missiles.glidingbomb"
 	CLASS.Sound			= "acf_missiles/fx/clunk.mp3"
 	CLASS.NoThrust		= true
 	CLASS.Spread		= 1
@@ -16,7 +17,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.GlidingBomb.100kg", "ACF.Missiles.GlidingBomb", function(CLASS)
 	CLASS.Name			= "100kg Glide Bomb"
-	CLASS.Description	= "A 200-pound bomb, fitted with fins for a longer reach. Well suited to dive bombing, but bulkier and heavier from its fins."
+	CLASS.Description	= "#acf.descs.missiles.glidingbomb_100kg"
 	CLASS.Model			= "models/missiles/micro.mdl"
 	CLASS.Length		= 100
 	CLASS.Caliber		= 250
@@ -56,7 +57,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.GlidingBomb.250kg", "ACF.Missiles.GlidingBomb", function(CLASS)
 	CLASS.Name			= "250kg Glide Bomb"
-	CLASS.Description	= "A heavy 500lb bomb, fitted with fins for a gliding trajectory better suited to striking point targets."
+	CLASS.Description	= "#acf.descs.missiles.glidingbomb_250kg"
 	CLASS.Model			= "models/missiles/fab250.mdl"
 	CLASS.Length		= 150
 	CLASS.Caliber		= 320

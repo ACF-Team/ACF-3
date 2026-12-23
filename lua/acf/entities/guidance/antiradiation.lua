@@ -2,6 +2,7 @@ local ACF       = ACF
 local Classes 	= ACF.Classes
 Classes.DefineClass("ACF.Missiles.Guidance.AntiRadiation", "ACF.Missiles.Guidance.Laser", function(CLASS, BASE)
 	CLASS.Name = "Anti-radiation"
+	CLASS.Label = "#acf.names.guidance.antiradiation"
 	function CLASS:Configure(Missile)
 		BASE.Configure(self, Missile)
 
@@ -20,7 +21,7 @@ Classes.DefineClass("ACF.Missiles.Guidance.AntiRadiation", "ACF.Missiles.Guidanc
 	end
 
 	if CLIENT then
-		CLASS.Description = "This guidance package will detect an active radar infront of itself and guide the munition towards it."
+		CLASS.Description = "#acf.descs.guidance.antiradiation"
 	else
 		local Radars = ACF.ActiveRadars
 

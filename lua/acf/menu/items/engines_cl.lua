@@ -57,7 +57,7 @@ local function UpdateEngineStats(Label, Data)
 			AddText = Fuel.ConsumptionText(PeakkW, PeakkWRPM, Efficiency, Type, Fuel)
 		else
 			local Rate = ACF.FuelRate * Efficiency * PeakkW / (60 * Fuel.Density)
-			AddText = ConsumptionText:format(Fuel.Name, math.Round(Rate, 2), math.Round(Rate * ACF.LToGal, 2), PeakkWRPM)
+			AddText = ConsumptionText:format(language.GetPhrase(Fuel.Label or Fuel.Name), math.Round(Rate, 2), math.Round(Rate * ACF.LToGal, 2), PeakkWRPM)
 		end
 
 		FuelList = FuelList .. "\n" .. AddText .. "\n"
@@ -153,7 +153,7 @@ local function Build(Menu, Contexts)
 		self.Selected = Data
 		ACF.Menu.SaveClassCombo(PAGE, "group", Data)
 
-		ACF.Menu.LoadClassCombo(EngineList, Classes.GetChildren(Data), "Mass", nil, PAGE, "engine")
+		ACF.Menu.LoadClassCombo(EngineList, Classes.GetChildren(Data), "Mass", nil, PAGE, "engine", "Label")
 	end
 
 	function EngineList:OnSelect(Index, _, Data)
@@ -166,7 +166,7 @@ local function Build(Menu, Contexts)
 
 		Engine:Set("Engine", Classes.GetTypeName(Data))
 
-		EngineName:SetText(Data.Name)
+		EngineName:SetText(Data.Label or Data.Name)
 		EngineDesc:SetText((ClassDesc and (language.GetPhrase(ClassDesc) .. "\n\n") or "") .. language.GetPhrase(Data.Description))
 
 		EnginePreview:UpdateModel(Data.Model)
@@ -192,7 +192,7 @@ local function Build(Menu, Contexts)
 
 		PowerGraph:PlotLimitLine(language.GetPhrase("acf.menu.engines.idle_rpm"), false, Data.RPM.Idle, IdleColor)
 
-		ACF.Menu.LoadClassCombo(FuelType, GetFuelChoices(Data.Fuel), "ID", nil, PAGE, "fuel")
+		ACF.Menu.LoadClassCombo(FuelType, GetFuelChoices(Data.Fuel), "ID", nil, PAGE, "fuel", "Label")
 	end
 
 	function FuelType:OnSelect(Index, _, Data)
@@ -229,7 +229,7 @@ local function Build(Menu, Contexts)
 	BindSize(SizeY, "y", "FuelSizeY")
 	BindSize(SizeZ, "z", "FuelSizeZ")
 
-	ACF.Menu.LoadClassCombo(EngineClass, Classes.GetChildren(GetType(ENGINE_BASE)), "Name", nil, PAGE, "group")
+	ACF.Menu.LoadClassCombo(EngineClass, Classes.GetChildren(GetType(ENGINE_BASE)), "Name", nil, PAGE, "group", "GroupLabel")
 
 	-- Restore shape (fires OnSelect) then seed the size sliders (fires their handlers -> context + preview).
 	local ShapeInst = Fuel:Get("Shape")

@@ -1,8 +1,9 @@
 local Classes = ACF.Classes
 Classes.DefineClass("ACF.Missiles.FoldingFinRocket", "ACF.Missiles.BaseMissile", function(CLASS)
 	CLASS.Name			= "Folding-Fin Aerial Rockets"
+	CLASS.Label			= "#acf.names.missile_class.folding_fin_aerial_rockets"
 	CLASS.ID			= "FFAR"
-	CLASS.Description	= "Small rockets which fit in tubes or pods. Rapid-firing and versatile."
+	CLASS.Description	= "#acf.descs.missiles.foldingfinrocket"
 	CLASS.Sound			= "acf_missiles/missiles/missile_rocket.mp3"
 	CLASS.Effect		= "Rocket Motor"
 	CLASS.Spread		= 1
@@ -16,7 +17,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.FoldingFinRocket.40mm", "ACF.Missiles.FoldingFinRocket", function(CLASS)
 	CLASS.Name			= "40mm Pod Rocket"
-	CLASS.Description	= "A tiny, unguided rocket. Useful for anti-infantry, smoke and suppression. Folding fins allow the rocket to be stored in pods, which defend them from damage."
+	CLASS.Description	= "#acf.descs.missiles.foldingfinrocket_40mm"
 	CLASS.Model			= "models/missiles/ffar_40mm.mdl"
 	CLASS.Caliber		= 40
 	CLASS.Mass			= 4
@@ -58,7 +59,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.FoldingFinRocket.57mm", "ACF.Missiles.FoldingFinRocket", function(CLASS)
 	CLASS.Name			= "57mm Pod Rocket"
-	CLASS.Description	= "A small, spammy rocket with light anti-armor capabilities. Works well on technicals."
+	CLASS.Description	= "#acf.descs.missiles.foldingfinrocket_57mm"
 	CLASS.Model			= "models/missiles/ffar_40mm.mdl"
 	CLASS.Caliber		= 57
 	CLASS.Mass			= 4
@@ -100,7 +101,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.FoldingFinRocket.70mm", "ACF.Missiles.FoldingFinRocket", function(CLASS)
 	CLASS.Name			= "70mm Pod Rocket"
-	CLASS.Description	= "A small, unguided rocket. Useful against light vehicles and infantry. Folding fins allow the rocket to be stored in pods, which defend them from damage."
+	CLASS.Description	= "#acf.descs.missiles.foldingfinrocket_70mm"
 	CLASS.Model			= "models/missiles/ffar_70mm.mdl"
 	CLASS.Caliber		= 70
 	CLASS.Mass			= 6
@@ -142,7 +143,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.FoldingFinRocket.80mm", "ACF.Missiles.FoldingFinRocket", function(CLASS)
 	CLASS.Name			= "80mm Rocket Pod"
-	CLASS.Description	= "A large aerial rocket designed for use against ground targets. Good HEAT performance."
+	CLASS.Description	= "#acf.descs.missiles.foldingfinrocket_80mm"
 	CLASS.Model			= "models/missiles/ffar_70mm.mdl"
 	CLASS.Caliber		= 80
 	CLASS.Mass			= 6
@@ -184,7 +185,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.FoldingFinRocket.Zuni", "ACF.Missiles.FoldingFinRocket", function(CLASS)
 	CLASS.Name			= "127mm Pod Rocket"
-	CLASS.Description	= "A heavy 5in air to surface unguided rocket, able to provide heavy suppressive fire in a single pass."
+	CLASS.Description	= "#acf.descs.missiles.foldingfinrocket_zuni"
 	CLASS.Model			= "models/ghosteh/zuni.mdl"
 	CLASS.Caliber		= 127
 	CLASS.Mass			= 45

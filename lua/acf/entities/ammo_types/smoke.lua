@@ -3,6 +3,7 @@ local Classes   = ACF.Classes
 
 Classes.DefineClass("ACF.Ammunition.SM", "ACF.Ammunition.AP", function(CLASS, BASE)
 	CLASS.Name		 = "Smoke"
+	CLASS.Label		 = "#acf.names.ammo_type.smoke"
 	CLASS.SpawnIcon   = "acf/icons/shell_smoke.png"
 	CLASS.Bodygroup   = 6 -- WP bodygroup index
 	CLASS.MortarBodygroup = 1 -- Smoke mortar submodel

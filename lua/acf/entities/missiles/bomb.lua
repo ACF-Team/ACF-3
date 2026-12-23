@@ -1,8 +1,9 @@
 local Classes = ACF.Classes
 Classes.DefineClass("ACF.Missiles.FreeFallingBomb", "ACF.Missiles.BaseMissile", function(CLASS)
 	CLASS.Name			= "Free Falling Bombs"
+	CLASS.Label			= "#acf.names.missile_class.free_falling_bombs"
 	CLASS.ID			= "BOMB"
-	CLASS.Description	= "Despite their lack of guidance and sophistication, they are exceptionally destructive on impact relative to their weight."
+	CLASS.Description	= "#acf.descs.missiles.freefallingbomb"
 	CLASS.Sound			= "acf_missiles/fx/clunk.mp3"
 	CLASS.NoThrust		= true
 	CLASS.Spread		= 1
@@ -16,7 +17,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.FreeFallingBomb.50kg", "ACF.Missiles.FreeFallingBomb", function(CLASS)
 	CLASS.Name			= "50kg Free Falling Bomb"
-	CLASS.Description	= "Old WW2 100lb bomb, most effective vs exposed infantry and light trucks."
+	CLASS.Description	= "#acf.descs.missiles.freefallingbomb_50kg"
 	CLASS.Model			= "models/bombs/fab50.mdl"
 	CLASS.Length		= 109
 	CLASS.Caliber		= 200
@@ -58,7 +59,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.FreeFallingBomb.100kg", "ACF.Missiles.FreeFallingBomb", function(CLASS)
 	CLASS.Name			= "100kg Free Falling Bomb"
-	CLASS.Description	= "An old 250lb WW2 bomb, as used by Soviet bombers to destroy enemies of the Motherland."
+	CLASS.Description	= "#acf.descs.missiles.freefallingbomb_100kg"
 	CLASS.Model			= "models/bombs/fab100.mdl"
 	CLASS.Length		= 106
 	CLASS.Caliber		= 273
@@ -100,7 +101,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.FreeFallingBomb.250kg", "ACF.Missiles.FreeFallingBomb", function(CLASS)
 	CLASS.Name			= "250kg Free Falling Bomb"
-	CLASS.Description	= "A heavy 500lb bomb, widely used as a tank buster on various WW2 aircraft."
+	CLASS.Description	= "#acf.descs.missiles.freefallingbomb_250kg"
 	CLASS.Model			= "models/bombs/fab250.mdl"
 	CLASS.Length		= 145
 	CLASS.Caliber		= 325
@@ -142,7 +143,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.FreeFallingBomb.500kg", "ACF.Missiles.FreeFallingBomb", function(CLASS)
 	CLASS.Name			= "500kg Free Falling Bomb"
-	CLASS.Description	= "A 1000lb bomb, as found in the heavy bombers of late WW2. Best used against fortifications or immobile targets."
+	CLASS.Description	= "#acf.descs.missiles.freefallingbomb_500kg"
 	CLASS.Model			= "models/bombs/fab500.mdl"
 	CLASS.Length		= 240
 	CLASS.Caliber		= 400
@@ -184,7 +185,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.FreeFallingBomb.1000kg", "ACF.Missiles.FreeFallingBomb", function(CLASS)
 	CLASS.Name			= "1000kg Free Falling Bomb"
-	CLASS.Description	= "A 2000lb bomb. As close to a nuke as you can get in ACF, this munition will turn everything it touches to ashes. Handle with care."
+	CLASS.Description	= "#acf.descs.missiles.freefallingbomb_1000kg"
 	CLASS.Model			= "models/bombs/an_m66.mdl"
 	CLASS.Length		= 270
 	CLASS.Caliber		= 500

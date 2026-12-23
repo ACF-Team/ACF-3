@@ -67,7 +67,7 @@ local function CreateBuild(PAGE, ClassName)
 			local Options  = table.Count(Children) > 0 and Children or { [Classes.GetTypeName(Data)] = Data }
 
 			ComponentList:SetVisible(table.Count(Options) > 1)
-			ACF.Menu.LoadClassCombo(ComponentList, Options, "Name", nil, PAGE, "item")
+			ACF.Menu.LoadClassCombo(ComponentList, Options, "Name", nil, PAGE, "item", "Label")
 		end
 
 		function ComponentList:OnSelect(Index, _, Data)
@@ -80,7 +80,7 @@ local function CreateBuild(PAGE, ClassName)
 
 			SetNestedType(Ctx, Data)
 
-			ComponentName:SetText(Data.Name)
+			ComponentName:SetText(Data.Label or Data.Name)
 			ComponentDesc:SetText(Data.Description or "#acf.menu.no_description_provided")
 
 			ComponentPreview:UpdateModel(Data.Model, Data.Material or "")

@@ -27,7 +27,7 @@ end
 local function CanLoadCaliber(RackData, WeaponData)
 	local RackCaliber = RackData.Caliber
 	local Caliber     = WeaponData.Caliber
-	local RackName    = RackData.Name
+	local RackName    = RackData.Label or RackData.Name
 
 	if RackCaliber then
 		if RackCaliber == Caliber then return true end
