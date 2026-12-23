@@ -2,7 +2,7 @@ local Classes = ACF.Classes
 Classes.DefineClass("ACF.Missiles.GuidedBomb", "ACF.Missiles.BaseMissile", function(CLASS)
 	CLASS.Name			= "Guided Bomb Units"
 	CLASS.ID			= "GBU"
-	CLASS.Description	= "Similar to a regular bomb, but able to be guided in flight to a vector coordinate. Most useful versus hard, unmoving targets."
+	CLASS.Description	= "#acf.descs.missiles.guidedbomb"
 	CLASS.Sound			= "acf_missiles/fx/clunk.mp3"
 	CLASS.NoThrust		= true
 	CLASS.Spread		= 1
@@ -16,7 +16,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.GuidedBomb.Walleye", "ACF.Missiles.GuidedBomb", function(CLASS)
 	CLASS.Name			= "AGM-62 Walleye"
-	CLASS.Description	= "An early TV guided bomb, used over Vietnam by American strike aircraft."
+	CLASS.Description	= "#acf.descs.missiles.guidedbomb_walleye"
 	CLASS.Model			= "models/bombs/gbu/agm62.mdl"
 	CLASS.Length		= 345
 	CLASS.Caliber		= 318
@@ -59,7 +59,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.GuidedBomb.227kg", "ACF.Missiles.GuidedBomb", function(CLASS)
 	CLASS.Name			= "227kg GBU-12 Paveway II"
-	CLASS.Description	= "Based on the Mk 82 500-pound general-purpose bomb, but with the addition of a nose-mounted laser seeker and fins for guidance."
+	CLASS.Description	= "#acf.descs.missiles.guidedbomb_227kg"
 	CLASS.Model			= "models/bombs/gbu/gbu12.mdl"
 	CLASS.Length		= 327
 	CLASS.Caliber		= 273
@@ -120,7 +120,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.GuidedBomb.454kg", "ACF.Missiles.GuidedBomb", function(CLASS)
 	CLASS.Name			= "454kg GBU-16 Paveway II"
-	CLASS.Description	= "Based on the Mk 83 general-purpose bomb, but with laser seeker and wings for guidance."
+	CLASS.Description	= "#acf.descs.missiles.guidedbomb_454kg"
 	CLASS.Model			= "models/bombs/gbu/gbu16.mdl"
 	CLASS.Length		= 370
 	CLASS.Caliber		= 360
@@ -179,7 +179,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.GuidedBomb.909kg", "ACF.Missiles.GuidedBomb", function(CLASS)
 	CLASS.Name			= "909kg GBU-10 Paveway II"
-	CLASS.Description	= "Based on the Mk 84 general-purpose bomb, but with laser seeker and wings for guidance."
+	CLASS.Description	= "#acf.descs.missiles.guidedbomb_909kg"
 	CLASS.Model			= "models/bombs/gbu/gbu10.mdl"
 	CLASS.Length		= 434
 	CLASS.Caliber		= 460

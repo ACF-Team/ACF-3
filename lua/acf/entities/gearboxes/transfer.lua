@@ -20,7 +20,7 @@ do -- Scalable gearboxes
 	Classes.DefineClass("ACF.Gearboxes.2Gear-L", "ACF.Gearboxes.Transfer", function(CLASS)
 		CLASS.Name			= "Transfer Case, Inline"
 		CLASS.ModelName		= "Inline"
-		CLASS.Description	= "2 speed gearbox. Useful for low/high range and tank turning."
+		CLASS.Description	= "#acf.descs.gearboxes.2gear_l"
 		CLASS.ID			= "2Gear-L"
 		CLASS.Model			= "models/engines/linear_s.mdl"
 		CLASS.Mass			= Gear2SW
@@ -35,7 +35,7 @@ do -- Scalable gearboxes
 	Classes.DefineClass("ACF.Gearboxes.2Gear-T", "ACF.Gearboxes.Transfer", function(CLASS)
 		CLASS.Name			= "Transfer Case, Transaxial"
 		CLASS.ModelName		= "Transaxial"
-		CLASS.Description	= "2 speed gearbox. Useful for low/high range and tank turning."
+		CLASS.Description	= "#acf.descs.gearboxes.2gear_t"
 		CLASS.ID			= "2Gear-T"
 		CLASS.Model			= "models/engines/transaxial_s.mdl"
 		CLASS.Mass			= Gear2SW
@@ -50,7 +50,7 @@ do -- Scalable gearboxes
 	Classes.DefineClass("ACF.Gearboxes.2Gear-ST", "ACF.Gearboxes.Transfer", function(CLASS)
 		CLASS.Name			= "Transfer Case, Straight"
 		CLASS.ModelName		= "Straight"
-		CLASS.Description	= "2 speed straight-through unit, such as a reverser ahead of a final drive. One output, so it can't steer."
+		CLASS.Description	= "#acf.descs.gearboxes.2gear_st"
 		CLASS.ID			= "2Gear-ST"
 		CLASS.Model			= "models/engines/flywheelclutchs.mdl"
 		CLASS.Mass			= Gear2StSW

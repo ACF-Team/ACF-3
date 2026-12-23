@@ -7,7 +7,7 @@ Classes.DefineClass("ACF.Components.IRLamp", "ACF.Components.BaseComponent", fun
 	local Help = "While Active is on, it lights what its X axis points at, visible only in night vision. Anyone looking at it through night vision or thermal sees a bright light, even from far away."
 
 	CLASS.Name        = "IR Lamp"
-	CLASS.Description = "An infrared searchlight that lights targets for night sights."
+	CLASS.Description = "#acf.descs.components.irlamp"
 	CLASS.Icon        = "icon16/lightbulb.png"
 	CLASS.Model       = "models/props_wasteland/light_spotlight02_lamp.mdl"
 	CLASS.Entity      = "acf_ir_lamp"

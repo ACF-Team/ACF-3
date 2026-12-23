@@ -21,7 +21,7 @@ VS_OUTPUT main(const VS_INPUT v)
 	float3 vWorld = mul(v.vPos, cModel0);
 
 	o.vProjPos  = mul(float4(vWorld, 1.0f), cViewProj);
-	o.vEyeToPos = vWorld - cEyePosWaterZ.xyz; // Relative to the eye, small enough for a 16 bit float target
+	o.vEyeToPos = (vWorld - cEyePosWaterZ.xyz) / 64.0f; // Relative to the eye and scaled down, as a 16 bit float target overflows past 65504 units
 
 	return o;
 }

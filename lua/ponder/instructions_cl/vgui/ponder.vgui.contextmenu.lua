@@ -141,11 +141,11 @@ function ContextMenuClick:Last(playback)
 end
 
 local DefaultOptions = {
-    {Text = "Remove", Icon = "icon16/delete.png"},
-    {Text = "Drive", Icon = "icon16/car.png"},
-    {Text = "Disable Collisions", Icon = "icon16/collision_off.png"},
-    {Text = "Copy Model to Clipboard", Icon = "icon16/page_copy.png"},
-    {Text = "Copy Class to Clipboard", Icon = "icon16/page_copy.png"},
+    {Text = "#acf.ponder.context.remove", Icon = "icon16/delete.png"},
+    {Text = "#acf.ponder.context.drive", Icon = "icon16/car.png"},
+    {Text = "#acf.ponder.context.disable_collisions", Icon = "icon16/collision_off.png"},
+    {Text = "#acf.ponder.context.copy_model_to_clipboard", Icon = "icon16/page_copy.png"},
+    {Text = "#acf.ponder.context.copy_class_to_clipboard", Icon = "icon16/page_copy.png"},
 }
 
 local Materials = {}
@@ -176,7 +176,7 @@ end
 --[[ Example:
     Chapter:AddDelay(Chapter:AddInstruction("ContextMenu", {
         Target = "Crate",
-        Append = {{Text = "Edit Crate", Icon = "icon16/box.png", Spacer = true}},
-        Select = "Edit Crate",
+        Append = {{Text = "#acf.ponder.context.edit_crate", Icon = "icon16/box.png", Spacer = true}},
+        Select = "#acf.ponder.context.edit_crate",
     }))
 ]]

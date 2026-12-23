@@ -9,7 +9,7 @@ ACF.Entities.AutoRegister(2026091001, function()
 		InstantiateTypeForDefault = "ACF.Sensors.Optic.Camera.Gen2",
 		OnlyAllowSubtypes         = true,
 	})
-	MENU_FIELD("Number", "ZoomMin",    {Title = "#acf.menu.fields.acf_optic.zoom_min", Min = 1, Max = 90, Default = 5, Decimals = 1})
+	MENU_FIELD("Number", "ZoomMin",    {Title = "#acf.menu.fields.acf_optic.zoom_min", Min = 1, Max = 90, Default = 1, Decimals = 1})
 	MENU_FIELD("Number", "ZoomMax",    {Title = "#acf.menu.fields.acf_optic.zoom_max", Min = 1, Max = 90, Default = 75, Decimals = 1})
 	MENU_FIELD("Number", "ZoomSpeed",  {Title = "#acf.menu.fields.acf_optic.zoom_speed", Min = 0.1, Max = 30, Default = 5, Decimals = 1})
 	MENU_FIELD("Number", "ZoomSmoothing", {Title = "#acf.menu.fields.acf_optic.zoom_smoothing", Min = 0, Max = 2, Default = 0, Decimals = 2})

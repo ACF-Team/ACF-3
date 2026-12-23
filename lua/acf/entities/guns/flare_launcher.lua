@@ -5,7 +5,7 @@ ACF.Classes.DefineClass("ACF.Guns.FlareLauncher", "ACF.Guns.BaseGun", function(C
 	CLASS.ID          	= "FGL"
 	CLASS.IsWeapon		= true
 	CLASS.Model       	= "models/missiles/blackjellypod.mdl"
-	CLASS.Description 	= "Flare Launchers can fire flares much more rapidly than other launchers, but can't load any other ammo types."
+	CLASS.Description 	= "#acf.descs.guns.flarelauncher"
 	CLASS.MuzzleFlash 	= "gl_muzzleflash_noscale"
 	CLASS.ROFMod      	= 0.6
 	CLASS.Spread      	= 1.5
@@ -38,7 +38,7 @@ ACF.Classes.DefineClass("ACF.Guns.40mmFlareLauncher", "ACF.Guns.FlareLauncher", 
 	CLASS.Name				= "40mm Flare Launcher"
 	CLASS.ID				= "40mmFGL"
 	CLASS.IsWeaponOption	= true
-	CLASS.Description		= "Put on an all-American fireworks show with this flare launcher: high fire rate, low distraction rate. Fill the air with flare. Careful of your reload time."
+	CLASS.Description		= "#acf.descs.guns.40mmflarelauncher"
 	CLASS.Model				= "models/missiles/blackjellypod.mdl"
 	CLASS.Caliber			= 40
 	CLASS.Mass				= 75

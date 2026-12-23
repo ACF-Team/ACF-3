@@ -2,7 +2,7 @@ local Classes = ACF.Classes
 Classes.DefineClass("ACF.Missiles.Artillery", "ACF.Missiles.BaseMissile", function(CLASS)
 	CLASS.Name			= "Artillery Rockets"
 	CLASS.ID 			= "ARTY"
-	CLASS.Description	= "Artillery rockets provide massive HE delivery over a broad area, with arcing ballistic trajectories and limited guidance."
+	CLASS.Description	= "#acf.descs.missiles.artillery"
 	CLASS.Sound			= "acf_missiles/missiles/missile_rocket.mp3"
 	CLASS.Effect		= "Rocket Motor"
 	CLASS.Spread		= 1
@@ -16,7 +16,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.Artillery.Type63", "ACF.Missiles.Artillery", function(CLASS)
 	CLASS.Name			= "Type 63 Rocket"
-	CLASS.Description	= "A common artillery rocket in the third world, able to be launched from a variety of platforms with a painful whallop and a very arced trajectory."
+	CLASS.Description	= "#acf.descs.missiles.artillery_type63"
 	CLASS.Model			= "models/missiles/glatgm/mgm51.mdl"
 	CLASS.Caliber		= 107
 	CLASS.Mass			= 19
@@ -59,7 +59,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.Artillery.SAKR-10", "ACF.Missiles.Artillery", function(CLASS)
 	CLASS.Name			= "SAKR-10 Rocket"
-	CLASS.Description	= "A short-range but formidable artillery rocket, based upon the Grad. Well suited to the backs of trucks."
+	CLASS.Description	= "#acf.descs.missiles.artillery_sakr_10"
 	CLASS.Model			= "models/missiles/hvar_folded.mdl"
 	CLASS.Caliber		= 122
 	CLASS.Mass			= 56
@@ -103,7 +103,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.Artillery.SS-40", "ACF.Missiles.Artillery", function(CLASS)
 	CLASS.Name			= "SS-40 Rocket"
-	CLASS.Description	= "A large, heavy, guided artillery rocket for taking out stationary or dug-in targets. Slow to load, slow to fire, slow to guide, and slow to arrive."
+	CLASS.Description	= "#acf.descs.missiles.artillery_ss_40"
 	CLASS.Model			= "models/missiles/hvar_folded.mdl"
 	CLASS.Caliber		= 180
 	CLASS.Mass			= 152

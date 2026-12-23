@@ -26,11 +26,11 @@ Classes.DefineClass("ACF.Sensors.Receiver", "ACF.Sensors.Sensor", function(CLASS
 end)
 
 Classes.DefineClass("ACF.Sensors.Optic", "ACF.Sensors.Sensor", function(CLASS)
-	local Text = "Mass : %s kg\nCost : %s\n"
+	local Text = "Narrowest FOV : %s degrees\nMass : %s kg\nCost : %s\n"
 	local Help = "Link it to an optic controller to look through it. In thermal, running engines and the parts around them glow."
 
 	function CLASS.CreateMenu(Item, Menu)
-		Menu:AddLabel(Text:format(Item.Mass, ACF.FormatCost(Item.Cost or 0)))
+		Menu:AddLabel(Text:format(Item.MinFOV, Item.Mass, ACF.FormatCost(Item.Cost or 0)))
 		Menu:AddHelp(Help)
 	end
 end)

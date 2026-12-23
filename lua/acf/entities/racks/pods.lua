@@ -2,7 +2,7 @@ local Classes = ACF.Classes
 
 Classes.DefineClass("ACF.Racks.40mm7xPOD", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "7x 40mm FFAR Pod"
-	CLASS.Description	= "A lightweight pod for small rockets which is vulnerable to shots and explosions."
+	CLASS.Description	= "#acf.descs.racks.40mm7xpod"
 	CLASS.Model		= "models/missiles/launcher7_40mm.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.CostPerSlot		= 0.6
@@ -29,7 +29,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.57mm16xPOD", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "16x 57mm FFAR Pod"
-	CLASS.Description	= "A lightweight pod for small rockets which is vulnerable to shots and explosions."
+	CLASS.Description	= "#acf.descs.racks.57mm16xpod"
 	CLASS.Model		= "models/failz/ub_16.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.CostPerSlot		= 0.6
@@ -66,7 +66,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.57mm32xPOD", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "32x 57mm FFAR Pod"
-	CLASS.Description	= "A lightweight pod for small rockets which is vulnerable to shots and explosions."
+	CLASS.Description	= "#acf.descs.racks.57mm32xpod"
 	CLASS.Model		= "models/failz/ub_32.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.CostPerSlot		= 0.6
@@ -119,7 +119,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.70mm7xPOD", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "7x 70mm FFAR Pod"
-	CLASS.Description	= "A lightweight pod for rockets which is vulnerable to shots and explosions."
+	CLASS.Description	= "#acf.descs.racks.70mm7xpod"
 	CLASS.Model		= "models/missiles/launcher7_70mm.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.CostPerSlot		= 0.6
@@ -147,7 +147,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.70mm19xPOD", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "19x 70mm FFAR Pod"
-	CLASS.Description	= "A lightweight pod for rockets which is vulnerable to shots and explosions."
+	CLASS.Description	= "#acf.descs.racks.70mm19xpod"
 	CLASS.Model		= "models/failz/lau_61.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.CostPerSlot		= 0.6
@@ -187,7 +187,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.80mm20xPOD", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "20x 80mm FFAR Pod"
-	CLASS.Description	= "A lightweight pod for rockets which is vulnerable to shots and explosions."
+	CLASS.Description	= "#acf.descs.racks.80mm20xpod"
 	CLASS.Model		= "models/failz/b8.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.CostPerSlot		= 0.6
@@ -228,7 +228,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.1xBGM-71E", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "TOW Launch Tube"
-	CLASS.Description	= "A single BGM-71E round."
+	CLASS.Description	= "#acf.descs.racks.1xbgm_71e"
 	CLASS.Model		= "models/missiles/bgm_71e_round.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.Caliber		= 152
@@ -250,7 +250,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.2xBGM-71E", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Dual TOW Launch Tube"
-	CLASS.Description	= "A BGM-71E rack designed to carry 2 rounds."
+	CLASS.Description	= "#acf.descs.racks.2xbgm_71e"
 	CLASS.Model		= "models/missiles/bgm_71e_2xrk.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.Caliber		= 152
@@ -273,7 +273,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.4xBGM-71E", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Quad TOW Launch Tube"
-	CLASS.Description	= "A BGM-71E rack designed to carry 4 rounds."
+	CLASS.Description	= "#acf.descs.racks.4xbgm_71e"
 	CLASS.Model		= "models/missiles/bgm_71e_4xrk.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.Caliber		= 152
@@ -297,7 +297,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.380mmRW61", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "380mm Rocket Mortar"
-	CLASS.Description	= "A lightweight pod for rocket-asisted mortars which is vulnerable to shots and explosions."
+	CLASS.Description	= "#acf.descs.racks.380mmrw61"
 	CLASS.Model		= "models/launcher/rw61.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.Cost			= 54
@@ -316,7 +316,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.3xUARRK", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Triple Launch Tube"
-	CLASS.Description	= "A lightweight rack for bombs which is vulnerable to shots and explosions."
+	CLASS.Description	= "#acf.descs.racks.3xuarrk"
 	CLASS.Model		= "models/missiles/rk3uar.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.Mass		= 61
@@ -339,7 +339,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.6xUARRK", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "6x Launch Tube"
-	CLASS.Description	= "6-pack of death, used to efficiently carry artillery rockets"
+	CLASS.Description	= "#acf.descs.racks.6xuarrk"
 	CLASS.Model		= "models/missiles/6pod_rk.mdl"
 	CLASS.RackModel	= "models/missiles/6pod_cover.mdl"
 	CLASS.EntType		= "Pod"
@@ -365,7 +365,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.1xFIM-92", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Stinger Launch Tube"
-	CLASS.Description	= "An FIM-92 rack designed to carry 1 missile."
+	CLASS.Description	= "#acf.descs.racks.1xfim_92"
 	CLASS.Model		= "models/missiles/fim_92_1xrk.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.CostPerSlot		= 1.2
@@ -387,7 +387,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.2xFIM-92", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Dual Stinger Launch Tube"
-	CLASS.Description	= "An FIM-92 rack designed to carry 2 missiles."
+	CLASS.Description	= "#acf.descs.racks.2xfim_92"
 	CLASS.Model		= "models/missiles/fim_92_2xrk.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.CostPerSlot		= 1.2
@@ -410,7 +410,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.4xFIM-92", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Quad Stinger Launch Tube"
-	CLASS.Description	= "An FIM-92 rack designed to carry 4 missiles."
+	CLASS.Description	= "#acf.descs.racks.4xfim_92"
 	CLASS.Model		= "models/missiles/fim_92_4xrk.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.CostPerSlot		= 1.2
@@ -434,7 +434,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.1xStrela-1", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Strela Launch Tube"
-	CLASS.Description	= "An 9M31 rack designed to carry 1 missile."
+	CLASS.Description	= "#acf.descs.racks.1xstrela_1"
 	CLASS.Model		= "models/missiles/9m31_rk1.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.Caliber		= 120
@@ -454,7 +454,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.2xStrela-1", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Dual Strela Launch Tube"
-	CLASS.Description	= "An 9M31 rack designed to carry 2 missiles."
+	CLASS.Description	= "#acf.descs.racks.2xstrela_1"
 	CLASS.Model		= "models/missiles/9m31_rk2.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.Caliber		= 120
@@ -475,7 +475,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.4xStrela-1", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Quad Strela Launch Tube"
-	CLASS.Description	= "An 9m31 rack designed to carry 4 missiles."
+	CLASS.Description	= "#acf.descs.racks.4xstrela_1"
 	CLASS.Model		= "models/missiles/9m31_rk4.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.Caliber		= 120
@@ -498,7 +498,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.1xAtaka", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Ataka Launch Tube"
-	CLASS.Description	= "An 9M120 rack designed to carry 1 missile."
+	CLASS.Description	= "#acf.descs.racks.1xataka"
 	CLASS.Model		= "models/missiles/9m120_rk1.mdl"
 	CLASS.RackModel	= "models/missiles/9m120.mdl"
 	CLASS.EntType		= "Pod"
@@ -521,7 +521,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.1xSPG9", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "SPG-9 Launch Tube"
-	CLASS.Description	= "Launch tube for SPG-9 recoilless rocket."
+	CLASS.Description	= "#acf.descs.racks.1xspg9"
 	CLASS.Model		= "models/spg9/spg9.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.Cost			= 24
@@ -545,7 +545,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.1xKornet", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Kornet Launch Tube"
-	CLASS.Description	= "Launch tube for Kornet antitank missile."
+	CLASS.Description	= "#acf.descs.racks.1xkornet"
 	CLASS.Model		= "models/kali/weapons/kornet/parts/9m133 kornet tube.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.Caliber		= 152
@@ -566,7 +566,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.127mm4xPOD", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Quad Zuni Rocket Pod"
-	CLASS.Description	= "LAU-10/A Pod for the Zuni rocket."
+	CLASS.Description	= "#acf.descs.racks.127mm4xpod"
 	CLASS.Model		= "models/ghosteh/lau10.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.Caliber		= 127
