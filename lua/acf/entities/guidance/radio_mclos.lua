@@ -12,7 +12,7 @@ Classes.DefineClass("ACF.Missiles.Guidance.RadioMCLOS", "ACF.Missiles.Guidance.D
 	end
 
 	if CLIENT then
-		CLASS.Description = "This guidance package allows you to manually control the direction of the missile."
+		CLASS.Description = "#acf.descs.guidance.radiomclos"
 	else
 		local TraceData = { start = true, endpos = true, mask = MASK_SOLID_BRUSHONLY }
 		local Trace     = ACF.trace

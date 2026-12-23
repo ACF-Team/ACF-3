@@ -8,7 +8,7 @@ local CSW = 55 -- Heavy-duty 430 mm truck clutches hold 2,000-3,200 Nm at 46-53 
 local CST = 3000
 
 -- General description
-local CDesc = "A standalone clutch for when a full size gearbox is unnecessary or too long."
+local CDesc = "#acf.descs.gearboxes.clutch"
 
 Classes.DefineClass("ACF.Gearboxes.Clutch", "ACF.Gearboxes.BaseGearbox", function(CLASS)
 	CLASS.Name		= "Clutch"

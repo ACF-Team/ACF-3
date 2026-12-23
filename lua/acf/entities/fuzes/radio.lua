@@ -7,7 +7,7 @@ Classes.DefineClass("ACF.Missiles.Fuze.Radio", "ACF.Missiles.Fuze.Optical", func
 	end
 
 	if CLIENT then
-		CLASS.Description = "This fuze tracks the Guidance module's target and detonates when the distance becomes low enough.\nDistance in inches."
+		CLASS.Description = "#acf.descs.fuzes.radio"
 	else
 
 		function CLASS:GetDetonate(Missile, Guidance)

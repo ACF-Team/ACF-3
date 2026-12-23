@@ -27,7 +27,7 @@ end)
 Classes.DefineClass("ACF.Sensors.Optic.Camera.Gen0", "ACF.Sensors.Optic.Camera", function(CLASS)
 	CLASS.Name        = "Gen 0 Optic"
 	CLASS.ID          = "Optic-Gen0"
-	CLASS.Description = "An active infrared sight from the 1940s and 50s. It doesn't amplify light, so at night it only sees what an IR lamp lights, with a dim, blurry image. It has no thermal imager, so FLIR shows the same image as night vision."
+	CLASS.Description = "#acf.descs.sensors.optic.camera.gen0"
 	CLASS.Mass        = 60
 	CLASS.Cost        = 2
 	CLASS.MinFOV      = 8 -- The TPN-1 night sight's fixed 6 degree view
@@ -37,7 +37,7 @@ end)
 Classes.DefineClass("ACF.Sensors.Optic.Camera.Gen1", "ACF.Sensors.Optic.Camera", function(CLASS)
 	CLASS.Name        = "Gen 1 Optic"
 	CLASS.ID          = "Optic-Gen1"
-	CLASS.Description = "A first generation sight. Night vision needs moonlight and is grainy with large halos. Thermal is coarse, noisy and striped."
+	CLASS.Description = "#acf.descs.sensors.optic.camera.gen1"
 	CLASS.Mass        = 40
 	CLASS.Cost        = 5
 	CLASS.MinFOV      = 3.4 -- The M60A3 TTS thermal sight's 5 by 2.58 degree narrow view
@@ -48,7 +48,7 @@ end)
 Classes.DefineClass("ACF.Sensors.Optic.Camera.Gen2", "ACF.Sensors.Optic.Camera", function(CLASS)
 	CLASS.Name        = "Gen 2 Optic"
 	CLASS.ID          = "Optic-Gen2"
-	CLASS.Description = "A second generation sight. Night vision works by starlight with less grain. Thermal is sharper and less noisy."
+	CLASS.Description = "#acf.descs.sensors.optic.camera.gen2"
 	CLASS.Mass        = 30
 	CLASS.Cost        = 10
 	CLASS.MinFOV      = 3 -- The Catherine-XP thermal camera's 3 by 2.25 degree narrow view
@@ -59,7 +59,7 @@ end)
 Classes.DefineClass("ACF.Sensors.Optic.Camera.Gen3", "ACF.Sensors.Optic.Camera", function(CLASS)
 	CLASS.Name        = "Gen 3 Optic"
 	CLASS.ID          = "Optic-Gen3"
-	CLASS.Description = "A third generation sight. The most sensitive night vision, with the least grain. Thermal is sharp and almost free of noise."
+	CLASS.Description = "#acf.descs.sensors.optic.camera.gen3"
 	CLASS.Mass        = 20
 	CLASS.Cost        = 20
 	CLASS.MinFOV      = 2.45 -- The Catherine MP thermal camera's narrow view, 2.3 degrees across a 5:4 frame

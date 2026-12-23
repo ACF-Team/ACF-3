@@ -31,7 +31,7 @@ Classes.DefineClass("ACF.Missiles.Fuze.Contact", "ACF.Missiles.Fuze", function(C
 	end
 
 	if CLIENT then
-		CLASS.Description = "This fuze triggers upon direct contact against solid surfaces."
+		CLASS.Description = "#acf.descs.fuzes.contact"
 
 		function CLASS:AddMenuControls(Base, ToolData)
 			local Min = ACF.GetGunValue(ToolData.Weapon, "ArmDelay") or self.MinDelay

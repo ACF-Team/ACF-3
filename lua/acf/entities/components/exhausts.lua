@@ -6,7 +6,7 @@ Classes.DefineClass("ACF.Components.Exhaust", "ACF.Components.BaseComponent", fu
 	local Help = "Link it to engines. While ESS is on and a linked engine is running, it burns %s litres of that engine's fuel a minute to lay a smoke trail out of its X axis."
 
 	CLASS.Name        = "Exhaust"
-	CLASS.Description = "An exhaust with an engine smoke system that lays a smoke screen behind the vehicle."
+	CLASS.Description = "#acf.descs.components.exhaust"
 	CLASS.Icon        = "icon16/weather_clouds.png"
 	CLASS.Model       = "models/sprops/trans/exhaust/tip_2.mdl"
 	CLASS.Entity      = "acf_exhaust"

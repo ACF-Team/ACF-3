@@ -8,7 +8,7 @@ Classes.DefineClass("ACF.Missiles.Fuze.Altitude", "ACF.Missiles.Fuze.Contact", f
 	end
 
 	if CLIENT then
-		CLASS.Description = "This fuze tracks the guidance module's target and detonates once it crosses the altitude of the target position."
+		CLASS.Description = "#acf.descs.fuzes.altitude"
 	else
 
 		function CLASS:GetDetonate(Missile, Guidance)

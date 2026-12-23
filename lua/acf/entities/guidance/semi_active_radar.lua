@@ -7,7 +7,7 @@ Classes.DefineClass("ACF.Missiles.Guidance.SemiActiveRadar", "ACF.Missiles.Guida
 	end
 
 	if CLIENT then
-		CLASS.Description = "This guidance package uses a radar to detect contraptions and guides the munition towards the most centered one it can find."
+		CLASS.Description = "#acf.descs.guidance.semiactiveradar"
 	else
 		CLASS.RadarDetects = "DetectContraptions"
 
