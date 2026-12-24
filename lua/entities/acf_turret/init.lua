@@ -12,6 +12,7 @@ local Classes		= ACF.Classes
 local Utilities		= ACF.Utilities
 local Sounds		= Utilities.Sounds
 local Clock			= Utilities.Clock
+local WireIO		= Utilities.WireIO
 local TimerSimple	= timer.Simple
 
 local math_Round    = math.Round
@@ -1288,6 +1289,8 @@ do -- Metamethods
 			self:UpdateOverlay()
 		end
 
+		local AimVector = Vector()
+
 		-- The meat and POE-TAE-TOES of the turret working. Called by the ACF_OnTick coordinator below,
 		-- ancestors first, instead of via ENT:Think()/NextThink
 		local function RunTurretSlew(self, SelfTbl)
@@ -1327,9 +1330,10 @@ do -- Metamethods
 			end
 
 			if SelfTbl.UseVector and SelfTbl.Manual == false then
-				local DesiredAngle = (SelfTbl.DesiredVector - ENTITY.GetPos(Rotator))
-				VECTOR.Normalize(DesiredAngle)
-				SelfTbl.DesiredAngle = VECTOR.Angle(DesiredAngle)
+				VECTOR.Set(AimVector, SelfTbl.DesiredVector)
+				VECTOR.Sub(AimVector, ENTITY.GetPos(Rotator))
+				VECTOR.Normalize(AimVector)
+				SelfTbl.DesiredAngle = VECTOR.Angle(AimVector)
 			end
 
 			-- Acceleration-free correction that cancels motion of whatever the turret is mounted to,
@@ -1370,8 +1374,8 @@ do -- Metamethods
 			if SelfTbl.IsActuator then -- CurrentAngle is inches of extension here
 				SelfTbl.CurrentAngle = math_Clamp(SelfTbl.CurrentAngle, 0, SelfTbl.Stroke)
 
-				WireLib.TriggerOutput(self, "Extension", SelfTbl.CurrentAngle / SelfTbl.Stroke)
-				WireLib.TriggerOutput(self, "Length", SelfTbl.CurrentAngle)
+				WireIO.TriggerOutput(self, "Extension", SelfTbl.CurrentAngle / SelfTbl.Stroke)
+				WireIO.TriggerOutput(self, "Length", SelfTbl.CurrentAngle)
 			else
 				if SelfTbl.HasArc then
 					SelfTbl.CurrentAngle = math_Clamp(SelfTbl.CurrentAngle, -SelfTbl.MaxDeg, -SelfTbl.MinDeg)
@@ -1379,7 +1383,7 @@ do -- Metamethods
 
 				SelfTbl.CurrentAngle = math.NormalizeAngle(SelfTbl.CurrentAngle)
 
-				WireLib.TriggerOutput(self, "Degrees", -SelfTbl.CurrentAngle)
+				WireIO.TriggerOutput(self, "Degrees", -SelfTbl.CurrentAngle)
 			end
 
 			SelfTbl.SlewFuncs.SetRotatorAngle(self, SelfTbl.Rotator)

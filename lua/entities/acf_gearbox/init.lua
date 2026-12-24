@@ -13,6 +13,7 @@ include("modules/overlay.lua")
 local ACF         	 = ACF
 local Utilities   	 = ACF.Utilities
 local Clock       	 = Utilities.Clock
+local WireIO      	 = Utilities.WireIO
 local Clamp       	 = math.Clamp
 local abs         	 = math.abs
 local min         	 = math.min
@@ -31,17 +32,33 @@ local function CalcWheel(Entity, Link, Wheel, SelfWorld)
 	local EntityTable = ENTITY.GetTable(Entity)
 
 	local WheelPhys   = ENTITY.GetPhysicsObject(Wheel)
-	local VelDiff     = PHYSOBJ.LocalToWorldVector(WheelPhys, PHYSOBJ.GetAngleVelocity(WheelPhys))
-	VECTOR.Sub(VelDiff, SelfWorld)
-
-	local BaseRPM     = VECTOR.Dot(VelDiff, PHYSOBJ.LocalToWorldVector(WheelPhys, Link.Axis))
+	local WorldAxis   = PHYSOBJ.LocalToWorldVector(WheelPhys, Link.Axis)
+	local BaseRPM     = VECTOR.Dot(PHYSOBJ.GetAngleVelocity(WheelPhys), Link.Axis) - VECTOR.Dot(SelfWorld, WorldAxis)
 	local GearRatio   = EntityTable.GearRatio
 	Link.Vel = BaseRPM
+
+	-- Reused by the link when it applies torque to the wheel later in the tick
+	Link.Phys      = WheelPhys
+	Link.WorldAxis = WorldAxis
 
 	if GearRatio == 0 then return 0 end
 
 	-- Reported BaseRPM is in angle per second and in the wrong direction, so we convert and add the gear ratio
 	return BaseRPM / GearRatio / -6
+end
+
+-- A vehicle's physics object and spin, read once per tick for all of its gearboxes as they come right after each other
+local function GetBoxSpin(Cache, Box)
+	if Cache.Box ~= Box or Cache.Time ~= Clock.CurTime then
+		local Phys = ENTITY.GetPhysicsObject(Box)
+
+		Cache.Box  = Box
+		Cache.Time = Clock.CurTime
+		Cache.Phys = Phys
+		Cache.Spin = IsPhysObjValid(Phys) and PHYSOBJ.LocalToWorldVector(Phys, PHYSOBJ.GetAngleVelocity(Phys)) or nil
+	end
+
+	return Cache.Phys, Cache.Spin
 end
 
 do -- Inputs -------------------------------------------
@@ -168,7 +185,7 @@ do -- Gear Shifting ------------------------------------
 
 		local Ratio = ACF.ConvertGearRatio(self.GearRatio, self.GearboxRealisticRatio, ACF.GearRatioDecimals)
 
-		WireLib.TriggerOutput(self, "Ratio", Ratio)
+		WireIO.TriggerOutput(self, "Ratio", Ratio)
 	end
 
 	function ENT:ChangeGear(Value)
@@ -190,7 +207,7 @@ do -- Gear Shifting ------------------------------------
 			Sounds.SendSound(self, SoundPath, 70, Pitch, Volume)
 		end
 
-		WireLib.TriggerOutput(self, "Current Gear", Value)
+		WireIO.TriggerOutput(self, "Current Gear", Value)
 
 		self:SendRatio()
 	end
@@ -198,6 +215,8 @@ end ----------------------------------------------------
 
 do -- Movement -----------------------------------------
 	local deg         = math.deg
+
+	local DriveCache  = {}
 
 	function ENT:Calc(InputRPM, InputInertia)
 		local SelfTbl = self:GetTable()
@@ -208,8 +227,7 @@ do -- Movement -----------------------------------------
 			SelfTbl.InGear = true
 		end
 
-		local BoxPhys = self:GetAncestor():GetPhysicsObject()
-		local SelfWorld = BoxPhys:LocalToWorldVector(BoxPhys:GetAngleVelocity())
+		local BoxPhys, SelfWorld = GetBoxSpin(DriveCache, self:GetAncestor())
 		local Gear = SelfTbl.Gear
 
 		if SelfTbl.CVT and Gear == 1 then
@@ -335,6 +353,8 @@ do -- Movement -----------------------------------------
 			return
 		end
 
+		DriveCache.Box = nil -- Torque changes the vehicle's spin
+
 		local Loss = Clamp(((1 - 0.4) / 0.5) * ((SelfTbl.ACF.Health / SelfTbl.ACF.MaxHealth) - 1) + 1, 0.4, 1) -- Internal torque loss from damage
 		local Slop = SelfTbl.Automatic and 0.9 or 1 -- Internal torque loss from inefficiency
 		local ReactTq = 0
@@ -385,8 +405,11 @@ do -- Movement -----------------------------------------
 end ----------------------------------------------------
 
 do -- Braking ------------------------------------------
-	local function BrakeWheel(Link, Wheel, Brake)
-		local Phys      = ENTITY.GetPhysicsObject(Wheel)
+	local BrakeCache    = {}
+	local AngleVelocity = Vector()
+
+	local function BrakeWheel(Link, Brake)
+		local Phys      = Link.Phys -- Just set by CalcWheel
 		local AntiSpazz = 1
 
 		if not PHYSOBJ.IsMotionEnabled(Phys) then return end -- skipping entirely if its frozen
@@ -402,14 +425,26 @@ do -- Braking ------------------------------------------
 
 		Link.LastVel = Link.Vel
 
-		-- creates negative copy, then performs in-place multiplication to not create as much garbage
-		local AngleVelocity = -Link.Axis
-		VECTOR.Mul(AngleVelocity, Link.Vel)
-		VECTOR.Mul(AngleVelocity, AntiSpazz)
-		VECTOR.Mul(AngleVelocity, Brake)
-		VECTOR.Mul(AngleVelocity, 0.01)
+		VECTOR.Set(AngleVelocity, Link.Axis)
+		VECTOR.Mul(AngleVelocity, -Link.Vel * AntiSpazz * Brake * 0.01)
 
 		PHYSOBJ.AddAngleVelocity(Phys, AngleVelocity)
+	end
+
+	-- Gearboxes that keep braking next tick, which share one timer
+	local Queue, Running, QueueCount = {}, {}, 0
+
+	local function RunQueue()
+		local Count = QueueCount
+
+		Queue, Running, QueueCount = Running, Queue, 0
+
+		for I = 1, Count do
+			local Gearbox = Running[I]
+			Running[I] = nil
+
+			if IsEntityValid(Gearbox) then ProtectedCall(ENT_ApplyBrakes, Gearbox) end
+		end
 	end
 
 	function ENT_ApplyBrakes(self) -- This is just for brakes
@@ -420,11 +455,8 @@ do -- Braking ------------------------------------------
 		if not next(SelfTbl.ACF_LiveData.Wheels) then return end -- No brakes for the non-wheel users
 		if SelfTbl.LastBrake == Clock.CurTime then return end -- Don't run this twice in a tick
 
-		local BoxPhys = ENTITY.GetPhysicsObject(ENTITY.GetAncestor(self))
-		if not IsPhysObjValid(BoxPhys) then return end -- Fixes an issue I had where deleting a contraption while driving it threw an error
-
-		local SelfWorld = PHYSOBJ.LocalToWorldVector(BoxPhys, PHYSOBJ.GetAngleVelocity(BoxPhys))
-		local DeltaTime = Clock.DeltaTime
+		local _, SelfWorld = GetBoxSpin(BrakeCache, ENTITY.GetAncestor(self))
+		if not SelfWorld then return end -- Fixes an issue I had where deleting a contraption while driving it threw an error
 
 		for Wheel, Link in pairs(SelfTbl.ACF_LiveData.Wheels) do
 			local Brake = Link.Side == 0 and SelfTbl.LBrake or SelfTbl.RBrake
@@ -432,7 +464,7 @@ do -- Braking ------------------------------------------
 			if Brake > 0 then -- regular ol braking
 				Link.IsBraking = true
 				CalcWheel(self, Link, Wheel, SelfWorld) -- Updating the link velocity
-				BrakeWheel(Link, Wheel, Brake, DeltaTime)
+				BrakeWheel(Link, Brake)
 			else
 				Link.IsBraking = false
 			end
@@ -440,11 +472,10 @@ do -- Braking ------------------------------------------
 
 		SelfTbl.LastBrake = Clock.CurTime
 
-		timer.Simple(DeltaTime, function()
-			if not IsEntityValid(self) then return end
+		if QueueCount == 0 then timer.Simple(Clock.DeltaTime, RunQueue) end
 
-			ENT_ApplyBrakes(self)
-		end)
+		QueueCount = QueueCount + 1
+		Queue[QueueCount] = self
 	end
 	ENT.ApplyBrakes = ENT_ApplyBrakes
 end ----------------------------------------------------

@@ -4,6 +4,7 @@ local String	= "Link [Source = %s, Target = %s, Origin = %s, Axis = %s]"
 local Objects	= ACF.Mobility.Objects
 local deg		= math.deg
 local Clamp		= math.Clamp
+local VECTOR	= FindMetaTable("Vector")
 
 function Objects.Link(Source, Target)
 	local Link	= {
@@ -32,14 +33,20 @@ do
 
 	-- Function used to apply torque to a wheel or other entity
 	-- Previously was a part of acf_gearbox init.lua
-	local function ActWheel(Link, Wheel, Torque, DeltaTime)
-		local Phys = Wheel:GetPhysicsObject()
+	-- Uses the physics object and world axis its gearbox stored on the link when calculating this tick
+	local TorqueVector = Vector()
+
+	local function ActWheel(Link, Torque, DeltaTime)
+		if Torque == 0 then return end
+
+		local Phys = Link.Phys
 
 		if not Phys:IsMotionEnabled() then return end -- skipping entirely if its frozen
 
-		local TorqueAxis = Phys:LocalToWorldVector(Link.Axis)
+		VECTOR.Set(TorqueVector, Link.WorldAxis)
+		VECTOR.Mul(TorqueVector, Clamp(deg(-Torque * ACF.TorqueMult) * DeltaTime, -500000, 500000))
 
-		Phys:ApplyTorqueCenter(TorqueAxis * Clamp(deg(-Torque * ACF.TorqueMult) * DeltaTime, -500000, 500000))
+		Phys:ApplyTorqueCenter(TorqueVector)
 	end
 
 	-- Used to transfer torque from one gearbox to another
@@ -55,7 +62,7 @@ do
 	end
 
 	-- Used to transfer torque from a gearbox to a wheel or other entity
-	function Meta:TransferWheel(Entity, Torque, DeltaTime)
+	function Meta:TransferWheel(_, Torque, DeltaTime)
 		--[[
 		local P1 = self.Source:LocalToWorld(self.Origin)
 		local P2 = self.Target:LocalToWorld(self.TargetPos)
@@ -63,7 +70,7 @@ do
 		Debug.Text(LerpVector(0.5, P1, P2), math.Round(Torque, 1) .. " Nm", 0.05, false)
 		]]
 
-		ActWheel(self, Entity, Torque, DeltaTime)
+		ActWheel(self, Torque, DeltaTime)
 	end
 
 	-- Used to transfer torque to a generic effector, e.g. propeller

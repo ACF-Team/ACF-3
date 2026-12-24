@@ -238,7 +238,9 @@ do	-- Turret drives
 						end
 					else
 						if TurretTbl.Manual then
-							local AngleRet = ENTITY.WorldToLocalAngles(Rotator, ENTITY.LocalToWorldAngles(Turret, Angle(0, -TurretTbl.DesiredDeg, 0)))
+							ANGLE.SetUnpacked(CachedTurretAngle, 0, -TurretTbl.DesiredDeg, 0)
+
+							local AngleRet = ENTITY.WorldToLocalAngles(Rotator, ENTITY.LocalToWorldAngles(Turret, CachedTurretAngle))
 							local _, Yaw = ANGLE.Unpack(AngleRet)
 							return Yaw
 						else

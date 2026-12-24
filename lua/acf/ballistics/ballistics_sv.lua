@@ -7,6 +7,7 @@ local Effects     = ACF.Utilities.Effects
 local EventViewer = ACF.EventViewer
 local GCmToKgIn    = ACF.gCmToKgIn
 local MaxPenetrations = ACF.MaxPenetrations
+local Unpack      = FindMetaTable("Vector").Unpack
 
 Ballistics.Bullets          = Ballistics.Bullets or {}
 Ballistics.PredictedBullets = Ballistics.PredictedBullets or {} -- Player -> {[Index] = Bullet}, stepped in that player's commands
@@ -22,7 +23,7 @@ local PredictedBullets = Ballistics.PredictedBullets
 local Unused           = Ballistics.UnusedIndexes
 local IndexLimit       = 2000
 local SkyGraceZone     = Ballistics.SkyboxGraceZone
-local FlightTr         = { start = true, endpos = true, filter = true, mask = true }
+local FlightTr         = { start = true, endpos = true, filter = true, mask = true, output = {} }
 local GlobalFilter     = ACF.GlobalFilter
 local Classes          = ACF.Classes
 
@@ -146,14 +147,24 @@ function Ballistics.CalcBulletFlight(Bullet)
 	end
 
 	local DeltaTime  = ClockTime - Bullet.LastThink
-	local Flight     = Bullet.Flight
-	local Drag       = Flight:GetNormalized() * (Bullet.DragCoef * Flight:LengthSqr()) / ACF.DragDiv
-	local Accel      = Bullet.Accel or ACF.Gravity
-	local Correction = 0.5 * (Accel - Drag) * DeltaTime
 
-	Bullet.NextPos   = Bullet.Pos + ACF.Scale * DeltaTime * (Flight + Correction)
-	Bullet.TraceTo   = Bullet.Pos + ACF.Scale * (DeltaTime * 2) * (Flight + Correction)
-	Bullet.Flight    = Flight + (Accel - Drag) * DeltaTime
+	-- In numbers rather than Vectors, like the client's BulletFlight: this runs for every bullet each tick, and dead Vectors are slow to collect
+	local FX, FY, FZ = Unpack(Bullet.Flight)
+	local AX, AY, AZ = Unpack(Bullet.Accel or ACF.Gravity)
+	local PX, PY, PZ = Unpack(Bullet.Pos)
+
+	-- Drag is along the flight, DragCoef * speed^2 / DragDiv
+	local Drag = Bullet.DragCoef * math.sqrt(FX * FX + FY * FY + FZ * FZ) / ACF.DragDiv
+
+	AX, AY, AZ = AX - FX * Drag, AY - FY * Drag, AZ - FZ * Drag
+
+	local Half       = 0.5 * DeltaTime
+	local Scale      = ACF.Scale * DeltaTime
+	local DX, DY, DZ = Scale * (FX + AX * Half), Scale * (FY + AY * Half), Scale * (FZ + AZ * Half)
+
+	Bullet.NextPos   = Vector(PX + DX, PY + DY, PZ + DZ)
+	Bullet.TraceTo   = Vector(PX + DX * 2, PY + DY * 2, PZ + DZ * 2)
+	Bullet.Flight    = Vector(FX + AX * DeltaTime, FY + AY * DeltaTime, FZ + AZ * DeltaTime)
 	Bullet.LastThink = ClockTime
 	Bullet.DeltaTime = DeltaTime
 
@@ -577,6 +588,9 @@ do -- Obstacle resolution --------------------------
 		-- instead of next tick matters: letting the projectile advance first would skip anything sitting
 		-- behind the entity it just gave up on within the current segment.
 		while true do
+			-- Most traces hit nothing and share one table, but a hit is still in use while whatever it sets off traces too
+			if FlightTr.output.Hit then FlightTr.output = {} end
+
 			FlightTr.mask   = Projectile.Mask
 			FlightTr.filter = Projectile.Filter
 			FlightTr.start  = Projectile.Pos
@@ -645,6 +659,7 @@ function Ballistics.DoBulletsFlight(Bullet)
 
 				Bullet.Pos       = LerpVector(Lerp, Bullet.Pos, Bullet.NextPos)
 				Bullet.DetByFuze = true
+				FlightTr.output  = {} -- The blast may trace more projectiles while this result is in use
 
 				if Bullet.OnEndFlight then
 					Bullet.OnEndFlight(Bullet, traceRes)

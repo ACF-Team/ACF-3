@@ -7,34 +7,23 @@ local ENTITY          = FindMetaTable("Entity")
 local VECTOR          = FindMetaTable("Vector")
 local PHYSOBJ         = FindMetaTable("PhysObj")
 
-local function GetBaseplateProperties(Ent, Self, SelfPos, SelfRadius)
-	if Ent == Self then return false end
+-- Returns nothing for baseplates that can't repel others
+local function GetBaseplateProperties(Ent)
+	if not IsEntityValid(Ent) then return end
 
-	if not IsEntityValid(Ent) then return false end
-	if ENTITY.GetClass(Ent) ~= "acf_baseplate" then return false end
-	if not Ent.BaseplateSize then return false end
-	if ENTITY.IsPlayerHolding(Ent) then return false end
+	local Size = ENTITY.GetTable(Ent).BaseplateSize
+	if not Size then return end
+	if ENTITY.IsPlayerHolding(Ent) then return end
 
-	local Physics     = ENTITY.GetPhysicsObject(Ent)
-	if not IsPhysObjValid(Physics) then return false end
+	local Physics = ENTITY.GetPhysicsObject(Ent)
+	if not IsPhysObjValid(Physics) then return end
 
-	local EntTable  = ENTITY.GetTable(Ent)
-
-	local EntX, EntY = VECTOR.Unpack(EntTable.BaseplateSize)
-
-	local Pos         = PHYSOBJ.GetPos(Physics)
-	local Radius      = math.sqrt((EntX / 2) ^ 2 + (EntY / 2) ^ 2)
-
-	if Self and not util.IsSphereIntersectingSphere(SelfPos, SelfRadius, Pos, Radius) then
-		return false
-	end
-
-	local Vel         = PHYSOBJ.GetVelocity(Physics)
 	local Contraption = ENTITY.CFW_GetContraption(Ent)
-	local PhysMass    = PHYSOBJ.GetMass(Physics)
-	local TotalMass	  = Contraption and Contraption.totalMass or PhysMass
+	if not Contraption or not ACF.DoesContraptionHavePlayers(Contraption) then return end
 
-	return true, Physics, Pos, Vel, Contraption, PhysMass, TotalMass, Radius
+	local EntX, EntY = VECTOR.Unpack(Size)
+
+	return Physics, PHYSOBJ.GetPos(Physics), Contraption, math.sqrt((EntX / 2) ^ 2 + (EntY / 2) ^ 2)
 end
 
 local function CalculateSphereIntersection(Pos1, Radius1, Pos2, Radius2)
@@ -46,35 +35,37 @@ local function CalculateSphereIntersection(Pos1, Radius1, Pos2, Radius2)
 	return Intersection, Dir, (Pos1 * Radius1 + Pos2 * Radius2) / (Radius1 + Radius2)
 end
 
+-- Reused every tick, indexed by the order in which the baseplates were found
+local Baseplates, PhysObjs, Positions, Contraptions, Radii = {}, {}, {}, {}, {}
+
 hook.Add("Think", "ACF_Baseplate_Collision_Simulation", function()
-	local BaseplatesArray = ACF.ActiveBaseplatesArray
-	local Count = #BaseplatesArray
-	if Count < 2 then return end
-	for i = 1, Count do
-		for j = 1, Count do
-			if i >= j then continue end
-			local BP1, BP2 = BaseplatesArray[i], BaseplatesArray[j]
-			if not IsValid(BP1) or not IsValid(BP2) then continue end
+	local Count = 0
+	for _, Baseplate in ipairs(ACF.ActiveBaseplatesArray) do
+		local Physics, Pos, Contraption, Radius = GetBaseplateProperties(Baseplate)
+		if not Physics then continue end
 
-			local BP1Table, BP2Table = ENTITY.GetTable(BP1), ENTITY.GetTable(BP2)
+		Count = Count + 1
+		Baseplates[Count], PhysObjs[Count], Positions[Count], Contraptions[Count], Radii[Count] = Baseplate, Physics, Pos, Contraption, Radius
+	end
 
-			if not BP1Table.BaseplateSize or not BP2Table.BaseplateSize then continue end
-			if ENTITY.IsPlayerHolding(BP1) or ENTITY.IsPlayerHolding(BP2) then continue end
+	for i = 1, Count - 1 do
+		for j = i + 1, Count do
+			if Contraptions[i] == Contraptions[j] then continue end
 
-			local Valid1, Physics1, Pos1, Vel1, Contraption1, PhysMass1, TotalMass1, Radius1 = GetBaseplateProperties(BP1)
-			local Valid2, Physics2, Pos2, Vel2, Contraption2, PhysMass2, TotalMass2, Radius2 = GetBaseplateProperties(BP2)
+			local BP1, BP2 = Baseplates[i], Baseplates[j]
 
-			if not Valid1 or not Valid2 then continue end
-			if not Contraption1 or not Contraption2 then continue end
-			if Contraption1 == Contraption2 then continue end
-
-			if not ACF.DoesContraptionHavePlayers(Contraption1) or not ACF.DoesContraptionHavePlayers(Contraption2) then continue end
 			-- Final chance for addons to handle it. If something returns false, we continue.
 			if hook.Run("ACF_OnBaseplateRepulsion", BP1, BP2) == false then continue end
 
+			local Pos1, Pos2, Radius1, Radius2 = Positions[i], Positions[j], Radii[i], Radii[j]
+			if VECTOR.DistToSqr(Pos1, Pos2) > (Radius1 + Radius2) ^ 2 then continue end
+
 			local IntersectionDistance, IntersectionDirection, IntersectionCenter = CalculateSphereIntersection(Pos1, Radius1, Pos2, Radius2)
 
-			if IntersectionDistance > 0 then continue end
+			local Physics1, Physics2 = PhysObjs[i], PhysObjs[j]
+			local Vel1, Vel2 = PHYSOBJ.GetVelocity(Physics1), PHYSOBJ.GetVelocity(Physics2)
+			local PhysMass1, PhysMass2 = PHYSOBJ.GetMass(Physics1), PHYSOBJ.GetMass(Physics2)
+			local TotalMass1, TotalMass2 = Contraptions[i].totalMass or PhysMass1, Contraptions[j].totalMass or PhysMass2
 
 			local CollisionForce1 = ((Vel1 / 4) + ( IntersectionDirection * IntersectionDistance * 150)) * 100
 			local CollisionForce2 = ((Vel2 / 4) + (-IntersectionDirection * IntersectionDistance * 150)) * 100

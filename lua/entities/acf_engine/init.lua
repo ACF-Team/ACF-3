@@ -22,6 +22,7 @@ local IsEntityValid		= ACF.Optimizations.IsEntityValid
 local Damage       = ACF.Damage
 local Utilities    = ACF.Utilities
 local Clock        = Utilities.Clock
+local WireIO       = Utilities.WireIO
 local Contraption  = ACF.Contraption
 local Clamp        = math.Clamp
 local Round        = math.Round
@@ -131,19 +132,19 @@ function ENT:UpdateOutputs(SelfTbl)
 
 	if SelfTbl.LastFuelUsage ~= FuelUsage then
 		SelfTbl.LastFuelUsage = FuelUsage
-		WireLib.TriggerOutput(self, "Fuel Use", FuelUsage)
+		WireIO.TriggerOutput(self, "Fuel Use", FuelUsage)
 	end
 	if SelfTbl.LastTorque ~= Torque then
 		SelfTbl.LastTorque = Torque
-		WireLib.TriggerOutput(self, "Torque", Torque)
+		WireIO.TriggerOutput(self, "Torque", Torque)
 	end
 	if SelfTbl.LastPower ~= Power then
 		SelfTbl.LastPower = Power
-		WireLib.TriggerOutput(self, "Power", Power)
+		WireIO.TriggerOutput(self, "Power", Power)
 	end
 	if SelfTbl.LastRPM ~= FlyRPM then
 		SelfTbl.LastRPM = FlyRPM
-		WireLib.TriggerOutput(self, "RPM", FlyRPM)
+		WireIO.TriggerOutput(self, "RPM", FlyRPM)
 	end
 end
 

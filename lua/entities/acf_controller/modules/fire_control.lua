@@ -303,13 +303,16 @@ do
 			end
 		end
 
+		local AimPos = HitPos + AntiDrop
+		AimPos:Add(AntiDrift)
+
 		for Turret, _ in pairs(Turrets) do
 			if IsValid(Turret) then
 				if Turret.IsActuator then Turret:InputExtension(PrimaryLoaded and 1 or 0)
 				elseif Turret.IsServo then Turret:InputState(PrimaryLoaded)
 				elseif Turret == BreechReference and ShouldLevel then Turret:InputDirection(ReloadAngle)
 				elseif BreechReference and Turret == BreechReference:GetParent() and ShouldLevel and ReloadAngleHorizontal ~= 0 then Turret:InputDirection(ReloadAngleHorizontal)
-				elseif ActuatorsExtended then Turret:InputDirection(HitPos + AntiDrop + AntiDrift) end
+				elseif ActuatorsExtended then Turret:InputDirection(AimPos) end
 			end
 		end
 	end
