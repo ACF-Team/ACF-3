@@ -179,8 +179,27 @@ do -- Panel helpers
 end
 
 do -- Default gearbox menus
-	local Classes = ACF.Classes
-	local Values = {}
+	local Classes  = ACF.Classes
+	local Values   = {}
+	local Scalars  = { "FinalDrive", "Reverse", "MinRPM", "MaxRPM" }
+	local UnitMult = 10.936 -- Unit of the shift speeds in Values, km/h is set by default
+
+	--- Starts the gear sliders from the context's settings instead of the last ones used for its gearbox group
+	function ACF.LoadGearboxValues(Ctx)
+		local Gearbox = Ctx:Get("Gearbox")
+		if not Gearbox then return end
+
+		local GroupID = Classes.GetTypeName(Classes.GetBaseClass(Gearbox:GetType()))
+		local Gears, Shifts = Ctx:Get("Gears"), Ctx:Get("ShiftPoints")
+		local Data = Values[GroupID] or {}
+
+		Values[GroupID] = Data
+
+		-- Both are the number 0 on a context that was never saved
+		for I, Ratio in ipairs(istable(Gears) and Gears or {}) do Data["Gear" .. I] = Ratio end
+		for I, Point in ipairs(istable(Shifts) and Shifts or {}) do Data["Shift" .. I] = Point / UnitMult end
+		for _, Name in ipairs(Scalars) do Data[Name] = Ctx:Get(Name) end
+	end
 
 	local function AddRatioHelp(GearBase, UseRealisticRatios)
 		GearBase:AddHelp(UseRealisticRatios and "#acf.menu.gearboxes.ratio_help_realistic" or "#acf.menu.gearboxes.ratio_help_legacy")
@@ -390,7 +409,6 @@ do -- Default gearbox menus
 	end
 
 	do -- Automatic Gearbox Menu
-		local UnitMult = 10.936 -- km/h is set by default
 		local AutoData = {
 			{
 				Name = "#acf.menu.gearboxes.reverse_gear",
