@@ -1,0 +1,63 @@
+{
+	"packid": "kinetic_pack_2",
+	"name": "Kinetic Pack 2",
+	"author": "Merydian9",
+	"contact": "allyforhire",
+	"dupes": [
+		{
+			"path": "hmbt_03_big",
+			"name": "hmbt_03_big",
+			"type": "MBT",
+			"mobility": "Tracked",
+			"description": "",
+			"measured": {
+				"cost": 325,
+				"weight": 38600
+			}
+		},
+		{
+			"path": "ltd_01_mouse",
+			"name": "ltd_01_mouse",
+			"type": "SPG",
+			"mobility": "Tracked",
+			"description": "",
+			"measured": {
+				"cost": 166,
+				"weight": 11700
+			}
+		},
+		{
+			"path": "lmbt_01_era",
+			"name": "lmbt_01_era",
+			"type": "MBT",
+			"mobility": "Tracked",
+			"description": "",
+			"measured": {
+				"cost": 327,
+				"weight": 34900
+			}
+		},
+		{
+			"path": "spat_01_simple",
+			"name": "spat_01_simple",
+			"type": "SPG",
+			"mobility": "Wheeled",
+			"description": "",
+			"measured": {
+				"cost": 273,
+				"weight": 26900
+			}
+		},
+		{
+			"path": "ifv_01_mbthunter",
+			"name": "ifv_01_mbthunter",
+			"type": "IFV",
+			"mobility": "Wheeled",
+			"description": "",
+			"measured": {
+				"cost": 343,
+				"weight": 36200
+			}
+		}
+	]
+}
