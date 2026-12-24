@@ -724,10 +724,6 @@ do	-- Spawn and Update funcs
 
 			if IsValid(Entity) then Entity:RemoveCallOnRemove("ACF_TurretAncestorNotify") end
 		end
-
-		if IsValid(Turret) then
-			Turret:InvalidateClientInfo()
-		end
 	end
 
 	--- Refreshes IsWeaponized and bubbles a change one hop up to ACF_TurretAncestor. Never
@@ -815,6 +811,7 @@ do	-- Spawn and Update funcs
 		Entity.StaticCoM = CoM
 
 		UpdateWeaponized(Entity, HasDirectWeapon)
+		Entity:InvalidateClientInfo()
 	end
 
 	local function GetDynamicMass(Entity) -- Returns mass center (local to rotator) and amount from all "dynamic" entities, should be triggered after a resettable delay (only delayable by so long) in order to reduce spammed calls
@@ -1391,16 +1388,20 @@ do -- Metamethods
 			local MotorSpeed = math_Clamp(math_abs(SelfTbl.CurrentAngle - AngleChange), 0, SlewMax) / Tick
 
 			local MotorSpeedPerc = MotorSpeed / SelfTbl.MotorMaxSpeed
-			if MotorSpeedPerc > 0.1 and SelfTbl.SoundPlaying == false then
-				SetSoundState(self, true, SelfTbl)
-			elseif MotorSpeedPerc <= 0.1 and SelfTbl.SoundPlaying == true then
+			local IsAudible = MotorSpeedPerc > 0.1
+
+			-- Small aim corrections cross the threshold many times a second, so the sound outlasts them instead of being networked again each time
+			if IsAudible then
+				SelfTbl.SoundEnd = Clock.CurTime + 0.5
+				if SelfTbl.SoundPlaying == false then SetSoundState(self, true, SelfTbl) end
+			elseif SelfTbl.SoundPlaying == true and Clock.CurTime > SelfTbl.SoundEnd then
 				SetSoundState(self, false, SelfTbl)
 			end
 
 			if SelfTbl.SoundPlaying == true then
 				if SelfTbl.SoundPath ~= (SelfTbl.CurrentSound or "") then -- should only get set off if the motor is enabled/disabled while the sound is playing
 					SetSoundState(self, false, SelfTbl)
-				else
+				elseif IsAudible then
 					local SoundPitch = math_Clamp(SelfTbl.SoundPitch + math.ceil(MotorSpeedPerc * 30), 0, 255)
 					local SoundVolume = SelfTbl.SoundVolume + (SelfTbl.EffortScale * 0.9)
 
