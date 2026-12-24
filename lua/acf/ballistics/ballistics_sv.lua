@@ -7,6 +7,7 @@ local Effects     = ACF.Utilities.Effects
 local EventViewer = ACF.EventViewer
 local GCmToKgIn    = ACF.gCmToKgIn
 local MaxPenetrations = ACF.MaxPenetrations
+local Unpack      = FindMetaTable("Vector").Unpack
 
 Ballistics.Bullets          = Ballistics.Bullets or {}
 Ballistics.PredictedBullets = Ballistics.PredictedBullets or {} -- Player -> {[Index] = Bullet}, stepped in that player's commands
@@ -148,9 +149,9 @@ function Ballistics.CalcBulletFlight(Bullet)
 	local DeltaTime  = ClockTime - Bullet.LastThink
 
 	-- In numbers rather than Vectors, like the client's BulletFlight: this runs for every bullet each tick, and dead Vectors are slow to collect
-	local FX, FY, FZ = Bullet.Flight:Unpack()
-	local AX, AY, AZ = (Bullet.Accel or ACF.Gravity):Unpack()
-	local PX, PY, PZ = Bullet.Pos:Unpack()
+	local FX, FY, FZ = Unpack(Bullet.Flight)
+	local AX, AY, AZ = Unpack(Bullet.Accel or ACF.Gravity)
+	local PX, PY, PZ = Unpack(Bullet.Pos)
 
 	-- Drag is along the flight, DragCoef * speed^2 / DragDiv
 	local Drag = Bullet.DragCoef * math.sqrt(FX * FX + FY * FY + FZ * FZ) / ACF.DragDiv
