@@ -43,6 +43,7 @@
 			"type": "SPG",
 			"mobility": "Wheeled",
 			"description": "",
+			"nobots": true,
 			"measured": {
 				"cost": 273,
 				"weight": 26900
@@ -54,6 +55,7 @@
 			"type": "IFV",
 			"mobility": "Wheeled",
 			"description": "",
+			"nobots": true,
 			"measured": {
 				"cost": 343,
 				"weight": 36200
