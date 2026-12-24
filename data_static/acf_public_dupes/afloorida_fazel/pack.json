@@ -54,12 +54,12 @@
 			"mobility": "Tracked",
 			"description": "WASD movement.\nMouse 1 main gun.\nMouse 2 for mg.",
 			"measured": {
-				"cost": 128.13,
-				"weight": 5360,
+				"cost": 128.24,
+				"weight": 5328,
 				"travel": {
 					"ground": true
 				},
-				"crc": "3623833229"
+				"crc": "376537313"
 			}
 		}
 	]

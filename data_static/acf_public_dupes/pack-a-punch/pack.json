@@ -11,13 +11,13 @@
 			"mobility": "Tracked",
 			"description": "T85M Tempere 2.\n\n700Hp, 80Km/h max, 28.8 hp/ton.\n\nAlt : Smokes.\nMouse 1 : Main Gun.\nMouse 2: Secondaries.\nWASD : Driving controls.\nSpace : Brakes.",
 			"measured": {
-				"cost": 294.43,
-				"weight": 24982,
+				"cost": 284.7,
+				"weight": 24860,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 44,
-				"crc": "1198756407"
+				"crc": "455824345"
 			}
 		}
 	]

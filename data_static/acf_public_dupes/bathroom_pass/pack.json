@@ -11,13 +11,13 @@
 			"mobility": "Tracked",
 			"description": "A cheap main battle tank made in an even cheaper warehouse. Versatile?",
 			"measured": {
-				"cost": 410.93,
-				"weight": 36950,
+				"cost": 410.39,
+				"weight": 36967,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 44,
-				"crc": "1950615306"
+				"crc": "520987855"
 			}
 		},
 		{

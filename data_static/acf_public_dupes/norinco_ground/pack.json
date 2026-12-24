@@ -43,13 +43,13 @@
 			"mobility": "Tracked",
 			"description": "",
 			"measured": {
-				"cost": 390.39,
-				"weight": 25965,
+				"cost": 391.62,
+				"weight": 25915,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 31,
-				"crc": "4100425698"
+				"crc": "624440944"
 			}
 		},
 		{
@@ -59,13 +59,13 @@
 			"mobility": "Tracked",
 			"description": "",
 			"measured": {
-				"cost": 180.85,
-				"weight": 13067,
+				"cost": 179.31,
+				"weight": 13478,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 32,
-				"crc": "295553750"
+				"crc": "725754801"
 			}
 		},
 		{
@@ -75,13 +75,13 @@
 			"mobility": "Wheeled",
 			"description": "",
 			"measured": {
-				"cost": 135.44,
-				"weight": 11575,
+				"cost": 127.45,
+				"weight": 11899,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 37,
-				"crc": "3675720282"
+				"crc": "258267012"
 			}
 		},
 		{
@@ -91,13 +91,13 @@
 			"mobility": "Wheeled",
 			"description": "",
 			"measured": {
-				"cost": 40.6,
-				"weight": 4584,
+				"cost": 40.74,
+				"weight": 4495,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 37,
-				"crc": "4237192350"
+				"crc": "102252985"
 			}
 		},
 		{
@@ -107,13 +107,13 @@
 			"mobility": "Wheeled",
 			"description": "",
 			"measured": {
-				"cost": 67.26,
-				"weight": 9276,
+				"cost": 62.05,
+				"weight": 8120,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 43,
-				"crc": "3641301624"
+				"crc": "231159703"
 			}
 		},
 		{
@@ -123,13 +123,13 @@
 			"mobility": "Tracked",
 			"description": "",
 			"measured": {
-				"cost": 101.01,
-				"weight": 13035,
+				"cost": 99.7,
+				"weight": 12841,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 31,
-				"crc": "4105404686"
+				"crc": "1146871788"
 			}
 		},
 		{
@@ -139,14 +139,14 @@
 			"mobility": "Tracked",
 			"description": "",
 			"measured": {
-				"cost": 157.26,
-				"weight": 17186,
+				"cost": 159.02,
+				"weight": 16701,
 				"travel": {
 					"ground": true,
 					"water": true
 				},
 				"maxslope": 31,
-				"crc": "3023881526"
+				"crc": "2746835748"
 			}
 		},
 		{
@@ -156,13 +156,13 @@
 			"mobility": "Tracked",
 			"description": "",
 			"measured": {
-				"cost": 226.57,
-				"weight": 18579,
+				"cost": 223.76,
+				"weight": 18546,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 28,
-				"crc": "1000809634"
+				"crc": "1309573814"
 			}
 		}
 	]
