@@ -98,13 +98,13 @@ local function ApplyMeshData(Entity, Data, Color)
 end
 
 -- NOTE: The caller passes both CanGib and Ignite here, so ShouldIgnite/AutoLOD are offset and the 10th argument is unused
-local function CreateDebris(Model, Position, Angles, Material, Color, Normal, Power, ShouldIgnite, AutoLOD, _, MeshData)
+local function CreateDebris(Model, Position, Angles, Material, Color, Normal, Power, ShouldIgnite, AutoLOD, _, MeshData, NoParticles)
     -- TODO: This fixes a crashing bug, but the underlying issue that Model can sometimes be blank ("") isn't fixed yet
     if not util.IsValidModel(Model) then return end
 
     local Lifetime = DebrisLife:GetFloat() * math.Rand(0.5, 1)
     local DoCollideAll = CollideAll:GetBool()
-    local DoParticles = true
+    local DoParticles = not NoParticles
     local AllowIgnite = ShouldIgnite
     local AllowSmoke = true
 
@@ -227,13 +227,13 @@ local function CreateGib(Position, Angles, Material, Color, Normal, Power, Min, 
     return true
 end
 
-function Damage.CreateDebris(Model, Position, Angles, Material, Color, Normal, Power, CanGib, Ignite, MeshData)
+function Damage.CreateDebris(Model, Position, Angles, Material, Color, Normal, Power, CanGib, Ignite, MeshData, NoParticles)
     if not AllowDebris:GetBool() then return end
     if not Model then return end
 
     local AutoLOD = AutoLod:GetBool()
 
-    local Debris = CreateDebris(Model, Position, Angles, Material, Color, Normal, Power, CanGib, Ignite, AutoLOD, MeshData)
+    local Debris = CreateDebris(Model, Position, Angles, Material, Color, Normal, Power, CanGib, Ignite, AutoLOD, MeshData, NoParticles)
 
     if IsValid(Debris) then
         local Multiplier = GibMult:GetFloat()
@@ -266,7 +266,7 @@ end
 
 local EntData = {}
 
-local function SpawnDebris(EntID, Normal, Power, CanGib, Ignite, Retries)
+local function SpawnDebris(EntID, Normal, Power, CanGib, Ignite, NoParticles, Retries)
     timer.Simple(0.005, function()
         local EntInfo = EntData[EntID]
 
@@ -276,7 +276,7 @@ local function SpawnDebris(EntID, Normal, Power, CanGib, Ignite, Retries)
             -- The entity was never tracked clientside, stop waiting on data that isn't coming
             if Retries > MaxRetries then return end
 
-            return SpawnDebris(EntID, Normal, Power, CanGib, Ignite, Retries)
+            return SpawnDebris(EntID, Normal, Power, CanGib, Ignite, NoParticles, Retries)
         end
 
         local NewColor = EntInfo.Color:ToVector() * math.Rand(0.3, 0.6)
@@ -291,7 +291,8 @@ local function SpawnDebris(EntID, Normal, Power, CanGib, Ignite, Retries)
             Power,
             CanGib,
             Ignite,
-            EntInfo.Mesh
+            EntInfo.Mesh,
+            NoParticles
         )
 
         EntData[EntID] = nil
@@ -344,13 +345,14 @@ hook.Add("EntityRemoved", "ACF_Debris_TrackEnts", function(Ent, IsFullUpdate)
 end)
 
 net.Receive("ACF_Debris", function()
-    local EntID    = net.ReadUInt(13)
-    local Normal   = Vector(net.ReadInt(8) / 100, net.ReadInt(8) / 100, net.ReadInt(8) / 100)
-    local Power    = net.ReadUInt(16)
-    local CanGib   = net.ReadBool()
-    local Ignite   = net.ReadBool()
+    local EntID       = net.ReadUInt(13)
+    local Normal      = Vector(net.ReadInt(8) / 100, net.ReadInt(8) / 100, net.ReadInt(8) / 100)
+    local Power       = net.ReadUInt(16)
+    local CanGib      = net.ReadBool()
+    local Ignite      = net.ReadBool()
+    local NoParticles = net.ReadBool()
 
-    SpawnDebris(EntID, Normal, Power, CanGib, Ignite)
+    SpawnDebris(EntID, Normal, Power, CanGib, Ignite, NoParticles)
 end)
 
 game.AddParticles("particles/fire_01.pcf")

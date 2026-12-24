@@ -336,7 +336,8 @@ do -- ACF global vars
 	}
 
 	-- Debris
-	ACF.ChildDebris          = 50 -- Higher is more debris props; Chance = ACF.ChildDebris / num_children; Only applies to children of acf-killed parent props
+	ACF.ChildDebris          = 40 -- Most debris props a destroyed vehicle or parent prop leaves behind, largest parts first
+	ACF.SmokingDebris        = 10 -- Most debris props created in the same tick that give off smoke and embers
 	ACF.DebrisIgniteChance   = 0.25
 	ACF.ValidDebris          = { -- Whitelist for things that can be turned into debris
 		acf_ammo = true,
@@ -358,7 +359,13 @@ do -- ACF global vars
 		acf_waterjet = true,
 		acf_autoloader = true,
 		prop_physics = true,
-		prop_vehicle_prisoner_pod = true
+		prop_vehicle_prisoner_pod = true,
+		primitive_shape = true,
+		primitive_staircase = true,
+		primitive_ladder = true,
+		primitive_rail_slider = true,
+		primitive_airfoil = true,
+		primitive_convex_hull = true
 	}
 
 	-- Weapon Accuracy
@@ -470,6 +477,11 @@ do -- ACF Particles
 	game.AddParticles("particles/acf_impacts.pcf")
 	game.AddParticles("particles/explosion1.pcf")
 	game.AddParticles("particles/rocket_motor.pcf")
+
+	-- Loaded with the map, otherwise the first explosion has to wait for them
+	PrecacheParticleSystem("acf_he_ground")
+	PrecacheParticleSystem("acf_he_air")
+	PrecacheParticleSystem("acf_he_frag_ground")
 end
 
 if SERVER then
@@ -501,8 +513,8 @@ elseif CLIENT then
 	CreateClientConVar("acf_debris_autolod", 1, true, false, "Automatically disables some effects on debris if FPS is low.", 0, 1)
 	CreateClientConVar("acf_debris_collision", 0, true, false, "Toggles debris collisions with other entities.", 0, 1)
 	CreateClientConVar("acf_debris_gibmultiplier", 1, true, false, "The amount of gibs spawned when created by ACF debris.", 0, 1)
-	CreateClientConVar("acf_debris_giblifetime", 60, true, false, "Defines lifetime in seconds of each debris gib.", 1, 300)
-	CreateClientConVar("acf_debris_lifetime", 60, true, false, "Defines lifetime in seconds of each debris entity.", 1, 300)
+	CreateClientConVar("acf_debris_giblifetime", 30, true, false, "Defines lifetime in seconds of each debris gib.", 1, 300)
+	CreateClientConVar("acf_debris_lifetime", 30, true, false, "Defines lifetime in seconds of each debris entity.", 1, 300)
 
 	-- Display Info Bubble ----------------------
 	local ShowInfo = GetConVar("acf_show_entity_info")
