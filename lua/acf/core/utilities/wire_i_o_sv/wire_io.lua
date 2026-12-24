@@ -56,3 +56,17 @@ function WireIO.SetupOutputs(Entity, List, Data, ...)
 		Entity.Outputs = WireLib.CreateOutputs(Entity, Outputs)
 	end
 end
+
+--- Sets a Wire output, and triggers whatever is wired to it. With nothing wired it skips WireLib.TriggerOutput, which makes a table on every call.
+-- @param Entity The entity the output belongs to.
+-- @param Name The name of the output.
+-- @param Value The value to set the output to.
+function WireIO.TriggerOutput(Entity, Name, Value)
+	local Port = Entity.Outputs and Entity.Outputs[Name]
+
+	if Port and not Port.Connected[1] then
+		Port.Value = Value
+	else
+		WireLib.TriggerOutput(Entity, Name, Value)
+	end
+end
