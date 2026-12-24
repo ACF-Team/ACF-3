@@ -1222,6 +1222,7 @@ do -- Metamethods
 				if State == true then
 					Sounds.CreateAdjustableSound(self, SelfTbl.SoundPath, 100, 0)
 					SelfTbl.CurrentSound = SelfTbl.SoundPath
+					SelfTbl.NextSoundUpdate = 0 -- The sound is created silent, so its first update can't wait
 				else
 					Sounds.SendAdjustableSound(self, true)
 				end
@@ -1401,11 +1402,11 @@ do -- Metamethods
 			if SelfTbl.SoundPlaying == true then
 				if SelfTbl.SoundPath ~= (SelfTbl.CurrentSound or "") then -- should only get set off if the motor is enabled/disabled while the sound is playing
 					SetSoundState(self, false, SelfTbl)
-				elseif IsAudible then
+				elseif IsAudible and Clock.CurTime >= SelfTbl.NextSoundUpdate then
 					local SoundPitch = math_Clamp(SelfTbl.SoundPitch + math.ceil(MotorSpeedPerc * 30), 0, 255)
 					local SoundVolume = SelfTbl.SoundVolume + (SelfTbl.EffortScale * 0.9)
 
-					Sounds.SendAdjustableSound(self, false, SoundPitch, SoundVolume)
+					if Sounds.SendAdjustableSound(self, false, SoundPitch, SoundVolume) then SelfTbl.NextSoundUpdate = Clock.CurTime + 0.1 end
 				end
 			end
 
