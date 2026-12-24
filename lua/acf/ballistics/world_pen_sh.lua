@@ -203,6 +203,7 @@ function Ballistics.PenetrateMapEntity(Bullet, Trace)
         end
 
         if Back.StartSolid then return Ballistics.DoRicochet(Bullet, Trace) end
+        if Back.HitWorld then return false end -- Filt never gets the world, so the next trace would be the same
     until Back.Entity == Trace.Entity
 
     local Thickness = (Back.HitPos - Enter):Length() * Density * ACF.InchToMm -- Obstacle thickness in RHA
