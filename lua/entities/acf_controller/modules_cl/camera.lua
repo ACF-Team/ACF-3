@@ -28,6 +28,7 @@ return function(State)
     end
 
     local OpticCam = ENT.OPTIC_CAM
+    local OpticInputs = ENT.OPTIC_INPUTS
 
     --- @return entity # The optic controller linked to the controller, NULL without one
     local function GetOpticController()
@@ -93,6 +94,16 @@ return function(State)
             if State.Mode > State.MyController:GetCamCount() then State.Mode = IsValid(OpticController) and OpticCam or 1 end
         end
         ActivateCamera(LocalPlayer())
+    end)
+
+    hook.Add("ACF_ControllerBindChanged", "ACFControllerOpticInputs", function(ActionID, Down)
+        if not OpticInputs[ActionID] or not Down then return end
+        if not IsValid(State.MyController) or not IsValid(GetOpticController()) then return end
+
+        net.Start("ACF_Controller_ToggleOptic")
+        net.WriteUInt(State.MyController:EntIndex(), MAX_EDICT_BITS)
+        net.WriteString(ActionID)
+        net.SendToServer()
     end)
 
     local LastFOV = State.FOV

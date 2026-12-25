@@ -15,6 +15,10 @@ ACF.ControllerBinds = {
 	{ ID = "Lase",             Label = "Lase Ballistic Computer", Default = { MOUSE_MIDDLE } },
 	-- A strict superset of Lase's combo, so it takes precedence over Lase while both are held
 	{ ID = "LaseReset",        Label = "Reset Ballistic Computer Lase", Default = { MOUSE_MIDDLE, KEY_LCONTROL } },
+	-- Toggle the inputs of the linked optic controller with the same names, see ENT.OPTIC_INPUTS
+	{ ID = "NVG",              Label = "Toggle Optic Night Vision",   Default = { KEY_N }, Clientside = true },
+	{ ID = "FLIR",             Label = "Toggle Optic Thermal",        Default = { KEY_H }, Clientside = true },
+	{ ID = "PointTrack",       Label = "Toggle Optic Point Tracking", Default = { KEY_G }, Clientside = true },
 }
 
 -- Bits used to network an action as its index into ACF.ControllerBinds instead of its ID string

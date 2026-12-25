@@ -1,6 +1,8 @@
 local TraceLine = util.TraceLine
 local RecacheBindOutput = ENT.RecacheBindOutput
 
+local OpticInputs = ENT.OPTIC_INPUTS
+
 local function Init(Entity)
 	Entity.CamMode   = 0              -- Camera mode (from client)
 	Entity.CamAng    = Angle(0, 0, 0) -- Camera angle (from client)
@@ -50,6 +52,16 @@ do
 		if Entity.Driver ~= ply then return end
 		if Entity:GetDisableAIOCam() then return end
 		if IsValid(Entity.CamOptics) then Entity.CamOptics:CycleOptic() end
+	end)
+
+	net.Receive("ACF_Controller_ToggleOptic", function(_, ply)
+		local Entity = Entity(net.ReadUInt(MAX_EDICT_BITS))
+		local Name = net.ReadString()
+		if not OpticInputs[Name] then return end
+		if not IsValid(Entity) then return end
+		if Entity.Driver ~= ply then return end
+		local OpticController = Entity:ACF_GetUserVar("OpticController")
+		if IsValid(OpticController) then OpticController:ToggleInput(Name) end
 	end)
 
 	net.Receive("ACF_Controller_CamData", function(_, ply)
