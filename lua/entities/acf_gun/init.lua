@@ -471,7 +471,6 @@ do -- Spawn and Update functions --------------------------------
 		self.BulletData         = EMPTY
 		self.TurretLink         = false
 		self.HasInitialLoaded   = false
-		self.ParentState        = 0
 
 		Contraption.SetModel(self, GetWeaponClass(ClientData).Model)
 
