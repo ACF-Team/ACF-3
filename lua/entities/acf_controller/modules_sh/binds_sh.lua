@@ -230,13 +230,14 @@ if CLIENT then
 			if List then Resolve(List) end
 		end
 
+		-- Prediction replays recent commands, so without the check a quick tap's press and release would both happen again
 		hook.Add("PlayerButtonDown", "ACFControllerBindDown", function(Ply, Code)
-			if Ply ~= LocalPlayer() then return end
+			if Ply ~= LocalPlayer() or not IsFirstTimePredicted() then return end
 			OnButtonChanged(Code, true)
 		end)
 
 		hook.Add("PlayerButtonUp", "ACFControllerBindUp", function(Ply, Code)
-			if Ply ~= LocalPlayer() then return end
+			if Ply ~= LocalPlayer() or not IsFirstTimePredicted() then return end
 			OnButtonChanged(Code, false)
 		end)
 
