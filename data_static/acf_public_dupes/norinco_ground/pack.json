@@ -146,6 +146,7 @@
 					"water": true
 				},
 				"maxslope": 31,
+				"swim": 2.2,
 				"crc": "2746835748"
 			}
 		},
