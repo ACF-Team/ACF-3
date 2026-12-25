@@ -1,0 +1,20 @@
+{
+	"Projectiles": {
+		"Crossbow Bolt": {
+			"Ammo": "HEAT",
+			"Caliber": 8.89,
+			"Length": 558.8,
+			"Penetration": 120
+		},
+		"RPG Rocket": {
+			"Ammo": "HEAT",
+			"Caliber": 58,
+			"Length": 241,
+			"Penetration": 265
+		}
+	},
+	"Weapons": {
+		"crossbow_bolt": "Crossbow Bolt",
+		"rpg_missile": "RPG Rocket"
+	}
+}

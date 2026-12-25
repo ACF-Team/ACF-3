@@ -136,6 +136,8 @@ do -- ACF global vars
 	ACF.DefineSetting("RacksCanFire",         true,   "Missile racks have been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("RequireFuel",          true,   "Engine fuel requirements have been %s.", ACF.BooleanDataCallback(), false)
 	ACF.DefineSetting("AllowBaseplateDamage", false,  "Non-ACF damage while driving baseplates has been %s.", ACF.BooleanDataCallback())
+	ACF.DefineSetting("AllowSourceDamage",    false,  "Non-ACF damage to ACF contraptions has been %s.", ACF.BooleanDataCallback())
+	ACF.DefineSetting("SourceDamagePenMult",  1,      "Non-ACF damage penetration multiplier has been set to a factor of %.2f.", ACF.FloatDataCallback(0.1, 5, 2))
 	ACF.DefineSetting("SquishyDamageMult",    1,      "Player/NPC damage multiplier has been set to a factor of %.2f.", ACF.FloatDataCallback(0.1, 2, 2))
 
 	ACF.BlastAreaCoef = 1 / 264.7 -- Multiplier used to scale HE blast area against an entity's surface area. Kept separate from the convex armor health coefficient.
