@@ -114,6 +114,8 @@ do
 			Optics:SetAIOAim(SelfTbl.Driver, CamDir, SelfTbl.CamLocked, SelfTbl.FOV, SelfTbl.Filter)
 		end
 
+		if SelfTbl.iters % 4 ~= 0 then return end -- Only traced when ProcessTurrets runs, since filtering a whole contraption is slow
+
 		-- debugoverlay.Line(CamPos, CamPos + CamDir * 100, 0.1, Color(255, 0, 0), true)
 
 		CamTraceConfig.start = CamPos
