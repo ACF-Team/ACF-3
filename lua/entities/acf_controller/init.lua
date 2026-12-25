@@ -148,9 +148,8 @@ do
 
 		self:ACF_SetEntityName("ACF All In One Controller")
 
-		ACF.Activate(self, true)
-
-		local PhysObj = self.ACF.PhysObj
+		-- ACF.Activate(self, true) is invoked automatically by ACF_UpdateEntityData after this.
+		local PhysObj = self:GetPhysicsObject()
 		if IsValid(PhysObj) then Contraption.SetMass(self, 1) end
 
 		if ClientData and ClientData.AIODefaults then self:RestoreNetworkVars(ClientData.AIODefaults) end

@@ -133,9 +133,8 @@ do -- Spawn and Update functions -----------------------
 
 		Entity:ACF_SetEntityName("ACF " .. Entity.Name)
 
-		ACF.Activate(Entity, true)
-
-		local PhysObj = Entity.ACF.PhysObj
+		-- ACF.Activate(Entity, true) is invoked automatically by ACF_UpdateEntityData after this.
+		local PhysObj = Entity:GetPhysicsObject()
 
 		if IsPhysObjValid(PhysObj) then
 			local Mass = GetMass(Gearbox.Model, PhysObj, Class, Gearbox, ScaledMass)

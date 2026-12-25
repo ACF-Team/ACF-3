@@ -441,9 +441,8 @@ do -- Spawn and Update functions --------------------------------
 			WireLib.TriggerOutput(Entity, "Mag Reload Time", Entity.MagReload or 0) -- 0 for belt feds (no magazine)
 		end
 
-		ACF.Activate(Entity, true)
-
-		local PhysObj = Entity.ACF.PhysObj
+		-- ACF.Activate(Entity, true) is invoked automatically by ACF_UpdateEntityData after this.
+		local PhysObj = Entity:GetPhysicsObject()
 
 		if IsValid(PhysObj) then
 			local Mass = GetMass(Caliber, Class, Weapon)

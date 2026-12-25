@@ -77,8 +77,7 @@ do -- Spawn and Update functions
 			Entity.FuelUse = ACF.FuelRate * Entity.Efficiency * 3e-8
 		end
 
-		ACF.Activate(Entity, true)
-
+		-- ACF.Activate(Entity, true) is invoked automatically by ACF_UpdateEntityData after this.
 		Contraption.SetMass(Entity, Mass)
 	end
 
