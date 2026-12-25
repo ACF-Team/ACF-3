@@ -220,6 +220,8 @@ do -- Serverside settings
 		Base:AddCheckBox("#acf.menu.settings.weapons.rack_fire"):            LinkToServerData("RacksCanFire")
 		Base:AddCheckBox("#acf.menu.settings.weapons.baseplate_damage"):     LinkToServerData("AllowBaseplateDamage")
 		Base:AddCheckBox("#acf.menu.settings.weapons.source_damage"):        LinkToServerData("AllowSourceDamage")
+		Base:AddSlider("#acf.menu.settings.weapons.source_damage_pen"):      LinkToServerData("SourceDamagePenMult")
+			Base:AddHelp("#acf.menu.settings.weapons.source_damage_pen_desc")
 		Base:AddSlider("#acf.menu.settings.weapons.squishy_mult"):           LinkToServerData("SquishyDamageMult")
 	end)
 

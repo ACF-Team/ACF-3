@@ -24,7 +24,7 @@ local CONFIG_PATHS = {
 }
 
 local AREA_PER_DAMAGE = 1 / 15 -- cm2, inverse of the damage a squishy takes for each cm2 of a round
-local PEN_PER_DAMAGE  = 1 -- mm of RHA, rough estimate since the engine has no concept of penetration
+local PEN_PER_DAMAGE  = 1 -- mm of RHA, rough estimate since the engine has no concept of penetration. See the SourceDamagePenMult server setting
 local BUCKSHOT_COUNT  = 7 -- Pellets are merged into a single damage event, but each one penetrates on its own
 local MAX_DAMAGE      = 1000
 local TRACE_BACKUP    = 2 -- Units, so the trace starts outside of the entity that was hit
@@ -209,7 +209,7 @@ end
 
 -- A projectile that deals the given amount of damage
 local function GetGenericProjectile(SourceDamage, Amount)
-	local Penetration = Amount * PEN_PER_DAMAGE
+	local Penetration = Amount * PEN_PER_DAMAGE * ACF.SourceDamagePenMult
 
 	if SourceDamage:IsDamageType(DMG_BUCKSHOT) then
 		Penetration = Penetration / BUCKSHOT_COUNT
