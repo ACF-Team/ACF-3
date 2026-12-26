@@ -1,7 +1,7 @@
 local TraceLine = util.TraceLine
 local RecacheBindOutput = ENT.RecacheBindOutput
 
-local OpticInputs = ENT.OPTIC_INPUTS
+local OpticBinds = ENT.OPTIC_BINDS
 
 local function Init(Entity)
 	Entity.CamMode   = 0              -- Camera mode (from client)
@@ -54,14 +54,14 @@ do
 		if IsValid(Entity.CamOptics) then Entity.CamOptics:CycleOptic() end
 	end)
 
-	net.Receive("ACF_Controller_ToggleOptic", function(_, ply)
+	net.Receive("ACF_Controller_OpticBind", function(_, ply)
 		local Entity = Entity(net.ReadUInt(MAX_EDICT_BITS))
-		local Name = net.ReadString()
-		if not OpticInputs[Name] then return end
+		local Method = OpticBinds[net.ReadString()]
+		if not Method then return end
 		if not IsValid(Entity) then return end
 		if Entity.Driver ~= ply then return end
 		local OpticController = Entity:ACF_GetUserVar("OpticController")
-		if IsValid(OpticController) then OpticController:ToggleInput(Name) end
+		if IsValid(OpticController) then OpticController[Method](OpticController) end
 	end)
 
 	net.Receive("ACF_Controller_CamData", function(_, ply)

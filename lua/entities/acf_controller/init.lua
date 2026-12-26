@@ -33,7 +33,7 @@ util.AddNetworkString("ACF_Controller_CamInfo")	-- Relay entities and camera mod
 util.AddNetworkString("ACF_Controller_CamData")	-- Relay camera updates
 util.AddNetworkString("ACF_Controller_Zoom")	-- Relay camera zooms
 util.AddNetworkString("ACF_Controller_CycleOptic")	-- Step the linked optic controller onto its next optic
-util.AddNetworkString("ACF_Controller_ToggleOptic")	-- Toggle an input of the linked optic controller
+util.AddNetworkString("ACF_Controller_OpticBind")	-- Run a bind of the linked optic controller
 util.AddNetworkString("ACF_Controller_Ammo")	-- Relay ammo counts
 util.AddNetworkString("ACF_Controller_Receivers")	-- Relay LWS/RWS data
 util.AddNetworkString("ACF_Controller_Radar")	-- Relay radar data

@@ -365,9 +365,18 @@ function ENT:CycleOptic()
 	SetOptic(self, NextOptic(self, self.Optic))
 end
 
---- Flips the PointTrack, FLIR or NVG input, as the most recent input to it like a wire change
-function ENT:ToggleInput(Name)
-	self:TriggerInput(Name, self[Name] and 0 or 1)
+--- Steps from off to night vision, thermal and back to off, as the most recent change to the NVG and FLIR inputs
+function ENT:CycleVision()
+	local NVG, FLIR = self.NVG, self.FLIR
+
+	self.NVG  = not NVG and not FLIR
+	self.FLIR = NVG and not FLIR
+	UpdateMode(self)
+end
+
+--- Flips the PointTrack input, as the most recent change to it
+function ENT:TogglePointTrack()
+	self:TriggerInput("PointTrack", self.PointTrack and 0 or 1)
 end
 
 --- Called by a linked optic when its priority changes

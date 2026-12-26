@@ -8,8 +8,8 @@ ENT.NUM_WEAPONS = 3
 -- Camera index of the view through a linked optic controller's optics, after the Cam1/Cam2/Cam3 slots
 ENT.OPTIC_CAM = 4
 
--- Inputs of a linked optic controller that the binds with the same IDs toggle
-ENT.OPTIC_INPUTS = { NVG = true, FLIR = true, PointTrack = true }
+-- Bind ID -> the method it calls on a linked optic controller
+ENT.OPTIC_BINDS = { CycleVision = "CycleVision", PointTrack = "TogglePointTrack" }
 
 function ENT:GetWeapon(Slot)
 	local Getter = self["GetGun" .. Slot]

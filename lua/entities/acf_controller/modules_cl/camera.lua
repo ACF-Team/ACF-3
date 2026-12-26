@@ -28,7 +28,7 @@ return function(State)
     end
 
     local OpticCam = ENT.OPTIC_CAM
-    local OpticInputs = ENT.OPTIC_INPUTS
+    local OpticBinds = ENT.OPTIC_BINDS
 
     --- @return entity # The optic controller linked to the controller, NULL without one
     local function GetOpticController()
@@ -96,11 +96,11 @@ return function(State)
         ActivateCamera(LocalPlayer())
     end)
 
-    hook.Add("ACF_ControllerBindChanged", "ACFControllerOpticInputs", function(ActionID, Down)
-        if not OpticInputs[ActionID] or not Down then return end
+    hook.Add("ACF_ControllerBindChanged", "ACFControllerOpticBinds", function(ActionID, Down)
+        if not OpticBinds[ActionID] or not Down then return end
         if not IsValid(State.MyController) or not IsValid(GetOpticController()) then return end
 
-        net.Start("ACF_Controller_ToggleOptic")
+        net.Start("ACF_Controller_OpticBind")
         net.WriteUInt(State.MyController:EntIndex(), MAX_EDICT_BITS)
         net.WriteString(ActionID)
         net.SendToServer()
