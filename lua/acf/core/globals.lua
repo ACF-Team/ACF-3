@@ -237,6 +237,7 @@ do -- ACF global vars
 	-- WE WANT NO INTERACTION WITH THESE ENTITIES
 	ACF.GlobalFilter = {
 		acf_debris            = true,
+		base_entity           = true, -- What models are measured with, which breaks if it's hit
 
 		gmod_ghost            = true,
 
