@@ -13,6 +13,7 @@ ACF.ControllerBinds = {
 	{ ID = "CameraCycle",      Label = "Cycle Camera",    Default = { KEY_LCONTROL }, Clientside = true },
 	{ ID = "RadarLock",        Label = "Lock Radar Target", Default = { KEY_F }, Clientside = true },
 	{ ID = "ToggleRadar",      Label = "Toggle Radar",    Default = { KEY_H }, Clientside = true },
+	{ ID = "Unflip",           Label = "Unflip Vehicle",  Default = { KEY_RALT, KEY_X }, Clientside = true },
 	{ ID = "Lase",             Label = "Lase Ballistic Computer", Default = { MOUSE_MIDDLE } },
 	-- A strict superset of Lase's combo, so it takes precedence over Lase while both are held
 	{ ID = "LaseReset",        Label = "Reset Ballistic Computer Lase", Default = { MOUSE_MIDDLE, KEY_LCONTROL } },

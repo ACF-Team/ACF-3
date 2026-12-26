@@ -132,6 +132,14 @@ return function(State)
         if Down then OnButtonDown(Button) end
     end)
 
+    hook.Add("ACF_ControllerBindChanged", "ACFControllerUnflip", function(ActionID, Down)
+        if ActionID ~= "Unflip" or not Down then return end
+        if not IsValid(State.MyController) then return end
+        net.Start("ACF_Controller_Unflip")
+        net.WriteUInt(State.MyController:EntIndex(), MAX_EDICT_BITS)
+        net.SendToServer()
+    end)
+
     hook.Add("ACF_ControllerBindChanged", "ACFControllerRadarToggle", function(ActionID, Down)
         if ActionID ~= "ToggleRadar" or not Down then return end
         if not IsValid(State.MyController) then return end

@@ -231,6 +231,14 @@ do
 	end
 end
 
+net.Receive("ACF_Controller_Unflip", function(_, ply)
+	local Entity = Entity(net.ReadUInt(MAX_EDICT_BITS))
+	if not IsValid(Entity) then return end
+	if Entity.Driver ~= ply then return end
+	local Baseplate = Entity:ACF_GetUserVar("Baseplate")
+	if IsValid(Baseplate) then Baseplate:TriggerInput("Unflip", 1) end
+end)
+
 ACF.RegisterControllerLink("acf_gearbox", {
 	Field = "Gearbox",
 	Single = true,
