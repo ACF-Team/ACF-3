@@ -132,6 +132,14 @@ return function(State)
         if Down then OnButtonDown(Button) end
     end)
 
+    hook.Add("ACF_ControllerBindChanged", "ACFControllerRadarToggle", function(ActionID, Down)
+        if ActionID ~= "ToggleRadar" or not Down then return end
+        if not IsValid(State.MyController) then return end
+        net.Start("ACF_Controller_ToggleRadar")
+        net.WriteUInt(State.MyController:EntIndex(), MAX_EDICT_BITS)
+        net.SendToServer()
+    end)
+
     hook.Add("ACF_ControllerBindChanged", "ACFControllerRadarLock", function(ActionID, Down)
         if ActionID ~= "RadarLock" or not Down then return end
         if not IsValid(State.MyController) then return end
@@ -516,5 +524,11 @@ return function(State)
             end
         end
         State.CurrentTargetID = MinTargetID
+
+        local RadarStatus = State.MyController:GetNWString("AHS_Radar")
+        if RadarStatus ~= "" then
+            DrawText(RadarStatus, Font, x, y + 210 * Scale, Col2, TEXT_ALIGN_CENTER)
+            if not next(State.MyController.RadarData or {}) then State.SelectedTargetID = nil end
+        end
     end)
 end

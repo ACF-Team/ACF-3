@@ -23,6 +23,14 @@ do
 		Entity.SelectedTargetID = SelectedID ~= 0 and SelectedID or nil
 	end)
 
+	net.Receive("ACF_Controller_ToggleRadar", function(_, ply)
+		local Entity = Entity(net.ReadUInt(MAX_EDICT_BITS))
+		if not IsValid(Entity) then return end
+		if Entity.Driver ~= ply then return end
+		local Radar = Entity:ACF_GetUserVar("Radar")
+		if IsValid(Radar) then Radar:TriggerInput("Active", Radar.Active and 0 or 1) end
+	end)
+
 	function ENT:ProcessRadars(SelfTbl)
 		local Radar = SelfTbl.ACF_LiveData.Radar
 		if not IsValid(Radar) then return end
@@ -65,6 +73,9 @@ do
 	function ENT:ProcessRadarSlaving(SelfTbl)
 		local Radar = SelfTbl.ACF_LiveData.Radar
 		if not IsValid(Radar) then return end
+
+		-- A sensor that stopped scanning lets go of its target, unless a Synchronizer is still reporting for it
+		if not Radar.Scanning and not IsValid(Radar.SyncSource) then SelfTbl.SelectedTargetID = nil end
 
 		-- The IRST gimbal follows HitPos while it is non-zero, so release it once the selection clears
 		if Radar.InputHitPos and not SelfTbl.SelectedTargetID then
