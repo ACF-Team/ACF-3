@@ -17,6 +17,8 @@
 					"ground": true
 				},
 				"maxslope": 44,
+				"speed": 440,
+				"turntime": 3.5,
 				"crc": "1115049744"
 			}
 		}

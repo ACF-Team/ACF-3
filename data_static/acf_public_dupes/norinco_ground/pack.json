@@ -17,6 +17,8 @@
 					"ground": true
 				},
 				"maxslope": 30,
+				"speed": 525,
+				"turntime": 3.7,
 				"crc": "2697456643"
 			}
 		},
@@ -33,6 +35,8 @@
 					"ground": true
 				},
 				"maxslope": 31,
+				"speed": 555,
+				"turntime": 3.2,
 				"crc": "1110620351"
 			}
 		},
@@ -49,6 +53,8 @@
 					"ground": true
 				},
 				"maxslope": 31,
+				"speed": 545,
+				"turntime": 3.5,
 				"crc": "624440944"
 			}
 		},
@@ -65,6 +71,8 @@
 					"ground": true
 				},
 				"maxslope": 32,
+				"speed": 670,
+				"turntime": 3.8,
 				"crc": "725754801"
 			}
 		},
@@ -81,6 +89,8 @@
 					"ground": true
 				},
 				"maxslope": 37,
+				"speed": 590,
+				"turntime": 3.3,
 				"crc": "258267012"
 			}
 		},
@@ -97,6 +107,8 @@
 					"ground": true
 				},
 				"maxslope": 37,
+				"speed": 615,
+				"turntime": 4.4,
 				"crc": "102252985"
 			}
 		},
@@ -113,6 +125,8 @@
 					"ground": true
 				},
 				"maxslope": 43,
+				"speed": 485,
+				"turntime": 2.2,
 				"crc": "231159703"
 			}
 		},
@@ -129,6 +143,8 @@
 					"ground": true
 				},
 				"maxslope": 31,
+				"speed": 455,
+				"turntime": 4.9,
 				"crc": "1146871788"
 			}
 		},
@@ -147,6 +163,8 @@
 				},
 				"maxslope": 31,
 				"swim": 2.2,
+				"speed": 320,
+				"turntime": 4.0,
 				"crc": "2746835748"
 			}
 		},
@@ -163,6 +181,8 @@
 					"ground": true
 				},
 				"maxslope": 28,
+				"speed": 455,
+				"turntime": 3.3,
 				"crc": "1309573814"
 			}
 		}

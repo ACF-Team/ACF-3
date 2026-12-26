@@ -12,7 +12,9 @@
 			"description": "",
 			"measured": {
 				"cost": 325,
-				"weight": 38600
+				"weight": 38600,
+				"speed": 580,
+				"turntime": 3.7
 			}
 		},
 		{
@@ -23,7 +25,9 @@
 			"description": "",
 			"measured": {
 				"cost": 166,
-				"weight": 11700
+				"weight": 11700,
+				"speed": 550,
+				"turntime": 2.5
 			}
 		},
 		{
@@ -34,7 +38,9 @@
 			"description": "",
 			"measured": {
 				"cost": 327,
-				"weight": 34900
+				"weight": 34900,
+				"speed": 530,
+				"turntime": 2.4
 			}
 		},
 		{
