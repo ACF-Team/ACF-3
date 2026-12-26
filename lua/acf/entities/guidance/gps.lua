@@ -8,7 +8,7 @@ Classes.DefineClass("ACF.Missiles.Guidance.GPSGuided", "ACF.Missiles.Guidance.Ra
 	end
 
 	if CLIENT then
-		CLASS.Description = "This guidance package allows you to guide the munition to a desired point in the map."
+		CLASS.Description = "#acf.descs.guidance.gpsguided"
 	else
 
 		function CLASS:OnLaunched(Missile)

@@ -1,0 +1,26 @@
+{
+	"packid": "pack-a-punch",
+	"name": "Pack-a-Punch",
+	"author": "Larry",
+	"contact": "laarryzoid",
+	"dupes": [
+		{
+			"path": "t-85m",
+			"name": "T-85M",
+			"type": "MBT",
+			"mobility": "Tracked",
+			"description": "T85M Tempere 2.\n\n700Hp, 80Km/h max, 28.8 hp/ton.\n\nAlt : Smokes.\nMouse 1 : Main Gun.\nMouse 2: Secondaries.\nWASD : Driving controls.\nSpace : Brakes.",
+			"measured": {
+				"cost": 284.7,
+				"weight": 24860,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 44,
+				"speed": 580,
+				"turntime": 3.2,
+				"crc": "455824345"
+			}
+		}
+	]
+}

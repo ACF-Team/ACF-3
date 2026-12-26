@@ -95,7 +95,7 @@ end
 do -- Panel helpers
 	local Sorted = {}
 
-	function ACF.LoadSortedList(Panel, List, Member, IconMember)
+	function ACF.LoadSortedList(Panel, List, Member, IconMember, LabelMember)
 		local Data = Sorted[List]
 
 		if not Data then
@@ -127,7 +127,8 @@ do -- Panel helpers
 		Panel:Clear()
 
 		for Index, Value in ipairs(Data.Choices) do
-			Panel:AddChoice(Value.Name, Value, Index == Current, IconMember and Value[IconMember] or nil)
+			Panel:AddChoice(Value[LabelMember or "Name"], Value, Index == Current,
+				IconMember and Value[IconMember] or nil)
 		end
 	end
 
@@ -178,8 +179,71 @@ do -- Panel helpers
 end
 
 do -- Default gearbox menus
-	local Classes = ACF.Classes
-	local Values = {}
+	local Classes  = ACF.Classes
+	local Values   = {}
+	local Scalars  = { "FinalDrive", "Reverse", "MinRPM", "MaxRPM" }
+	local UnitMult = 10.936 -- Unit of the shift speeds in Values, km/h is set by default
+
+	--- Starts the gear sliders from the context's settings instead of the last ones used for its gearbox group
+	function ACF.LoadGearboxValues(Ctx)
+		local Gearbox = Ctx:Get("Gearbox")
+		if not Gearbox then return end
+
+		local GroupID = Classes.GetTypeName(Classes.GetBaseClass(Gearbox:GetType()))
+		local Gears, Shifts = Ctx:Get("Gears"), Ctx:Get("ShiftPoints")
+		local Data = Values[GroupID] or {}
+
+		Values[GroupID] = Data
+
+		-- Both are the number 0 on a context that was never saved
+		for I, Ratio in ipairs(istable(Gears) and Gears or {}) do Data["Gear" .. I] = Ratio end
+		for I, Point in ipairs(istable(Shifts) and Shifts or {}) do Data["Shift" .. I] = Point / UnitMult end
+		for _, Name in ipairs(Scalars) do Data[Name] = Ctx:Get(Name) end
+	end
+
+	local function AddRatioHelp(GearBase, UseRealisticRatios)
+		GearBase:AddHelp(UseRealisticRatios and "#acf.menu.gearboxes.ratio_help_realistic" or "#acf.menu.gearboxes.ratio_help_legacy")
+	end
+
+	-- To the digits that tell ratios apart, small ones included
+	local function NiceRatio(Ratio)
+		if Ratio >= 10 then return math.Round(Ratio, 1) end
+		if Ratio >= 1 then return math.Round(Ratio, 2) end
+
+		return math.Round(Ratio, 2 - math.floor(math.log10(Ratio)))
+	end
+
+	-- What gearing does to torque, in the format the menu shows ratios in. Low and High are stored (legacy) ratios
+	-- with the final drive: the same for a gear, the ends of its range for a CVT.
+	local function TorqueText(Low, High, UseRealisticRatios)
+		if Low == 0 then return language.GetPhrase("acf.menu.gearboxes.torque_none") end
+
+		local Mode = UseRealisticRatios and "realistic" or "legacy"
+		local LowShown, HighShown = ACF.ConvertGearRatio(math.abs(Low), UseRealisticRatios, ACF.GearRatioDecimals),
+			ACF.ConvertGearRatio(math.abs(High), UseRealisticRatios, ACF.GearRatioDecimals)
+		local Text
+
+		if Low ~= High then
+			LowShown, HighShown = NiceRatio(LowShown), NiceRatio(HighShown)
+			Text = language.GetPhrase("acf.menu.gearboxes.torque_range_" .. Mode):format(LowShown, HighShown, LowShown, HighShown)
+		else
+			Text = language.GetPhrase("acf.menu.gearboxes.torque_" .. Mode):format(NiceRatio(LowShown), NiceRatio(LowShown))
+		end
+
+		return Low < 0 and language.GetPhrase("acf.menu.gearboxes.torque_backwards"):format(Text) or Text
+	end
+
+	--- Sets the line under each gear's slider to what the gear does to torque with the final drive, so nobody has
+	--- to multiply them. Labels are keyed like their gears in Values, which holds stored (legacy) ratios.
+	local function UpdateTorqueLabels(Labels, Values, UseRealisticRatios)
+		local FinalDrive = Values.FinalDrive or 1
+
+		for Variable, Label in pairs(Labels) do
+			local Ratio = Values[Variable] * FinalDrive
+
+			Label:SetText(TorqueText(Ratio, Ratio, UseRealisticRatios))
+		end
+	end
 
 	do -- Manual Gearbox Menu
 		function ACF.ManualGearboxMenu(Class, _, Menu, Ctx, UseRealisticRatios)
@@ -187,6 +251,7 @@ do -- Default gearbox menus
 
 			local Gears = Class.CanSetGears and (Ctx:Get("GearAmount") or 3) or Class.Gears.Max
 			local GearBase = Menu:AddCollapsible("#acf.menu.gearboxes.gear_settings", nil, "icon16/cog_edit.png")
+			AddRatioHelp(GearBase, UseRealisticRatios)
 
 			local ClassID = Classes.GetTypeName(Class:GetType())
 			Values[ClassID] = Values[ClassID] or {}
@@ -195,6 +260,7 @@ do -- Default gearbox menus
 
 			-- ValuesData holds stored (legacy) ratios so toggling the realistic display keeps their meaning
 			local GearValues = {}
+			local Labels     = {}
 			local function PushGears()
 				local Arr = {}
 				for I = 1, Gears do Arr[I] = GearValues[I] or 0 end
@@ -213,6 +279,7 @@ do -- Default gearbox menus
 				local SliderName = language.GetPhrase("acf.menu.gearboxes.gear_number"):format(I)
 				local Control = GearBase:AddSlider(SliderName, MinGearRatio, MaxGearRatio, 2)
 				Control:SetValue(ACF.ConvertGearRatio(ValuesData[Variable], UseRealisticRatios))
+				Labels[Variable] = GearBase:AddLabel()
 
 				function Control:OnValueChanged(Value)
 					Value = math.Round(Value, 2)
@@ -220,6 +287,7 @@ do -- Default gearbox menus
 					ValuesData[Variable] = ACF.ConvertGearRatio(Value, UseRealisticRatios, ACF.GearRatioDecimals)
 					GearValues[I] = ValuesData[Variable]
 					PushGears()
+					UpdateTorqueLabels(Labels, ValuesData, UseRealisticRatios)
 				end
 			end
 
@@ -235,17 +303,19 @@ do -- Default gearbox menus
 				self:SetValue(Value)
 				ValuesData.FinalDrive = ACF.ConvertGearRatio(Value, UseRealisticRatios, ACF.GearRatioDecimals)
 				Ctx:Set("FinalDrive", ValuesData.FinalDrive)
+				UpdateTorqueLabels(Labels, ValuesData, UseRealisticRatios)
 			end
 
 			PushGears()
 			Ctx:Set("FinalDrive", ValuesData.FinalDrive)
+			UpdateTorqueLabels(Labels, ValuesData, UseRealisticRatios)
 		end
 	end
 
 	do -- CVT Gearbox Menu
 		local CVTData = {
 			{
-				Name = language.GetPhrase("acf.menu.gearboxes.gear_number"):format(2),
+				Name = "#acf.menu.gearboxes.reverse_gear", -- Gear 1 is the CVT's own ratio, set as it drives
 				Variable = "Gear2",
 				Decimals = 2,
 				Default = -1,
@@ -278,6 +348,7 @@ do -- Default gearbox menus
 			local MinGearRatio, MaxGearRatio = ACF.GetGearRatioLimits(UseRealisticRatios)
 
 			local GearBase = Menu:AddCollapsible("#acf.menu.gearboxes.gear_settings", nil, "icon16/cog_edit.png")
+			AddRatioHelp(GearBase, UseRealisticRatios)
 
 			local ClassID = Classes.GetTypeName(Class:GetType())
 			Values[ClassID] = Values[ClassID] or {}
@@ -288,6 +359,17 @@ do -- Default gearbox menus
 			-- (legacy) ratios, converted only for display.
 			local function PushGears()
 				Ctx:Set("Gears", { 1, ValuesData.Gear2 or -1 })
+			end
+
+			local Labels     = {}
+			local DriveLabel = GearBase:AddLabel() -- The range it picks from itself
+
+			local function UpdateTorque()
+				local FinalDrive = ValuesData.FinalDrive or 1
+				local Low, High  = Class.LowestRatio * FinalDrive, ACF.MaxCVTRatioLegacy * FinalDrive
+
+				DriveLabel:SetText(TorqueText(Low, High, UseRealisticRatios))
+				UpdateTorqueLabels(Labels, ValuesData, UseRealisticRatios)
 			end
 
 			for _, GearData in ipairs(CVTData) do
@@ -301,6 +383,8 @@ do -- Default gearbox menus
 				local Control = GearBase:AddSlider(GearData.Name, GearData.Min or MinGearRatio, GearData.Max or MaxGearRatio, GearData.Decimals)
 				Control:SetValue(IsRatio and ACF.ConvertGearRatio(ValuesData[Variable], UseRealisticRatios) or ValuesData[Variable])
 
+				if Variable == "Gear2" then Labels[Variable] = GearBase:AddLabel() end
+
 				function Control:OnValueChanged(Value)
 					Value = math.Round(Value, GearData.Decimals)
 					self:SetValue(Value)
@@ -311,6 +395,8 @@ do -- Default gearbox menus
 					else
 						Ctx:Set(Variable, ValuesData[Variable])
 					end
+
+					if IsRatio then UpdateTorque() end
 				end
 			end
 
@@ -318,11 +404,11 @@ do -- Default gearbox menus
 			Ctx:Set("MinRPM", ValuesData.MinRPM)
 			Ctx:Set("MaxRPM", ValuesData.MaxRPM)
 			Ctx:Set("FinalDrive", ValuesData.FinalDrive)
+			UpdateTorque()
 		end
 	end
 
 	do -- Automatic Gearbox Menu
-		local UnitMult = 10.936 -- km/h is set by default
 		local AutoData = {
 			{
 				Name = "#acf.menu.gearboxes.reverse_gear",
@@ -371,6 +457,7 @@ do -- Default gearbox menus
 
 			local Gears = Class.CanSetGears and (Ctx:Get("GearAmount") or 3) or Class.Gears.Max
 			local GearBase = Menu:AddCollapsible("#acf.menu.gearboxes.gear_settings", nil, "icon16/cog_edit.png")
+			AddRatioHelp(GearBase, UseRealisticRatios)
 
 			local ClassID = Classes.GetTypeName(Class:GetType())
 			Values[ClassID] = Values[ClassID] or {}
@@ -380,6 +467,7 @@ do -- Default gearbox menus
 			local GearValues  = {}
 			local ShiftValues = {}
 			local ShiftWangs  = {}
+			local Labels      = {}
 
 			-- Ratio entries in ValuesData are stored (legacy) ratios, converted only for display
 			local function PushGears()
@@ -428,6 +516,7 @@ do -- Default gearbox menus
 				local GearName = language.GetPhrase("acf.menu.gearboxes.gear_number"):format(I)
 				local Gear = GearBase:AddSlider(GearName, MinGearRatio, MaxGearRatio, 2)
 				Gear:SetValue(ACF.ConvertGearRatio(ValuesData[GearVar], UseRealisticRatios))
+				Labels[GearVar] = GearBase:AddLabel()
 
 				function Gear:OnValueChanged(Value)
 					Value = math.Round(Value, 2)
@@ -435,6 +524,7 @@ do -- Default gearbox menus
 					ValuesData[GearVar] = ACF.ConvertGearRatio(Value, UseRealisticRatios, ACF.GearRatioDecimals)
 					GearValues[I] = ValuesData[GearVar]
 					PushGears()
+					UpdateTorqueLabels(Labels, ValuesData, UseRealisticRatios)
 				end
 
 				local ShiftVar = "Shift" .. I
@@ -468,14 +558,18 @@ do -- Default gearbox menus
 				local Control = GearBase:AddSlider(GearData.Name, GearData.Min or MinGearRatio, GearData.Max or MaxGearRatio, GearData.Decimals)
 				Control:SetValue(ACF.ConvertGearRatio(ValuesData[Variable], UseRealisticRatios))
 
+				if Variable == "Reverse" then Labels[Variable] = GearBase:AddLabel() end
+
 				function Control:OnValueChanged(Value)
 					Value = math.Round(Value, GearData.Decimals)
 					self:SetValue(Value)
 					ValuesData[Variable] = ACF.ConvertGearRatio(Value, UseRealisticRatios, ACF.GearRatioDecimals)
 					Ctx:Set(Variable, ValuesData[Variable])
+					UpdateTorqueLabels(Labels, ValuesData, UseRealisticRatios)
 				end
 			end
 
+			UpdateTorqueLabels(Labels, ValuesData, UseRealisticRatios)
 			Unit:ChooseOptionID(1)
 
 			-----------------------------------

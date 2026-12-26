@@ -1801,7 +1801,7 @@ if SERVER then
 		return math.Round(Fuel, 2)
 	end
 
-	--- Returns the amount of fuel in an ACF fuel tank or available to an engine as a percentage of capacity
+	--- Returns the amount of fuel in an ACF fuel tank or linked to an engine as a fraction of capacity, 0 to 1
 	-- @server
 	-- @return number The fuel percentage
 	function ents_methods:acfFuelLevel()
@@ -1827,6 +1827,8 @@ if SERVER then
 			Fuel = Fuel + Tank.Amount
 		end
 
+		if Capacity == 0 then return 0 end -- No tanks linked
+
 		return math.Round(Fuel / Capacity, 2)
 	end
 
@@ -1841,10 +1843,8 @@ if SERVER then
 		if not IsACFEntity(This) then SF.Throw("Entity is not valid", 2) end
 		if RestrictInfo(This) then return 0 end
 		if not This.GetConsumption then return 0 end
-		if not This.Throttle then return 0 end
-		if not This.FlyRPM then return 0 end
 
-		return This:GetConsumption(This.Throttle, This.FlyRPM) * 60
+		return This.FuelUsage or 0 -- Last tick's burn rate, already per minute
 	end
 
 	--- Returns the peak fuel consumption in liters per minute or kilowatts of an engine at powerband max, for the current fuel type the engine is using
@@ -2831,4 +2831,174 @@ if SERVER then
 	end
 
 	end
+
+if CLIENT then
+	local Optics  = ACF.Optics
+	local Flagged = {} -- Optic controllers this chip set a flag on, which lose their flags when it is removed
+
+	instance:AddHook("deinitialize", function()
+		for Optic in pairs(Flagged) do Optics.ClearChipFlags(Optic) end
+	end)
+
+	--- @return boolean # Whether this is a chip of the optic controller's owner running on their own client, the only one allowed to control it
+	local function IsOwnOptic(Optic)
+		if not (IsValid(Optic) and Optic:GetClass() == "acf_optic_controller") then SF.Throw("Entity is not a valid ACF optic controller", 3) end
+
+		return instance.player == LocalPlayer() and SF.Permissions.getOwner(Optic) == instance.player
+	end
+
+	-- The view the owner's camera shows through the controller's optic, nil while it looks elsewhere
+	local function GetOpticView(Optic)
+		if not IsOwnOptic(Optic) then return end
+
+		local View = Optics.GetCameraView()
+
+		return View and View.Controller == Optic and View:GetOptic() and View or nil
+	end
+
+	local function SetInput(Optic, Name, Value)
+		if not IsOwnOptic(Optic) then return false end
+
+		Optics.SendInput(Optic, Name, Value)
+
+		return true
+	end
+
+	local function SetFlag(Optic, Name, Value)
+		if not IsOwnOptic(Optic) then return false end
+
+		Optics.SetChipFlag(Optic, Name, Value)
+		Flagged[Optic] = true
+
+		return true
+	end
+
+	--- Sets an ACF optic controller's Active input from its owner's client, as the most recent input to it. Turning it on moves the owner's view to its optic.
+	-- @client
+	-- @param boolean active Whether the optic controller is active
+	-- @return boolean True if the chip's owner owns the optic controller and this runs on their client
+	function ents_methods:acfSetOpticActive(active)
+		CheckType(self, ents_metatable)
+		CheckLuaType(active, TYPE_BOOL)
+
+		return SetInput(unwrap(self), "Active", active)
+	end
+
+	--- Sets an ACF optic controller's PointTrack input from its owner's client, which holds the view on the point it aims at once the mouse rests.
+	-- @client
+	-- @param boolean track Whether the view holds the point
+	-- @return boolean True if the chip's owner owns the optic controller and this runs on their client
+	function ents_methods:acfSetOpticPointTrack(track)
+		CheckType(self, ents_metatable)
+		CheckLuaType(track, TYPE_BOOL)
+
+		return SetInput(unwrap(self), "PointTrack", track)
+	end
+
+	--- Sets an ACF optic controller's FLIR input from its owner's client, showing the thermal view while the optic controller is active.
+	-- @client
+	-- @param boolean flir Whether the thermal view is on
+	-- @return boolean True if the chip's owner owns the optic controller and this runs on their client
+	function ents_methods:acfSetOpticFLIR(flir)
+		CheckType(self, ents_metatable)
+		CheckLuaType(flir, TYPE_BOOL)
+
+		return SetInput(unwrap(self), "FLIR", flir)
+	end
+
+	--- Sets an ACF optic controller's NVG input from its owner's client, showing night vision while the optic controller is active. FLIR takes precedence.
+	-- @client
+	-- @param boolean nvg Whether night vision is on
+	-- @return boolean True if the chip's owner owns the optic controller and this runs on their client
+	function ents_methods:acfSetOpticNVG(nvg)
+		CheckType(self, ents_metatable)
+		CheckLuaType(nvg, TYPE_BOOL)
+
+		return SetInput(unwrap(self), "NVG", nvg)
+	end
+
+	--- Aims the owner's view through an ACF optic controller along a world angle, as their mouse would, for custom camera systems. Roll is ignored.
+	-- Only works while the chip owner's camera looks through their own optic controller; the server turns its optic to follow, as it follows the mouse.
+	-- @client
+	-- @param Angle angle The world angle to aim along
+	-- @return boolean True if the view was aimed
+	function ents_methods:acfSetOpticAngle(angle)
+		CheckType(self, ents_metatable)
+		CheckType(angle, ang_meta)
+
+		local Pitch, Yaw = angle[1], angle[2]
+
+		if not (ACF.IsNumberFinite(Pitch) and ACF.IsNumberFinite(Yaw)) then SF.Throw("Angle must be finite", 2) end
+
+		local View = GetOpticView(unwrap(self))
+
+		if not View then return false end
+
+		View:SetAim(Angle(math.NormalizeAngle(Pitch), Yaw, 0))
+
+		return true
+	end
+
+	--- Holds the owner's view through an ACF optic controller on a world position until their mouse moves, for custom camera systems. A zero vector lets go.
+	-- Only works while the chip owner's camera looks through their own optic controller; the server turns its optic to follow, as it follows point tracking.
+	-- @client
+	-- @param Vector position The world position to hold the view on, or a zero vector to let go
+	-- @return boolean True if the view was set
+	function ents_methods:acfSetOpticHitPos(position)
+		CheckType(self, ents_metatable)
+		CheckType(position, vec_meta)
+
+		local View = GetOpticView(unwrap(self))
+
+		if not View then return false end
+
+		local Pos = Vector(position[1], position[2], position[3])
+
+		View:SetTarget(not Pos:IsZero() and SF.clampPos(Pos) or nil)
+
+		return true
+	end
+
+	--- Zooms the owner's view through an ACF optic controller to a field of view, as their scroll wheel would, within the optic's zoom limits.
+	-- Only works while the chip owner's camera looks through their own optic controller. The controller's FOV input still overrides it while non-zero.
+	-- @client
+	-- @param number fov The field of view in degrees
+	-- @return boolean True if the view was zoomed
+	function ents_methods:acfSetOpticFOV(fov)
+		CheckType(self, ents_metatable)
+		CheckLuaType(fov, TYPE_NUMBER)
+
+		if not ACF.IsNumberFinite(fov) then SF.Throw("FOV must be finite", 2) end
+
+		local View = GetOpticView(unwrap(self))
+
+		if not View then return false end
+
+		View:SetFOV(fov)
+
+		return true
+	end
+
+	--- Stops the owner's mouse from aiming their view through an ACF optic controller, so a client chip can aim it alone. Cleared when the chip is removed.
+	-- @client
+	-- @param boolean ignore Whether the mouse is ignored
+	-- @return boolean True if the chip's owner owns the optic controller and this runs on their client
+	function ents_methods:acfSetOpticIgnoreMouse(ignore)
+		CheckType(self, ents_metatable)
+		CheckLuaType(ignore, TYPE_BOOL)
+
+		return SetFlag(unwrap(self), "IgnoreMouse", ignore)
+	end
+
+	--- Stops the owner's scroll wheel from zooming their view through an ACF optic controller, so a client chip can zoom it alone. Cleared when the chip is removed.
+	-- @client
+	-- @param boolean ignore Whether the scroll wheel is ignored
+	-- @return boolean True if the chip's owner owns the optic controller and this runs on their client
+	function ents_methods:acfSetOpticIgnoreZoom(ignore)
+		CheckType(self, ents_metatable)
+		CheckLuaType(ignore, TYPE_BOOL)
+
+		return SetFlag(unwrap(self), "IgnoreZoom", ignore)
+	end
+end
 end

@@ -336,6 +336,11 @@ function Damage.doPropDamage(Entity, DmgResult, DmgInfo)
 				Damage.NetworkConvex(Entity, Hit.ConvexID)
 			end
 		end
+
+		-- Anything outside of an ACF contraption is simply destroyed at zero health
+		if not (Contraption and Contraption:ACF_IsACFContraption()) and ACF.GetEntityHealth(Entity) <= 0 then
+			HitRes.Kill = true
+		end
 	end
 
 	if Entity.ACF_HealthUpdatesWireOverlay then

@@ -1,0 +1,2 @@
+resource/localization/** linguist-generated=true
+lua/tests/**             linguist-generated=true

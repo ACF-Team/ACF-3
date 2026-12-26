@@ -114,7 +114,7 @@ do -- Directional radars
 	Classes.DefineClass("ACF.Sensors.Radar.Standard.SmallDirectional", "ACF.Sensors.Radar.Standard", function(CLASS)
 		CLASS.Name           = "Small Directional Radar"
 		CLASS.ID             = "SmallDIR"
-		CLASS.Description    = "A lightweight directional radar with a shorter detection range and coarser target resolution."
+		CLASS.Description    = "#acf.descs.sensors.radar.standard.smalldirectional"
 		CLASS.Model          = "models/radar/radar_sml.mdl"
 		CLASS.Mass           = 35
 		CLASS.Cost           = 12.5
@@ -129,7 +129,7 @@ do -- Directional radars
 	Classes.DefineClass("ACF.Sensors.Radar.Standard.MediumDirectional", "ACF.Sensors.Radar.Standard", function(CLASS)
 		CLASS.Name           = "Medium Directional Radar"
 		CLASS.ID             = "MediumDIR"
-		CLASS.Description    = "A directional radar with a moderate detection range and target resolution."
+		CLASS.Description    = "#acf.descs.sensors.radar.standard.mediumdirectional"
 		CLASS.Model          = "models/radar/radar_mid.mdl"
 		CLASS.Mass           = 120
 		CLASS.Cost           = 25
@@ -144,7 +144,7 @@ do -- Directional radars
 	Classes.DefineClass("ACF.Sensors.Radar.Standard.LargeDirectional", "ACF.Sensors.Radar.Standard", function(CLASS)
 		CLASS.Name           = "Large Directional Radar"
 		CLASS.ID             = "LargeDIR"
-		CLASS.Description    = "A heavy directional radar with a longer detection range and finer target resolution."
+		CLASS.Description    = "#acf.descs.sensors.radar.standard.largedirectional"
 		CLASS.Model          = "models/radar/radar_big.mdl"
 		CLASS.Mass           = 220
 		CLASS.Cost           = 50
@@ -165,7 +165,7 @@ do -- Spherical radars
 	Classes.DefineClass("ACF.Sensors.Radar.Standard.SmallSpherical", "ACF.Sensors.Radar.Standard", function(CLASS)
 		CLASS.Name           = "Small Spherical Radar"
 		CLASS.ID             = "SmallOMNI"
-		CLASS.Description    = "A lightweight omni-directional radar with a shorter detection range and coarser target resolution."
+		CLASS.Description    = "#acf.descs.sensors.radar.standard.smallspherical"
 		CLASS.Model          = "models/radar/radar_sp_sml.mdl"
 		CLASS.Mass           = 80
 		CLASS.Cost           = 20
@@ -179,7 +179,7 @@ do -- Spherical radars
 	Classes.DefineClass("ACF.Sensors.Radar.Standard.MediumSpherical", "ACF.Sensors.Radar.Standard", function(CLASS)
 		CLASS.Name           = "Medium Spherical Radar"
 		CLASS.ID             = "MediumOMNI"
-		CLASS.Description    = "An omni-directional radar with a moderate detection range and target resolution."
+		CLASS.Description    = "#acf.descs.sensors.radar.standard.mediumspherical"
 		CLASS.Model          = "models/radar/radar_sp_mid.mdl"
 		CLASS.Mass           = 210
 		CLASS.Cost           = 40
@@ -193,7 +193,7 @@ do -- Spherical radars
 	Classes.DefineClass("ACF.Sensors.Radar.Standard.LargeSpherical", "ACF.Sensors.Radar.Standard", function(CLASS)
 		CLASS.Name           = "Large Spherical Radar"
 		CLASS.ID             = "LargeOMNI"
-		CLASS.Description    = "A heavy omni-directional radar with a longer detection range and finer target resolution."
+		CLASS.Description    = "#acf.descs.sensors.radar.standard.largespherical"
 		CLASS.Model          = "models/radar/radar_sp_big.mdl"
 		CLASS.Mass           = 540
 		CLASS.Cost           = 80

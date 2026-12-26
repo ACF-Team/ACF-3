@@ -124,7 +124,12 @@ ACF.RegisterClassLinkCheck("acf_autoloader", "acf_ammo", function(This, Ammo)
 	if BulletData and (Caliber - 0.01) > This:ACF_GetUserVar("AutoloaderCaliber") / 10 then return false, "Ammo is too wide for this autoloader." end
 
 	-- An autoloader handles one piece of a two piece round
-	if BulletData.TwoPiece then Length = Length / ACF.TwoPieceCount end
+	if BulletData.TwoPiece then
+		Length = Length / ACF.TwoPieceCount
+	elseif Ammo:ACF_GetUserVar("Shape").IsCassette then
+		-- Cassettes present a full length round to the autoloader from the conveyor, so half of it is enough
+		Length = Length / 2
+	end
 
 	if BulletData and (Length - 0.01) > This:ACF_GetUserVar("AutoloaderLength") then return false, "Ammo is too long for this autoloader." end
 	return true

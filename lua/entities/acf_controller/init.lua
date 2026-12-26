@@ -32,9 +32,13 @@ util.AddNetworkString("ACF_Controller_Active")	-- Relay active state to client
 util.AddNetworkString("ACF_Controller_CamInfo")	-- Relay entities and camera modes
 util.AddNetworkString("ACF_Controller_CamData")	-- Relay camera updates
 util.AddNetworkString("ACF_Controller_Zoom")	-- Relay camera zooms
+util.AddNetworkString("ACF_Controller_CycleOptic")	-- Step the linked optic controller onto its next optic
+util.AddNetworkString("ACF_Controller_OpticBind")	-- Run a bind of the linked optic controller
 util.AddNetworkString("ACF_Controller_Ammo")	-- Relay ammo counts
 util.AddNetworkString("ACF_Controller_Receivers")	-- Relay LWS/RWS data
 util.AddNetworkString("ACF_Controller_Radar")	-- Relay radar data
+util.AddNetworkString("ACF_Controller_Unflip")	-- Trigger the linked baseplate's Unflip input
+util.AddNetworkString("ACF_Controller_ToggleRadar")	-- Turn the linked radar or IRST on or off
 util.AddNetworkString("ACF_Controller_Button")	-- Forward button presses and releases to the client, PlayerButtonDown/Up don't fire client side in singleplayer
 util.AddNetworkString("ACF_Controller_Action")	-- Receive rebound keyboard actions from the client
 
@@ -106,6 +110,8 @@ RegisterServerModule(include("modules/receivers.lua"))
 RegisterServerModule(include("modules/radar.lua"))
 RegisterServerModule(include("modules/hud.lua"))
 RegisterServerModule(include("modules/overlay.lua"))
+RegisterServerModule(include("modules/drivetrain_analysis.lua"))
+RegisterServerModule(include("modules/drivetrain_hints.lua"))
 
 do
 	-- Menu spawn requests the default network-var config; stash it for PostUpdate to apply.
@@ -145,9 +151,8 @@ do
 
 		self:ACF_SetEntityName("ACF All In One Controller")
 
-		ACF.Activate(self, true)
-
-		local PhysObj = self.ACF.PhysObj
+		-- ACF.Activate(self, true) is invoked automatically by ACF_UpdateEntityData after this.
+		local PhysObj = self:GetPhysicsObject()
 		if IsValid(PhysObj) then Contraption.SetMass(self, 1) end
 
 		if ClientData and ClientData.AIODefaults then self:RestoreNetworkVars(ClientData.AIODefaults) end

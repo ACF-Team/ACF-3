@@ -2,7 +2,7 @@ local Classes = ACF.Classes
 
 Classes.DefineClass("ACF.Racks.1xRK", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Single Munition Rack"
-	CLASS.Description	= "A rather long but light rack that can hold a single missile or bomb."
+	CLASS.Description	= "#acf.descs.racks.1xrk"
 	CLASS.Model		= "models/missiles/rkx1.mdl"
 	CLASS.Mass		= 79
 	CLASS.Year		= 1915
@@ -21,7 +21,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.1xRK_small", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Small Single Munition Rack"
-	CLASS.Description	= "A shorter version of the regular single munition rack, tends to be limited to smaller munitions."
+	CLASS.Description	= "#acf.descs.racks.1xrk_small"
 	CLASS.Model		= "models/missiles/rkx1_sml.mdl"
 	CLASS.Mass		= 31
 	CLASS.Year		= 1915
@@ -40,7 +40,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.2xRK", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Dual Munitions Rack"
-	CLASS.Description	= "A rather lightweight rack with two mounting points separated horizontally."
+	CLASS.Description	= "#acf.descs.racks.2xrk"
 	CLASS.Model		= "models/missiles/rack_double.mdl"
 	CLASS.Mass		= 160
 	CLASS.Year		= 1915
@@ -59,7 +59,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.3xRK", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Triple Munitions Rack"
-	CLASS.Description	= "Based on the BRU-42 Triple Ejector Rack, it can hold up to three bombs."
+	CLASS.Description	= "#acf.descs.racks.3xrk"
 	CLASS.Model		= "models/missiles/bomb_3xrk.mdl"
 	CLASS.Mass		= 61
 	CLASS.Year		= 1936
@@ -79,7 +79,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.4xRK", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Quad Munitions Rack"
-	CLASS.Description	= "Despite its rather small size, it can hold up to 4 different munitions."
+	CLASS.Description	= "#acf.descs.racks.4xrk"
 	CLASS.Model		= "models/missiles/rack_quad.mdl"
 	CLASS.Mass		= 92
 	CLASS.Year		= 1936
@@ -100,7 +100,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.2xAGM-114", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Dual Hellfire Rack"
-	CLASS.Description	= "Based on the upper section of the M299 Launcher, can load up to two missiles."
+	CLASS.Description	= "#acf.descs.racks.2xagm_114"
 	CLASS.Model		= "models/missiles/agm_114_2xrk.mdl"
 	CLASS.Mass		= 60
 	CLASS.Year		= 1984
@@ -120,7 +120,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.4xAGM-114", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Quad Hellfire Rack"
-	CLASS.Description	= "Based on the M299 Launcher, it's capable of loading up to four missiles."
+	CLASS.Description	= "#acf.descs.racks.4xagm_114"
 	CLASS.Model		= "models/missiles/agm_114_4xrk.mdl"
 	CLASS.Mass		= 162
 	CLASS.Year		= 1984
@@ -141,7 +141,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.1xAT3RK", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Single 9M14 Rack"
-	CLASS.Description	= "Based on the 9P111 Portable Launcher, it can load a single 9M14 missile."
+	CLASS.Description	= "#acf.descs.racks.1xat3rk"
 	CLASS.Model		= "models/missiles/at3rk.mdl"
 	CLASS.Mass		= 17
 	CLASS.Year		= 1969
@@ -157,7 +157,7 @@ end)
 
 Classes.DefineClass("ACF.Racks.1xAT3RKS", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Name		= "Single 9M14 Rail"
-	CLASS.Description	= "Consisting of only the launch rail, it can be used to carry a single 9M14 missile on any kind of vehicle."
+	CLASS.Description	= "#acf.descs.racks.1xat3rks"
 	CLASS.Model		= "models/missiles/at3rs.mdl"
 	CLASS.Mass		= 8
 	CLASS.Year		= 1972

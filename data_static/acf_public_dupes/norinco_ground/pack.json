@@ -1,0 +1,190 @@
+{
+	"packid": "norinco_ground",
+	"name": "Norinco Ground",
+	"author": "Len",
+	"contact": "lengthened_gradient",
+	"dupes": [
+		{
+			"path": "ifv10030",
+			"name": "IFV-10030",
+			"type": "IFV",
+			"mobility": "Tracked",
+			"description": "",
+			"measured": {
+				"cost": 284.8,
+				"weight": 23163,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 30,
+				"speed": 525,
+				"turntime": 3.7,
+				"crc": "2697456643"
+			}
+		},
+		{
+			"path": "aa35",
+			"name": "AA-35",
+			"type": "AA",
+			"mobility": "Tracked",
+			"description": "",
+			"measured": {
+				"cost": 279.31,
+				"weight": 17869,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 31,
+				"speed": 555,
+				"turntime": 3.2,
+				"crc": "1110620351"
+			}
+		},
+		{
+			"path": "spg170",
+			"name": "SPG-170",
+			"type": "SPG",
+			"mobility": "Tracked",
+			"description": "",
+			"measured": {
+				"cost": 391.62,
+				"weight": 25915,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 31,
+				"speed": 545,
+				"turntime": 3.5,
+				"crc": "624440944"
+			}
+		},
+		{
+			"path": "wcv105",
+			"name": "WCV-105",
+			"type": "Light Tank",
+			"mobility": "Tracked",
+			"description": "",
+			"measured": {
+				"cost": 179.31,
+				"weight": 13478,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 32,
+				"speed": 670,
+				"turntime": 3.8,
+				"crc": "725754801"
+			}
+		},
+		{
+			"path": "wfv25",
+			"name": "WFV-25",
+			"type": "IFV",
+			"mobility": "Wheeled",
+			"description": "",
+			"measured": {
+				"cost": 127.45,
+				"weight": 11899,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 37,
+				"speed": 590,
+				"turntime": 3.3,
+				"crc": "258267012"
+			}
+		},
+		{
+			"path": "wpv12",
+			"name": "WPV-12",
+			"type": "Transport",
+			"mobility": "Wheeled",
+			"description": "",
+			"measured": {
+				"cost": 40.74,
+				"weight": 4495,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 37,
+				"speed": 615,
+				"turntime": 4.4,
+				"crc": "102252985"
+			}
+		},
+		{
+			"path": "wtv12",
+			"name": "WTV-12",
+			"type": "Transport",
+			"mobility": "Wheeled",
+			"description": "",
+			"measured": {
+				"cost": 62.05,
+				"weight": 8120,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 43,
+				"speed": 485,
+				"turntime": 2.2,
+				"crc": "231159703"
+			}
+		},
+		{
+			"path": "aa15",
+			"name": "AA15",
+			"type": "AA",
+			"mobility": "Tracked",
+			"description": "",
+			"measured": {
+				"cost": 99.7,
+				"weight": 12841,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 31,
+				"speed": 455,
+				"turntime": 4.9,
+				"crc": "1146871788"
+			}
+		},
+		{
+			"path": "lt85",
+			"name": "LT-85",
+			"type": "Light Tank",
+			"mobility": "Tracked",
+			"description": "",
+			"measured": {
+				"cost": 159.02,
+				"weight": 16701,
+				"travel": {
+					"ground": true,
+					"water": true
+				},
+				"maxslope": 31,
+				"swim": 2.2,
+				"speed": 320,
+				"turntime": 4.0,
+				"crc": "2746835748"
+			}
+		},
+		{
+			"path": "spg152",
+			"name": "SPG-152",
+			"type": "SPG",
+			"mobility": "Tracked",
+			"description": "",
+			"measured": {
+				"cost": 223.76,
+				"weight": 18546,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 28,
+				"speed": 455,
+				"turntime": 3.3,
+				"crc": "1309573814"
+			}
+		}
+	]
+}

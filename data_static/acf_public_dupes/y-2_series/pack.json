@@ -1,0 +1,26 @@
+{
+	"packid": "y-2_series",
+	"name": "Y-2 Series",
+	"author": "Pomaxa",
+	"contact": "sorokabiloboka",
+	"dupes": [
+		{
+			"path": "y-266_g",
+			"name": "Y-266 G",
+			"type": "LT",
+			"mobility": "Tracked",
+			"description": "Y-266 (Y-2 family): 28t light-medium tank, 13.5 hp/ton mobility, TRM 3 115mm gun (APDS/HE/HEATFS), 14.5mm MG, 384hp engine/601L fuel, stabilized electric turret. Multi-theater camo.",
+			"measured": {
+				"cost": 337.28,
+				"weight": 28798,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 44,
+				"speed": 440,
+				"turntime": 3.5,
+				"crc": "1115049744"
+			}
+		}
+	]
+}

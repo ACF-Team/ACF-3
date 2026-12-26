@@ -65,8 +65,11 @@ do -- Clientside settings
 	ACF.AddClientSettings(101, "#acf.menu.settings.effects_visual_elements", function(Base)
 		local Ropes = Base:AddCheckBox("#acf.menu.settings.effects_visual_elements.rope_links")
 		Ropes:SetConVar("acf_mobilityropelinks")
-		local DrawTrueVisuals = Base:AddCheckBox("#acf.menu.settings.effects_visual_elements.draw_true_visuals")
-		DrawTrueVisuals:SetConVar("acf_drawtruevisuals")
+
+		local TrueVisualsOpacity = Base:AddSlider("#acf.menu.settings.effects_visual_elements.true_visuals_opacity", 0, 1, 2)
+		TrueVisualsOpacity:SetConVar("acf_truevisuals_opacity")
+
+		Base:AddHelp("#acf.menu.settings.effects_visual_elements.true_visuals_opacity_desc")
 		-- local AdvShafts = Base:AddCheckBox("#acf.menu.settings.effects_visual_elements.adv_shafts")
 		-- AdvShafts:SetConVar("acf_advancedmobilityropelinks")
 
@@ -185,9 +188,6 @@ do -- Serverside settings
 
 		Base:AddCheckBox("#acf.menu.settings.general.require_fuel"):           LinkToServerData("RequireFuel")
 
-		Base:AddCheckBox("#acf.menu.settings.general.detached_physmass_ratio"):LinkToServerData("DetachedPhysmassRatio")
-			Base:AddHelp("#acf.menu.settings.general.detached_physmass_ratio_desc")
-
 		Base:AddCheckBox("#acf.menu.settings.general.allow_dynamic_linking"):LinkToServerData("AllowDynamicLinking")
 			Base:AddHelp("#acf.menu.settings.general.allow_dynamic_linking_desc")
 
@@ -255,6 +255,9 @@ do -- Serverside settings
 
 		Base:AddCheckBox("#acf.menu.settings.general.legality_detours"):LinkToServerData("LegalityDetours")
 			Base:AddHelp("#acf.menu.settings.general.legality_detours_desc")
+
+		Base:AddCheckBox("#acf.menu.settings.general.allow_wire_flir"):LinkToServerData("AllowWireFLIR")
+			Base:AddHelp("#acf.menu.settings.general.allow_wire_flir_desc")
 	end)
 
 	ACF.AddServerSettings(301, "#acf.menu.settings.fun_menu", function(Base)

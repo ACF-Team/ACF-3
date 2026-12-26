@@ -25,6 +25,14 @@ function ENT:ConfigureLuaSeat(Pod, Player)
 		end)
 	end)
 
+	-- Log where the player was (relative to the seat, so it follows the vehicle) just before they get in
+	hook.Add("CanPlayerEnterVehicle", "ACFBaseplateSeatEntryLog" .. self:EntIndex(), function(Ply, Veh)
+		if Veh ~= Pod or not IsValid(Ply) then return end
+
+		Pod.ACF_EntryLocalPos = Pod:WorldToLocal(Ply:GetPos())
+		Pod.ACF_EntryLocalAng = Pod:WorldToLocalAngles(Ply:EyeAngles())
+	end)
+
 	hook.Add("PlayerEnteredVehicle", "ACFBaseplateSeatEnter" .. self:EntIndex(), function(Ply, Veh)
 		if Veh == Pod then
 			-- Ply:GodEnable() -- Remove this if aliases are removed?
@@ -39,6 +47,31 @@ function ENT:ConfigureLuaSeat(Pod, Player)
 			-- Ply:GodDisable() -- Remove this if aliases are removed?
 			Ply:SetNoDraw(false)
 			WireLib.TriggerOutput(self, "Driver", NULL)
+
+			-- Return the player to where they entered from, stopping at world geometry
+			local LocalPos, LocalAng = Pod.ACF_EntryLocalPos, Pod.ACF_EntryLocalAng
+			Pod.ACF_EntryLocalPos, Pod.ACF_EntryLocalAng = nil, nil
+
+			if LocalPos then
+				local Start  = Pod:GetPos()
+				local Target = Pod:LocalToWorld(LocalPos)
+				local Mins, Maxs = Ply:GetHull()
+				local Tr = util.TraceHull({
+					start  = Start,
+					endpos = Target,
+					mins   = Mins,
+					maxs   = Maxs,
+					mask   = MASK_PLAYERSOLID_BRUSHONLY, -- World only
+					filter = function() return false end,
+				})
+
+				if not Tr.StartSolid then
+					Ply:SetPos(Tr.HitPos)
+				end
+
+				local Ang = Pod:LocalToWorldAngles(LocalAng)
+				Ply:SetEyeAngles(Angle(Ang.p, Ang.y, 0))
+			end
 		end
 	end)
 
@@ -58,6 +91,7 @@ function ENT:ConfigureLuaSeat(Pod, Player)
 
 	-- Cleanup hooks and stuff when the baseplate is removed
 	self:CallOnRemove("ACF_RemoveVehiclePod", function(Ent)
+		hook.Remove("CanPlayerEnterVehicle", "ACFBaseplateSeatEntryLog" .. self:EntIndex())
 		hook.Remove("PlayerEnteredVehicle", "ACFBaseplateSeatEnter" .. self:EntIndex())
 		hook.Remove("PlayerLeaveVehicle", "ACFBaseplateSeatExit" .. self:EntIndex())
 		hook.Remove("PlayerUse", "ACFBaseplateSeatEnterExternal" .. self:EntIndex())

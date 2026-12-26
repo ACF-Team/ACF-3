@@ -3,6 +3,7 @@ local Classes     = ACF.Classes
 local WireLib     = WireLib
 local ActiveTanks = ACF.FuelTanks
 local Fuel        = ACF.Mobility.Fuel
+local ENTITY      = FindMetaTable("Entity")
 
 local TANK_MATERIAL = "models/props_canal/metalcrate001d"
 
@@ -37,25 +38,72 @@ do -- Spawning
 end
 
 do -- Updating
+	local function GetUserSize(Entity)
+		return Vector(
+			Entity:ACF_GetUserVar("FuelSizeX"),
+			Entity:ACF_GetUserVar("FuelSizeY"),
+			Entity:ACF_GetUserVar("FuelSizeZ")
+		)
+	end
+
+	-- Improved Clipping rebuilds the physics clipped, so the clipped share of the hull is in its volume
+	local function GetClippedRatio(Entity)
+		local Full    = Entity.UnclippedVolume
+		local PhysObj = Entity:GetPhysicsObject()
+		if not (Full and Entity.ImprovedClipping and IsValid(PhysObj)) then return 1 end
+
+		local Volume = PhysObj:GetVolume()
+
+		return Volume and math.min(1, Volume / Full) or 1
+	end
+
+	--- Sets the capacity from the tank's size, shape, clips and fuel type, keeping how full it is.
+	function ENT:UpdateCapacity()
+		local FuelType   = self:ACF_GetUserVar("FuelType")
+		local Percentage = (self.Capacity and self.Amount) and (self.Amount / self.Capacity) or 1
+
+		local _, Capacity = self:CalcVolumeAndCapacity(GetUserSize(self))
+
+		Capacity = Capacity * GetClippedRatio(self)
+
+		self.Capacity = Capacity -- Internal volume available for fuel in liters
+
+		if FuelType.IsElectric then
+			self.Liters   = Capacity -- Batteries' capacity is different from internal volume
+			self.Capacity = Capacity * ACF.LiIonED
+			self.UnitMass = FuelType.Density / ACF.LiIonED -- kg per kWh
+		else
+			self.UnitMass = FuelType.Density -- kg per liter
+		end
+
+		self.Amount = Percentage * self.Capacity
+
+		self:UpdateMass(true)
+
+		WireLib.TriggerOutput(self, "Fuel", self.Amount)
+		WireLib.TriggerOutput(self, "Capacity", self.Capacity)
+	end
+
 	function ENT:ACF_PostUpdateEntityData()
 		self.ACF = self.ACF or {}
 
 		local FuelType = self:ACF_GetUserVar("FuelType")
 		local Shape    = self:ACF_GetUserVar("Shape")
-		local Size     = Vector(
-			self:ACF_GetUserVar("FuelSizeX"),
-			self:ACF_GetUserVar("FuelSizeY"),
-			self:ACF_GetUserVar("FuelSizeZ")
-		)
 		local Model    = (Shape and Shape.Model) or "models/acf/core/s_fuel.mdl"
 
-		-- Keep the current fuel level proportionally when reconfiguring an existing tank.
-		local Percentage = (self.Capacity and self.Amount) and (self.Amount / self.Capacity) or 1
+		-- Improved Clipping rebuilds from the mesh it first clipped, so a resize must happen with the clips off
+		local Clips = self.ImprovedClipping and ImprovedClipping.GetClips(self)
+
+		if Clips then ImprovedClipping.SetClips(self, {}) end
 
 		self.ACF.Model = Model
 		self:SetScaledModel(Model)
-		self:SetSize(Size)
+		self:SetSize(GetUserSize(self))
 		self:SetMaterial(TANK_MATERIAL)
+
+		local PhysObj = self:GetPhysicsObject()
+
+		self.UnclippedVolume = IsValid(PhysObj) and PhysObj:GetVolume() or nil
 
 		local FuelID = FuelType.ID
 		-- Publish the fuel type FQN so engine fuel compatibility checks (keyed by FQN) resolve.
@@ -64,41 +112,40 @@ do -- Updating
 		self.ConvexMaterial = FuelType.ArmorType or "RHA" -- Convex armor type defaults to this fuel's material
 		self.IsExplosive = FuelType.IsExplosive
 		self.IsElectric  = FuelType.IsElectric
+		self.FixedMass   = FuelType.FixedMass
 		self.FuelPriority = self:ACF_GetUserVar("FuelPriority")
 		self.EntType     = "Fuel Tank"
 		self.Name        = FuelID .. " Tank"
 		self.ShortName   = FuelID
 		self.WireAmountName = "Fuel"
 
-		local _, Capacity = self:CalcVolumeAndCapacity(Size)
-
-		self.Capacity = Capacity -- Internal volume available for fuel in liters
-
-		if FuelType.IsElectric then
-			self.Name     = "Electric Battery"
-			self.Liters   = Capacity -- Batteries' capacity is different from internal volume
-			self.Capacity = Capacity * ACF.LiIonED
-			self.UnitMass = FuelType.Density / ACF.LiIonED -- kg per kWh
-		else
-			self.UnitMass = FuelType.Density -- kg per liter
-		end
+		if FuelType.IsElectric then self.Name = "Electric Battery" end
 
 		self:ACF_SetEntityName("ACF " .. self.Name)
+		self:UpdateCapacity()
 
-		self.Amount = Percentage * self.Capacity
+		-- Fuel type or priority may have changed. A fresh spawn has no links yet.
+		for _, Engine in ipairs(table.GetKeys(self.Engines)) do
+			if not Engine.FuelTypes[self.FuelType] then
+				Engine:Unlink(self)
+			elseif Engine.FuelTank == self then
+				-- Another tank may come first now, and Notify only moves engines towards this one
+				Engine.FuelTank = nil
+			end
+		end
 
-		self:UpdateMass(true)
+		Fuel.Notify(self)
 
-		WireLib.TriggerOutput(self, "Fuel", self.Amount)
-		WireLib.TriggerOutput(self, "Capacity", self.Capacity)
-
-		-- Fuel type or priority may have changed (no-op on a fresh spawn, which isn't parented yet)
-		if self.ACF_FuelParent then Fuel.Join(self) end
+		-- Puts them back on the resized tank, which updates the capacity again
+		if Clips then ImprovedClipping.SetClips(self, Clips) end
 	end
 
-	function ENT:CFW_OnParentedTo()
-		Fuel.Join(self)
-	end
+	hook.Add("ImprovedClipping_ClipsChanged", "ACF Fuel Tank Capacity", function(Entity)
+		if Entity:GetClass() ~= "acf_fueltank" then return end
+
+		Entity:UpdateCapacity()
+		Entity:UpdateOverlay()
+	end)
 end
 
 ACF.RegisterLinkSource("acf_fueltank", "Engines")
@@ -112,12 +159,18 @@ ACF.AddInputAction("acf_fueltank", "Active", function(Entity, Value)
 	if Entity.Active then Fuel.Notify(Entity) end
 end)
 
-function ENT:SetAmount(Amount)
-	local WasEmpty = (self.Amount or 0) <= 0
+function ENT:SetAmount(Amount, SelfTbl)
+	SelfTbl = SelfTbl or ENTITY.GetTable(self)
 
-	self.BaseClass.SetAmount(self, Amount)
+	local WasEmpty = (SelfTbl.Amount or 0) <= 0
 
-	if WasEmpty and self.Amount > 0 then Fuel.Notify(self) end
+	SelfTbl.BaseClass.SetAmount(self, Amount, SelfTbl)
+
+	if WasEmpty and SelfTbl.Amount > 0 then Fuel.Notify(self) end
+end
+
+function ENT:GetWeighedAmount(SelfTbl)
+	return SelfTbl.FixedMass and SelfTbl.Capacity or SelfTbl.Amount
 end
 
 function ENT:Enable()
@@ -131,7 +184,7 @@ end
 function ENT:OnRemove(IsFullUpdate)
 	if IsFullUpdate then return end
 
-	Fuel.Leave(self)
+	for _, Engine in ipairs(table.GetKeys(self.Engines)) do Engine:Unlink(self) end
 
 	ActiveTanks[self] = nil
 end

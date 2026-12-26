@@ -40,6 +40,13 @@ local function GetInfo(str)
 	return info, str:sub(last + 2)
 end
 
+-- Adds one row to a table, escaping every value since packs are written by the community
+local function InsertRow(name, columns, ...)
+	local values = {...}
+	for i = 1, select("#", ...) do values[i] = sql.SQLStr(tostring(values[i] or "")) end
+	sql.Query("INSERT INTO " .. name .. " (" .. columns .. ") VALUES (" .. table.concat(values, ", ") .. ")")
+end
+
 local function LoadDupe(name, path)
 	local read = file.Read(path, "GAME")
 	local success, dupe, info, moreinfo = AdvDupe2.Decode(read)
@@ -96,8 +103,13 @@ local function CreateMenu(Menu)
 
 		local _, DupePacks = file.Find(DupePath .. "/*", "GAME")
 		for _, DupePack in ipairs(DupePacks) do
-			local PackData = file.Read(DupePath .. "/" .. DupePack .. "/pack.txt", "GAME")
-			if PackData then sql.Query(PackData) end
+			local Pack = util.JSONToTable(file.Read(DupePath .. "/" .. DupePack .. "/pack.json", "GAME") or "")
+			if not Pack then continue end
+
+			InsertRow("PackData", "packid, packname, author, contact", DupePack, Pack.name, Pack.author, Pack.contact)
+			for _, Dupe in ipairs(Pack.dupes) do
+				InsertRow("DupeData", "path, name, cost, weight, type, mobility, packid, description", Dupe.path, Dupe.name, Dupe.measured.cost, Dupe.measured.weight, Dupe.type, Dupe.mobility, DupePack, Dupe.description)
+			end
 		end
 
 		local SW, SH = ScrW(), ScrH()
@@ -325,9 +337,9 @@ local function CreateMenu(Menu)
 end
 
 ACF.Menu.RegisterPage({
-	Category = "#acf.menu.dupe",
+	ID       = "acf_dupes",
 	Name     = "#acf.menu.dupe",
 	Icon     = "arrow_down",
-	Order    = 3,
+	Order    = 2,
 	Build    = CreateMenu,
 })

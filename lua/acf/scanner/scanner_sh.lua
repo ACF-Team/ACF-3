@@ -1380,7 +1380,7 @@ if CLIENT then
     local lastFrame, lastFrameTrace
 
     function player_mt:GetEyeTrace()
-        if not scanning.IsScannerActive() then
+        if not scanning.IsScannerActive() or not calcview_lastAng then
             return plmt_eyetrace(self)
         end
         local frameNum = FrameNumber()

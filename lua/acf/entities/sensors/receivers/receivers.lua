@@ -55,7 +55,7 @@ do -- Laser Receiver
 	Classes.DefineClass("ACF.Sensors.Receiver.Warning.Laser", "ACF.Sensors.Receiver.Warning", function(CLASS)
 		CLASS.Name        = "Laser Warning Receiver"
 		CLASS.ID          = "LAS-Receiver"
-		CLASS.Description  = "An optical unit designed to detect laser sources and give a precise direction."
+		CLASS.Description  = "#acf.descs.sensors.receiver.warning.laser"
 		CLASS.Model       = "models/bluemetaknight/laser_detector.mdl"
 
 		CLASS.Mass        = 25
@@ -121,7 +121,7 @@ do -- Radar Receiver
 	Classes.DefineClass("ACF.Sensors.Receiver.Warning.Radar", "ACF.Sensors.Receiver.Warning", function(CLASS)
 		CLASS.Name        = "Radar Warning Receiver"
 		CLASS.ID          = "RAD-Receiver"
-		CLASS.Description  = "An unit designed to detect radar sources and give a vague direction."
+		CLASS.Description  = "#acf.descs.sensors.receiver.warning.radar"
 		CLASS.Model       = "models/jaanus/wiretool/wiretool_siren.mdl"
 
 		CLASS.Mass        = 25

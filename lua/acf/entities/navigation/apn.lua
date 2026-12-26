@@ -4,7 +4,7 @@ Classes.DefineClass("ACF.Missiles.Navigation.APN", "ACF.Missiles.Navigation", fu
 	CLASS.Name = "APN"
 
 	if CLIENT then
-		CLASS.Description = "Augmented proportional navigation. Takes the relative position, velocity and acceleration into account. Applicable to most modern missiles."
+		CLASS.Description = "#acf.descs.navigation.apn"
 	else
 		function CLASS:Configure() end
 

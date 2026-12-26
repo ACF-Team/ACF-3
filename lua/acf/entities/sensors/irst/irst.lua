@@ -11,7 +11,7 @@ end)
 Classes.DefineClass("ACF.Sensors.IRST.Infrared.Standard", "ACF.Sensors.IRST.Infrared", function(CLASS)
 	CLASS.Name        = "IRST Sensor"
 	CLASS.ID          = "IRST-Standard"
-	CLASS.Description = "A gimballed infrared sensor with a narrow field of view and unlimited range. Tracks players and contraptions, but needs a clear line of sight to them: terrain, smoke and its own contraption all block its view."
+	CLASS.Description = "#acf.descs.sensors.irst.infrared.standard"
 	CLASS.Model       = "models/props_lab/monitor01b.mdl"
 	CLASS.Mass        = 30
 	CLASS.Cost        = 10

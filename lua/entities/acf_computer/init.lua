@@ -163,7 +163,7 @@ do -- Spawn and update function
 		Entity:ACF_SetEntityName("ACF " .. Computer.Name)
 		Entity:SetNW2String("ID", ComputerID)
 
-		ACF.Activate(Entity, true)
+		ACF.Activate(Entity, true) -- OnDamaged below needs the health this sets
 
 		Contraption.SetMass(Entity, Computer.Mass)
 

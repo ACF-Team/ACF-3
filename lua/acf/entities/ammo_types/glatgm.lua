@@ -5,7 +5,7 @@ local Effects   = ACF.Utilities.Effects
 Classes.DefineClass("ACF.Ammunition.GLATGM", "ACF.Ammunition.HEATFS", function(CLASS, BASE)
 	CLASS.Name		 = "Gun-Launched Anti-Tank Missile"
 	CLASS.SpawnIcon   = "acf/icons/shell_glatgm.png"
-	CLASS.Description = "A missile fired from a gun. While slower than a traditional shell, it makes up for that with guidance."
+	CLASS.Description = "#acf.descs.ammunition.glatgm"
 	CLASS.Blacklist = ACF.GetWeaponBlacklist({
 		["ACF.Guns.Cannon"] = true,
 		["ACF.Guns.Howitzer"] = true,

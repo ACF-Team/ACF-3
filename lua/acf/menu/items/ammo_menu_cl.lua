@@ -24,7 +24,7 @@ local RoundList, TypeList, MenuRoot
 local CountSliders = {}
 
 local GhostData = {Secondary = {
-	Model = "models/holograms/hq_rcube_thin.mdl",
+	Model = "models/acf/core/s_ammo.mdl",
 	Material = "phoenix_storms/Future_vents",
 	Scale = Vector(1, 1, 1),
 }}
@@ -522,16 +522,26 @@ local function CalculateMaxCounts(ToolData)
 	return ACF.GetMaxCounts(roundSize, ACF.AmmoMaxLength, ACF.AmmoMaxWidth, GetHexPacking())
 end
 
+-- Changing the limits makes the slider report its old value, which would overwrite counts loaded into the menu
+local function SetCountLimits(Axis, Min, Max)
+	local Slider = CountSliders[Axis]
+	local Count  = math.Clamp(GetCount(Axis), Min, Max)
+
+	Slider._Suppress = true
+	Slider:SetMin(Min)
+	Slider:SetMax(Max)
+	Slider:SetValue(Count)
+	Slider._Suppress = false
+
+	AmmoCtx:Set("CrateProjectiles" .. Axis, Count)
+end
+
 ---Updates the min/max values for the projectile count sliders based on current round dimensions.
 local function UpdateProjectileCountLimits(ToolData, SkipMissiles)
 	-- IsValid (not just non-nil): after a rebuild these can point at removed panels, which are NULL --
 	-- truthy but without slider methods -- so a plain nil check would still let :SetMin below crash.
 	if not (IsValid(CountSliders.X) and IsValid(CountSliders.Y) and IsValid(CountSliders.Z)) then return end
 	if SkipMissiles and ToolData.Destiny == "Missiles" then return end
-
-	local CurrentX = GetCount("X")
-	local CurrentY = GetCount("Y")
-	local CurrentZ = GetCount("Z")
 
 	local MinX, MinZ = 1, 1
 	local MaxX, MaxY, MaxZ
@@ -557,7 +567,7 @@ local function UpdateProjectileCountLimits(ToolData, SkipMissiles)
 	elseif IsCassette() then
 		local _, GridY, GridZ = CalculateMaxCounts(ToolData)
 
-		MaxX, MaxY, MaxZ = ACF.GetCassetteMaxCounts(CurrentX, GridY, GridZ)
+		MaxX, MaxY, MaxZ = ACF.GetCassetteMaxCounts(GetCount("X"), GridY, GridZ)
 	else
 		MaxX, MaxY, MaxZ = CalculateMaxCounts(ToolData)
 	end
@@ -565,30 +575,9 @@ local function UpdateProjectileCountLimits(ToolData, SkipMissiles)
 	-- two piece rounds need a charge and a projectile layer
 	if BulletData and BulletData.TwoPiece and not IsCassette() then MinZ = math.min(2, MaxZ) end
 
-	CountSliders.X:SetMin(MinX)
-	CountSliders.X:SetMax(MaxX)
-	CountSliders.Y:SetMax(MaxY)
-	CountSliders.Z:SetMin(MinZ)
-	CountSliders.Z:SetMax(MaxZ)
-
-	if CurrentX < MinX then
-		CountSliders.X:SetValue(MinX)
-		AmmoCtx:Set("CrateProjectilesX", MinX)
-	elseif CurrentX > MaxX then
-		CountSliders.X:SetValue(MaxX)
-		AmmoCtx:Set("CrateProjectilesX", MaxX)
-	end
-	if CurrentY > MaxY then
-		CountSliders.Y:SetValue(MaxY)
-		AmmoCtx:Set("CrateProjectilesY", MaxY)
-	end
-	if CurrentZ < MinZ then
-		CountSliders.Z:SetValue(MinZ)
-		AmmoCtx:Set("CrateProjectilesZ", MinZ)
-	elseif CurrentZ > MaxZ then
-		CountSliders.Z:SetValue(MaxZ)
-		AmmoCtx:Set("CrateProjectilesZ", MaxZ)
-	end
+	SetCountLimits("X", MinX, MaxX)
+	SetCountLimits("Y", 1, MaxY)
+	SetCountLimits("Z", MinZ, MaxZ)
 end
 
 ---Recomputes BoxSize from the current projectile counts + round data, and refreshes the ghost.
@@ -1415,20 +1404,17 @@ function ACF.CreateAmmoMenu(Menu, Context)
 		if Layout then
 			CountX:SetVisible(true)
 			CountX:SetText(Layout.PrimaryLabel)
-			CountX:SetMin(Layout.MinPrimary)
 			CountY:SetVisible(false)
 			CountZ:SetText(Layout.SecondaryLabel)
 		elseif ACF.IsCassetteShape(Data) then
 			CountX:SetVisible(true)
 			CountX:SetText(CassetteXLabel)
-			CountX:SetMin(1)
 			CountY:SetVisible(true)
 			CountY:SetText(CassetteYLabel)
 			CountZ:SetText(CassetteZLabel)
 		else
 			CountX:SetVisible(true)
 			CountX:SetText(language.GetPhrase(CountXLabel))
-			CountX:SetMin(1)
 			CountY:SetVisible(true)
 			CountY:SetText(language.GetPhrase(CountYLabel))
 			CountZ:SetText(language.GetPhrase(CountZLabel))

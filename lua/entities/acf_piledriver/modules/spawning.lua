@@ -112,8 +112,7 @@ do -- Updating
         -- Set NWvars
         self:ACF_SetEntityName("ACF " .. self.Name)
 
-        ACF.Activate(self, true)
-
+        -- ACF.Activate(self, true) is invoked automatically by ACF_UpdateEntityData after this.
         Contraption.SetMass(self, Mass)
     end
 end

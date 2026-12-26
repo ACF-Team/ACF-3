@@ -1,6 +1,8 @@
 local TraceLine = util.TraceLine
 local RecacheBindOutput = ENT.RecacheBindOutput
 
+local OpticBinds = ENT.OPTIC_BINDS
+
 local function Init(Entity)
 	Entity.CamMode   = 0              -- Camera mode (from client)
 	Entity.CamAng    = Angle(0, 0, 0) -- Camera angle (from client)
@@ -11,21 +13,31 @@ end
 -- Camera related
 do
 	local function ClampCamMode(Entity, CamMode)
+		if CamMode == Entity.OPTIC_CAM then return IsValid(Entity:ACF_GetUserVar("OpticController")) and CamMode or 1 end -- Without one the first camera stands in, as on the client
 		return math.Clamp(CamMode, 1, math.Clamp(Entity:GetCamCount(), 1, 3))
 	end
 
+	-- Switching the camera onto or off a linked optic controller's optics is the most recent input to whether it is active
+	local function SetCamOptics(Entity, Optics)
+		if IsValid(Entity.CamOptics) and Entity.CamOptics ~= Optics then Entity.CamOptics:SetAIOActive(Entity, false) end
+		if Optics then Optics:SetAIOActive(Entity, true) end
+		Entity.CamOptics = Optics
+		Entity.CamLocked = false
+	end
 
 	local function ApplyCamMode(Entity, CamMode)
 		CamMode = ClampCamMode(Entity, CamMode)
 		Entity.CamMode = CamMode
-		Entity.CamOffset = Entity["GetCam" .. CamMode .. "Offset"]()
-		Entity.CamOrbit = Entity["GetCam" .. CamMode .. "Orbit"]()
-		Entity:SetCamParent(Entity["GetCam" .. CamMode .. "Parent"]())
+		SetCamOptics(Entity, CamMode == Entity.OPTIC_CAM and Entity:ACF_GetUserVar("OpticController") or nil)
+		local Slot = CamMode == Entity.OPTIC_CAM and 1 or CamMode -- The first camera stands in while the optic controller has no working optic
+		Entity.CamOffset = Entity["GetCam" .. Slot .. "Offset"]()
+		Entity.CamOrbit = Entity["GetCam" .. Slot .. "Orbit"]()
+		Entity:SetCamParent(Entity["GetCam" .. Slot .. "Parent"]())
 	end
 
 	net.Receive("ACF_Controller_CamInfo", function(_, ply)
 		local EntIndex = net.ReadUInt(MAX_EDICT_BITS)
-		local CamMode = net.ReadUInt(2)
+		local CamMode = net.ReadUInt(3)
 		local Entity = Entity(EntIndex)
 		if not IsValid(Entity) then return end
 		if Entity.Driver ~= ply then return end
@@ -33,17 +45,38 @@ do
 		ApplyCamMode(Entity, CamMode)
 	end)
 
+	-- The camera cycle key steps through the optic controller's optics before leaving them
+	net.Receive("ACF_Controller_CycleOptic", function(_, ply)
+		local Entity = Entity(net.ReadUInt(MAX_EDICT_BITS))
+		if not IsValid(Entity) then return end
+		if Entity.Driver ~= ply then return end
+		if Entity:GetDisableAIOCam() then return end
+		if IsValid(Entity.CamOptics) then Entity.CamOptics:CycleOptic() end
+	end)
+
+	net.Receive("ACF_Controller_OpticBind", function(_, ply)
+		local Entity = Entity(net.ReadUInt(MAX_EDICT_BITS))
+		local Method = OpticBinds[net.ReadString()]
+		if not Method then return end
+		if not IsValid(Entity) then return end
+		if Entity.Driver ~= ply then return end
+		local OpticController = Entity:ACF_GetUserVar("OpticController")
+		if IsValid(OpticController) then OpticController[Method](OpticController) end
+	end)
+
 	net.Receive("ACF_Controller_CamData", function(_, ply)
 		local EntIndex = net.ReadUInt(MAX_EDICT_BITS)
 		local CamAngPitch = net.ReadFloat()
 		local CamAngYaw = net.ReadFloat()
-		local CamMode = net.ReadUInt(2)
+		local CamMode = net.ReadUInt(3)
+		local CamLocked = net.ReadBool() -- Whether an optic is point tracking
 		local Entity = Entity(EntIndex)
 		if not IsValid(Entity) then return end
 		if Entity.Driver ~= ply then return end
 		if Entity:GetDisableAIOCam() then return end
 		if not ACF.IsNumberFinite(CamAngPitch) or not ACF.IsNumberFinite(CamAngYaw) then return end
 		Entity.CamAng = Angle(CamAngPitch, CamAngYaw, 0)
+		Entity.CamLocked = CamLocked
 		if Entity.CamMode ~= ClampCamMode(Entity, CamMode) then ApplyCamMode(Entity, CamMode) end
 	end)
 
@@ -55,12 +88,13 @@ do
 		if Entity.Driver ~= ply then return end
 		if Entity:GetDisableAIOCam() then return end
 		if FOV ~= FOV then return end
-		FOV = math.Clamp(FOV, Entity:GetZoomMin(), Entity:GetZoomMax())
+		local Optic = IsValid(Entity.CamOptics) and Entity.CamOptics.Optic -- Zooms within the optic's own settings
+		FOV = math.Clamp(FOV, Optic and Optic.ZoomMin or Entity:GetZoomMin(), Optic and Optic.ZoomMax or Entity:GetZoomMax())
 		Entity.FOV = FOV
 		ply:SetFOV(FOV, 0, nil)
 	end)
 
-	local CamTraceConfig = {}
+	local CamTraceConfig = { endpos = Vector(), output = {} } -- Reused, only HitPos is kept and every trace makes a new one
 	function ENT:ProcessCameras(SelfTbl)
 		if self:GetDisableAIOCam() then return end
 		local CamAng = SelfTbl.CamAng or angle_zero
@@ -71,15 +105,25 @@ do
 		local CamOffset = SelfTbl.CamOffset or vector_origin
 		local CamParent = IsValid(SelfTbl.CamParent) and SelfTbl.CamParent or self
 		local CamPos = CamParent:LocalToWorld(CamOffset)
+		local Optics = IsValid(SelfTbl.CamOptics) and SelfTbl.CamOptics or nil
+
+		-- A camera looking through an optic controller starts at its optic's lens and turns its gimbal along the angle its view shows
+		if Optics then
+			if IsValid(Optics.Optic) then CamPos = Optics.Optic:GetLensPos(CamDir) end
+
+			Optics:SetAIOAim(SelfTbl.Driver, CamDir, SelfTbl.CamLocked, SelfTbl.FOV, SelfTbl.Filter)
+		end
 
 		-- debugoverlay.Line(CamPos, CamPos + CamDir * 100, 0.1, Color(255, 0, 0), true)
 
 		CamTraceConfig.start = CamPos
-		CamTraceConfig.endpos = CamPos + CamDir * 99999
+		CamTraceConfig.endpos:Set(CamDir)
+		CamTraceConfig.endpos:Mul(99999)
+		CamTraceConfig.endpos:Add(CamPos)
 		CamTraceConfig.filter = SelfTbl.Filter or {self}
-		local Tr = TraceLine(CamTraceConfig)
+		TraceLine(CamTraceConfig)
 
-		local HitPos = Tr.HitPos or vector_origin
+		local HitPos = CamTraceConfig.output.HitPos or vector_origin
 		self.HitPos = HitPos
 		RecacheBindOutput(self, SelfTbl, "HitPos", HitPos)
 
@@ -113,6 +157,18 @@ do
 			WireLib.TriggerOutput(self, "CamParent", Parent)
 		end
 	end
+
+	ACF.RegisterControllerLink("acf_optic_controller", {
+		Field = "OpticController",
+		Single = true,
+		OnLinked = function(Controller, Target)
+			Controller:SetNW2Entity("ACF_OpticController", Target) -- Its driver's client adds the optics' view after the cameras
+		end,
+		OnUnlinked = function(Controller)
+			Controller:SetNW2Entity("ACF_OpticController", NULL)
+			if Controller.CamMode == Controller.OPTIC_CAM then ApplyCamMode(Controller, 1) end
+		end,
+	})
 end
 
 return Init

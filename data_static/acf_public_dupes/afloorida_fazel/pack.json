@@ -1,0 +1,66 @@
+{
+	"packid": "afloorida_fazel",
+	"name": "Afloorida Fazel",
+	"author": "juls",
+	"contact": "julshno",
+	"dupes": [
+		{
+			"path": "boomba_porjee_lt1",
+			"name": "Boomba Porjee LT1",
+			"type": "ATGM",
+			"mobility": "Other",
+			"description": "The aliens have taken to the water.\n\nWASD\nMouse 1 HMG\nMouse 2 ATGMs",
+			"measured": {
+				"cost": 190.68,
+				"weight": 3663,
+				"travel": {
+					"water": true
+				},
+				"crc": "2104899301"
+			}
+		},
+		{
+			"path": "boomba_randee_lt1",
+			"name": "Boomba Randee LT1",
+			"type": "SPG",
+			"mobility": "Other",
+			"description": "A makeshift mortar emplacement.\nMouse 1 to fire\nCTRL to change view",
+			"measured": {
+				"cost": 203.43,
+				"weight": 8052,
+				"travel": {},
+				"crc": "2552534612"
+			}
+		},
+		{
+			"path": "bandidisonikgynaeboombalt2",
+			"name": "BandidiSonikGynaeBoombaLT2",
+			"type": "MBT",
+			"mobility": "Tracked",
+			"description": "H to enable mouse aim mode\nSpace/Shift to increase/decrease collective\nALT A/D for Yaw\nW/S Pitch\nMouse 1 for guns\nMouse 2 for rockets",
+			"measured": {
+				"cost": 77.22,
+				"weight": 1630,
+				"travel": {
+					"air": true
+				},
+				"crc": "4152969534"
+			}
+		},
+		{
+			"path": "didikruppididldoboombarolla_lt2",
+			"name": "didikruppididldoboombarolla LT2",
+			"type": "SPG",
+			"mobility": "Tracked",
+			"description": "WASD movement.\nMouse 1 main gun.\nMouse 2 for mg.",
+			"measured": {
+				"cost": 128.24,
+				"weight": 5328,
+				"travel": {
+					"ground": true
+				},
+				"crc": "376537313"
+			}
+		}
+	]
+}

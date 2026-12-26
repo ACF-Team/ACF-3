@@ -15,23 +15,9 @@ local Sensors      = {}
 -- Local Funcs and Vars
 --===============================================================================================--
 
-local function ClampToGimbal(Dir, Gimbal)
-	local Limit = math.cos(math.rad(Gimbal))
-
-	if Dir.x >= Limit then return Dir end
-
-	local Side = Vector(0, Dir.y, Dir.z)
-
-	if Side:IsZero() then return Vector(Forward) end
-
-	Side:Normalize()
-
-	return Forward * Limit + Side * math.sin(math.rad(Gimbal))
-end
-
 -- Same convention as the optical guidance computer: positive pitch is up, positive yaw is right
 local function GetLocalDirection(Pitch, Yaw, Gimbal)
-	return ClampToGimbal(Angle(-Pitch, -Yaw, 0):Forward(), Gimbal)
+	return ACF.ClampToCone(Angle(-Pitch, -Yaw, 0):Forward(), Gimbal)
 end
 
 -- Re-aimed every tick so it keeps tracking the position while the sensor moves
@@ -42,7 +28,7 @@ local function AimAtHitPos(Entity)
 
 	Dir:Normalize()
 
-	Entity.TargetDir = ClampToGimbal(Dir, Entity.GimbalCone)
+	Entity.TargetDir = ACF.ClampToCone(Dir, Entity.GimbalCone)
 end
 
 local function UpdateGimbal(Entity)
@@ -257,10 +243,10 @@ do -- Sensor Synchronizer interface
 		return { Radar = self, Position = self:LocalToWorld(self.Origin), Direction = Direction, Degrees = self.ConeDegs }
 	end
 
-	-- Blocked by terrain, smoke and its own contraption, but not by anything else, so other contraptions'
+	-- Blocked by terrain, smoke other than exhaust fog and its own contraption, but not by anything else, so other contraptions'
 	-- armor doesn't hide their baseplate while armoring the sensor itself from the front isn't possible
 	function ENT:CheckTargetLOS(Origin, _, EntPos)
-		if ACF.TraceSmoke(Origin, EntPos) then return false end
+		if ACF.TraceSmoke(Origin, EntPos, true) then return false end
 
 		local Own     = self:CFW_GetContraption()
 		local Ignored = { [self] = true }

@@ -132,6 +132,22 @@ return function(State)
         if Down then OnButtonDown(Button) end
     end)
 
+    hook.Add("ACF_ControllerBindChanged", "ACFControllerUnflip", function(ActionID, Down)
+        if ActionID ~= "Unflip" or not Down then return end
+        if not IsValid(State.MyController) then return end
+        net.Start("ACF_Controller_Unflip")
+        net.WriteUInt(State.MyController:EntIndex(), MAX_EDICT_BITS)
+        net.SendToServer()
+    end)
+
+    hook.Add("ACF_ControllerBindChanged", "ACFControllerRadarToggle", function(ActionID, Down)
+        if ActionID ~= "ToggleRadar" or not Down then return end
+        if not IsValid(State.MyController) then return end
+        net.Start("ACF_Controller_ToggleRadar")
+        net.WriteUInt(State.MyController:EntIndex(), MAX_EDICT_BITS)
+        net.SendToServer()
+    end)
+
     hook.Add("ACF_ControllerBindChanged", "ACFControllerRadarLock", function(ActionID, Down)
         if ActionID ~= "RadarLock" or not Down then return end
         if not IsValid(State.MyController) then return end
@@ -214,7 +230,7 @@ return function(State)
         surface.SetMaterial(mat)
         surface.DrawTexturedRect(x + 4 * scale, y + 4 * scale, 32 * scale, 32 * scale)
         DrawText(text, font, x + 4 * scale, y + 4 * scale, col_bg, TEXT_ALIGN_LEFT)
-        if subtext then SimpleText(subtext, font, x + 4 * scale, y + 38 * scale, col_bg, TEXT_ALIGN_LEFT, TEXT_ALIGN_BOTTOM) end
+        if subtext then SimpleText(subtext, font, x + 36 * scale, y + 38 * scale, col_bg, TEXT_ALIGN_RIGHT, TEXT_ALIGN_BOTTOM) end
     end
 
     -- HUD RELATED
@@ -230,6 +246,11 @@ return function(State)
             CachedHUDMaterial = Material(Path)
         end
         return CachedHUDMaterial
+    end
+
+    -- Mostly for personal use to make my life easier
+    local function DrawCenterRect(x, y, width, height, scale)
+        DrawRect(x - width / 2 * scale, y - height / 2 * scale, width * scale, height * scale)
     end
 
     hook.Add( "HUDPaintBackground", "ACFAddonControllerHUD", function()
@@ -305,56 +326,102 @@ return function(State)
                 DrawRect( x - thick / 2, y - 110 * Scale, thick, 40 * Scale )
                 DrawRect( x - thick / 2, y + 70 * Scale, thick, 40 * Scale )
             elseif HudType == 2 then
-                DrawRect( x + 2.025 * Scale, y - thick / 2, 12.825 * Scale, thick )
-                DrawRect( x - 14.85 * Scale, y - thick / 2, 12.825 * Scale, thick )
-                DrawRect( x - thick / 2, y + 2.025 * Scale, thick, 12.825 * Scale )
-                DrawRect( x - thick / 2, y - 14.85 * Scale, thick, 12.825 * Scale )
+                -- length 10, plus, offset 2 from center
+                DrawCenterRect(x + 7, y, 10, thick, Scale)
+                DrawCenterRect(x - 7, y, 10, thick, Scale)
+                DrawCenterRect(x, y + 7, thick, 10, Scale)
+                DrawCenterRect(x, y - 7, thick, 10, Scale)
 
-                DrawRect( x + 27.3375 * Scale, y - thick / 2, 26.325 * Scale, thick )
-                DrawRect( x - 53.6625 * Scale, y - thick / 2, 26.325 * Scale, thick )
-                DrawRect( x - thick / 2, y + 27.3375 * Scale, thick, 26.325 * Scale )
-                DrawRect( x - thick / 2, y - 53.6625 * Scale, thick, 26.325 * Scale )
-                DrawRect( x - thick / 2, y + 67.8375 * Scale, thick, 26.325 * Scale )
-                DrawRect( x - thick / 2, y - 94.1625 * Scale, thick, 26.325 * Scale )
+                -- length 40, plus, offset 52 from center
+                DrawCenterRect(x + 52, y, 40, thick, Scale)
+                DrawCenterRect(x - 52, y, 40, thick, Scale)
+                DrawCenterRect(x, y + 52, thick, 40, Scale)
+                DrawCenterRect(x, y - 52, thick, 40, Scale)
 
-                DrawRect( x + 27.3375 * Scale, y + 26.5 * Scale, 66.825 * Scale, thick )
-                DrawRect( x + 27.3375 * Scale, y - 27.5 * Scale, 66.825 * Scale, thick )
-                DrawRect( x - 94.1625 * Scale, y + 26.5 * Scale, 66.825 * Scale, thick )
-                DrawRect( x - 94.1625 * Scale, y - 27.5 * Scale, 66.825 * Scale, thick )
-                DrawRect( x + 108.3375 * Scale, y - thick / 2, 66.825 * Scale, thick )
-                DrawRect( x - 175.1625 * Scale, y - thick / 2, 66.825 * Scale, thick )
+                -- length 80, horizontal bars, vertical 32 horizontal 72
+                DrawCenterRect(x + 72, y + 32, 80, thick, Scale)
+                DrawCenterRect(x + 72, y - 32, 80, thick, Scale)
+                DrawCenterRect(x - 72, y + 32, 80, thick, Scale)
+                DrawCenterRect(x - 72, y - 32, 80, thick, Scale)
+
+                -- length 40, vertical bars, horizontal 112
+                DrawCenterRect(x, y + 112, thick, 40, Scale)
+                DrawCenterRect(x, y - 112, thick, 40, Scale)
+
+                -- length 80, horizontal bars, horizontal 192
+                DrawCenterRect(x + 192, y, 80, thick, Scale)
+                DrawCenterRect(x - 192, y, 80, thick, Scale)
+
+                -- length thick, square, horizontal 112
+                DrawCenterRect(x + 112, y, 2, 2, Scale)
+                DrawCenterRect(x - 112, y, 2, 2, Scale)
             end
 
             -- View border
-            DrawRect( x - 400 * Scale, y - 200 * Scale, thick, 60 * Scale )
-            DrawRect( x - 400 * Scale, y + 140 * Scale, thick, 60 * Scale )
-            DrawRect( x + 400 * Scale, y - 200 * Scale, thick, 60 * Scale )
-            DrawRect( x + 400 * Scale, y + 140 * Scale, thick, 60 * Scale )
+            DrawRect( x - 400 * Scale, y - 200 * Scale, thick * 2, 60 * Scale)
+            DrawRect( x - 400 * Scale, y + 140 * Scale, thick * 2, 60 * Scale)
+            DrawRect( x + 400 * Scale, y - 200 * Scale, thick * 2, 60 * Scale)
+            DrawRect( x + 400 * Scale, y + 140 * Scale, thick * 2, 60 * Scale)
 
-            DrawRect( x - 400 * Scale, y - 200 * Scale, 60 * Scale, thick )
-            DrawRect( x - 400 * Scale, y + 200 * Scale, 60 * Scale, thick )
-            DrawRect( x + 340 * Scale, y - 200 * Scale, 60 * Scale, thick )
-            DrawRect( x + 340 * Scale, y + 200 * Scale, 60 * Scale, thick )
+            DrawRect( x - 400 * Scale, y - 200 * Scale, 60 * Scale, thick * 2)
+            DrawRect( x - 400 * Scale, y + 200 * Scale, 60 * Scale, thick * 2)
+            DrawRect( x + 340 * Scale, y - 200 * Scale, 60 * Scale, thick * 2)
+            DrawRect( x + 340 * Scale, y + 200 * Scale, 60 * Scale, thick * 2)
 
             surface.SetDrawColor(0, 0, 0, 200)
-            surface.DrawRect(x - 400 * Scale, y + 205 * Scale, 125 * Scale, 70 * Scale)
+            surface.DrawRect(x - 400 * Scale, y + 205 * Scale, 90 * Scale, 90 * Scale)
             surface.DrawRect(x + 300 * Scale, y + 205 * Scale, 100 * Scale, 90 * Scale)
             surface.SetDrawColor(Col)
-            surface.DrawOutlinedRect(x - 399 * Scale, y + 206 * Scale, 123 * Scale, 68 * Scale)
+            surface.DrawOutlinedRect(x - 399 * Scale, y + 206 * Scale, 88 * Scale, 88 * Scale)
             surface.DrawOutlinedRect(x + 301 * Scale, y + 206 * Scale, 98 * Scale, 88 * Scale)
 
             -- Ammo type | Ammo count | Time left
             SetDrawColor( Col )
 
+            -- Reload rings at the crosshair. The ammo readout itself lives in the tiles along the top
             for Index, Prefix in pairs(WeaponNWPrefixes) do
-                local AmmoType, AmmoCount = State.MyController:GetNWString(Prefix .. "_AT", ""), State.MyController:GetNWInt(Prefix .. "_SL", 0)
-                DrawText(AmmoType .. " | " .. AmmoCount, Font, x - 330 * Scale, y + (190 + Index * 20) * Scale, Col, TEXT_ALIGN_RIGHT)
                 local Ready = State.MyController:GetNWBool(Prefix .. "_RD", false)
                 local TimeLeft = Ready and 0 or math.max(math.Round(State.MyController:GetNWFloat(Prefix .. "_NF", 0) - CurTime(), 2), 0)
-                DrawText(TimeLeft, Font, x - 310 * Scale, y + (190 + Index * 20) * Scale, Col, TEXT_ALIGN_LEFT)
                 local Progress = 1 - (TimeLeft / State.MyController:GetNWFloat(Prefix .. "_RT", 0))
-                DrawReload(State.MyController:GetNWEntity( Prefix, nil ), State.MyController:GetNWBool(Prefix .. "_RD", false), 10 * Scale / Index, Progress)
+                DrawReload(State.MyController:GetNWEntity( Prefix, nil ), Ready, 10 * Scale / Index, Progress)
             end
+
+            -- Top down compass in the bottom left panel, north is up. The hull follows the baseplate, the turret and barrel follow the view
+            local PanelX, PanelY, PanelW, PanelH = x - 399 * Scale, y + 206 * Scale, 88 * Scale, 88 * Scale
+            local CenterX, CenterY = PanelX + PanelW / 2, PanelY + PanelH / 2
+            local Baseplate = State.MyController:GetNWEntity("AHS_Baseplate", nil)
+            -- Heading from each forward vector flattened onto the ground, so pitch and roll can't skew it (world yaw 90 is north)
+            local function HeadingOf(Forward) return math.atan2(Forward.y, Forward.x) end
+            local Gun = State.MyController:GetNWEntity("AHS_Primary", nil)
+            local HullYaw = HeadingOf((IsValid(Baseplate) and Baseplate or State.MyController):GetForward())
+            local TurretYaw = HeadingOf(IsValid(Gun) and Gun:GetForward() or LocalPlayer():EyeAngles():Forward())
+
+            SetDrawColor(Col)
+            DrawText("N", Font, CenterX, PanelY + 1 * Scale, Col, TEXT_ALIGN_CENTER)
+            DrawText("S", Font, CenterX, PanelY + PanelH - 15 * Scale, Col, TEXT_ALIGN_CENTER)
+            DrawText("W", Font, PanelX + 5 * Scale, CenterY - 7 * Scale, Col, TEXT_ALIGN_LEFT)
+            DrawText("E", Font, PanelX + PanelW - 5 * Scale, CenterY - 7 * Scale, Col, TEXT_ALIGN_RIGHT)
+
+            -- Points are (forward, right) offsets from the center, rotated so world yaw 0 (east) points right on screen
+            local function Poly(Yaw, Points)
+                local Cos, Sin = math.cos(Yaw), math.sin(Yaw)
+                local Last
+                for i = 1, #Points + 1 do
+                    local P = Points[i > #Points and 1 or i]
+                    local PX = CenterX + (Cos * P[1] + Sin * P[2]) * Scale
+                    local PY = CenterY + (-Sin * P[1] + Cos * P[2]) * Scale
+                    if Last then DrawLine(Last[1], Last[2], PX, PY) end
+                    Last = {PX, PY}
+                end
+            end
+
+            Poly(HullYaw, {{-16, -11}, {-16, 11}, {16, 11}, {16, -11}}) -- Hull
+            Poly(HullYaw, {{-16, -11}, {-16, -7}, {16, -7}, {16, -11}}) -- Tracks
+            Poly(HullYaw, {{-16, 11}, {-16, 7}, {16, 7}, {16, 11}})
+            Poly(HullYaw, {{13, -7}, {13, 7}}) -- Double up the front edge
+            for Side = -6, 6, 0.75 do Poly(HullYaw, {{9, Side}, {15, 0}}) end -- Filled arrow pointing at the front
+            Poly(TurretYaw, {{-6, -5}, {-6, 5}, {6, 5}, {6, -5}}) -- Turret
+            Poly(TurretYaw, {{6, 0}, {26, 0}}) -- Barrel
 
             -- Speed, Gear, Fuel, Crew
             local unit = State.MyController:GetSpeedUnit() == 0 and " KPH" or " MPH"
@@ -465,5 +532,11 @@ return function(State)
             end
         end
         State.CurrentTargetID = MinTargetID
+
+        local RadarStatus = State.MyController:GetNWString("AHS_Radar")
+        if RadarStatus ~= "" then
+            DrawText(RadarStatus, Font, x, y + 210 * Scale, Col2, TEXT_ALIGN_CENTER)
+            if not next(State.MyController.RadarData or {}) then State.SelectedTargetID = nil end
+        end
     end)
 end

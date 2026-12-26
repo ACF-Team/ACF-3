@@ -71,19 +71,12 @@ local function DimToModel(x, y, z)
     return Model .. ".mdl"
 end
 
---- Returns the entities a conversion of Target removes and pastes back, by EntIndex.
-function ACF.GetConversionEntities(Target)
-    local EntsByIndex = {}
-    local Contraption = Target:CFW_GetContraption()
-    if Contraption then
-        -- Save everything including turrets through contraption data
-        for ent, _ in pairs(Contraption.ents) do EntsByIndex[ent:EntIndex()] = ent end
-    else
-        -- Otherwise, just the baseplate entity
-        EntsByIndex[Target:EntIndex()] = Target
-    end
+--- Copies everything a conversion of Target removes and pastes back, the same way AdvDupe2's right click does.
+function ACF.CopyForConversion(Player, Target)
+    local Entities, Constraints = AdvDupe2.duplicator.Copy(Player, Target, {}, {}, vector_origin)
+    if not Entities[Target:EntIndex()] then return nil, "You are not allowed to duplicate this entity" end
 
-    return EntsByIndex
+    return Entities, Constraints
 end
 
 function ACF.ConvertBaseplate(Player, Target)
@@ -107,11 +100,9 @@ function ACF.ConvertBaseplate(Player, Target)
     local AMi, AMa = PhysObj:GetAABB()
     local BoxSize = AMa - AMi
 
-    local EntsByIndex, Error = ACF.GetConversionEntities(Target)
-    if not EntsByIndex then return false, Error end
-
-    -- Perform the area copy and retrieve the dupe table
-    local Entities, Constraints = AdvDupe2.duplicator.AreaCopy(Player, EntsByIndex, vector_origin, false)
+    -- On failure, the second value is the error message
+    local Entities, Constraints = ACF.CopyForConversion(Player, Target)
+    if not Entities then return false, Constraints end
 
     -- Find the baseplate in the dupe table
     local Baseplate = Entities[Target:EntIndex()]
@@ -171,7 +162,11 @@ function ACF.ConvertBaseplate(Player, Target)
     end
 
     -- Paste the modified dupe
+    -- Also, manually set the pasting flag on the player so that they can't break the AD2 queue
+    Owner.AdvDupe2 = Owner.AdvDupe2 or {}
+    Owner.AdvDupe2.Pasting = true
     AdvDupe2.duplicator.Paste(Owner, Entities, Constraints, vector_origin, angle_zero, vector_origin, true)
+    Owner.AdvDupe2.Pasting = false
 
     return true
 end

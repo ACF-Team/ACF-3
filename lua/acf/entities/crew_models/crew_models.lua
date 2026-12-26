@@ -9,7 +9,7 @@ Classes.DefineClass("ACF.CrewModels.BaseCrewModel", function() end)
 
 Classes.DefineClass("ACF.CrewModels.Standing", "ACF.CrewModels.BaseCrewModel", function(CLASS)
     CLASS.Name = "Standing Crew Member"
-    CLASS.Description = "This posture best suits a loader."
+    CLASS.Description = "#acf.descs.crewmodels.standing"
     CLASS.Model = "models/chairs_playerstart/standingpose.mdl"
     CLASS.SuppressLoad = true
     CLASS.ScanOffsetL = Vector(0, -8, 56-6)
@@ -32,7 +32,7 @@ end)
 
 Classes.DefineClass("ACF.CrewModels.Sitting", "ACF.CrewModels.BaseCrewModel", function(CLASS)
     CLASS.Name = "Sitting Crew Member"
-    CLASS.Description = "This posture best suits a driver/gunner."
+    CLASS.Description = "#acf.descs.crewmodels.sitting"
     CLASS.Model = "models/chairs_playerstart/sitpose.mdl"
     CLASS.SuppressLoad = true
     CLASS.ScanOffsetL = Vector(0, -22, 38-6)
@@ -55,7 +55,7 @@ end)
 
 Classes.DefineClass("ACF.CrewModels.SittingLarge", "ACF.CrewModels.BaseCrewModel", function(CLASS)
     CLASS.Name = "Sitting Large Crew Member"
-    CLASS.Description = "This posture best suits a driver/gunner in larger vehicles."
+    CLASS.Description = "#acf.descs.crewmodels.sittinglarge"
     CLASS.Model = "models/acf/core/c_seated_l.mdl"
     CLASS.ScanOffsetL = Vector(0, -10, 35)
     CLASS.MouthOffsetL = Vector(0, -5, 45)
@@ -77,7 +77,7 @@ end)
 
 Classes.DefineClass("ACF.CrewModels.SittingMedium", "ACF.CrewModels.BaseCrewModel", function(CLASS)
     CLASS.Name = "Sitting Medium Crew Member"
-    CLASS.Description = "This posture best suits a driver/gunner in medium vehicles."
+    CLASS.Description = "#acf.descs.crewmodels.sittingmedium"
     CLASS.Model = "models/acf/core/c_seated_m.mdl"
     CLASS.ScanOffsetL = Vector(0, -13, 25)
     CLASS.MouthOffsetL = Vector(0, -8, 37)
@@ -99,7 +99,7 @@ end)
 
 Classes.DefineClass("ACF.CrewModels.SittingSmall", "ACF.CrewModels.BaseCrewModel", function(CLASS)
     CLASS.Name = "Sitting Small Crew Member"
-    CLASS.Description = "This posture best suits a driver/gunner in small vehicles."
+    CLASS.Description = "#acf.descs.crewmodels.sittingsmall"
     CLASS.Model = "models/acf/core/c_seated_s.mdl"
     CLASS.ScanOffsetL = Vector(0, -18, 17)
     CLASS.MouthOffsetL = Vector(0, -16, 25)
@@ -121,7 +121,7 @@ end)
 
 Classes.DefineClass("ACF.CrewModels.StandingLarge", "ACF.CrewModels.BaseCrewModel", function(CLASS)
     CLASS.Name = "Standing Large Crew Member"
-    CLASS.Description = "This posture best suits a driver/gunner in large vehicles."
+    CLASS.Description = "#acf.descs.crewmodels.standinglarge"
     CLASS.Model = "models/acf/core/c_standing_l.mdl"
     CLASS.ScanOffsetL = Vector(0, -7, 52)
     CLASS.MouthOffsetL = Vector(0, -4, 64)
@@ -143,7 +143,7 @@ end)
 
 Classes.DefineClass("ACF.CrewModels.StandingMedium", "ACF.CrewModels.BaseCrewModel", function(CLASS)
     CLASS.Name = "Standing Medium Crew Member"
-    CLASS.Description = "This posture best suits a driver/gunner in medium vehicles."
+    CLASS.Description = "#acf.descs.crewmodels.standingmedium"
     CLASS.Model = "models/acf/core/c_standing_m.mdl"
     CLASS.ScanOffsetL = Vector(0, -6, 46)
     CLASS.MouthOffsetL = Vector(0, 0, 58)
@@ -165,7 +165,7 @@ end)
 
 Classes.DefineClass("ACF.CrewModels.StandingSmall", "ACF.CrewModels.BaseCrewModel", function(CLASS)
     CLASS.Name = "Standing Small Crew Member"
-    CLASS.Description = "This posture best suits a driver/gunner in small vehicles."
+    CLASS.Description = "#acf.descs.crewmodels.standingsmall"
     CLASS.Model = "models/acf/core/c_standing_s.mdl"
     CLASS.ScanOffsetL = Vector(0, -5, 41)
     CLASS.MouthOffsetL = Vector(0, 2, 52)

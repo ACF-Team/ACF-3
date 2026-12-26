@@ -129,6 +129,7 @@ do -- ACF global vars
 	ACF.DefineSetting("MaxArmorVolumeAir",    44000,  "Aircraft max armor volume has been set to %s.", ACF.FloatDataCallback(0, 100000, 0), 0)
 	ACF.DefineSetting("VehicleLegalChecks",   true,   "Legality checks for vehicles has been %s.", ACF.BooleanDataCallback(), false)
 	ACF.DefineSetting("LegalityDetours",      true,   "Legality detours have been %s.", ACF.BooleanDataCallback(), false)
+	ACF.DefineSetting("AllowWireFLIR",        false,  "Wiremod FLIR has been %s.", ACF.BooleanDataCallback(), true)
 
 	ACF.DefineSetting("GunsCanFire",          true,   "Gunfire has been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("GunsCanSmoke",         true,   "Gun sounds and particles have been %s.", ACF.BooleanDataCallback())
@@ -159,7 +160,6 @@ do -- ACF global vars
 	ACF.DefineSetting("AllowDynamicLinking",       false,    "Dynamic ACF linking has been %s.", ACF.BooleanDataCallback(), true)
 	ACF.DefineSetting("LethalEntityPlayerChecks",  true,     "Lethal entity player checks have been %s.", ACF.BooleanDataCallback(), false)
 	ACF.DefineSetting("ShowFunMenu",               true,     "The Fun Entities menu option has been %s.", ACF.BooleanDataCallback(), true)
-	ACF.DefineSetting("DetachedPhysmassRatio",     false,    "Detached entities affecting mass ratio has been %s.", ACF.BooleanDataCallback(), true)
 
 	ACF.DefineSetting("WorkshopContent",      true,   "Workshop content downloading has been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("WorkshopExtras",       false,  "Extra Workshop content downloading has been %s.", ACF.BooleanDataCallback())
@@ -237,6 +237,7 @@ do -- ACF global vars
 	-- WE WANT NO INTERACTION WITH THESE ENTITIES
 	ACF.GlobalFilter = {
 		acf_debris            = true,
+		base_entity           = true, -- What models are measured with, which breaks if it's hit
 
 		gmod_ghost            = true,
 
@@ -336,7 +337,8 @@ do -- ACF global vars
 	}
 
 	-- Debris
-	ACF.ChildDebris          = 50 -- Higher is more debris props; Chance = ACF.ChildDebris / num_children; Only applies to children of acf-killed parent props
+	ACF.ChildDebris          = 40 -- Most debris props a destroyed vehicle or parent prop leaves behind, largest parts first
+	ACF.SmokingDebris        = 10 -- Most debris props created in the same tick that give off smoke and embers
 	ACF.DebrisIgniteChance   = 0.25
 	ACF.ValidDebris          = { -- Whitelist for things that can be turned into debris
 		acf_ammo = true,
@@ -358,7 +360,13 @@ do -- ACF global vars
 		acf_waterjet = true,
 		acf_autoloader = true,
 		prop_physics = true,
-		prop_vehicle_prisoner_pod = true
+		prop_vehicle_prisoner_pod = true,
+		primitive_shape = true,
+		primitive_staircase = true,
+		primitive_ladder = true,
+		primitive_rail_slider = true,
+		primitive_airfoil = true,
+		primitive_convex_hull = true
 	}
 
 	-- Weapon Accuracy
@@ -371,7 +379,8 @@ do -- ACF global vars
 	ACF.ContainerMaxSize   = 96 -- Defines the highest possible length of containers (fuel tanks, supply crates) for all their axises, in gmu
 	ACF.FuelSupplyColor    = Color(76, 201, 250, 10) -- The color to use for the fuel supply effect
 	ACF.CrewSupplyColor    = Color(255, 80, 200, 10) -- The color to use for the crew revival supply effect
-	ACF.LiIonED            = 0.458 -- li-ion energy density: kw hours / liter
+	-- kWh per liter of battery, pack level: a Tesla Model 3 pack, casing and cooling included
+	ACF.LiIonED            = 0.416
 	ACF.SupplyDistance     = 300 -- Distance in which supply units distribute mass to containers.
 	ACF.SupplyMassRate     = 0.007017 -- kg per second per cubic inch of supply unit volume (no distance attenuation)
 
@@ -443,9 +452,10 @@ do -- ACF global vars
 	-- Gearboxes
 	ACF.GearboxMinSize     = 0.75 -- Defines the smallest possible multiplier for the scale of a gearbox
 	ACF.GearboxMaxSize     = 3 -- Defines the largest possible multiplier for the scale of a gearbox
-	ACF.GearEfficiency     = 0.95 -- The percentage of RPM efficiency kept when increasing the gear count
 	ACF.GearboxMassScale   = 3 -- The exponent to determine the gearbox's mass in proportion to its scale
 	ACF.GearboxTorqueScale = 3 -- The exponent to determine the gearbox's torque in proportion to its scale
+	-- One gear set on a shaft, priced alike: clutches, differentials and transfer cases
+	ACF.GearSetCost        = { Base = 0.25, PerGear = 0, PerKNm = 0.05, Exponent = 0.5 }
 	-- The arbitrary multiplier for the final amount of torque; TODO: we should probably implement this in a better way
 	ACF.DefineSetting("TorqueMult", 2.5, "Arbitrary torque multiplier has been set to a factor of %.2f. Stopgap measure until a future engine update.", ACF.FloatDataCallback(0, 10, 2))
 	ACF.MinGearRatio       = -10 -- The minimum value that a gear's ratio can be set to
@@ -468,6 +478,11 @@ do -- ACF Particles
 	game.AddParticles("particles/acf_impacts.pcf")
 	game.AddParticles("particles/explosion1.pcf")
 	game.AddParticles("particles/rocket_motor.pcf")
+
+	-- Loaded with the map, otherwise the first explosion has to wait for them
+	PrecacheParticleSystem("acf_he_ground")
+	PrecacheParticleSystem("acf_he_air")
+	PrecacheParticleSystem("acf_he_frag_ground")
 end
 
 if SERVER then
@@ -488,7 +503,7 @@ elseif CLIENT then
 	CreateClientConVar("acf_show_entity_info", 1, true, false, "Defines under what conditions the info bubble on ACF entities will be shown. 0 = Never, 1 = When not seated, 2 = Always", 0, 2)
 	CreateClientConVar("acf_cl_particlemul", 1, true, true, "Multiplier for the density of ACF effects.", 0.1, 1)
 	CreateClientConVar("acf_mobilityropelinks", 0, true, true, "Toggles the visibility of the links connecting mobility components.")
-	CreateClientConVar("acf_drawtruevisuals", 0, true, true, "Enables/disables drawing the true visuals of contraptions. This does not apply to just ACF entities or contraptions, and will apply to everything out at the time. Its purpose is to counter 'facades', where people will make physical armor smaller than the visual model of the contraption.")
+	CreateClientConVar("acf_truevisuals_opacity", 1, true, false, "Below 1, draws the true visuals of contraptions: hittable entities are shown plainly and visual-only entities (p2m, base_anim, etc.) are drawn at this opacity. This applies to everything, not just ACF contraptions. Its purpose is to counter 'facades', where people will make physical armor smaller than the visual model of the contraption. 1 = disabled.", 0, 1)
 	-- CreateClientConVar("acf_advancedmobilityropelinks", 0, true, true, "Uses generated models to represent mobility links.")
 	CreateClientConVar("acf_maxroundsdrawn", ACF.MaxRoundsDrawn, true, false, "Maximum rounds drawn in an ammo crate (0 to draw none)", 0, ACF.MaxRoundsDrawn)
 	CreateClientConVar("acf_drawboxes", 1, true, false, "Whether or not to draw hitboxes on ACF entities", 0, 1)
@@ -499,8 +514,8 @@ elseif CLIENT then
 	CreateClientConVar("acf_debris_autolod", 1, true, false, "Automatically disables some effects on debris if FPS is low.", 0, 1)
 	CreateClientConVar("acf_debris_collision", 0, true, false, "Toggles debris collisions with other entities.", 0, 1)
 	CreateClientConVar("acf_debris_gibmultiplier", 1, true, false, "The amount of gibs spawned when created by ACF debris.", 0, 1)
-	CreateClientConVar("acf_debris_giblifetime", 60, true, false, "Defines lifetime in seconds of each debris gib.", 1, 300)
-	CreateClientConVar("acf_debris_lifetime", 60, true, false, "Defines lifetime in seconds of each debris entity.", 1, 300)
+	CreateClientConVar("acf_debris_giblifetime", 30, true, false, "Defines lifetime in seconds of each debris gib.", 1, 300)
+	CreateClientConVar("acf_debris_lifetime", 30, true, false, "Defines lifetime in seconds of each debris entity.", 1, 300)
 
 	-- Display Info Bubble ----------------------
 	local ShowInfo = GetConVar("acf_show_entity_info")

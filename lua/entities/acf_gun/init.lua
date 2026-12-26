@@ -441,9 +441,8 @@ do -- Spawn and Update functions --------------------------------
 			WireLib.TriggerOutput(Entity, "Mag Reload Time", Entity.MagReload or 0) -- 0 for belt feds (no magazine)
 		end
 
-		ACF.Activate(Entity, true)
-
-		local PhysObj = Entity.ACF.PhysObj
+		-- ACF.Activate(Entity, true) is invoked automatically by ACF_UpdateEntityData after this.
+		local PhysObj = Entity:GetPhysicsObject()
 
 		if IsValid(PhysObj) then
 			local Mass = GetMass(Caliber, Class, Weapon)
@@ -472,7 +471,6 @@ do -- Spawn and Update functions --------------------------------
 		self.BulletData         = EMPTY
 		self.TurretLink         = false
 		self.HasInitialLoaded   = false
-		self.ParentState        = 0
 
 		Contraption.SetModel(self, GetWeaponClass(ClientData).Model)
 
@@ -915,6 +913,8 @@ do -- Metamethods --------------------------------
 			BulletData.Flight 			= Dir * BulletData.MuzzleVel * ACF.MeterToInch + Velocity
 			BulletData.Fuze   			= SelfTbl.Fuze -- Must be set when firing as the table is shared
 
+			ACF.Heat.Fire(self, BulletData.PropMass or 0) -- The charge burns even when the barrel is blocked
+
 			local Energy = ACF.Kinetic(BulletData.MuzzleVel * ACF.MeterToInch, BulletData.ProjMass).Kinetic
 			if IsBlocked then
 				-- Sounds.SendSound(self, "weapons/pistol/pistol_empty.wav", 70, 100, 1)
@@ -1101,7 +1101,7 @@ do -- Metamethods --------------------------------
 			-- A disabled gun goes empty rather than staying mid-load, firing retries the load once it is enabled
 			if not SelfTbl.Disabled and IsValid(Crate) and not CheckCrate(self, Crate, ENTITY.GetPos(self)) then -- Have a crate, start loading
 				self:SetState("Loading") -- Set our state to loading
-				local BulletData = Crate:TakeRound() -- Take one round of ammo out of the current crate (Must be called *after* setting the state to loading)
+				local BulletData = Crate:TakeRound(SelfTbl.MagSize ~= nil or SelfTbl.IsBelted) -- Take one round of ammo out of the current crate (Must be called *after* setting the state to loading)
 
 				SelfTbl.CurrentCrate = Crate
 				ENTITY.SetNW2Int(self, "CurCrate", ENTITY.EntIndex(SelfTbl.CurrentCrate))
@@ -1207,7 +1207,7 @@ do -- Metamethods --------------------------------
 				return false
 			end
 
-			SelfTbl.BulletData = Crate:PeekRound()
+			SelfTbl.BulletData = Crate:PeekRound(SelfTbl.MagSize ~= nil or SelfTbl.IsBelted)
 
 			SelfTbl.CurrentCrate = Crate
 			ENTITY.SetNW2Int(self, "Length", SelfTbl.BulletData.RoundLength or (SelfTbl.BulletData.PropLength + SelfTbl.BulletData.ProjLength))
