@@ -126,7 +126,6 @@ do -- ACF global vars
 	ACF.DefineSetting("NameAndShame",         true,   "Console messages for failed legality checks have been %s.", ACF.BooleanDataCallback(), false)
 	ACF.DefineSetting("CostLimitGround",      500,    "Ground vehicle cost limit has been set to %s.", ACF.FloatDataCallback(0, 5000, 0), 0)
 	ACF.DefineSetting("CostLimitAir",         1000,   "Aircraft cost limit has been set to %s.", ACF.FloatDataCallback(0, 2000, 0), 0)
-	ACF.DefineSetting("MaxVelocity",          20256,  "Max physics velocity has been set to %s in/s.", ACF.FloatDataCallback(4000, 30000, 0)) -- Mach 1.5 at sea level
 	ACF.DefineSetting("VehicleLegalChecks",   true,   "Legality checks for vehicles has been %s.", ACF.BooleanDataCallback(), false)
 	ACF.DefineSetting("LegalityDetours",      true,   "Legality detours have been %s.", ACF.BooleanDataCallback(), false)
 	ACF.DefineSetting("AllowWireFLIR",        false,  "Wiremod FLIR has been %s.", ACF.BooleanDataCallback(), true)
