@@ -282,6 +282,10 @@ local function BuildBrowser()
 		Icon:SetMaterial(Material(FilePath .. ".jpg"))
 		Icon:SetTooltip(dupe.name)
 		Icon.Data = dupe
+		Icon.PaintOver = function(_, w, h)
+			draw.SimpleTextOutlined(dupe.name, "ACF_Dupe_Label", 5, 3, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 1, color_black)
+			draw.SimpleTextOutlined(dupe.author, "ACF_Dupe_Label", w - 5, h - 3, color_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_BOTTOM, 1, color_black)
+		end
 		return Icon
 	end
 
