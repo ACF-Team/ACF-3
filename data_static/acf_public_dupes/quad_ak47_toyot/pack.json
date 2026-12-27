@@ -9,7 +9,8 @@
 			"name": "Quad ak47 Toyota hilux",
 			"type": "AA",
 			"mobility": "Wheeled",
-			"description": "A good early game vehicle for lightly armored aircraft and infantry. 12mm RHA armor all round and 25mm for the grill  R unlocks/locks the turret",
+			"description": "R unlocks/locks the turret",
+			"preview": "A good early game vehicle for lightly armored aircraft and infantry. 12mm RHA armor all round and 25mm for the grill.",
 			"measured": {
 				"cost": 65.49,
 				"weight": 4567,

@@ -9,7 +9,8 @@
 			"name": "T-85M",
 			"type": "MBT",
 			"mobility": "Tracked",
-			"description": "T85M Tempere 2.\n\n700Hp, 80Km/h max, 28.8 hp/ton.\n\nAlt : Smokes.\nMouse 1 : Main Gun.\nMouse 2: Secondaries.\nWASD : Driving controls.\nSpace : Brakes.",
+			"description": "Alt : Smokes.\nMouse 1 : Main Gun.\nMouse 2: Secondaries.\nWASD : Driving controls.\nSpace : Brakes.",
+			"preview": "T85M Tempere 2.\n700Hp, 80Km/h max, 28.8 hp/ton.",
 			"measured": {
 				"cost": 284.7,
 				"weight": 24860,

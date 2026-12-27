@@ -9,7 +9,8 @@
 			"name": "Ur Inal",
 			"type": "MBT",
 			"mobility": "Tracked",
-			"description": "A cheap main battle tank made in an even cheaper warehouse. Versatile?",
+			"description": "",
+			"preview": "A cheap main battle tank made in an even cheaper warehouse. Versatile?",
 			"measured": {
 				"cost": 410.39,
 				"weight": 36967,
@@ -27,7 +28,8 @@
 			"name": "To Let Bol",
 			"type": "SPG",
 			"mobility": "Tracked",
-			"description": "Not a shed.",
+			"description": "",
+			"preview": "Not a shed.",
 			"measured": {
 				"cost": 454.92,
 				"weight": 43893,

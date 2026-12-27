@@ -9,7 +9,8 @@
 			"name": "Boomba Porjee LT1",
 			"type": "ATGM",
 			"mobility": "Boat",
-			"description": "The aliens have taken to the water.\n\nWASD\nMouse 1 HMG\nMouse 2 ATGMs",
+			"description": "WASD\nMouse 1 HMG\nMouse 2 ATGMs",
+			"preview": "The aliens have taken to the water.",
 			"measured": {
 				"cost": 190.68,
 				"weight": 3663,
@@ -24,7 +25,8 @@
 			"name": "Boomba Randee LT1",
 			"type": "SPG",
 			"mobility": "Stationary",
-			"description": "A makeshift mortar emplacement.\nMouse 1 to fire\nCTRL to change view",
+			"description": "Mouse 1 to fire\nCTRL to change view",
+			"preview": "A makeshift mortar emplacement.",
 			"measured": {
 				"cost": 203.43,
 				"weight": 8052,
@@ -38,6 +40,7 @@
 			"type": "MBT",
 			"mobility": "Rotary Wing",
 			"description": "H to enable mouse aim mode\nSpace/Shift to increase/decrease collective\nALT A/D for Yaw\nW/S Pitch\nMouse 1 for guns\nMouse 2 for rockets",
+			"preview": "A scrap-built helicopter with guns and rockets.",
 			"measured": {
 				"cost": 77.22,
 				"weight": 1630,
@@ -53,6 +56,7 @@
 			"type": "SPG",
 			"mobility": "Tracked",
 			"description": "WASD movement.\nMouse 1 main gun.\nMouse 2 for mg.",
+			"preview": "A scrap-built tracked gun with a machine gun and hydraulic suspension.",
 			"measured": {
 				"cost": 128.24,
 				"weight": 5363,

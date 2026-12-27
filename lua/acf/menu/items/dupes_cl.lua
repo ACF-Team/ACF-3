@@ -98,7 +98,7 @@ local function BuildBrowser()
 
 		InsertRow("PackData", "packid, packname, author, contact", DupePack, Pack.name, Pack.author, Pack.contact)
 		for _, Dupe in ipairs(Pack.dupes) do
-			InsertRow("DupeData", "path, name, cost, weight, type, mobility, packid, description", Dupe.path, Dupe.name, Dupe.measured.cost, Dupe.measured.weight, Dupe.type, Dupe.mobility, DupePack, Dupe.description)
+			InsertRow("DupeData", "path, name, cost, weight, type, mobility, packid, description, preview", Dupe.path, Dupe.name, Dupe.measured.cost, Dupe.measured.weight, Dupe.type, Dupe.mobility, DupePack, Dupe.description, Dupe.preview)
 		end
 	end
 
@@ -140,7 +140,7 @@ local function BuildBrowser()
 	InfoCat.Header:SetFont("ACF_Dupe_Title")
 	InfoCat.Header:SetTall(CollH)
 	local Labels = {}
-	for _, name in ipairs({"Author", "Weight", "Description", "Date", "Time", "Size"}) do
+	for _, name in ipairs({"Author", "Weight", "Date", "Time", "Size", "Controls"}) do
 		Labels[name] = InfoContent:AddLabel(name .. ": ")
 		Labels[name]:SetFont("ACF_Dupe_Label")
 	end
@@ -176,7 +176,7 @@ local function BuildBrowser()
 			end
 
 			local Description = dupe.description ~= "" and dupe.description or DefaultDescription
-			Labels.Description:SetText("Description: " .. Description)
+			Labels.Controls:SetText("Controls:\n" .. Description)
 		end
 	end
 
@@ -290,7 +290,16 @@ local function BuildBrowser()
 			Name = Name .. "..."
 		end
 
+		local Preview = dupe.preview ~= "" and markup.Parse("<font=ACF_Dupe_Label><colour=255,255,255>" .. markup.Escape(dupe.preview) .. "</colour></font>", sz - 10)
+		local Fade = 0
 		Icon.m_Image.PaintOver = function(_, w, h) -- On the image, as selecting replaces the button's PaintOver
+			Fade = math.Approach(Fade, Icon:IsHovered() and 1 or 0, RealFrameTime() * 5) -- Takes 0.2 s each way
+			if Preview and Fade > 0 then
+				surface.SetDrawColor(0, 0, 0, 180 * Fade)
+				surface.DrawRect(0, StripH, w, h - StripH * 2)
+				Preview:Draw(5, StripH + 4, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 255 * Fade)
+			end
+
 			-- Shade the top and bottom strips so the text reads over bright images
 			surface.SetDrawColor(0, 0, 0, 140)
 			surface.DrawRect(0, 0, w, StripH)
