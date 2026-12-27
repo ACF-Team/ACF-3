@@ -24,6 +24,7 @@ do
         HUDColor2 = Vector(1, 0.5, 0),
 
         BrakeStrength = 300,
+        BrakeStrengthTop = 300,
         SpeedTop = 60,
 
         SteerLow = 30,

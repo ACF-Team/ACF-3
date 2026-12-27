@@ -133,7 +133,9 @@ do
 		local MinBrake, MaxBrake = self:GetBrakeStrength(), self:GetBrakeStrengthTop()
 		local BrakeStrength = MinBrake
 		if MinSpeed ~= MaxSpeed then -- User intends to use speed based braking
-			BrakeStrength = math.Remap(Speed, MinSpeed, MaxSpeed, MinBrake, MaxBrake)
+			local T = (Speed - MinSpeed) / (MaxSpeed - MinSpeed)
+			T = T < 0 and 0 or T > 1 and 1 or T -- Holds the end strengths outside the speed range
+			BrakeStrength = MinBrake + (MaxBrake - MinBrake) * T
 		end
 
 		if IsBraking or (self:GetBrakeEngagement() == 1 and not IsMoving) then -- Braking
