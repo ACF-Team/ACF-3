@@ -12,9 +12,14 @@ ACF.ControllerBinds = {
 	{ ID = "ToggleTurretLock", Label = "Toggle Turret Lock", Default = { KEY_R } },
 	{ ID = "CameraCycle",      Label = "Cycle Camera",    Default = { KEY_LCONTROL }, Clientside = true },
 	{ ID = "RadarLock",        Label = "Lock Radar Target", Default = { KEY_F }, Clientside = true },
+	{ ID = "ToggleRadar",      Label = "Toggle Radar",    Default = { KEY_H }, Clientside = true },
+	{ ID = "Unflip",           Label = "Unflip Vehicle",  Default = { KEY_RALT, KEY_X }, Clientside = true },
 	{ ID = "Lase",             Label = "Lase Ballistic Computer", Default = { MOUSE_MIDDLE } },
 	-- A strict superset of Lase's combo, so it takes precedence over Lase while both are held
 	{ ID = "LaseReset",        Label = "Reset Ballistic Computer Lase", Default = { MOUSE_MIDDLE, KEY_LCONTROL } },
+	-- Control the linked optic controller, see ENT.OPTIC_BINDS
+	{ ID = "CycleVision",      Label = "Cycle Optic Night Vision/Thermal", Default = { KEY_N }, Clientside = true },
+	{ ID = "PointTrack",       Label = "Toggle Optic Point Tracking", Default = { KEY_G }, Clientside = true },
 }
 
 -- Bits used to network an action as its index into ACF.ControllerBinds instead of its ID string
@@ -230,13 +235,14 @@ if CLIENT then
 			if List then Resolve(List) end
 		end
 
+		-- Prediction replays recent commands, so without the check a quick tap's press and release would both happen again
 		hook.Add("PlayerButtonDown", "ACFControllerBindDown", function(Ply, Code)
-			if Ply ~= LocalPlayer() then return end
+			if Ply ~= LocalPlayer() or not IsFirstTimePredicted() then return end
 			OnButtonChanged(Code, true)
 		end)
 
 		hook.Add("PlayerButtonUp", "ACFControllerBindUp", function(Ply, Code)
-			if Ply ~= LocalPlayer() then return end
+			if Ply ~= LocalPlayer() or not IsFirstTimePredicted() then return end
 			OnButtonChanged(Code, false)
 		end)
 

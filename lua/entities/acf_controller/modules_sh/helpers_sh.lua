@@ -1,7 +1,7 @@
 --- Sets a wire output if the cached value has changed
 function ENT.RecacheBindOutput(Entity, SelfTbl, Output, Value)
 	if SelfTbl.Outputs[Output].Value == Value then return end
-	WireLib.TriggerOutput(Entity, Output, Value)
+	ACF.Utilities.WireIO.TriggerOutput(Entity, Output, Value)
 end
 
 function ENT.RecacheBindState(SelfTbl, Key, Value)

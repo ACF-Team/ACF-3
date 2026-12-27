@@ -1,6 +1,8 @@
 local TraceLine = util.TraceLine
 local RecacheBindOutput = ENT.RecacheBindOutput
 
+local OpticBinds = ENT.OPTIC_BINDS
+
 local function Init(Entity)
 	Entity.CamMode   = 0              -- Camera mode (from client)
 	Entity.CamAng    = Angle(0, 0, 0) -- Camera angle (from client)
@@ -52,6 +54,16 @@ do
 		if IsValid(Entity.CamOptics) then Entity.CamOptics:CycleOptic() end
 	end)
 
+	net.Receive("ACF_Controller_OpticBind", function(_, ply)
+		local Entity = Entity(net.ReadUInt(MAX_EDICT_BITS))
+		local Method = OpticBinds[net.ReadString()]
+		if not Method then return end
+		if not IsValid(Entity) then return end
+		if Entity.Driver ~= ply then return end
+		local OpticController = Entity:ACF_GetUserVar("OpticController")
+		if IsValid(OpticController) then OpticController[Method](OpticController) end
+	end)
+
 	net.Receive("ACF_Controller_CamData", function(_, ply)
 		local EntIndex = net.ReadUInt(MAX_EDICT_BITS)
 		local CamAngPitch = net.ReadFloat()
@@ -82,7 +94,7 @@ do
 		ply:SetFOV(FOV, 0, nil)
 	end)
 
-	local CamTraceConfig = {}
+	local CamTraceConfig = { endpos = Vector(), output = {} } -- Reused, only HitPos is kept and every trace makes a new one
 	function ENT:ProcessCameras(SelfTbl)
 		if self:GetDisableAIOCam() then return end
 		local CamAng = SelfTbl.CamAng or angle_zero
@@ -105,11 +117,13 @@ do
 		-- debugoverlay.Line(CamPos, CamPos + CamDir * 100, 0.1, Color(255, 0, 0), true)
 
 		CamTraceConfig.start = CamPos
-		CamTraceConfig.endpos = CamPos + CamDir * 99999
+		CamTraceConfig.endpos:Set(CamDir)
+		CamTraceConfig.endpos:Mul(99999)
+		CamTraceConfig.endpos:Add(CamPos)
 		CamTraceConfig.filter = SelfTbl.Filter or {self}
-		local Tr = TraceLine(CamTraceConfig)
+		TraceLine(CamTraceConfig)
 
-		local HitPos = Tr.HitPos or vector_origin
+		local HitPos = CamTraceConfig.output.HitPos or vector_origin
 		self.HitPos = HitPos
 		RecacheBindOutput(self, SelfTbl, "HitPos", HitPos)
 

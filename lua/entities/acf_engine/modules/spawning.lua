@@ -77,8 +77,7 @@ do -- Spawn and Update functions
 
 		Type:InitState(Entity)
 
-		ACF.Activate(Entity, true)
-
+		-- ACF.Activate(Entity, true) is invoked automatically by ACF_UpdateEntityData after this.
 		Contraption.SetMass(Entity, Mass)
 	end
 

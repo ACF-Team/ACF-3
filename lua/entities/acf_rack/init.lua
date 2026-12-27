@@ -312,8 +312,7 @@ do -- Spawning and Updating --------------------
 		Entity:ACF_SetEntityName("ACF " .. Entity.Name)
 		Entity:SetNWString("ACF_Class", Entity.Class)
 
-		ACF.Activate(Entity, true)
-
+		-- ACF.Activate(Entity, true) is invoked automatically by ACF_UpdateEntityData after this.
 		Contraption.SetMass(Entity, Rack.Mass)
 
 		do -- Removing old missiles

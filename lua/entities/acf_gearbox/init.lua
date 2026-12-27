@@ -14,6 +14,7 @@ local Mobility    	 = ACF.Mobility
 local Drivetrain  	 = Mobility.Drivetrain
 local Utilities   	 = ACF.Utilities
 local Clock       	 = Utilities.Clock
+local WireIO      	 = Utilities.WireIO
 local Clamp       	 = math.Clamp
 local abs         	 = math.abs
 local min         	 = math.min
@@ -169,7 +170,7 @@ do -- Gear Shifting ------------------------------------
 
 		local Ratio = ACF.ConvertGearRatio(self.GearRatio, self.GearboxRealisticRatio, ACF.GearRatioDecimals)
 
-		WireLib.TriggerOutput(self, "Ratio", Ratio)
+		WireIO.TriggerOutput(self, "Ratio", Ratio)
 	end
 
 	function ENT:ChangeGear(Value)
@@ -191,7 +192,7 @@ do -- Gear Shifting ------------------------------------
 			Sounds.SendSound(self, SoundPath, 70, Pitch, Volume)
 		end
 
-		WireLib.TriggerOutput(self, "Current Gear", Value)
+		WireIO.TriggerOutput(self, "Current Gear", Value)
 
 		self:SendRatio()
 	end
@@ -272,6 +273,22 @@ do -- Movement -----------------------------------------
 end ----------------------------------------------------
 
 do -- Braking ------------------------------------------
+	-- Gearboxes that keep braking next tick, which share one timer
+	local Queue, Running, QueueCount = {}, {}, 0
+
+	local function RunQueue()
+		local Count = QueueCount
+
+		Queue, Running, QueueCount = Running, Queue, 0
+
+		for I = 1, Count do
+			local Gearbox = Running[I]
+			Running[I] = nil
+
+			if IsEntityValid(Gearbox) then ProtectedCall(ENT_ApplyBrakes, Gearbox) end
+		end
+	end
+
 	-- Braking only has to keep the drivetrain stepping, which applies each side's brake torque to its wheels.
 	-- An engine steps its own, but a gearbox without one has nothing else to. The chain runs while Braking is
 	-- set, so relinking, a paste or a repair can't leave Brake set with no brakes working.
@@ -279,18 +296,17 @@ do -- Braking ------------------------------------------
 		local SelfTbl = ENTITY.GetTable(self)
 
 		if not SelfTbl.Braking then return end
-		-- One chain per gearbox, however often braking starts
+		-- Queued once per tick, however often braking starts
 		if SelfTbl.LastBrake == Clock.CurTime then return end
 
 		SelfTbl.LastBrake = Clock.CurTime
 
 		if next(SelfTbl.ACF_LiveData.Wheels) then Drivetrain.Run(self, SelfTbl) end
 
-		timer.Simple(Clock.DeltaTime, function()
-			if not IsEntityValid(self) then return end
+		if QueueCount == 0 then timer.Simple(Clock.DeltaTime, RunQueue) end
 
-			ENT_ApplyBrakes(self)
-		end)
+		QueueCount = QueueCount + 1
+		Queue[QueueCount] = self
 	end
 	ENT.ApplyBrakes = ENT_ApplyBrakes
 end ----------------------------------------------------

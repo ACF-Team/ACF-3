@@ -22,6 +22,11 @@ do
 
 	function ENT:ProcessHUDs(SelfTbl)
 		-- Network various statistics
+		local Radar = SelfTbl.ACF_LiveData.Radar
+		local RadarStatus = ""
+		if IsValid(Radar) and not Radar.Scanning then RadarStatus = Radar.Active and "RADAR STARTING" or "RADAR OFF" end
+		RecacheBindNW(self, SelfTbl, "AHS_Radar", RadarStatus, self.SetNWString)
+
 		local Primary = self:GetWeapon(1)
 		if IsValid(Primary) then
 			RecacheBindNW(self, SelfTbl, "AHS_Primary_SL", Primary.TotalAmmo or 0, self.SetNWInt)

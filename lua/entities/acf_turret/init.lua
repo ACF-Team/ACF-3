@@ -12,6 +12,7 @@ local Classes		= ACF.Classes
 local Utilities		= ACF.Utilities
 local Sounds		= Utilities.Sounds
 local Clock			= Utilities.Clock
+local WireIO		= Utilities.WireIO
 local TimerSimple	= timer.Simple
 
 local math_Round    = math.Round
@@ -723,10 +724,6 @@ do	-- Spawn and Update funcs
 
 			if IsValid(Entity) then Entity:RemoveCallOnRemove("ACF_TurretAncestorNotify") end
 		end
-
-		if IsValid(Turret) then
-			Turret:InvalidateClientInfo()
-		end
 	end
 
 	--- Refreshes IsWeaponized and bubbles a change one hop up to ACF_TurretAncestor. Never
@@ -814,6 +811,7 @@ do	-- Spawn and Update funcs
 		Entity.StaticCoM = CoM
 
 		UpdateWeaponized(Entity, HasDirectWeapon)
+		Entity:InvalidateClientInfo()
 	end
 
 	local function GetDynamicMass(Entity) -- Returns mass center (local to rotator) and amount from all "dynamic" entities, should be triggered after a resettable delay (only delayable by so long) in order to reduce spammed calls
@@ -1224,6 +1222,7 @@ do -- Metamethods
 				if State == true then
 					Sounds.CreateAdjustableSound(self, SelfTbl.SoundPath, 100, 0)
 					SelfTbl.CurrentSound = SelfTbl.SoundPath
+					SelfTbl.NextSoundUpdate = 0 -- The sound is created silent, so its first update can't wait
 				else
 					Sounds.SendAdjustableSound(self, true)
 				end
@@ -1288,6 +1287,8 @@ do -- Metamethods
 			self:UpdateOverlay()
 		end
 
+		local AimVector = Vector()
+
 		-- The meat and POE-TAE-TOES of the turret working. Called by the ACF_OnTick coordinator below,
 		-- ancestors first, instead of via ENT:Think()/NextThink
 		local function RunTurretSlew(self, SelfTbl)
@@ -1327,9 +1328,10 @@ do -- Metamethods
 			end
 
 			if SelfTbl.UseVector and SelfTbl.Manual == false then
-				local DesiredAngle = (SelfTbl.DesiredVector - ENTITY.GetPos(Rotator))
-				VECTOR.Normalize(DesiredAngle)
-				SelfTbl.DesiredAngle = VECTOR.Angle(DesiredAngle)
+				VECTOR.Set(AimVector, SelfTbl.DesiredVector)
+				VECTOR.Sub(AimVector, ENTITY.GetPos(Rotator))
+				VECTOR.Normalize(AimVector)
+				SelfTbl.DesiredAngle = VECTOR.Angle(AimVector)
 			end
 
 			-- Acceleration-free correction that cancels motion of whatever the turret is mounted to,
@@ -1370,8 +1372,8 @@ do -- Metamethods
 			if SelfTbl.IsActuator then -- CurrentAngle is inches of extension here
 				SelfTbl.CurrentAngle = math_Clamp(SelfTbl.CurrentAngle, 0, SelfTbl.Stroke)
 
-				WireLib.TriggerOutput(self, "Extension", SelfTbl.CurrentAngle / SelfTbl.Stroke)
-				WireLib.TriggerOutput(self, "Length", SelfTbl.CurrentAngle)
+				WireIO.TriggerOutput(self, "Extension", SelfTbl.CurrentAngle / SelfTbl.Stroke)
+				WireIO.TriggerOutput(self, "Length", SelfTbl.CurrentAngle)
 			else
 				if SelfTbl.HasArc then
 					SelfTbl.CurrentAngle = math_Clamp(SelfTbl.CurrentAngle, -SelfTbl.MaxDeg, -SelfTbl.MinDeg)
@@ -1379,7 +1381,7 @@ do -- Metamethods
 
 				SelfTbl.CurrentAngle = math.NormalizeAngle(SelfTbl.CurrentAngle)
 
-				WireLib.TriggerOutput(self, "Degrees", -SelfTbl.CurrentAngle)
+				WireIO.TriggerOutput(self, "Degrees", -SelfTbl.CurrentAngle)
 			end
 
 			SelfTbl.SlewFuncs.SetRotatorAngle(self, SelfTbl.Rotator)
@@ -1387,20 +1389,24 @@ do -- Metamethods
 			local MotorSpeed = math_Clamp(math_abs(SelfTbl.CurrentAngle - AngleChange), 0, SlewMax) / Tick
 
 			local MotorSpeedPerc = MotorSpeed / SelfTbl.MotorMaxSpeed
-			if MotorSpeedPerc > 0.1 and SelfTbl.SoundPlaying == false then
-				SetSoundState(self, true, SelfTbl)
-			elseif MotorSpeedPerc <= 0.1 and SelfTbl.SoundPlaying == true then
+			local IsAudible = MotorSpeedPerc > 0.1
+
+			-- Small aim corrections cross the threshold many times a second, so the sound outlasts them instead of being networked again each time
+			if IsAudible then
+				SelfTbl.SoundEnd = Clock.CurTime + 0.5
+				if SelfTbl.SoundPlaying == false then SetSoundState(self, true, SelfTbl) end
+			elseif SelfTbl.SoundPlaying == true and Clock.CurTime > SelfTbl.SoundEnd then
 				SetSoundState(self, false, SelfTbl)
 			end
 
 			if SelfTbl.SoundPlaying == true then
 				if SelfTbl.SoundPath ~= (SelfTbl.CurrentSound or "") then -- should only get set off if the motor is enabled/disabled while the sound is playing
 					SetSoundState(self, false, SelfTbl)
-				else
+				elseif IsAudible and Clock.CurTime >= SelfTbl.NextSoundUpdate then
 					local SoundPitch = math_Clamp(SelfTbl.SoundPitch + math.ceil(MotorSpeedPerc * 30), 0, 255)
 					local SoundVolume = SelfTbl.SoundVolume + (SelfTbl.EffortScale * 0.9)
 
-					Sounds.SendAdjustableSound(self, false, SoundPitch, SoundVolume)
+					if Sounds.SendAdjustableSound(self, false, SoundPitch, SoundVolume) then SelfTbl.NextSoundUpdate = Clock.CurTime + 0.1 end
 				end
 			end
 

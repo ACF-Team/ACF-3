@@ -70,9 +70,12 @@ do -- ACF.trace
 	end
 
 	--- ACF trace function that automatically filters out and retries when hitting a clipped portion of a prop.
+	--- The result goes in TraceData.output if there is one, otherwise in a new table
 	function ACF.trace(TraceData)
 		local Original = TraceData.output
-		local Output   = {}
+		local Output   = Original or {}
+
+		for K in pairs(Output) do Output[K] = nil end
 
 		TraceData.output = Output
 
@@ -120,12 +123,7 @@ do -- ACF.trace
 			end
 		end
 
-		if Original then
-			for K in pairs(Original) do Original[K] = nil end
-			for K, V in pairs(Output) do Original[K] = V end
-
-			TraceData.output = Original
-		end
+		TraceData.output = Original
 
 		return Output
 	end

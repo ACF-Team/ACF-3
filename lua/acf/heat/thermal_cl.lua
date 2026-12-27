@@ -40,11 +40,16 @@ local function GetHeat(Ent)
 	return Ent:GetNW2Float("ACF_Heat", 0)
 end
 
+local Drawing -- Entity whose own override is running
+
 local function Render(Ent, Flags)
 	if Hidden and not Paused then Seen[Ent] = Frame return end
 
-	if Ent.ACF_ThermalOverride then
+	-- An override set over ours while the view is on (Improved Clipping) calls ours back as the one it replaced, which would never end
+	if Ent.ACF_ThermalOverride and Drawing ~= Ent then
+		Drawing = Ent
 		Ent:ACF_ThermalOverride(Flags)
+		Drawing = nil
 	else
 		Ent:DrawModel(Flags)
 	end
@@ -344,6 +349,7 @@ local function Stop()
 	if not Heat.Viewing then return end
 
 	Heat.Viewing = false
+	Hidden   = false -- An override set over ours may still call it
 	Lighting = 0
 	render.SetLightingMode(0)
 	ACF.Detours.New("render.RenderView")

@@ -23,18 +23,6 @@ function ENT:Initialize()
 	self.Initialized = true
 end
 
-function ENT:CalcAbsolutePosition() -- Faking sync
-	local PhysObj  = self:GetPhysicsObject()
-	local Position = self:GetPos()
-	local Angles   = self:GetAngles()
-
-	if IsValid(PhysObj) then
-		PhysObj:Sleep()
-	end
-
-	return Position, Angles
-end
-
 function ENT:Think(...)
 	if not self.Initialized then
 		self:Initialize()
@@ -132,7 +120,7 @@ local function WaitForEntity(EntIndex, Then)
 	hook.Add("NetworkEntityCreated", "ACF_WaitingForEntity" .. EntIndex, function(Ent)
 		if Ent:EntIndex() ~= EntIndex then return end
 
-		hook.Remove("OnEntityCreated", "ACF_WaitingForEntity" .. EntIndex)
+		hook.Remove("NetworkEntityCreated", "ACF_WaitingForEntity" .. EntIndex)
 		Then(Ent)
 	end)
 end

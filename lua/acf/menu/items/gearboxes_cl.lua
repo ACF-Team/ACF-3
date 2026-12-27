@@ -21,6 +21,8 @@ local function Build(Menu, Contexts)
 	local Ctx     = Contexts.Gearbox
 	local Entries = Classes.GetChildren(GetType(GEARBOX_BASE))
 
+	ACF.LoadGearboxValues(Ctx)
+
 	Menu:AddTitle("#acf.menu.gearboxes.settings")
 	Menu:AddWikiLink("Gearboxes", "docs/acf_tutorials/gearboxes.html")
 	Menu:AddPresets(Ctx)

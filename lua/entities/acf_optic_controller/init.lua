@@ -237,7 +237,8 @@ ACF.AddInputAction("acf_optic_controller", "Cycle", function(Entity, Value)
 end)
 
 ACF.AddInputAction("acf_optic_controller", "PointTrack", function(Entity, Value)
-	Entity:SetNW2Bool("ACF_OpticPointTrack", tobool(Value)) -- Read by the viewer's client, which does the tracking
+	Entity.PointTrack = tobool(Value)
+	Entity:SetNW2Bool("ACF_OpticPointTrack", Entity.PointTrack) -- Read by the viewer's client, which does the tracking
 end)
 
 ACF.AddInputAction("acf_optic_controller", "FLIR", function(Entity, Value)
@@ -362,6 +363,20 @@ end
 --- Switches to the next working optic in priority order, wrapping around
 function ENT:CycleOptic()
 	SetOptic(self, NextOptic(self, self.Optic))
+end
+
+--- Steps from off to night vision, thermal and back to off, as the most recent change to the NVG and FLIR inputs
+function ENT:CycleVision()
+	local NVG, FLIR = self.NVG, self.FLIR
+
+	self.NVG  = not NVG and not FLIR
+	self.FLIR = NVG and not FLIR
+	UpdateMode(self)
+end
+
+--- Flips the PointTrack input, as the most recent change to it
+function ENT:TogglePointTrack()
+	self:TriggerInput("PointTrack", self.PointTrack and 0 or 1)
 end
 
 --- Called by a linked optic when its priority changes
