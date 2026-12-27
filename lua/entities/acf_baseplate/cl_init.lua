@@ -1,6 +1,22 @@
 include("shared.lua")
 
+DEFINE_BASECLASS("acf_base_scalable")
+
 function ENT:Update() end
+
+function ENT:Think(...)
+    ACF.RunAircraftEffects(self, self:GetNW2Bool("ACF_VapourFlying"), 60000)
+
+    return BaseClass.Think and BaseClass.Think(self, ...)
+end
+
+function ENT:DriveEffects(Fx, Eye)
+    if not self:GetNW2Bool("ACF_VapourFlying") then return false end
+
+    ACF.DriveVapour(Fx, self, Eye)
+
+    return true
+end
 
 local HideInfo = ACF.HideInfoBubble
 

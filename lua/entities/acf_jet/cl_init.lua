@@ -26,7 +26,7 @@ function ENT:Think(...)
 		self.Whine = nil
 	end
 
-	ACF.RunAircraftEffects(self, Lit or Spool > 0.02)
+	ACF.RunAircraftEffects(self, Lit or Spool > 0.02, 400000)
 
 	return BaseClass.Think(self, ...)
 end
@@ -142,6 +142,15 @@ function ENT:DriveEffects(Fx, Eye, Distance)
 	local Out  = -self:LocalToWorldAngles(Angle(self:GetNW2Float("ACF_JetNozzlePitch", 0), 0, -self:GetNW2Float("ACF_JetNozzleYaw", 0))):Up()
 	local Heat = Lit and 0.3 + 0.7 * Spool or 0
 	local Blow = Lit and Spool * Spool or 0
+
+	ACF.DriveContrail(Fx, "Contrail", self:GetPos() + Out * L * 0.5, Out, D * 0.3, Heat)
+
+	-- Only that shows from far off
+	if Distance > 15000 then
+		Fx:Clear("Contrail")
+
+		return true
+	end
 
 	if Kind == "MultiNozzle" then
 		local R = D * 0.14

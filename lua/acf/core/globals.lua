@@ -489,6 +489,7 @@ do -- ACF Particles
 	game.AddParticles("particles/acf_smoke.pcf")
 	game.AddParticles("particles/acf_impacts.pcf")
 	game.AddParticles("particles/acf_exhaust.pcf")
+	game.AddParticles("particles/acf_vapour.pcf")
 	game.AddParticles("particles/explosion1.pcf")
 	game.AddParticles("particles/rocket_motor.pcf")
 

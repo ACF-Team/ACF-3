@@ -120,19 +120,30 @@ do -- Systems of one entity
 		return Effect
 	end
 
-	function Fx:Clear()
-		for Key in pairs(self.Systems) do self:Set(Key) end
+	function Fx:Get(Key)
+		local System = self.Systems[Key]
+
+		return System and IsValid(System.Effect) and System.Effect or nil
+	end
+
+	function Fx:Clear(Except)
+		for Key in pairs(self.Systems) do
+			if Key ~= Except then self:Set(Key) end
+		end
 	end
 
 	--- Speed from where it was last frame, parented entities don't know theirs
 	function Fx:Track(Pos)
-		local Dt = RealFrameTime()
+		local Dt = FrameTime() -- what entities move by
 
 		if self.LastPos and Dt > 0 then
 			local Now = self.LastPos:Distance(Pos) / Dt
 
 			-- A jump this big is a teleport
-			if Now < 60000 then self.Speed = self.Speed + (Now - self.Speed) * min(Dt * 8, 1) end
+			if Now < 60000 then
+				self.Speed = self.Speed + (Now - self.Speed) * min(Dt * 8, 1)
+				self.Move  = LerpVector(min(Dt * 20, 1), self.Move, (Pos - self.LastPos) / Dt)
+			end
 
 			self.LastPos:Set(Pos)
 		else
@@ -185,7 +196,7 @@ do -- Systems of one entity
 		if not Mine then
 			if not Wanted then return end
 
-			Mine = setmetatable({ Systems = {}, Speed = 0 }, Fx)
+			Mine = setmetatable({ Systems = {}, Speed = 0, Move = Vector() }, Fx)
 			Running[Entity] = Mine
 		end
 
@@ -329,8 +340,10 @@ local function GetSunlit(Tint, Pos)
 	return V(Tint.r * Clamp(Light.x * 2, 0.02, 1) ^ 0.45, Tint.g * Clamp(Light.y * 2, 0.02, 1) ^ 0.45, Tint.b * Clamp(Light.z * 2, 0.02, 1) ^ 0.45)
 end
 
+ACF.GetSunlit = GetSunlit
+
 --- Smoke or vapour left in the air
--- @param Name The system, acf_exhaust_trail, acf_rocket_trail or acf_puffer.
+-- @param Name The system, acf_exhaust_trail, acf_rocket_trail, acf_puffer or one of acf_vapour.pcf.
 -- @param Amount 0 to 1, how thick it is.
 -- @param Sunlit For white vapour, see GetSunlit.
 -- Puffs can't keep up with a fast part, a ribbon takes over then.

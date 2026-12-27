@@ -381,6 +381,8 @@ hook.Add("Tick", "ACF_Flight", function()
 				if Phys:IsMotionEnabled() and not (Con and Con.IsPickedUp) then
 					Flush(State, Base, Phys, State.MassProperties, Dt)
 				end
+
+				Flight.ShareVapour(State, Base, Phys)
 			end
 		end
 
