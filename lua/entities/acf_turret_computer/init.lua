@@ -259,6 +259,18 @@ do	-- Metamethods and other important stuff
 					local Gun = self:ACF_GetUserVar("Gun")
 
 					if self.ComputerInfo.Constant and tobool(self.Inputs["Calculate"].Value) and IsValid(Gun) then
+						local Position = self.Inputs["Position"].Value
+						local Velocity = self.Inputs["Velocity"].Value
+
+						-- Keep up with the target, unless the inputs were only given once
+						if Position ~= Sim.TargetPos or Velocity ~= Sim.RelativeVel then
+							Sim.Error       = Sim.Error + Sim.TargetPos - Position -- The aim point itself hasn't moved
+							Sim.TargetPos   = Position
+							Sim.RelativeVel = Velocity
+							Sim.StartTime   = Clock.CurTime
+							ElapsedTime     = 0
+						end
+
 						Sim.AdjustedTargetPos = Sim.TargetPos + (Sim.RelativeVel * (ElapsedTime + Sim.FlightTime))
 
 						Sim.StartPos				= Gun:LocalToWorld(Gun.Muzzle)
