@@ -301,7 +301,8 @@ end
 
 --- Lift force and torque about C on an aircraft moving at V and spinning at W, all in the baseplate frame.
 --- C in meters, V in m/s, W in rad/s. Returns newtons and newton meters. Also checks every joint's bending.
-function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
+--- Measuring leaves the joints alone, for asking what the lift would be. Without it, asking could tear a wing off
+function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho, Measuring)
 	local Fx, Fy, Fz, Tx, Ty, Tz = 0, 0, 0, 0, 0, 0
 	local HalfRho = 0.5 * Rho * (ACF.LiftScale or 1)
 	local Stamp   = State.HealthStamp or 0
@@ -395,7 +396,7 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 
 		-- Bending at each joint from everything outboard of it
 		for _, J in ipairs(W.Joints) do
-			if not J.Broken then
+			if not Measuring and not J.Broken then
 				local Moment, JS, Side = 0, J.S, J.Side
 
 				for K = 0, (W.Count - 1) * Stride, Stride do

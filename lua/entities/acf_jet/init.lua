@@ -277,6 +277,13 @@ function ENT:IngestDamage(Share)
 	self:UpdateOverlay()
 end
 
+--- Newtons at full dry thrust and the world direction it pushes in, wherever the nozzle points now
+function ENT:GetRatedThrust()
+	local Nx, Ny, Nz = ACF.StepNozzle(self.NozzleKind, self.NozzleState, 0, 0, 0)
+
+	return self.Specs.Static, self:GetForward() * Nx - self:GetRight() * Ny + self:GetUp() * Nz
+end
+
 function ENT:GetCost()
 	return self.Specs and ACF.JetCost(self.Specs) or 0
 end

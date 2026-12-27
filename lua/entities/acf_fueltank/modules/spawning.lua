@@ -169,6 +169,13 @@ function ENT:SetAmount(Amount, SelfTbl)
 	if WasEmpty and SelfTbl.Amount > 0 then Fuel.Notify(self) end
 end
 
+--- What it weighs empty and full
+function ENT:GetFuelMasses()
+	local Full = math.max(ACF.MinimumMass, self.Capacity * self:GetUnitMass())
+
+	return self.FixedMass and Full or ACF.MinimumMass, Full
+end
+
 function ENT:GetWeighedAmount(SelfTbl)
 	return SelfTbl.FixedMass and SelfTbl.Capacity or SelfTbl.Amount
 end

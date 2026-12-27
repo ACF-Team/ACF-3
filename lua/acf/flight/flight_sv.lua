@@ -55,6 +55,7 @@ local function Register(Base)
 	ClearForces(State)
 
 	Aircraft[Base] = State
+	Base:SetNW2Bool("ACF_Aircraft", true)
 
 	-- Parented parts can move without any event (turrets, actuators)
 	ACF.AugmentedTimer(function() Flight.RefreshSlice(State, 16) end, function() return Aircraft[Base] == State end, nil, { MinTime = 0.1, MaxTime = 0.3 })
@@ -70,6 +71,7 @@ local function Unregister(Base)
 	if not State then return end
 
 	Aircraft[Base] = nil
+	Base:SetNW2Bool("ACF_Aircraft", false)
 	RestorePhys(State)
 end
 

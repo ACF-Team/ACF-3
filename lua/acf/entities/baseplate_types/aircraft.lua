@@ -13,6 +13,9 @@ ACF.Classes.DefineClass("ACF.Baseplates.Aircraft", "ACF.Baseplates.BaseplateType
 			NestedData.GForceTicks = math.Round(Value, Opts.Decimals or 0)
 			PushData()
 		end
+
+		local Balance = SubMenu:AddCheckBox("#acf.menu.settings.aircraft_balance")
+		Balance:SetConVar("acf_aircraft_balance")
 	end
 
 	function CLASS:OnInitialize(Entity)

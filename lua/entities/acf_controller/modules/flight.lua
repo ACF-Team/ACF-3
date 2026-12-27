@@ -68,7 +68,7 @@ local function MeasureSurfaces(State, Extra)
 		local Vx, Vy = RefSpeed, 0
 		if Slip then Vx, Vy = RefSpeed * math.cos(Slip), RefSpeed * math.sin(Slip) end
 
-		local _, _, _, Tx, Ty, Tz = Flight.EvaluateLift(State, Wings, Real.Cx, Real.Cy, Real.Cz, Vx, Vy, 0, Wx or 0, Wy or 0, Wz or 0, Flight.AirDensity)
+		local _, _, _, Tx, Ty, Tz = Flight.EvaluateLift(State, Wings, Real.Cx, Real.Cy, Real.Cz, Vx, Vy, 0, Wx or 0, Wy or 0, Wz or 0, Flight.AirDensity, true)
 		return Tx, Ty, Tz
 	end
 

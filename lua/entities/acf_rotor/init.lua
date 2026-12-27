@@ -484,6 +484,13 @@ function ENT:OnRemove(IsFullUpdate)
 	end
 end
 
+--- About what it can hold up, in newtons, and the world direction it pushes in
+function ENT:GetRatedThrust()
+	local Rotor = self.Rotor
+
+	return 4300 * Rotor.Solidity * math.pi * Rotor.Radius ^ 2, self:GetUp()
+end
+
 function ENT:GetCost()
 	return 2 + (self.PropDiameter or 0) * 0.5
 end

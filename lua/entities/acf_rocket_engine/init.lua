@@ -150,6 +150,18 @@ function ENT:ACF_OnDamage(DmgResult, DmgInfo)
 	return HitRes
 end
 
+--- Newtons at full thrust and the world direction it pushes in, wherever the nozzle points now
+function ENT:GetRatedThrust()
+	local Nx, Ny, Nz = ACF.StepNozzle(self.NozzleKind, self.NozzleState, 0, 0, 0)
+
+	return self.Specs.Force, self:GetForward() * Nx - self:GetRight() * Ny + self:GetUp() * Nz
+end
+
+--- What it weighs burnt out and full
+function ENT:GetFuelMasses()
+	return self.Specs.Dry, self.Specs.Dry + self.Specs.Propellant
+end
+
 function ENT:GetCost()
 	return self.Specs and ACF.RocketCost(self.Specs) or 0
 end

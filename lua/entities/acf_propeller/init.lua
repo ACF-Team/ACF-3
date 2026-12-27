@@ -461,6 +461,11 @@ function ENT:OnRemove(IsFullUpdate)
 	end
 end
 
+--- About what it gives standing still with a fitting engine, in newtons, and the world direction it pushes in
+function ENT:GetRatedThrust()
+	return 700 * self.PropDiameter ^ 2, self:GetUp()
+end
+
 function ENT:GetCost()
 	return 1 + (self.PropDiameter or 0) * 0.5
 end

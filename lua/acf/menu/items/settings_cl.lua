@@ -39,6 +39,9 @@ do -- Clientside settings
 		HitBox:SetConVar("acf_drawboxes")
 		Base:AddHelp("#acf.menu.settings.draw_hitbox_desc")
 
+		local Balance = Base:AddCheckBox("#acf.menu.settings.aircraft_balance")
+		Balance:SetConVar("acf_aircraft_balance")
+
 		local MultTorque = Base:AddCheckBox("#acf.menu.settings.menu_multiplytorquemult")
 		MultTorque:SetConVar("acf_menu_multiplytorquemult")
 
