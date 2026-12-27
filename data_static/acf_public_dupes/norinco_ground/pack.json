@@ -62,7 +62,7 @@
 			"path": "wcv105",
 			"name": "WCV-105",
 			"type": "Light Tank",
-			"mobility": "Tracked",
+			"mobility": "Wheeled",
 			"description": "",
 			"measured": {
 				"cost": 179.31,
