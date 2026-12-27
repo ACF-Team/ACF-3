@@ -284,6 +284,21 @@ do -- MARK: Standalone camera
 		return Source and Source.GetOpticView and Source.GetOpticView() or nil
 	end
 
+	--- @return boolean # Whether the final view about to be drawn, as RenderScene gives it, is the one the optic asked for
+	function Optics.IsOpticView(Origin, Angles, FOV)
+		local View = Optics.GetCameraView()
+
+		if not View then return false end
+
+		local Shown = View:GetCalcView()
+		local Wide  = math.deg(math.atan(math.tan(math.rad(Shown.fov) * 0.5) * ScrW() / ScrH() * 0.75)) * 2 -- The engine widens a 4:3 FOV to the screen
+
+		return Origin:DistToSqr(Shown.origin) < 4
+			and math.abs(FOV - Wide) < 1
+			and math.abs(math.AngleDifference(Angles.p, Shown.angles.p)) < 1
+			and math.abs(math.AngleDifference(Angles.y, Shown.angles.y)) < 1
+	end
+
 	Camera.Register("Optic", {
 		IsActive     = function() return View ~= nil and IsValid(View.Controller) and View:GetOptic() ~= nil end,
 		GetOpticView = function() return View end,

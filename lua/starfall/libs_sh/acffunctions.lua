@@ -2873,6 +2873,20 @@ if CLIENT then
 		return true
 	end
 
+	--- Gets the render target name of an ACF optic controller's feed, for material:setTexture, which keeps rendering while this keeps being called.
+	-- The controller must be Active, turn on its Remote input to leave the owner's view alone. The name can change, so get it every frame.
+	-- @client
+	-- @return string? The render target's name, nil while there's no feed or the chip's owner doesn't own the optic controller
+	function ents_methods:acfGetOpticFeed()
+		local Optic = unwrap(self)
+
+		if not IsOwnOptic(Optic) then return end
+
+		local Feed = Optics.GetFeed(Optic)
+
+		return Feed and Feed.Name
+	end
+
 	--- Sets an ACF optic controller's Active input from its owner's client, as the most recent input to it. Turning it on moves the owner's view to its optic.
 	-- @client
 	-- @param boolean active Whether the optic controller is active

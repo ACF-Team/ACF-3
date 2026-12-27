@@ -20,6 +20,10 @@ local Frame    = 0
 local Hidden   = false
 local Paused   = false -- Inside another render view, such as a Starfall or Wire camera, which draws without thermal
 local Lighting = 0 -- Lighting mode the view last set, put back after another render view
+local Feeding  = false -- Whether an optic feed shows thermal
+local Enabled  = false -- Whether entities are set up for thermal, for the player's view or a feed
+local Passing  = false -- Lets our own feed's render view through the pause
+local Smoke    = false -- Whether smoke is currently seen through in infrared
 local Surface  = CreateMaterial("acf_thermal_surface", "UnlitGeneric", { ["$basetexture"] = "phoenix_storms/concrete0", ["$color"] = "[0.605 0.605 0.605]", ["$model"] = 1 }) -- Unlit, so lamps add no light
 local Classes  = { prop_physics = true, gmod_wire_hologram = true, starfall_hologram = true, sent_prop2mesh = true, base_anim = true }
 local World    = { ["$pp_colour_brightness"] = 0.35, ["$pp_colour_contrast"] = 0.22, ["$pp_colour_colour"] = 0 } -- Squeezed so the palest map texture stays darker than a cold prop
@@ -282,80 +286,91 @@ do -- Glow of hot entities on the surfaces around them, drawn with the shaders i
 	end
 end
 
+local function SetSmoke(Infrared)
+	Smoke = Infrared
+	ACF.SetSmokeInfrared(Infrared)
+end
+
 -- Other render views draw without thermal, so a camera screen can't show it free of the sensor's noise
 local RenderView
 
 local function RenderPausedView(...)
-	local WasPaused = Paused
+	if Passing then
+		Passing = false
+
+		return RenderView(...)
+	end
+
+	local WasPaused, WasSmoke = Paused, Smoke
 
 	Paused = true
 	render.SetLightingMode(0)
-	ACF.SetSmokeInfrared(false)
+	SetSmoke(false)
 
 	local Ok, Error = pcall(RenderView, ...)
 
-	ACF.SetSmokeInfrared(true)
+	SetSmoke(WasSmoke)
 	render.SetLightingMode(Lighting)
 	Paused = WasPaused
 
 	if not Ok then error(Error, 2) end
 end
 
--- Added as "ACF Thermal" while the view is on
-local Hooks = {
+-- Added as "ACF Thermal" while the player's view is thermal
+local ViewHooks = {
 	PreRender = function()
-		Lighting = 2
-		render.SetLightingMode(2)
+		Lighting = 0
+		render.SetLightingMode(0)
 
 		Frame  = Frame + 1
-		Hidden = true
+		Hidden = false -- Until SetViewMatched finds the view is the optic's
+		SetSmoke(false)
 	end,
-	PostDraw2DSkyBox = function() if not Paused then DrawColorModify(Sky) end end,
+	RenderScreenspaceEffects = function()
+		if ACF.Optics.ViewMatched then ACF.Optics.DrawSensor(Viewed) end
+
+		Lighting = 0
+		render.SetLightingMode(0)
+	end,
+}
+
+-- Added as "ACF Thermal Scene" while the player's view or a feed is thermal, Hidden only being set inside a thermal render
+local SceneHooks = {
+	PostDraw2DSkyBox = function() if Hidden and not Paused then DrawColorModify(Sky) end end,
 	PostDrawOpaqueRenderables = function(_, _, Skybox)
-		if Skybox or Paused then return end
+		if Skybox or Paused or not Hidden then return end
 
 		DrawColorModify(World)
 		DrawStack()
 		DrawGlow() -- Before translucent things such as smoke, so they cover the glow too
 	end,
-	RenderScreenspaceEffects = function()
-		ACF.Optics.DrawSensor(Viewed)
-		Lighting = 0
-		render.SetLightingMode(0)
-	end,
 	OnEntityCreated = function(Ent) timer.Simple(0, function() Add(Ent) end) end, -- Movetype isn't set up yet
 	CreateClientsideRagdoll = function(_, Ragdoll) Add(Ragdoll) end,
 }
 
-local function Start(Sensor)
-	if Heat.Viewing then return end
+-- Sets up or restores the entities as the first thermal view starts or the last one stops
+local function Update()
+	local Wanted = Heat.Viewing or Feeding
 
-	Heat.Viewing = true
-	Viewed       = Sensor
+	if Wanted == Enabled then return end
 
-	ACF.Optics.PowerOn()
-	ACF.SetSmokeInfrared(true)
+	Enabled = Wanted
 
-	for _, Ent in ents.Iterator() do Add(Ent) end
-	for Name, Func in pairs(Hooks) do hook.Add(Name, "ACF Thermal", Func) end
+	if Wanted then
+		for _, Ent in ents.Iterator() do Add(Ent) end
+		for Name, Func in pairs(SceneHooks) do hook.Add(Name, "ACF Thermal Scene", Func) end
 
-	RenderView = ACF.Detours.New("render.RenderView", RenderPausedView)
+		RenderView = ACF.Detours.New("render.RenderView", RenderPausedView)
 
-	timer.Create("ACF Thermal Sources", 0.1, 0, UpdateSources)
-	UpdateSources()
-end
+		timer.Create("ACF Thermal Sources", 0.1, 0, UpdateSources)
+		UpdateSources()
 
-local function Stop()
-	if not Heat.Viewing then return end
+		return
+	end
 
-	Heat.Viewing = false
-	Hidden   = false -- An override set over ours may still call it
-	Lighting = 0
-	render.SetLightingMode(0)
 	ACF.Detours.New("render.RenderView")
-	ACF.SetSmokeInfrared(false)
 
-	for Name in pairs(Hooks) do hook.Remove(Name, "ACF Thermal") end
+	for Name in pairs(SceneHooks) do hook.Remove(Name, "ACF Thermal Scene") end
 
 	timer.Remove("ACF Thermal Sources")
 
@@ -365,6 +380,70 @@ local function Stop()
 	Lit     = {}
 	Levels  = {}
 	Seen    = {}
+end
+
+local function Start(Sensor)
+	if Heat.Viewing then return end
+
+	Heat.Viewing = true
+	Viewed       = Sensor
+
+	ACF.Optics.PowerOn()
+
+	for Name, Func in pairs(ViewHooks) do hook.Add(Name, "ACF Thermal", Func) end
+
+	Update()
+end
+
+local function Stop()
+	if not Heat.Viewing then return end
+
+	Heat.Viewing = false
+	Hidden   = false -- An override set over ours may still call it
+	Lighting = 0
+	render.SetLightingMode(0)
+	SetSmoke(false)
+
+	for Name in pairs(ViewHooks) do hook.Remove(Name, "ACF Thermal") end
+
+	Update()
+end
+
+--- Turns thermal on for this frame's main view if it is the optic's, called before it is drawn
+function Heat.SetViewMatched(Matched)
+	if not Matched then return end
+
+	Hidden, Lighting = true, 2
+	render.SetLightingMode(2)
+	SetSmoke(true)
+end
+
+--- Keeps thermal set up while an optic feed shows it
+function Heat.SetFeeding(Wanted)
+	Feeding = Wanted
+	Update()
+end
+
+--- Renders a feed's view in thermal into the current render target, after SetFeeding(true)
+--- @param Feed table # Keeps the entities its own view asked to draw between its renders
+--- @param ViewData table # The view for render.RenderView
+function Heat.RenderFeed(Feed, ViewData)
+	local OldHidden, OldLighting, OldFrame, OldSeen, OldSmoke = Hidden, Lighting, Frame, Seen, Smoke
+
+	Feed.Frame = (Feed.Frame or 0) + 1
+	Feed.Seen  = Feed.Seen or {}
+	Frame, Seen = Feed.Frame, Feed.Seen
+	Hidden, Lighting, Passing = true, 2, true
+	render.SetLightingMode(2)
+	SetSmoke(true)
+
+	local Ok, Error = pcall(render.RenderView, ViewData)
+
+	Hidden, Lighting, Frame, Seen, Passing = OldHidden, OldLighting, OldFrame, OldSeen, false
+	render.SetLightingMode(OldLighting)
+	SetSmoke(OldSmoke)
+
+	if not Ok then ErrorNoHaltWithStack(Error) end
 end
 
 Heat.StartView = Start -- Both called by lua/acf/optics/optics_sh.lua

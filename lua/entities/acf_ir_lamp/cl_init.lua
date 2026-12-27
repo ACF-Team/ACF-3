@@ -1,6 +1,6 @@
 include("shared.lua")
 
--- Light of acf_ir_lamp entities, unseen by bare eyes: a night vision view sees what each lamp lights, and night vision or thermal sees a glare from any lamp shining near it
+-- Light of acf_ir_lamp entities, unseen by bare eyes: only a night vision view sees what each lamp lights and the glare of any lamp shining near it
 local ACF    = ACF
 local Optics = ACF.Optics
 
@@ -13,7 +13,7 @@ Optics.LampTexture    = "effects/flashlight001"
 local Glow    = Material("sprites/light_glow02_add") -- Depth tested, so whatever stands in front of the lens hides the glare
 local Class   = ACF.Classes.GetTypeByName("ACF.Components.IRLamp")
 local Lamps   = {} -- Lamp -> true, for every lamp on the client
-local Lit     = {} -- Lamp -> true, for every lit lamp while the local player looks through night vision or thermal
+local Lit     = {} -- Lamp -> true, for every lit lamp while the player's view or a feed is in night vision
 local Lights  = {} -- Lamp -> the projected texture lighting its beam while the local player looks through night vision
 
 -- Turns off the lights made by the previous copy of this file
@@ -33,7 +33,7 @@ local function CreateLight()
 	Light:SetTexture(Optics.LampTexture)
 	Light:SetFOV(Class.BeamWidth)
 	Light:SetNearZ(8)
-	Light:SetFarZ(Class.Range * ACF.MeterToInch)
+	Light:SetFarZ(math.min(Class.Range * ACF.MeterToInch, render.GetViewSetup().zfar)) -- A shadowed light reaching past the map's far plane blacks out the sky
 	Light:SetBrightness(Class.Brightness)
 	Light:SetEnableShadows(true)
 
@@ -45,13 +45,22 @@ local function RemoveLight(Lamp)
 	Lights[Lamp] = nil
 end
 
--- Refreshed a few times a second, near infrared lights the scene only in night vision, thermal sees just the glare
+--- Lights or darkens the lamps' beams for the view about to be rendered, as only night vision sees them
+function Optics.SetLampLights(Night)
+	for _, Light in pairs(Lights) do
+		Light:SetBrightness(Night and Class.Brightness or 0)
+		Light:Update()
+	end
+end
+
+-- Refreshed a few times a second, thermal sees nothing of near infrared
 timer.Create("ACF IR Lamps", 0.2, 0, function()
 	local Modes = Optics.Modes
 	local Mode  = Optics.ViewMode or Modes.Off
+	local Night = Mode == Modes.NightVision or Optics.FeedNightVision -- Of the player's view or an optic feed
 	local Found = {}
 
-	if Mode ~= Modes.Off then
+	if Night then
 		for Lamp in pairs(Lamps) do
 			if not Lamp:IsDormant() and Lamp:GetNW2Bool("ACF_LampLit") then
 				Found[Lamp] = true
@@ -62,13 +71,15 @@ timer.Create("ACF IR Lamps", 0.2, 0, function()
 	Lit = Found
 
 	for Lamp in pairs(Lights) do
-		if Mode ~= Modes.NightVision or not Found[Lamp] then RemoveLight(Lamp) end
+		if not Found[Lamp] then RemoveLight(Lamp) end
 	end
 
-	if Mode ~= Modes.NightVision then return end
-
 	for Lamp in pairs(Found) do
-		if not Lights[Lamp] then Lights[Lamp] = CreateLight() end
+		if not Lights[Lamp] then
+			Lights[Lamp] = CreateLight()
+
+			if Mode ~= Modes.NightVision then Lights[Lamp]:SetBrightness(0) end -- Only a feed wants it
+		end
 	end
 end)
 
@@ -103,8 +114,11 @@ end
 hook.Add("PostDrawTranslucentRenderables", "ACF IR Lamps", function(Depth, Skybox, Skybox3D)
 	if Depth or Skybox or Skybox3D or not next(Lit) then return end
 
+	local Mode = Optics.FeedMode or Optics.ViewMatched and Optics.ViewMode or Optics.Modes.Off -- Of the view being rendered
+
+	if Mode ~= Optics.Modes.NightVision then return end
+
 	local Eye   = EyePos()
-	local Scale = Optics.ViewMode == Optics.Modes.NightVision and Optics.LampGlareNight or 1
 
 	render.SetMaterial(Glow)
 
@@ -114,7 +128,7 @@ hook.Add("PostDrawTranslucentRenderables", "ACF IR Lamps", function(Depth, Skybo
 			local Glare, Distance = GetGlare(Lamp, Lens, Eye)
 
 			if Glare > 0 then
-				local Size = math.max(Lamp:BoundingRadius() * 1.5, Distance * Optics.LampGlareSize) * Glare * Scale
+				local Size = math.max(Lamp:BoundingRadius() * 1.5, Distance * Optics.LampGlareSize) * Glare * Optics.LampGlareNight
 
 				render.DrawSprite(Lens, Size, Size)
 				render.DrawSprite(Lens, Size * 0.4, Size * 0.4) -- A hot core inside the halo

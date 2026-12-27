@@ -12,6 +12,7 @@ end, "Optic Controller", "Optic Controllers")
 
 ENT.ACF_StaticWireInputs = {
 	"Active (Turning it on moves the view of whoever sits in the linked seat, or of the owner if no seat is linked, to the working optic with the lowest priority. An AIO controller linked to it switching its camera onto or off its optics also activates or deactivates it, the most recent of the two wins.)",
+	"Remote (If set to a non-zero value, Active doesn't move anyone's view to the optic, which is then watched on optic screens or from Starfall chips.)",
 	"Cycle (Turning it on switches to the next working optic in priority order.)",
 	"PointTrack (If set to a non-zero value, the viewer's camera holds the point it aims at once the mouse rests, instead of only slewing.)",
 	"FLIR (If set to a non-zero value, shows the thermal view to whoever looks through the optic.)",

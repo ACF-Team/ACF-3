@@ -28,9 +28,7 @@ do -- MARK: Sensor image
 
 	local Meter     = GetRenderTarget("acf_nightvision_meter", 16, 16) -- The image shrunk down to be averaged
 	local White     = Vector(1, 1, 1)
-	local Gain      = 1
-	local Target    = Gain
-	local NextMeter = 0
+	local Main      = { Gain = 1, Target = 1, NextMeter = 0 } -- Gain of the player's own view, feeds keep their own
 	local Viewed
 
 	if Optics.StopNightVision then Optics.StopNightVision() end -- Turns off a view started by the previous copy of this file
@@ -57,15 +55,15 @@ do -- MARK: Sensor image
 	end
 
 	-- Automatic brightness control: the gain is set so the image's average lands at NightBrightness on the display
-	local function UpdateGain(Sensor)
+	local function UpdateGain(Sensor, State)
 		local Now = RealTime()
 
-		if Now >= NextMeter then
-			NextMeter = Now + Optics.NightMeterDelay
-			Target    = math.Clamp(-math.log(1 - Optics.NightBrightness) / math.max(MeasureImage(), 0.001), Optics.NightMinGain, Sensor.MaxGain)
+		if Now >= State.NextMeter then
+			State.NextMeter = Now + Optics.NightMeterDelay
+			State.Target    = math.Clamp(-math.log(1 - Optics.NightBrightness) / math.max(MeasureImage(), 0.001), Optics.NightMinGain, Sensor.MaxGain)
 		end
 
-		Gain = Gain + (Target - Gain) * math.min(FrameTime() * Optics.NightGainSpeed, 1)
+		State.Gain = State.Gain + (State.Target - State.Gain) * math.min(FrameTime() * Optics.NightGainSpeed, 1)
 	end
 
 	--- @class OpticSensor
@@ -80,22 +78,33 @@ do -- MARK: Sensor image
 	--- @field Color Vector|nil # Display color, white when unset
 	--- @field Bloom table|nil # DrawBloom's darken, multiply, width, height and passes, for halos around bright spots
 
-	--- Replaces the screen with what the sensor makes of it, called from RenderScreenspaceEffects
+	--- @return table # The gain of a sensor's image just powered on, for DrawSensor
+	function Optics.NewGain()
+		return { Gain = 0, Target = 1, NextMeter = 0 }
+	end
+
+	--- Replaces the screen or render target with what the sensor makes of it
 	--- @param Sensor OpticSensor # The Thermal or NightVision table of an optic class
-	function Optics.DrawSensor(Sensor)
+	--- @param State table|nil # A feed's own gain from NewGain, the player's view's when unset
+	function Optics.DrawSensor(Sensor, State)
+		State = State or Main
+
 		local Color  = Sensor.Color or White
 		local Bloom  = Sensor.Bloom
 		local Rows   = Sensor.Rows or ScrH()
 		local Across = Rows * ScrW() / ScrH() -- Cells are square, so a wider screen has more of them across
 		local Blur   = Sensor.Blur or 0
 
-		render.UpdateScreenEffectTexture()
+		-- A feed is copied explicitly, as UpdateScreenEffectTexture leaves it uncopied inside a render target
+		if State == Main then render.UpdateScreenEffectTexture() else render.CopyRenderTargetToTexture(render.GetScreenEffectTexture()) end
 
 		if Sensor.MaxGain then
-			UpdateGain(Sensor) -- After the copy above, which bloom overwrites with the finished image every frame
+			UpdateGain(Sensor, State) -- After the copy above, which bloom overwrites with the finished image every frame
 		else
-			Gain = Gain + (1 - Gain) * math.min(FrameTime() * Optics.ThermalRampSpeed, 1)
+			State.Gain = State.Gain + (1 - State.Gain) * math.min(FrameTime() * Optics.ThermalRampSpeed, 1)
 		end
+
+		local Gain = State.Gain
 
 		Display:SetFloat("$c0_x", math.random() * 100)
 		Display:SetFloat("$c0_y", Gain)
@@ -119,13 +128,13 @@ do -- MARK: Sensor image
 	end
 
 	local function Draw()
-		Optics.DrawSensor(Viewed)
+		if Optics.ViewMatched then Optics.DrawSensor(Viewed) end
 	end
 
 	--- Starts a sensor's image from black, brightening to its gain as the sensor powers on
 	function Optics.PowerOn()
-		Gain      = 0
-		NextMeter = 0 -- Measures the image on the first frame, so the gain rises toward this scene's level rather than the last one's
+		Main.Gain      = 0
+		Main.NextMeter = 0 -- Measures the image on the first frame, so the gain rises toward this scene's level rather than the last one's
 	end
 
 	--- @param Sensor OpticSensor # The NightVision table of the viewed optic's class
@@ -165,6 +174,23 @@ do -- MARK: View switching
 
 		if Mode == Modes.Thermal then Heat.StartView(Sensor) elseif Mode == Modes.NightVision then Optics.StartNightVision(Sensor) end
 	end
+
+	-- Another CalcView, such as a chip's, can take the view while an optic is in use, which then draws without its sensor
+	hook.Add("PreRender", "ACF Optic View", function()
+		Optics.ViewMatched = false
+	end)
+
+	-- The first hook to know the final view, before any of it is drawn
+	hook.Add("RenderScene", "ACF Optic View", function(Origin, Angles, FOV)
+		if Current == Modes.Off then return end
+
+		local Matched = Optics.IsOpticView(Origin, Angles, FOV)
+
+		Optics.ViewMatched = Matched
+
+		if Current == Modes.Thermal then Heat.SetViewMatched(Matched) end
+		if Optics.SetLampLights then Optics.SetLampLights(Matched and Current == Modes.NightVision) end
+	end)
 
 	--- @return table|nil # The Thermal or NightVision table of the optic's class for that mode, nil until its class has arrived
 	--- @return number|nil # The mode it shows, night vision for an optic without a thermal imager

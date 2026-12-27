@@ -17,7 +17,7 @@ local function SetLit(Entity, Lit)
 	if Entity.Lit == Lit then return end
 
 	Entity.Lit = Lit
-	Entity:SetNW2Bool("ACF_LampLit", Lit) -- Clients looking through night vision or thermal draw its light
+	Entity:SetNW2Bool("ACF_LampLit", Lit) -- Clients looking through night vision draw its light
 	WireLib.TriggerOutput(Entity, "Lit", Lit and 1 or 0)
 	Entity:UpdateOverlay()
 end

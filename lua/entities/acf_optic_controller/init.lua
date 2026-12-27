@@ -14,10 +14,12 @@ local ThinkDelay  = 0.25
 local MaxRange    = ACF.MaxTraceLength
 local Forward     = Vector(1, 0, 0)
 local Cameras     = {} -- Controllers with their Active input on, aimed every tick
+local Watched     = {} -- Player -> controller -> when they stop counting as watching its feed
 
 util.AddNetworkString("ACF_Optic_Aim")
 util.AddNetworkString("ACF_Optic_Input")
 util.AddNetworkString("ACF_Optic_Filter")
+util.AddNetworkString("ACF_Optic_Watch")
 
 --===============================================================================================--
 -- Local Funcs and Vars
@@ -48,6 +50,7 @@ local function SetFOV(Entity, FOV)
 	if Entity.FOV == FOV then return end
 
 	Entity.FOV = FOV
+	Entity:SetNW2Float("ACF_OpticViewFOV", FOV) -- Read by the clients rendering its feed
 	WireLib.TriggerOutput(Entity, "FOV", FOV)
 end
 
@@ -224,6 +227,11 @@ ACF.AddInputAction("acf_optic_controller", "Active", function(Entity, Value)
 
 	Entity.InputActive = Active
 	SetActive(Entity, Active, false)
+end)
+
+-- While on, Active doesn't take anyone's camera, for watching the optic on screens or from chips
+ACF.AddInputAction("acf_optic_controller", "Remote", function(Entity, Value)
+	Entity.Remote = tobool(Value)
 end)
 
 ACF.AddInputAction("acf_optic_controller", "Cycle", function(Entity, Value)
@@ -453,10 +461,28 @@ net.Receive("ACF_Optic_Input", function(_, Player)
 	Controller:TriggerInput(Name, Value and 1 or 0)
 end)
 
+-- Sent by a client rendering the controller's feed, only its owner, so asking doesn't reveal other players' optics
+net.Receive("ACF_Optic_Watch", function(_, Player)
+	local Controller = Entity(net.ReadUInt(MAX_EDICT_BITS))
+
+	if not IsValid(Controller) or Controller:GetClass() ~= "acf_optic_controller" then return end
+	if Controller:CPPIGetOwner() ~= Player then return end
+
+	Watched[Player]             = Watched[Player] or {}
+	Watched[Player][Controller] = CurTime() + 1.5
+end)
+
+hook.Add("PlayerDisconnected", "ACF Optic Watch", function(Player) Watched[Player] = nil end)
+
 -- The server sends its viewer what the optic sees, wherever it is
 hook.Add("SetupPlayerVisibility", "ACF Optic Camera", function(Player)
 	for Entity in pairs(Cameras) do
 		if Entity.PVSViewer == Player and IsValid(Entity) and IsValid(Entity.Optic) then AddOriginToPVS(Entity.Optic:GetPos()) end
+	end
+
+	for Entity, Expires in pairs(Watched[Player] or {}) do
+		if not IsValid(Entity) or Expires < CurTime() then Watched[Player][Entity] = nil continue end
+		if IsValid(Entity.Optic) then AddOriginToPVS(Entity.Optic:GetPos()) end
 	end
 end)
 
@@ -479,6 +505,7 @@ do -- Spawning
 
 		-- Inactive, its optics looking straight ahead
 		self.Active      = false
+		self.Remote      = false
 		self.InputActive = false
 		self.InputCycle  = false
 		self.InputAngle  = Angle()
@@ -519,6 +546,7 @@ end
 
 function ENT:Disable()
 	SetMode(self, Modes.Off)
+	self:SetNW2Bool("ACF_OpticOn", false)
 	Cameras[self] = nil
 end
 
@@ -535,18 +563,32 @@ end
 hook.Add("PlayerSwitchFlashlight", "ACF Thermal Optic", function(Player, Enabled)
 	if not Enabled then return end
 
+	local Feeds = Watched[Player]
+
 	for Controller in pairs(Heat.Watchers) do
 		if Controller:GetNW2Entity("ACF_OpticViewer") == Player then return false end
+		if Feeds and (Feeds[Controller] or 0) > CurTime() then return false end
 	end
 end)
 
--- Heat is only networked while somebody looks through an optic in thermal
+--- @return table # The players watching the controller's feed
+local function GetFeedWatchers(Entity)
+	local Players = {}
+
+	for Player, List in pairs(Watched) do
+		if (List[Entity] or 0) > CurTime() then Players[#Players + 1] = Player end
+	end
+
+	return Players
+end
+
+-- Heat is only networked while somebody looks through an optic in thermal, or watches its feed
 function ENT:Think()
 	CheckOptic(self) -- Keeps the Optic output current while inactive too
 
 	local AIOViewer = GetAIOViewer(self)
 	local Holder    = GetViewer(self)
-	local Camera    = self.Active and not self.ByAIO and Cameras[self] ~= nil and IsValid(Holder)
+	local Camera    = self.Active and not self.Remote and not self.ByAIO and Cameras[self] ~= nil and IsValid(Holder)
 	local Viewer    = Camera and Holder or AIOViewer or NULL
 	local Viewing   = IsValid(Viewer) and self.Optic ~= nil
 
@@ -573,9 +615,19 @@ function ENT:Think()
 	end
 
 	self.PVSViewer = AIOViewer or self.CameraViewer
-	Heat.Watchers[self] = Viewing and self.Mode == Modes.Thermal or nil
+	self:SetNW2Bool("ACF_OpticOn", Cameras[self] ~= nil and self.Optic ~= nil) -- Feeds show while the optic is aimed
+	local FeedWatchers = GetFeedWatchers(self)
 
-	if Heat.Watchers[self] and Viewer:FlashlightIsOn() then Viewer:Flashlight(false) end
+	Heat.Watchers[self] = (Viewing or FeedWatchers[1] ~= nil) and self.Mode == Modes.Thermal or nil
+
+	-- Neither a direct view nor a feed in thermal can have the watcher's flashlight on
+	if Heat.Watchers[self] then
+		if Viewing then FeedWatchers[#FeedWatchers + 1] = Viewer end
+
+		for _, Player in ipairs(FeedWatchers) do
+			if IsValid(Player) and Player:FlashlightIsOn() then Player:Flashlight(false) end
+		end
+	end
 
 	if self.Viewing ~= Viewing then
 		self.Viewing = Viewing
