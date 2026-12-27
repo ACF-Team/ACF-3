@@ -65,13 +65,13 @@ local function LoadDupe(name, path)
 			local InvalidConditions = (SysTime() - Start > 5) or not IsValid(Player)
 			local Weapon = Player:GetActiveWeapon()
 			local IsToolGun = IsValid(Weapon) and Weapon:GetClass() == "gmod_tool"
-			local ValidConditions = IsToolGun and Weapon:GetMode() == "advdupe2" and AdvDupe2.Info ~= nil
+			local ValidConditions = IsToolGun and Weapon:GetMode() == "advdupe2" and AdvDupe2.Info ~= nil and IsValid(AdvDupe2.Info.File) -- Its labels are stale after a spawn menu reload
 
 			if InvalidConditions or ValidConditions then
+				hook.Remove("Think", "ACF_WaitForToolGun") -- First, so an error can't repeat every frame
 				if ValidConditions then
 					AdvDupe2.LoadGhosts(dupe, info, moreinfo, name)
 				end
-				hook.Remove("Think", "ACF_WaitForToolGun")
 			end
 		end)
 		spawnmenu.ActivateTool("advdupe2")
@@ -83,8 +83,6 @@ end
 local function BuildBrowser()
 	local DupePath = "data_static/acf_public_dupes"
 	local ImagePath = "materials/acf_public_dupes"
-	local CurrentDupeName = nil
-	local CurrentDupePath = nil
 
 	-- SQL Initialization
 	sql.Query("DROP TABLE IF EXISTS DupeData")
@@ -128,12 +126,6 @@ local function BuildBrowser()
 	SideColumn:Dock(LEFT)
 	SideColumn:SetWide(SideW)
 
-	local DupeLoadButton = vgui.Create("DButton", SideColumn)
-	DupeLoadButton:SetText("Load Selected")
-	DupeLoadButton:SetFont("ACF_Dupe_Control")
-	DupeLoadButton:SetTall(ElemH)
-	DupeLoadButton:Dock(BOTTOM)
-
 	local SideScroll = vgui.Create("DScrollPanel", SideColumn)
 	SideScroll:Dock(FILL)
 
@@ -143,12 +135,12 @@ local function BuildBrowser()
 	local InfoPanel = SideScroll:Add("ACF_Panel")
 	InfoPanel:Dock(TOP)
 
-	-- File and pack info
-	local InfoContent, InfoCat = InfoPanel:AddCollapsible("Dupe Information", true)
+	-- What the tiles don't show
+	local InfoContent, InfoCat = InfoPanel:AddCollapsible("Extra Information", true)
 	InfoCat.Header:SetFont("ACF_Dupe_Title")
 	InfoCat.Header:SetTall(CollH)
 	local Labels = {}
-	for _, name in ipairs({"Name", "Author", "Cost", "Type", "Weight", "Description", "Date", "Time", "Size"}) do
+	for _, name in ipairs({"Author", "Weight", "Description", "Date", "Time", "Size"}) do
 		Labels[name] = InfoContent:AddLabel(name .. ": ")
 		Labels[name]:SetFont("ACF_Dupe_Label")
 	end
@@ -160,10 +152,12 @@ local function BuildBrowser()
 	local DupeSheet = vgui.Create("DPropertySheet", SelectPanel)
 	DupeSheet:Dock(FILL)
 
-	local function OnDupeSelected(_, _, New)
-		if not New or not New.Data then return end
+	local function GetDupeFile(dupe)
+		return DupePath .. "/" .. dupe.packid .. "/" .. dupe.path .. ".txt"
+	end
 
-		local FilePath = DupePath .. "/" .. New.Data.packid .. "/" .. New.Data.path .. ".txt"
+	local function ShowInfo(dupe)
+		local FilePath = GetDupeFile(dupe)
 		local readFile = file.Open(FilePath, "rb", "GAME")
 		if not readFile then return end
 
@@ -173,21 +167,25 @@ local function BuildBrowser()
 		local success, info = pcall(GetInfo, readData:sub(7))
 
 		if success then
-			Labels.Name:SetText("Name: " .. (New.Data.name or "Unknown"))
 			Labels.Date:SetText("Date: " .. (info.date or "Unknown"))
 			Labels.Time:SetText("Time: " .. (info.time or "Unknown"))
 			Labels.Size:SetText("Size: " .. string.NiceSize(tonumber(info.size or 0)))
 
-			for _, name in ipairs({"Author", "Cost", "Type", "Weight"}) do
-				Labels[name]:SetText(name .. ": " .. (New.Data[string.lower(name)] or "Unknown"))
+			for _, name in ipairs({"Author", "Weight"}) do
+				Labels[name]:SetText(name .. ": " .. (dupe[string.lower(name)] or "Unknown"))
 			end
 
-			local Description = New.Data.description ~= "" and New.Data.description or DefaultDescription
+			local Description = dupe.description ~= "" and dupe.description or DefaultDescription
 			Labels.Description:SetText("Description: " .. Description)
-
-			CurrentDupeName = New.Data.name
-			CurrentDupePath = FilePath
 		end
+	end
+
+	local function OnDupeClicked(_, _, New)
+		if not New or not New.Data then return end
+
+		LoadDupe(New.Data.name, GetDupeFile(New.Data)) -- While the menu is open, so the tool's panel can build
+		g_SpawnMenu:SetHangOpen(false) -- Otherwise Close only releases the hold from having used a text entry
+		g_SpawnMenu:Close()
 	end
 
 	local ListContainer = vgui.Create("DPanel")
@@ -195,7 +193,7 @@ local function BuildBrowser()
 
 	local DupeList = vgui.Create("DPanelSelect", ListContainer)
 	DupeList:Dock(FILL)
-	DupeList.OnActivePanelChanged = OnDupeSelected
+	DupeList.OnActivePanelChanged = OnDupeClicked
 
 	local PackLists = {}
 	local Packs = sql.Query("SELECT packid, packname FROM PackData")
@@ -206,17 +204,9 @@ local function BuildBrowser()
 
 			local PackList = vgui.Create("DPanelSelect", PackContainer)
 			PackList:Dock(FILL)
-			PackList.OnActivePanelChanged = OnDupeSelected
+			PackList.OnActivePanelChanged = OnDupeClicked
 
 			PackLists[pack.packid] = PackList
-		end
-	end
-
-	DupeLoadButton.DoClick = function()
-		if CurrentDupePath then
-			g_SpawnMenu:SetHangOpen(false) -- Otherwise Close only releases the hold from having used a text entry
-			g_SpawnMenu:Close()
-			LoadDupe(CurrentDupeName, CurrentDupePath)
 		end
 	end
 
@@ -280,11 +270,36 @@ local function BuildBrowser()
 		local Icon = vgui.Create("DImageButton")
 		Icon:SetSize(sz, sz)
 		Icon:SetMaterial(Material(FilePath .. ".jpg"))
-		Icon:SetTooltip(dupe.name)
+		Icon:SetTooltip("Click to spawn dupe")
+		Icon:SetTooltipDelay(0)
 		Icon.Data = dupe
-		Icon.PaintOver = function(_, w, h)
-			draw.SimpleTextOutlined(dupe.name, "ACF_Dupe_Label", 5, 3, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 1, color_black)
-			draw.SimpleTextOutlined(dupe.author, "ACF_Dupe_Label", w - 5, h - 3, color_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_BOTTOM, 1, color_black)
+		Icon.OnCursorEntered = function(Panel)
+			Panel:InvalidateLayout(true) -- What DImageButton does by default
+			ShowInfo(dupe)
+		end
+		local Cost = "$" .. math.Round(tonumber(dupe.cost))
+
+		-- Shorten names that would run into the cost
+		surface.SetFont("ACF_Dupe_Label")
+		local CostW, TextH = surface.GetTextSize(Cost)
+		local Room = sz - CostW - 15
+		local StripH = TextH + 6
+		local Name = dupe.name
+		if surface.GetTextSize(Name) > Room then
+			while #Name > 0 and surface.GetTextSize(Name .. "...") > Room do Name = Name:sub(1, -2) end
+			Name = Name .. "..."
+		end
+
+		Icon.m_Image.PaintOver = function(_, w, h) -- On the image, as selecting replaces the button's PaintOver
+			-- Shade the top and bottom strips so the text reads over bright images
+			surface.SetDrawColor(0, 0, 0, 140)
+			surface.DrawRect(0, 0, w, StripH)
+			surface.DrawRect(0, h - StripH, w, StripH)
+
+			draw.SimpleTextOutlined(Name, "ACF_Dupe_Label", 5, 3, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 1, color_black)
+			draw.SimpleTextOutlined(Cost, "ACF_Dupe_Label", w - 5, 3, color_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP, 1, color_black)
+			draw.SimpleTextOutlined(dupe.type, "ACF_Dupe_Label", 5, h - 3, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_BOTTOM, 1, color_black)
+			draw.SimpleTextOutlined(dupe.packname, "ACF_Dupe_Label", w - 5, h - 3, color_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_BOTTOM, 1, color_black)
 		end
 		return Icon
 	end
