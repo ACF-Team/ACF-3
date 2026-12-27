@@ -2,7 +2,7 @@ local ACF = ACF
 
 -- Center of mass, lift and thrust of the aircraft you're looking at while building
 
-local Enabled = CreateClientConVar("acf_aircraft_balance", 0, true, false, "Draws the center of mass, lift and thrust of aircraft you look at with the physgun or an ACF tool.", 0, 1)
+local Enabled = CreateClientConVar("acf_aircraft_balance", 1, true, false, "Draws the center of mass, lift and thrust of aircraft you look at with the physgun or an ACF tool.", 0, 1)
 
 local MaxDistance = 2048 -- inches
 local PollEvery   = 0.5  -- seconds
