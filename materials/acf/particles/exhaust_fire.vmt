@@ -1,0 +1,9 @@
+"UnlitGeneric"
+{
+	"$basetexture" "acf/particles/exhaust_fire"
+	"$additive" "1"
+	"$translucent" "1"
+	"$vertexcolor" "1"
+	"$vertexalpha" "1"
+	"$nocull" "1"
+}

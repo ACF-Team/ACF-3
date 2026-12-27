@@ -2,11 +2,6 @@ include("shared.lua")
 
 DEFINE_BASECLASS("acf_base_scalable")
 
-ENT.RenderGroup = RENDERGROUP_BOTH
-
-local Glow  = Material("sprites/light_glow02_add")
-local Flame = Color(255, 160, 60)
-
 function ENT:Think(...)
 	local Burn = self:GetNW2Float("ACF_BurnerFlame", 0)
 
@@ -22,6 +17,8 @@ function ENT:Think(...)
 		self.Roar = nil
 	end
 
+	ACF.RunAircraftEffects(self, Burn > 0)
+
 	return BaseClass.Think(self, ...)
 end
 
@@ -31,15 +28,21 @@ function ENT:OnRemove(...)
 	return BaseClass.OnRemove and BaseClass.OnRemove(self, ...)
 end
 
-function ENT:DrawTranslucent(...)
-	BaseClass.DrawTranslucent(self, ...)
+local Warm = Vector(255, 175, 90)
 
+function ENT:DriveEffects(Fx, _, Distance)
 	local Burn = self:GetNW2Float("ACF_BurnerFlame", 0)
-	if Burn <= 0 then return end
+	if Burn <= 0 then return false end
 
-	local Up = self:GetUp()
-	local Size = 30 + 50 * Burn
+	local Up   = self:GetUp()
+	local Size = self:BoundingRadius() / 9.9
+	local Pos  = self:GetPos() + Up * 13 * Size
 
-	render.SetMaterial(Glow)
-	render.DrawSprite(self:GetPos() + Up * Size * 0.6, Size, Size * 1.6, Flame)
+	ACF.DriveBurner(Fx, Pos, Up, Size, Burn)
+	ACF.DriveHeat(Fx, "Heat", Pos + Up * 150 * Size, Up, 14 * Size, Burn, Distance)
+
+	local Day = Fx:GetDay(Pos)
+	if Day < 0.7 and Distance < 6000 then Fx:Light(self, Pos + Up * 70 * Size, Warm, 520, Burn * (1 - Day)) end
+
+	return true
 end

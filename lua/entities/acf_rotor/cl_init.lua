@@ -21,7 +21,24 @@ function ENT:Think(...)
 		self:SetRenderBounds(Vector(-R, -R, -R * 0.25), Vector(R, R, R * 0.25))
 	end
 
+	ACF.RunAircraftEffects(self, abs(RPM) > 40)
+
 	return BaseClass.Think(self, ...)
+end
+
+-- Dust off the ground under it
+function ENT:DriveEffects(Fx)
+	local RPM = abs(self:GetNW2Float("ACF_RotorRPM", 0))
+	if RPM < 40 or self:GetNW2Int("ACF_RotorBlades", 2) <= 0 then return false end
+
+	local D     = self:GetNW2Float("ACF_RotorDiameter", 100)
+	local Tip   = D * math.pi * RPM / 60 / 7000 -- against about 180 m/s
+	local Pitch = 0.3 + 0.7 * math.Clamp(self:GetNW2Float("ACF_RotorCollective", 0) / 9, 0, 1)
+	local Power = math.Clamp(Tip * Tip * Pitch, 0, 1)
+
+	ACF.DriveWash(Fx, "Wash", self:GetPos(), -self:GetUp(), D * 0.5, D * 1.6, 420 + 420 * Power, Power)
+
+	return true
 end
 
 local Turn   = Angle()

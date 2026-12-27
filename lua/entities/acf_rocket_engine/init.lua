@@ -41,6 +41,7 @@ function ENT:ACF_PostUpdateEntityData()
 
 	self:SetNW2Float("ACF_RocketDiameter", Specs.Diameter / InchToMeter)
 	self:SetNW2Float("ACF_RocketLength", Specs.Length / InchToMeter)
+	self:SetNW2String("ACF_RocketType", Specs.Type)
 end
 
 ACF.AddInputAction("acf_rocket_engine", "Ignite", function(Entity, Value)

@@ -22,6 +22,10 @@ local min, max, Clamp = math.min, math.max, math.Clamp
 local TurbineFuels = { ["ACF.FuelTypes.JetFuel"] = 1, ["ACF.FuelTypes.Diesel"] = 0.97 }
 local SimpleFuels  = { ["ACF.FuelTypes.JetFuel"] = 1, ["ACF.FuelTypes.Petrol"] = 1 }
 
+-- How much an engine smokes. The J79 was known for it, so was the MiG-29's
+local Smokes = { Early = 0.7, ColdWar = 0.8, Modern = 0.12 }
+local Sooty  = { RU = 1.25, CN = 1.1 }
+
 function ENT:ACF_PreSpawn()
 	self:SetScaledModel(ACF.AircraftModels.jet_axial)
 end
@@ -56,6 +60,7 @@ function ENT:ACF_PostUpdateEntityData()
 	self:SetNW2Bool("ACF_JetBurner", Specs.Afterburner)
 	self:SetNW2String("ACF_JetType", Specs.Type)
 	self:SetNW2String("ACF_JetNozzle", self.NozzleKind)
+	self:SetNW2Float("ACF_JetSmoke", Specs.Turbine and (Smokes[self:ACF_GetUserVar("Era")] or 0) * (Sooty[self:ACF_GetUserVar("Design")] or 1) / (1 + Specs.Bypass) or 0)
 
 	if not self.FrontTrace then
 		local Jet = self
