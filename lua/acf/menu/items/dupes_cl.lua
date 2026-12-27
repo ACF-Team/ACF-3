@@ -242,14 +242,13 @@ local function CreateMenu(Menu)
 		FilterCat.Header:SetFont("ACF_Dupe_Title")
 		FilterCat.Header:SetTall(CollH)
 
-		local FilterAuthor = FilterContent:AddComboBox("Author")
-		FilterAuthor:SetFont("ACF_Dupe_Control")
-		FilterAuthor:SetTall(ElemH)
-		FilterAuthor:AddChoice("Any Author", nil)
-		FilterAuthor:ChooseOptionID(1)
-		local Authors = sql.Query("SELECT DISTINCT author FROM PackData")
-		if Authors then
-			for _, author in ipairs(Authors) do FilterAuthor:AddChoice(author.author, author.author) end
+		local FilterPack = FilterContent:AddComboBox("Pack")
+		FilterPack:SetFont("ACF_Dupe_Control")
+		FilterPack:SetTall(ElemH)
+		FilterPack:AddChoice("Any Pack", nil)
+		FilterPack:ChooseOptionID(1)
+		if Packs then
+			for _, pack in ipairs(Packs) do FilterPack:AddChoice(pack.packname, pack.packid) end
 		end
 
 		local FilterType = FilterContent:AddComboBox("Type")
@@ -262,15 +261,15 @@ local function CreateMenu(Menu)
 			for _, type in ipairs(Types) do FilterType:AddChoice(type.type, type.type) end
 		end
 
-		local WeightData = sql.QueryRow("SELECT min(weight) AS Min, max(weight) AS Max FROM DupeData")
-		local WMin, WMax = WeightData.Min, WeightData.Max
-		local FilterWeightMin = FilterContent:AddSlider("Min Weight", WMin, WMax)
-		FilterWeightMin.Label:SetFont("ACF_Dupe_Control")
-		FilterWeightMin:SetTall(SliderH)
-		local FilterWeightMax = FilterContent:AddSlider("Max Weight", WMin, WMax)
-		FilterWeightMax.Label:SetFont("ACF_Dupe_Control")
-		FilterWeightMax:SetTall(SliderH)
-		FilterWeightMax:SetValue(WMax)
+		local FilterMobility = FilterContent:AddComboBox("Mobility")
+		FilterMobility:SetFont("ACF_Dupe_Control")
+		FilterMobility:SetTall(ElemH)
+		FilterMobility:AddChoice("Any Mobility", nil)
+		FilterMobility:ChooseOptionID(1)
+		local MobilityOptions = sql.Query("SELECT DISTINCT mobility FROM DupeData")
+		if MobilityOptions then
+			for _, option in ipairs(MobilityOptions) do FilterMobility:AddChoice(option.mobility, option.mobility) end
+		end
 
 		local CostData = sql.QueryRow("SELECT min(cost) AS Min, max(cost) AS Max FROM DupeData")
 		local CMin, CMax = CostData.Min, CostData.Max
@@ -282,15 +281,16 @@ local function CreateMenu(Menu)
 		FilterCostMax:SetTall(SliderH)
 		FilterCostMax:SetValue(CMax)
 
-		local FilterMobility = FilterContent:AddComboBox("Mobility")
-		FilterMobility:SetFont("ACF_Dupe_Control")
-		FilterMobility:SetTall(ElemH)
-		FilterMobility:AddChoice("Any Mobility", nil)
-		FilterMobility:ChooseOptionID(1)
-		local MobilityOptions = sql.Query("SELECT DISTINCT mobility FROM DupeData")
-		if MobilityOptions then
-			for _, option in ipairs(MobilityOptions) do FilterMobility:AddChoice(option.mobility, option.mobility) end
-		end
+		local SortLabel = FilterContent:AddLabel("Sort By")
+		SortLabel:SetFont("ACF_Dupe_Control")
+
+		local SortBy = FilterContent:AddComboBox("Sort By")
+		SortBy:SetFont("ACF_Dupe_Control")
+		SortBy:SetTall(ElemH)
+		SortBy:AddChoice("None", nil)
+		SortBy:AddChoice("Cost", "cost")
+		SortBy:AddChoice("Weight", "weight")
+		SortBy:ChooseOptionID(1)
 
 		local function CreateDupeIcon(dupe, sz)
 			local FilePath = ImagePath .. "/" .. dupe.packid .. "/" .. dupe.path
@@ -302,21 +302,18 @@ local function CreateMenu(Menu)
 			return Icon
 		end
 
-		local ApplyFilter = FilterPanel:AddButton("Apply Filters")
-		ApplyFilter:SetFont("ACF_Dupe_Control")
-		ApplyFilter:SetTall(ElemH)
-		ApplyFilter:Dock(BOTTOM)
-		ApplyFilter.DoClick = function()
-			local _, author = FilterAuthor:GetSelected()
+		local function ApplyFilter()
+			local _, pack = FilterPack:GetSelected()
 			local _, type = FilterType:GetSelected()
 			local _, mobility = FilterMobility:GetSelected()
-			local wmin, wmax = FilterWeightMin:GetValue(), FilterWeightMax:GetValue()
+			local _, sort = SortBy:GetSelected()
 			local cmin, cmax = FilterCostMin:GetValue(), FilterCostMax:GetValue()
 
-			local query = "SELECT * FROM DupeData NATURAL JOIN PackData WHERE weight BETWEEN " .. wmin .. " AND " .. wmax .. " AND cost BETWEEN " .. cmin .. " AND " .. cmax
-			if author then query = query .. " AND author = " .. sql.SQLStr(author) end
+			local query = "SELECT * FROM DupeData NATURAL JOIN PackData WHERE cost BETWEEN " .. cmin .. " AND " .. cmax
+			if pack then query = query .. " AND packid = " .. sql.SQLStr(pack) end
 			if type then query = query .. " AND type = " .. sql.SQLStr(type) end
 			if mobility then query = query .. " AND mobility = " .. sql.SQLStr(mobility) end
+			if sort then query = query .. " ORDER BY " .. sort end
 
 			local sz = IconSz
 
@@ -332,7 +329,21 @@ local function CreateMenu(Menu)
 			end
 		end
 
-		ApplyFilter.DoClick() -- Load initial list with default filters
+		-- Each change restarts the timer, so a slider drag runs one query with the latest values
+		local function QueueFilter()
+			timer.Create("ACF_DupeFilter", 0.25, 1, function()
+				if IsValid(DupeFrame) then ApplyFilter() end
+			end)
+		end
+
+		FilterPack.OnSelect = QueueFilter
+		FilterType.OnSelect = QueueFilter
+		FilterMobility.OnSelect = QueueFilter
+		FilterCostMin.OnValueChanged = QueueFilter
+		FilterCostMax.OnValueChanged = QueueFilter
+		SortBy.OnSelect = QueueFilter
+
+		ApplyFilter() -- Load initial list with default filters
 	end
 end
 
