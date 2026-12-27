@@ -1,0 +1,16 @@
+VertexLitGeneric
+{
+	$basetexture "models/acf/aircraft/engines"
+	$bumpmap "models/acf/aircraft/engines_normal"
+	$surfaceprop metal
+
+	$phong 1
+	$phongfresnelranges "[1 1 2]"
+	$phongtint "[0.6 0.6 0.8]"
+	$phongexponent 3
+	$phongboost 0.08
+
+	$blendtintbybasealpha 1
+
+	$model 1
+}

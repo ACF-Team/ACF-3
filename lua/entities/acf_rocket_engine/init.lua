@@ -12,14 +12,22 @@ local InchToMeter = 0.0254
 local MassEvery   = 0.5 -- seconds between mass updates while it burns
 
 function ENT:ACF_PreSpawn()
-	self:SetScaledModel("models/holograms/hq_cylinder.mdl")
-	self:SetMaterial("phoenix_storms/metalset_1-2")
+	self:SetScaledModel(ACF.AircraftModels.rocket_engine)
 end
 
 function ENT:ACF_PostUpdateEntityData()
 	local Specs = ACF.RocketSpecs(self:ACF_GetUserVar("Type"), self:ACF_GetUserVar("Thrust"), self:ACF_GetUserVar("BurnTime"))
 
 	-- Thrust along Up, the exhaust comes out the bottom
+	local Design = self:ACF_GetUserVar("Design")
+	local Look   = ACF.AircraftDesigns[Design] or ACF.AircraftDesigns.US
+
+	-- Solid motors have the one nozzle at the end of the grain
+	ACF.DressAircraftPart(self, ACF.AircraftModels.rocket_engine, Design, {
+		motor = Specs.Type == "Liquid" and 1 or Specs.Type == "Hypergolic" and 2 or 0,
+		bell  = Specs.Type ~= "Solid" and Look.Bell or 0,
+	})
+
 	self:SetSize(Vector(Specs.Diameter, Specs.Diameter, Specs.Length) / InchToMeter)
 
 	self.Specs       = Specs

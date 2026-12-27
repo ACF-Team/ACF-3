@@ -5,7 +5,7 @@ include("shared.lua")
 
 -- Size is set by the gear before Spawn. A frictionless sphere: it holds the aircraft up, the gear works out the tyre's grip
 function ENT:Initialize()
-	self:SetModel("models/holograms/hq_cylinder.mdl")
+	self:SetModel(ACF.AircraftModels.gear_wheel)
 
 	local Size = self.Size or 4
 

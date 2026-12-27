@@ -29,10 +29,10 @@ ACF.Menu.RegisterPage({
 		Menu:AddField(Surface, "Rate")
 
 		local Base    = Menu:AddCollapsible("#acf.menu.control_surfaces.info", nil, "icon16/shape_rotate_clockwise.png")
-		local Preview = Base:AddModelPreview("models/holograms/cube.mdl", true, "Primary")
+		local Preview = Base:AddModelPreview(ACF.AircraftModels.control_surface, true, "Primary")
 
 		Preview:UpdateSettings({ FOV = 120, Height = 120, AngOffset = Angle(0, -90, 0) })
-		Preview:UpdateModel("models/holograms/cube.mdl", "hunter/myplastic")
+		Preview:UpdateModel(ACF.AircraftModels.control_surface)
 
 		local function UpdatePreviewSize()
 			if not IsValid(Preview) then return end

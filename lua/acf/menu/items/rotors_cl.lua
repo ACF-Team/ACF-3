@@ -26,6 +26,7 @@ ACF.Menu.RegisterPage({
 		Menu:AddField(Rotor, "Chord")
 		Menu:AddField(Rotor, "Hub")
 		Menu:AddField(Rotor, "RatedRPM")
+		Menu:AddField(Rotor, "Design")
 
 		local Tip = Menu:AddLabel()
 

@@ -112,6 +112,7 @@ ACF.Entities.AutoRegister(2026112204, function()
 		{ Value = "Axial", Label = "#acf.menu.jets.axial" },
 	}})
 	MENU_FIELD("String",  "Nozzle",      {Title = "#acf.menu.fields.acf_jet.nozzle", Default = "Fixed", Choices = ACF.NozzleChoices})
+	MENU_FIELD("String",  "Design",      {Title = "#acf.menu.fields.design", Default = "US", Choices = ACF.AircraftDesignChoices})
 end, "Jet")
 
 ENT.ACF_StaticWireInputs = {

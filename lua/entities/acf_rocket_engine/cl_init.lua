@@ -32,6 +32,15 @@ function ENT:OnRemove(...)
 	return BaseClass.OnRemove and BaseClass.OnRemove(self, ...)
 end
 
+local Turn = Angle()
+
+function ENT:Draw(...)
+	Turn:SetUnpacked(self:GetNW2Float("ACF_RocketNozzlePitch", 0), 0, -self:GetNW2Float("ACF_RocketNozzleYaw", 0))
+	ACF.TurnBone(self, "gimbal", Turn)
+
+	return BaseClass.Draw(self, ...)
+end
+
 function ENT:DrawTranslucent(...)
 	BaseClass.DrawTranslucent(self, ...)
 

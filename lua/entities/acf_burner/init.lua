@@ -10,14 +10,14 @@ local Energy = 46e6 -- J per kg of fuel, propane and petrol alike
 local Fuels  = { ["ACF.FuelTypes.Petrol"] = true, ["ACF.FuelTypes.JetFuel"] = true }
 
 function ENT:ACF_PreSpawn()
-	self:SetScaledModel("models/holograms/hq_cylinder.mdl")
-	self:SetMaterial("phoenix_storms/metalset_1-2")
+	self:SetScaledModel(ACF.AircraftModels.burner)
 end
 
 function ENT:ACF_PostUpdateEntityData()
 	local Power = self:ACF_GetUserVar("Power")
 
 	-- Balloon burners: about 3 MW in a coil the size of a bucket
+	ACF.DressAircraftPart(self, ACF.AircraftModels.burner)
 	self:SetSize(Vector(10, 10, 14) * math.Clamp((Power / 3000) ^ 0.3, 0.6, 2))
 	ACF.Contraption.SetMass(self, 8 + Power / 300)
 

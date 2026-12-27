@@ -38,6 +38,7 @@ ACF.Entities.AutoRegister(2026112206, function()
 	MENU_FIELD("Number", "Thrust",   {Title = "#acf.menu.fields.acf_rocket_engine.thrust", Min = 0.5, Max = 500, Default = 10, Decimals = 1})
 	MENU_FIELD("Number", "BurnTime", {Title = "#acf.menu.fields.acf_rocket_engine.burn_time", Min = 1, Max = 600, Default = 10, Decimals = 0})
 	MENU_FIELD("String", "Nozzle",   {Title = "#acf.menu.fields.acf_rocket_engine.nozzle", Default = "Fixed", Choices = ACF.NozzleChoices})
+	MENU_FIELD("String", "Design",   {Title = "#acf.menu.fields.design", Default = "US", Choices = ACF.AircraftDesignChoices})
 end, "Rocket Engine")
 
 ENT.ACF_StaticWireInputs = {

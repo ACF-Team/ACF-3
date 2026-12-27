@@ -6,11 +6,11 @@ include("shared.lua")
 local ACF = ACF
 
 function ENT:ACF_PreSpawn()
-	self:SetScaledModel("models/holograms/cube.mdl")
-	self:SetMaterial("hunter/myplastic")
+	self:SetScaledModel(ACF.AircraftModels.control_surface)
 end
 
 function ENT:ACF_PostUpdateEntityData()
+	ACF.DressAircraftPart(self, ACF.AircraftModels.control_surface)
 	self:SetSize(Vector(self:ACF_GetUserVar("Chord"), self:ACF_GetUserVar("Span"), self:ACF_GetUserVar("Thickness")))
 	self:SetNW2Float("ACF_DeflectionRate", self:ACF_GetUserVar("Rate"))
 	self:SetNW2Float("ACF_Hinge", self:ACF_GetUserVar("Hinge"))

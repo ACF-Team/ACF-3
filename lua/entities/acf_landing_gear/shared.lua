@@ -19,6 +19,7 @@ ACF.Entities.AutoRegister(2026112301, function()
 	MENU_FIELD("Boolean", "Steerable",      {Title = "#acf.menu.fields.acf_landing_gear.steerable", Default = false})
 	MENU_FIELD("Number",  "MaxSteer",       {Title = "#acf.menu.fields.acf_landing_gear.max_steer", Min = 5, Max = 80, Default = 45, Decimals = 0})
 	MENU_FIELD("Boolean", "TaxiDrive",      {Title = "#acf.menu.fields.acf_landing_gear.taxi_drive", Default = false})
+	MENU_FIELD("String",  "Design",         {Title = "#acf.menu.fields.design", Default = "US", Choices = ACF.AircraftDesignChoices})
 end, "Landing Gear")
 
 ENT.ACF_StaticWireInputs = {

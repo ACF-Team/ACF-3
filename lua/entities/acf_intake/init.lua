@@ -13,7 +13,6 @@ function ENT:ACF_PreSpawn(_, _, _, Data)
 	local Shape = ACF.IntakeShapes[Data and Data.Shape or "Round"] or ACF.IntakeShapes.Round
 
 	self:SetScaledModel(Shape.Model)
-	self:SetMaterial("phoenix_storms/metalset_1-2")
 end
 
 function ENT:ACF_PostUpdateEntityData()
@@ -21,7 +20,7 @@ function ENT:ACF_PostUpdateEntityData()
 	local Shape = ACF.IntakeShapes[Name] or ACF.IntakeShapes.Round
 	local W, H, T = self:ACF_GetUserVar("Width"), self:ACF_GetUserVar("Height"), self:ACF_GetUserVar("Thickness")
 
-	if self:GetModel() ~= Shape.Model then self:SetScaledModel(Shape.Model) end
+	ACF.DressAircraftPart(self, Shape.Model)
 
 	-- The opening faces up
 	self:SetSize(Vector(W, H, T))

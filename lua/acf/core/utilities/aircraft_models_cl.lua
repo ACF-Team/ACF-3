@@ -1,0 +1,130 @@
+-- Drawing helpers for the aircraft parts
+local ACF    = ACF
+local Shared = {}
+
+local abs, max, min, sqrt, atan2, deg = math.abs, math.max, math.min, math.sqrt, math.atan2, math.deg
+
+--- One clientside model shared by every part that draws it by hand
+function ACF.GetAircraftModel(Name)
+	local Model = Shared[Name]
+
+	if not IsValid(Model) then
+		Model = ClientsideModel(ACF.AircraftModels[Name], RENDERGROUP_BOTH)
+		if not IsValid(Model) then return end
+
+		Model:SetNoDraw(true)
+		Shared[Name] = Model
+	end
+
+	return Model
+end
+
+--- Turns a bone of the model, in the model's own axes. Skips bones the model doesn't have
+function ACF.TurnBone(Entity, Name, Turn, Shift)
+	local Bones = Entity.ACF_Bones
+
+	if not Bones or Entity.ACF_BonesOf ~= Entity:GetModel() then
+		Bones = {}
+		Entity.ACF_Bones, Entity.ACF_BonesOf = Bones, Entity:GetModel()
+	end
+
+	local ID = Bones[Name]
+
+	if ID == nil then
+		ID = Entity:LookupBone(Name) or false
+		Bones[Name] = ID
+	end
+
+	if not ID then return end
+
+	Entity:ManipulateBoneAngles(ID, Turn)
+	if Shift then Entity:ManipulateBonePosition(ID, Shift) end
+end
+
+local DrawScale = Vector()
+local Pose = Matrix()
+
+--- Draws a shared model at a place with its own scale. Flip mirrors it across its own Y
+function ACF.DrawAircraftModel(Name, Pos, Ang, X, Y, Z, Color_, Skin, Groups, Flip)
+	local Model = ACF.GetAircraftModel(Name)
+	if not Model then return end
+
+	Pose:Identity()
+	DrawScale:SetUnpacked(X, Flip and -Y or Y, Z)
+	Pose:Scale(DrawScale)
+
+	Model:EnableMatrix("RenderMultiply", Pose)
+	Model:SetRenderOrigin(Pos)
+	Model:SetRenderAngles(Ang)
+	Model:SetSkin(Skin or 0)
+	Model:SetColor(Color_ or color_white)
+
+	if Groups then
+		for ID, Value in pairs(Groups) do Model:SetBodygroup(ID, Value) end
+	end
+
+	Model:SetupBones()
+
+	if Flip then render.CullMode(MATERIAL_CULLMODE_CW) end
+	Model:DrawModel()
+	if Flip then render.CullMode(MATERIAL_CULLMODE_CCW) end
+end
+
+local Origin = Vector()
+local Turned = Angle()
+
+--- Piston, fork and scissor links between a gear's cylinder and its wheel
+--- Pos is the wheel's middle, Ang the leg's, UpperX and UpperZ where the scissor sits on the cylinder in the leg's frame from there
+function ACF.DrawGearLeg(Gear, Pos, Ang, Steer, UpperX, UpperZ)
+	local Radius  = Gear:GetNW2Float("ACF_GearDiameter", 16) * 0.5
+	local Width   = Gear:GetNW2Float("ACF_GearWidth", 5) / 5.12
+	local Piston  = Gear:GetNW2Float("ACF_GearPiston", 10)
+	local Leg     = Gear:GetNW2Float("ACF_GearLeg", 2)
+	local Length  = Gear:GetNW2Float("ACF_GearLength", 30)
+	local Color_  = Gear:GetColor()
+	local Skin    = Gear:GetSkin()
+	local Scale   = Radius / 8
+	local Crown   = 10.4 * Scale
+
+	Turned:Set(Ang)
+	Turned:RotateAroundAxis(Ang:Up(), -Steer)
+
+	Origin:Set(Ang:Up())
+	Origin:Mul(Crown)
+	Origin:Add(Pos)
+
+	ACF.DrawAircraftModel("gear_piston", Origin, Ang, Leg * 0.5, Leg * 0.5, max(Piston - Crown, 0.5) / 10, Color_)
+	ACF.DrawAircraftModel("gear_fork", Pos, Turned, Scale, Width, Scale, Color_, Skin, { [1] = Gear:GetNW2Int("ACF_GearLegType", 0), [2] = Gear:GetNW2Bool("ACF_GearDriven", false) and 1 or 0 })
+
+	-- Two links that fold as the piston goes in
+	local LowerX, LowerZ = 2.2 * Scale, 9.1 * Scale
+	local Dx, Dz = UpperX - LowerX, UpperZ - LowerZ
+	local Dist   = max(sqrt(Dx * Dx + Dz * Dz), 0.1)
+	local Full   = max(Length - LowerZ, Dist)
+	local Link   = max(min(Full * 0.36, Dist), Dist * 0.51)
+	local Out    = sqrt(max(Link * Link - Dist * Dist * 0.25, 0))
+	local ElbowX = (UpperX + LowerX) * 0.5 + Out * abs(Dz) / Dist
+	local ElbowZ = (UpperZ + LowerZ) * 0.5 - Out * Dx / Dist * (Dz < 0 and -1 or 1)
+	local Thick  = Leg * 0.45
+
+	for I = 1, 2 do
+		local X, Z = UpperX, UpperZ
+		if I == 2 then X, Z = LowerX, LowerZ end
+
+		local LinkPos, LinkAng = LocalToWorld(Vector(X, 0, Z), Angle(deg(atan2(Z - ElbowZ, ElbowX - X)), 0, 0), Pos, Ang)
+
+		ACF.DrawAircraftModel("gear_link", LinkPos, LinkAng, Link / 6, Thick, Thick, Color_)
+	end
+end
+
+local DiscMaterial = Material("models/acf/aircraft/blur_disc")
+
+--- What fast blades blur into. Strength 0 to 1
+function ACF.DrawBlurDisc(Pos, Normal, Diameter, Strength, Spin)
+	local Light = render.ComputeLighting(Pos, Normal) + render.GetAmbientLightColor()
+	local Color_ = Color(min(Light.x * 160, 200), min(Light.y * 160, 200), min(Light.z * 160, 200), 255 * Strength)
+
+	render.SetMaterial(DiscMaterial)
+	render.DrawQuadEasy(Pos, Normal, Diameter, Diameter, Color_, Spin)
+	render.DrawQuadEasy(Pos, -Normal, Diameter, Diameter, Color_, -Spin)
+end

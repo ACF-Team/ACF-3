@@ -23,8 +23,7 @@ local CyclicRate     = 60 -- deg/s
 local abs, min, max, sqrt, rad, Clamp = math.abs, math.min, math.max, math.sqrt, math.rad, math.Clamp
 
 function ENT:ACF_PreSpawn()
-	self:SetScaledModel("models/holograms/hq_cylinder.mdl")
-	self:SetMaterial("phoenix_storms/metalset_1-2")
+	self:SetScaledModel(ACF.AircraftModels.rotor_hub)
 end
 
 function ENT:ACF_PostUpdateEntityData()
@@ -38,6 +37,13 @@ function ENT:ACF_PostUpdateEntityData()
 	if not Flight.RotorHinges[Hub] then Hub = "Teetering" end
 
 	-- Thrust along Up, the mast comes in from below
+	local Design = self:ACF_GetUserVar("Design")
+	local Look   = ACF.AircraftDesigns[Design] or ACF.AircraftDesigns.US
+
+	ACF.DressAircraftPart(self, ACF.AircraftModels.rotor_hub, Design, { hub = Hub == "Articulated" and 2 or Hub == "Hingeless" and 3 or Blades == 2 and Look.TwoBladeHub or 0 })
+
+	self:SetNW2Int("ACF_RotorTip", Look.Tip)
+	self:SetNW2Float("ACF_RotorHub", Hub2)
 	self:SetSize(Vector(Hub2, Hub2, Length))
 	self.In = ACF.LocalPlane(Vector(0, 0, -Length * 0.5), Vector(0, 0, 1))
 

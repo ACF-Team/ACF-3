@@ -29,6 +29,7 @@ ACF.Menu.RegisterPage({
 		Menu:AddField(Gear, "Steerable")
 		Menu:AddField(Gear, "MaxSteer")
 		Menu:AddField(Gear, "TaxiDrive")
+		Menu:AddField(Gear, "Design")
 
 		local Stats = Menu:AddLabel()
 

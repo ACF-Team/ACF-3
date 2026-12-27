@@ -7,11 +7,11 @@ local ACF    = ACF
 local Flight = ACF.Flight
 
 function ENT:ACF_PreSpawn()
-	self:SetScaledModel("models/holograms/hq_cylinder.mdl")
-	self:SetMaterial("phoenix_storms/metalset_1-2")
+	self:SetScaledModel(ACF.AircraftModels.puffer)
 end
 
 function ENT:ACF_PostUpdateEntityData()
+	ACF.DressAircraftPart(self, ACF.AircraftModels.puffer, nil, { ports = self:ACF_GetUserVar("TwoWay") and 0 or 1 })
 	self:SetSize(Vector(4, 4, 6))
 	ACF.Contraption.SetMass(self, 3)
 

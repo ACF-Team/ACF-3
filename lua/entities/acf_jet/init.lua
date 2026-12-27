@@ -23,8 +23,7 @@ local TurbineFuels = { ["ACF.FuelTypes.JetFuel"] = 1, ["ACF.FuelTypes.Diesel"] =
 local SimpleFuels  = { ["ACF.FuelTypes.JetFuel"] = 1, ["ACF.FuelTypes.Petrol"] = 1 }
 
 function ENT:ACF_PreSpawn()
-	self:SetScaledModel("models/holograms/hq_cylinder.mdl")
-	self:SetMaterial("phoenix_storms/metalset_1-2")
+	self:SetScaledModel(ACF.AircraftModels.jet_axial)
 end
 
 function ENT:ACF_PostUpdateEntityData()
@@ -32,6 +31,10 @@ function ENT:ACF_PostUpdateEntityData()
 		self:ACF_GetUserVar("Era"), self:ACF_GetUserVar("Afterburner"), self:ACF_GetUserVar("Compressor"))
 
 	local D, L = Specs.Diameter / InchToMeter, Specs.Length / InchToMeter
+
+	local Design = self:ACF_GetUserVar("Design")
+
+	ACF.DressAircraftPart(self, ACF.GetJetModel(Specs), Design, ACF.GetJetGroups(Specs, self:ACF_GetUserVar("Era"), self:ACF_GetUserVar("Nozzle"), Design))
 
 	-- Thrust along Up, the exhaust comes out the bottom
 	self:SetSize(Vector(D, D, L))
@@ -52,6 +55,7 @@ function ENT:ACF_PostUpdateEntityData()
 	self:SetNW2Float("ACF_JetLength", L)
 	self:SetNW2Bool("ACF_JetBurner", Specs.Afterburner)
 	self:SetNW2String("ACF_JetType", Specs.Type)
+	self:SetNW2String("ACF_JetNozzle", self.NozzleKind)
 
 	if not self.FrontTrace then
 		local Jet = self

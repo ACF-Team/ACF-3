@@ -17,6 +17,7 @@ ACF.Entities.AutoRegister(2026112203, function()
 	MENU_FIELD("Number",  "CyclicMax",     {Title = "#acf.menu.fields.acf_rotor.cyclic_max", Min = 0, Max = 16, Default = 10, Decimals = 1})
 	MENU_FIELD("Number",  "RatedRPM",      {Title = "#acf.menu.fields.acf_rotor.rated_rpm", Min = 100, Max = 8000, Default = 530, Decimals = 0})
 	MENU_FIELD("Boolean", "Reverse",       {Title = "#acf.menu.fields.acf_rotor.reverse", Default = false})
+	MENU_FIELD("String",  "Design",        {Title = "#acf.menu.fields.design", Default = "US", Choices = ACF.AircraftDesignChoices})
 end, "Rotor")
 
 ENT.ACF_StaticWireInputs = {

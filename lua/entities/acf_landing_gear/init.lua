@@ -50,14 +50,29 @@ local Hard = { Grip = 0.8, Roll = 0.015 }
 local GroundRay = { mask = MASK_SOLID }
 
 function ENT:ACF_PreSpawn()
-	self:SetScaledModel("models/holograms/hq_cylinder.mdl")
-	self:SetMaterial("phoenix_storms/metalset_1-2")
+	self:SetScaledModel(ACF.AircraftModels.gear_strut)
 end
 
 function ENT:ACF_PostUpdateEntityData()
 	local Specs = ACF.LandingGearSpecs(self:ACF_GetUserVar("WheelDiameter"), self:ACF_GetUserVar("StrutLength"), self:ACF_GetUserVar("Stroke"))
 
 	self.Specs = Specs
+
+	local Design  = self:ACF_GetUserVar("Design")
+	local Look    = ACF.AircraftDesigns[Design] or ACF.AircraftDesigns.US
+	local Retract = self:ACF_GetUserVar("Retract")
+	local Steered = self:ACF_GetUserVar("Steerable")
+	local Twin    = Specs.Radius >= 20 -- airliner size, two wheels on one axle
+
+	ACF.DressAircraftPart(self, ACF.AircraftModels.gear_strut, Design, {
+		pivot    = Retract == "Fixed" and 2 or (Retract == "Left" or Retract == "Right") and 1 or 0,
+		steering = Steered and 1 or 0,
+	})
+
+	self:SetNW2Float("ACF_GearLeg", Specs.Leg)
+	self:SetNW2Int("ACF_GearLegType", Twin and 3 or Steered and Look.SteeredLeg or Look.Leg)
+	self:SetNW2Int("ACF_GearTyres", Twin and 2 or Look.Tyres)
+	self:SetNW2Bool("ACF_GearDriven", self:ACF_GetUserVar("TaxiDrive"))
 	self:SetSize(Vector(Specs.Leg, Specs.Leg, Specs.Housing))
 	ACF.Contraption.SetMass(self, Specs.HousingMass)
 
@@ -156,8 +171,8 @@ function ENT:BuildWheel()
 	Wheel:SetNW2Float("ACF_GearWidth", Specs.Width)
 	Wheel:SetNW2Float("ACF_GearLeg", Specs.Leg)
 	Wheel:SetNW2Float("ACF_GearPiston", Specs.Length - Specs.Housing + Specs.Stroke * 0.5)
-	Wheel:SetMaterial("phoenix_storms/car_tire")
-	Wheel:SetColor(Color(45, 45, 45))
+	Wheel:SetBodygroup(1, self:GetNW2Int("ACF_GearTyres", 0))
+	Wheel:SetColor(self:GetColor())
 
 	local Owner = self:CPPIGetOwner()
 	if IsValid(Owner) and Wheel.CPPISetOwner then Wheel:CPPISetOwner(Owner) end

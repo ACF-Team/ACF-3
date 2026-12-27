@@ -27,6 +27,7 @@ ACF.Menu.RegisterPage({
 		Menu:AddField(Jet, "Afterburner")
 		Menu:AddField(Jet, "Compressor")
 		Menu:AddField(Jet, "Nozzle")
+		Menu:AddField(Jet, "Design")
 
 		local Stats = Menu:AddLabel()
 
@@ -107,6 +108,7 @@ ACF.Menu.RegisterPage({
 		Menu:AddField(Rocket, "Thrust")
 		Menu:AddField(Rocket, "BurnTime")
 		Menu:AddField(Rocket, "Nozzle")
+		Menu:AddField(Rocket, "Design")
 
 		local Stats = Menu:AddLabel()
 

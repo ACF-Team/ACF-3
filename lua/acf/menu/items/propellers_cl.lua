@@ -25,6 +25,7 @@ ACF.Menu.RegisterPage({
 		Menu:AddField(Prop, "Blades")
 		Menu:AddField(Prop, "PitchMode")
 		Menu:AddField(Prop, "Pitch")
+		Menu:AddField(Prop, "Design")
 
 		local Size = Menu:AddLabel()
 

@@ -4,10 +4,10 @@ ENT.ACF_Limit = 16
 ENT.ACF_NoAeroBake = true -- the air goes in, what it costs is in the engine's thrust
 
 ACF.IntakeShapes = {
-	Round     = { Model = "models/holograms/hq_cylinder.mdl", Area = math.pi / 4 },
-	Rectangle = { Model = "models/holograms/cube.mdl", Area = 1 },
-	Wedge     = { Model = "models/holograms/right_prism.mdl", Area = 0.5 },
-	HalfRound = { Model = "models/holograms/hq_hdome.mdl", Area = math.pi / 8 },
+	Round     = { Model = ACF.AircraftModels.intake_round, Area = math.pi / 4 },
+	Rectangle = { Model = ACF.AircraftModels.intake_rectangle, Area = 1 },
+	Wedge     = { Model = ACF.AircraftModels.intake_wedge, Area = 0.5 },
+	HalfRound = { Model = ACF.AircraftModels.intake_half, Area = math.pi / 8 },
 }
 
 ACF.Entities.AutoRegister(2026112205, function()

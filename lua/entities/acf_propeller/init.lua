@@ -20,8 +20,7 @@ local GoldenAngle = 137.508
 local abs, min, max, sqrt, Clamp = math.abs, math.min, math.max, math.sqrt, math.Clamp
 
 function ENT:ACF_PreSpawn()
-	self:SetScaledModel("models/holograms/hq_cylinder.mdl")
-	self:SetMaterial("phoenix_storms/metalset_1-2")
+	self:SetScaledModel(ACF.AircraftModels.prop_hub)
 end
 
 function ENT:ACF_PostUpdateEntityData()
@@ -36,6 +35,13 @@ function ENT:ACF_PostUpdateEntityData()
 	-- Thrust along Up, the shaft comes in from below, or from above on a pusher
 	local Pusher = self:ACF_GetUserVar("Pusher")
 
+	local Design = self:ACF_GetUserVar("Design")
+	local Look   = ACF.AircraftDesigns[Design] or ACF.AircraftDesigns.US
+
+	ACF.DressAircraftPart(self, ACF.AircraftModels.prop_hub, Design, { spinner = Pusher and 3 or Mode == "Fixed" and 2 or Look.Spinner })
+
+	-- Wood for fixed pitch, swept ones once there's five or more
+	self:SetNW2Int("ACF_PropStyle", Mode == "Fixed" and 0 or Blades >= 5 and 2 or Look.Blade)
 	self:SetSize(Vector(Hub, Hub, Length))
 	self.In = Pusher and ACF.LocalPlane(Vector(0, 0, Length * 0.5), Vector(0, 0, -1)) or ACF.LocalPlane(Vector(0, 0, -Length * 0.5), Vector(0, 0, 1))
 

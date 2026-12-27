@@ -3,8 +3,6 @@ include("shared.lua")
 DEFINE_BASECLASS("acf_base_scalable")
 
 local EnableMatrix = FindMetaTable("Entity").EnableMatrix
-local Unit = 12 -- hologram models are 12 units across
-
 -- How far the leg has swung up, as a rotation about where it meets the airframe
 local function Swing(self)
 	local Extend = self:GetExtend()
@@ -38,23 +36,9 @@ function ENT:UpdateLeg()
 	self:SetRenderBounds(-Reach, Reach)
 end
 
--- Stand ins for the piston and wheel while there's no real one
-local function Stand(self, Key, Material, Color_)
-	local Model = self[Key]
+local Groups = {}
 
-	if not IsValid(Model) then
-		Model = ClientsideModel("models/holograms/hq_cylinder.mdl", RENDERGROUP_OPAQUE)
-		Model:SetNoDraw(true)
-		Model:SetMaterial(Material)
-		if Color_ then Model:SetColor(Color_) end
-		self[Key] = Model
-	end
-
-	return Model
-end
-
-local Tyre = Color(45, 45, 45)
-
+-- Stand ins for the leg and wheel while there's no real one
 function ENT:DrawStandIns()
 	local Size = self:GetSize()
 	if not Size then return end -- not networked yet
@@ -64,8 +48,7 @@ function ENT:DrawStandIns()
 
 	local Length = self:GetNW2Float("ACF_GearLength", 30)
 	local Radius = self:GetNW2Float("ACF_GearDiameter", 16) * 0.5
-	local Width  = self:GetNW2Float("ACF_GearWidth", 5)
-	local Piston = self:GetNW2Float("ACF_GearPiston", 10)
+	local Width  = self:GetNW2Float("ACF_GearWidth", 5) / 5.12
 
 	local Pose = Matrix()
 	Pose:SetTranslation(self:GetPos())
@@ -74,22 +57,12 @@ function ENT:DrawStandIns()
 	Pose:Rotate(Turn)
 	Pose:Translate(Vector(0, 0, -Length))
 
-	-- Piston, up from the wheel's middle
-	local P = Stand(self, "ACF_StandPiston", "phoenix_storms/metalset_1-2")
-	local PM = Matrix()
-	PM:Translate(Vector(0, 0, Piston * 0.5))
-	PM:Scale(Vector(Size.x * 0.7 / Unit, Size.y * 0.7 / Unit, Piston / Unit))
-	P:SetPos(Pose:GetTranslation()) P:SetAngles(Pose:GetAngles())
-	P:EnableMatrix("RenderMultiply", PM)
-	P:DrawModel()
+	local Pos, Ang = Pose:GetTranslation(), Pose:GetAngles()
 
-	local W = Stand(self, "ACF_StandWheel", "phoenix_storms/car_tire", Tyre)
-	local WM = Matrix()
-	WM:Rotate(Angle(0, 0, 90))
-	WM:Scale(Vector(Radius * 2 / Unit, Radius * 2 / Unit, Width / Unit))
-	W:SetPos(Pose:GetTranslation()) W:SetAngles(Pose:GetAngles())
-	W:EnableMatrix("RenderMultiply", WM)
-	W:DrawModel()
+	ACF.DrawGearLeg(self, Pos, Ang, 0, Size.x * 0.7, Length - Size.z * 0.936)
+
+	Groups[1] = self:GetNW2Int("ACF_GearTyres", 0)
+	ACF.DrawAircraftModel("gear_wheel", Pos, Ang, Radius / 8, Width, Radius / 8, self:GetColor(), 0, Groups)
 end
 
 function ENT:Draw(...)
@@ -99,11 +72,4 @@ function ENT:Draw(...)
 
 	-- The real wheel and piston draw themselves once it's down
 	if not self:GetNW2Bool("ACF_GearBuilt", false) then self:DrawStandIns() end
-end
-
-function ENT:OnRemove(...)
-	if IsValid(self.ACF_StandPiston) then self.ACF_StandPiston:Remove() end
-	if IsValid(self.ACF_StandWheel) then self.ACF_StandWheel:Remove() end
-
-	return BaseClass.OnRemove and BaseClass.OnRemove(self, ...)
 end
