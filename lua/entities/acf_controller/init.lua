@@ -235,13 +235,13 @@ for Class, Data in pairs(ControllerLinkRegistry) do
 		if Single and IsValid(Linked) then return false, "This controller is already linked to another entity of this type." end
 		if not Single and Linked[Target] then return false, "This controller is already linked to this entity." end
 
-		if Single then Controller:ACF_SetUserVar(Field, Target)
-		else Linked[Target] = true end
-
 		if PreLink then
 			local PreLinkResult, PreLinkMsg = PreLink(Controller, Target)
 			if not PreLinkResult then return false, PreLinkMsg end
 		end
+
+		if Single then Controller:ACF_SetUserVar(Field, Target)
+		else Linked[Target] = true end
 
 		-- Alot of things initialize in the first tick, so wait for them to be available
 		timer.Simple(0, function()
