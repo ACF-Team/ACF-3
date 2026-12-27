@@ -4,6 +4,7 @@
 
 local ACF = ACF
 local Notify = ACF.Utilities.Notify
+local MaxTraceLength = ACF.MaxTraceLength
 
 if ACF.Scanning and ACF.Scanning.ClearPanels and CLIENT then
     ACF.Scanning.ClearPanels()
@@ -1391,7 +1392,7 @@ if CLIENT then
         lastFrame = frameNum
         local tr = util.TraceLine{
             start = calcview_lastPos,
-            endpos = calcview_lastPos + (calcview_lastAng:Forward() * 32768),
+            endpos = calcview_lastPos + (calcview_lastAng:Forward() * MaxTraceLength),
             filter = self
         }
         lastFrameTrace = tr

@@ -4,6 +4,7 @@
 local ACF    = ACF
 local Camera = ACF.Camera
 local Optics = ACF.Optics
+local MaxTraceLength = ACF.MaxTraceLength
 
 do -- MARK: Optic views
 	local Forward   = Vector(1, 0, 0)
@@ -161,7 +162,7 @@ do -- MARK: Optic views
 		self.Settled = true
 		LockTrace.filter = self.Filter or Filters[self.Controller:EntIndex()] or { self.Optic } -- The optic alone until the controller's arrive
 		LockTrace.start  = self.Optic:GetLensPos(Dir)
-		LockTrace.endpos = LockTrace.start + Dir * 50000
+		LockTrace.endpos = LockTrace.start + Dir * MaxTraceLength
 
 		local Result = util.TraceLine(LockTrace)
 

@@ -11,7 +11,7 @@ local Modes       = ACF.Optics.Modes
 local Class       = ACF.Classes.GetTypeByName("ACF.Components.OpticController")
 local MaxDistance = ACF.LinkDistance * ACF.LinkDistance
 local ThinkDelay  = 0.25
-local MaxRange    = 50000
+local MaxRange    = ACF.MaxTraceLength
 local Forward     = Vector(1, 0, 0)
 local Cameras     = {} -- Controllers with their Active input on, aimed every tick
 

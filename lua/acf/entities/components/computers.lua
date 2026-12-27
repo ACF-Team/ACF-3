@@ -1,5 +1,6 @@
 local ACF        = ACF
 local Classes   = ACF.Classes
+local MaxTraceLength = ACF.MaxTraceLength
 
 Classes.DefineClass("ACF.Components.GuidanceComputer", "ACF.Components.BaseComponent", function(CLASS)
 	CLASS.Name   = "Guidance Computer"
@@ -477,14 +478,14 @@ do -- Optical guidance computer
 			end
 
 			TraceData.start  = Entity:LocalToWorld(Entity.Offset)
-			TraceData.endpos = GetTraceEndPos(Entity, 50000)
+			TraceData.endpos = GetTraceEndPos(Entity, MaxTraceLength)
 			TraceData.filter = Entity.Filter
 
 			local Result = ACF.ClipTraceToSmoke(TraceData.start, ACF.trace(TraceData))
 
 			Entity.TraceDir  = Result.Normal
 			Entity.TracePos  = Result.HitPos
-			Entity.TraceDist = Result.Fraction * 50000
+			Entity.TraceDist = Result.Fraction * MaxTraceLength
 
 			if Entity.Distance ~= Entity.TraceDist or Entity.HitPos ~= Entity.TracePos then
 				local Delta = math.Clamp(Entity.TraceDist - Entity.Distance, -Focus, Focus)

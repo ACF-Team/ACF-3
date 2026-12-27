@@ -186,6 +186,7 @@ do -- ACF global vars
 	ACF.Volume               = 1 -- Global volume for ACF sounds
 	ACF.MobilityLinkDistance = 650 -- Maximum distance, in inches, at which mobility-related components will remain linked with each other
 	ACF.LinkDistance         = 650 -- Maximum distance, in inches, at which components will remain linked with each other
+	ACF.MaxTraceLength       = math.Clamp(1.732050807569 * 2 * (MAX_COORD_FLOAT or 16384), 0, 1000000) -- Diagonal of the largest possible map, for long range traces
 	ACF.KillIconColor        = Color(200, 200, 48)
 
 	ACF.ColorArray = {
