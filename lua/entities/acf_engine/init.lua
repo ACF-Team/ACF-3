@@ -17,6 +17,7 @@ local IsEntityValid = ACF.Optimizations.IsEntityValid
 local Damage        = ACF.Damage
 local Utilities     = ACF.Utilities
 local Clock         = Utilities.Clock
+local WireIO        = Utilities.WireIO
 local Contraption   = ACF.Contraption
 local Clamp         = math.Clamp
 local Round         = math.Round

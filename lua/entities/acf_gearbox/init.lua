@@ -212,8 +212,12 @@ do -- Movement -----------------------------------------
 	function ENT:GetEfficiency(SelfTbl)
 		SelfTbl = SelfTbl or self:GetTable()
 
+		local Health = SelfTbl.ACF.Health
+
+		if not Health then return SelfTbl.RatedEfficiency end -- Its overlay updates before it's first activated
+
 		-- Internal torque loss from damage
-		local Loss = Clamp(((1 - 0.4) / 0.5) * ((SelfTbl.ACF.Health / SelfTbl.ACF.MaxHealth) - 1) + 1, 0.4, 1)
+		local Loss = Clamp(((1 - 0.4) / 0.5) * ((Health / SelfTbl.ACF.MaxHealth) - 1) + 1, 0.4, 1)
 
 		return Loss * SelfTbl.RatedEfficiency
 	end
