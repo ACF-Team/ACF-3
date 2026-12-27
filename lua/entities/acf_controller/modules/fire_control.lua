@@ -262,12 +262,13 @@ do
 		local ShouldLevel = ReloadAngle ~= 0 and IsValid(Primary) and not PrimaryInAir and Primary.State ~= "Loaded" and (not Primary.MagSize or Primary.MagazineReloading)
 
 		local AntiDrop, AntiDrift = vector_origin, vector_origin
+		local LobAngle
 		local TurretComputer = SelfTbl.ACF_LiveData.TurretComputer
 		if TurretComputer then
 			-- Liddul... if you can hear me...
 			local SuperElevation = nil
 			if TurretComputer.Computer == "DIR-BalComp" then SuperElevation = TurretComputer.Outputs.Elevation.Value
-			elseif TurretComputer.Computer == "IND-BalComp" then SuperElevation = TurretComputer.Outputs.Angle[1] end
+			elseif SelfTbl.LaseDist ~= 0 and TurretComputer.Status == "Firing solution found!" then LobAngle = TurretComputer.Outputs.Angle.Value end
 
 			if SuperElevation ~= nil and SuperElevation ~= SelfTbl.LastSuperElevation then
 				local TrueSuperElevation = SuperElevation - (SelfTbl.LasePitch or 0) -- Compute pitch offset to account for drop
@@ -305,6 +306,9 @@ do
 
 		local AimPos = HitPos + AntiDrop
 		AimPos:Add(AntiDrift)
+
+		-- A lob's drop depends too much on range to follow the camera, so hold the angle to the lased point instead
+		if LobAngle then AimPos = LobAngle end
 
 		for Turret, _ in pairs(Turrets) do
 			if IsValid(Turret) then
