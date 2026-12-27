@@ -130,7 +130,7 @@ return function(State)
             local Sorted = AllSorted and AllSorted[WeaponSlot]
             for i = 1, #(Sorted or {}) do
                 KeyIndex = KeyIndex + 1
-                if Button == KeyIndex + 1 then SelectAmmo(WeaponSlot, i) end
+                if KeyIndex <= 9 and Button == KeyIndex + 1 then SelectAmmo(WeaponSlot, i) end
             end
         end
     end
@@ -479,7 +479,7 @@ return function(State)
 
                         -- Penetration tells apart entries sharing an ammo type
                         local MaxPen = Ammo.MaxPen > 0 and Ammo.MaxPen or nil
-                        local Lighting = Ammo.RoundID == LoadedAmmoType and white or dimmed
+                        local Lighting = ACF.GetLegacyStyleClassName(Ammo.RoundID) == LoadedAmmoType and white or dimmed
                         DrawPictograph(Ammo.Material, Ammo.Count, Font, ax, ay, Scale, Lighting, Col, shade, MaxPen)
 
                         OffsetX = OffsetX + IconSpacing
