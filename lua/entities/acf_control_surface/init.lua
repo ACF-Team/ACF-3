@@ -3,19 +3,73 @@ AddCSLuaFile("cl_init.lua")
 
 include("shared.lua")
 
-local ACF = ACF
+local ACF    = ACF
+local Flight = ACF.Flight
+
+local InchToMeter = 0.0254
+local GridArea    = 3    -- a grid fin's walls steer about as well as this many plates of its chord, less what they take off each other
+local GridDrag    = 0.25 -- Cd over the whole face, from all the wall edges
+local GridPlate   = 0.12 -- thickness of its armor against the chord
 
 function ENT:ACF_PreSpawn()
 	self:SetScaledModel(ACF.AircraftModels.control_surface)
 end
 
 function ENT:ACF_PostUpdateEntityData()
-	ACF.DressAircraftPart(self, ACF.AircraftModels.control_surface)
-	self:SetSize(Vector(self:ACF_GetUserVar("Chord"), self:ACF_GetUserVar("Span"), self:ACF_GetUserVar("Thickness")))
+	local IsGrid = self:ACF_GetUserVar("Kind") == "GridFin"
+	local Chord  = self:ACF_GetUserVar("Chord")
+	local Span   = self:ACF_GetUserVar("Span")
+	local Width  = self:ACF_GetUserVar("Width")
+
+	ACF.DressAircraftPart(self, IsGrid and ACF.AircraftModels.grid_fin or ACF.AircraftModels.control_surface)
+	self:SetSize(Vector(Chord, Span, IsGrid and Chord * GridPlate or self:ACF_GetUserVar("Thickness")))
+
+	self.ACF_GridArea    = IsGrid and GridArea or nil
+	self.ACF_FlightTick  = IsGrid and self.GridTick or nil
+	self.GridFace        = Span * Width * InchToMeter * InchToMeter
+
+	-- A grid fin turns about its middle
+	self:SetNW2Float("ACF_GridWidth", IsGrid and Width or 0)
 	self:SetNW2Float("ACF_DeflectionRate", self:ACF_GetUserVar("Rate"))
-	self:SetNW2Float("ACF_Hinge", self:ACF_GetUserVar("Hinge"))
+	self:SetNW2Float("ACF_Hinge", IsGrid and 0.5 or self:ACF_GetUserVar("Hinge"))
 	self:SetTargetDeflection(self.ACF_WantedDeflection or 0)
+	self:SetFold(IsGrid and self.ACF_WantsFold)
 end
+
+--- Called by the flight core every tick on a grid fin. It's a lot of walls in the wind even when it isn't steering
+function ENT:GridTick(State)
+	local Pos   = self:GetPos()
+	local V     = State.Phys:GetVelocityAtPoint(Pos) * InchToMeter
+	local Speed = V:Length()
+
+	local Fold  = self:GetFold()
+
+	-- It doesn't steer until it's all the way out, the strips have to be told
+	local Folded = Fold > 0
+
+	if self.ACF_Folded ~= Folded then
+		self.ACF_Folded = Folded
+		State.HealthStamp = (State.HealthStamp or 0) + 1
+	end
+
+	if Speed < 1 or Fold >= 1 or ACF.IsDestroyed(self) then return end
+
+	local Drag = 0.5 * (State.AirDensity or Flight.AirDensity) * Speed * GridDrag * self.GridFace * (1 - Fold)
+
+	Flight.AddForceRaw(State.Base, -V.x * Drag, -V.y * Drag, -V.z * Drag, Pos.x, Pos.y, Pos.z)
+end
+
+--- Folds a grid fin down against the body, or swings it back out
+function ENT:SetFold(Folded)
+	self.ACF_WantsFold = Folded or false
+
+	self:GetFold()
+	self:SetNW2Float("ACF_FoldTarget", Folded and 1 or 0)
+end
+
+ACF.AddInputAction("acf_control_surface", "Fold", function(Entity, Value)
+	if Entity.ACF_GridArea then Entity:SetFold(Value ~= 0) end
+end)
 
 --- Moves toward Degrees, held inside the surface's limits
 function ENT:SetTargetDeflection(Degrees)

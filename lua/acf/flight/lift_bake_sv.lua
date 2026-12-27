@@ -436,7 +436,7 @@ local function BuildWing(Panels, Real, Base, Index)
 				SArea = SArea + Share
 				SN    = SN + Share * P.WN
 				SZero = SZero + Share * P.ZeroLift
-				Shares[#Shares + 1] = { PI, Share * InchToMeter * InchToMeter }
+				Shares[#Shares + 1] = { PI, Share * InchToMeter * InchToMeter * (IsValid(P.Ent) and P.Ent.ACF_GridArea or 1) }
 
 				-- Chord points forward. Panels one behind the other add up to one longer chord
 				-- A swept or tapered panel's edges where this strip crosses it, not its box's
@@ -503,7 +503,8 @@ local function BuildWing(Panels, Real, Base, Index)
 
 	for PI, P in ipairs(Panels) do
 		-- Control surfaces hang off the wing in front of them, only an all moving one has a root of its own
-		if P.Control and not AllControls then continue end
+		-- A grid fin is a deep box, it holds
+		if P.Control and (not AllControls or P.Ent.ACF_GridArea) then continue end
 
 		if P.WS0 < Root - Touching and P.WS1 > Root + Touching then
 			table.insert(JointAt(Root, 1).Members, PI)

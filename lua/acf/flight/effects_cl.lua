@@ -5,7 +5,8 @@ local Effects = ACF.Utilities.Effects
 local Clamp, min, sqrt, sin = math.Clamp, math.min, math.sqrt, math.sin
 local V = Vector
 
-local FarAway = 15000 -- nothing is drawn past this
+local FarAway = 15000 -- nothing is drawn past this, unless it says so itself
+local Smallest = 0.002 -- of the distance, a flame stays at least this wide. It's bright enough to see from anywhere
 local NearBy  = 2600  -- heat shimmer is only made closer than this
 
 -- Entity -> its systems
@@ -178,7 +179,7 @@ do -- Systems of one entity
 	--- Runs Entity:DriveEffects(Fx, Eye, Distance) until it returns false. Call it every frame from the entity's Think,
 	--- that's after it moved and before the particles do. Any later and the flame trails a frame behind the nozzle
 	-- @param Wanted If there's anything to start for.
-	function ACF.RunAircraftEffects(Entity, Wanted)
+	function ACF.RunAircraftEffects(Entity, Wanted, Range)
 		local Mine = Running[Entity]
 
 		if not Mine then
@@ -195,7 +196,7 @@ do -- Systems of one entity
 		Mine.Frame = FrameNumber()
 		Mine:Track(Pos)
 
-		if Distance > FarAway then
+		if Distance > (Range or FarAway) then
 			Mine:Clear()
 		elseif not Entity:DriveEffects(Mine, Eye, Distance) then
 			Mine:Clear()
@@ -253,6 +254,8 @@ end
 -- @param Flat If the nozzle is a rectangle.
 function ACF.DriveFlame(Fx, Key, Entity, LookName, Pos, Dir, Radius, Power, Eye, Distance, Flat)
 	local Look = Looks[LookName]
+
+	Radius = math.max(Radius, Distance * Smallest)
 
 	if Power <= 0.01 then Fx:Set(Key) return end
 
@@ -319,11 +322,19 @@ local function SetSmoke(Effect, Pos, Dir, Radius, Smoke, Rate, Amount)
 	Effect:SetControlPoint(4, Shares)
 end
 
+-- Lit by the sun straight on, white vapour high up would come out grey from the light around it
+local function GetSunlit(Tint, Pos)
+	local Light = render.ComputeLighting(Pos, vector_up) + render.GetAmbientLightColor()
+
+	return V(Tint.r * Clamp(Light.x * 2, 0.02, 1) ^ 0.45, Tint.g * Clamp(Light.y * 2, 0.02, 1) ^ 0.45, Tint.b * Clamp(Light.z * 2, 0.02, 1) ^ 0.45)
+end
+
 --- Smoke or vapour left in the air
 -- @param Name The system, acf_exhaust_trail, acf_rocket_trail or acf_puffer.
 -- @param Amount 0 to 1, how thick it is.
+-- @param Sunlit For white vapour, see GetSunlit.
 -- Puffs can't keep up with a fast part, a ribbon takes over then.
-function ACF.DriveSmoke(Fx, Key, Name, Pos, Dir, Radius, Smoke, Amount)
+function ACF.DriveSmoke(Fx, Key, Name, Pos, Dir, Radius, Smoke, Amount, Sunlit)
 	local Thick  = Amount > 0.02
 	local Fast   = Ribbons[Name] and Clamp(Fx.Speed / 1200 - 0.4, 0, 1) or 0
 	local Puffs  = Fx:Set(Key, Thick and Fast < 1 and Name or nil, Pos, Dir)
@@ -334,7 +345,7 @@ function ACF.DriveSmoke(Fx, Key, Name, Pos, Dir, Radius, Smoke, Amount)
 	local Lit = Fx[Key]
 
 	if not Lit or Lit.Next < RealTime() then
-		Lit = { Next = RealTime() + 0.25, Tint = Effects.GetLitColor(Smoke, Pos) }
+		Lit = { Next = RealTime() + 0.25, Tint = (Sunlit and GetSunlit or Effects.GetLitColor)(Smoke, Pos) }
 		Fx[Key] = Lit
 	end
 

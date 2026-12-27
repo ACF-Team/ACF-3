@@ -274,7 +274,10 @@ local function RefreshHealth(W)
 			H = Convex.Health > 0 and Convex.Health / Convex.MaxHealth or 0
 		end
 
-		Health[PI], Lifting[PI] = H, sqrt(H)
+		-- A folded grid fin is out of the wind
+		local Folded = IsValid(P.Ent) and P.Ent.ACF_Folded
+
+		Health[PI], Lifting[PI] = H, Folded and 0 or sqrt(H)
 	end
 
 	for I, S in ipairs(W.Strips) do

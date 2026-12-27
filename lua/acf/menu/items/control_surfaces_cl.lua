@@ -20,10 +20,13 @@ ACF.Menu.RegisterPage({
 		Menu:AddLabel("#acf.menu.control_surfaces.desc")
 		Menu:AddPresets(Surface)
 
+		Menu:AddField(Surface, "Kind")
 		Menu:AddField(Surface, "Chord")
 		Menu:AddField(Surface, "Span")
-		Menu:AddField(Surface, "Thickness")
-		Menu:AddField(Surface, "Hinge")
+
+		local Width    = Menu:AddField(Surface, "Width")
+		local FlapOnly = { Menu:AddField(Surface, "Thickness"), Menu:AddField(Surface, "Hinge") }
+
 		Menu:AddField(Surface, "MaxDown")
 		Menu:AddField(Surface, "MaxUp")
 		Menu:AddField(Surface, "Rate")
@@ -37,7 +40,23 @@ ACF.Menu.RegisterPage({
 		local function UpdatePreviewSize()
 			if not IsValid(Preview) then return end
 
-			Preview:SetModelScale(Vector(Surface:Get("Chord"), Surface:Get("Span"), Surface:Get("Thickness")))
+			local IsGrid = Surface:Get("Kind") == "GridFin"
+			local Model  = IsGrid and ACF.AircraftModels.grid_fin or ACF.AircraftModels.control_surface
+
+			if Preview.ACF_Model ~= Model then
+				Preview.ACF_Model = Model
+				Preview:UpdateModel(Model)
+			end
+
+			Preview:SetModelScale(Vector(Surface:Get("Chord"), Surface:Get("Span"), Surface:Get(IsGrid and "Width" or "Thickness")))
+
+			if IsValid(Width) then Width:SetVisible(IsGrid) end
+
+			for _, Panel in ipairs(FlapOnly) do
+				if IsValid(Panel) then Panel:SetVisible(not IsGrid) end
+			end
+
+			Menu:InvalidateLayout()
 		end
 
 		Surface:OnChange("ControlSurfacePreview", nil, UpdatePreviewSize)

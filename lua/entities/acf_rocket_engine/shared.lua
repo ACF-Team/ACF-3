@@ -1,13 +1,15 @@
 DEFINE_BASECLASS("acf_base_scalable")
 
-ENT.ACF_Limit = 8
+ENT.ACF_Limit = 16
 
 -- Specific impulse in seconds, propellant density kg/L, structure as a share of the propellant, engine thrust per weight
+-- Cold gas: nitrogen let out of a bottle, no fire and little push for its weight. What turns a Falcon 9 around up high
 -- Solid: a cased grain that burns till it's gone. Liquid: throttles and restarts. Hypergolic: lights on contact, throttles, and goes up in a flash when hit (Me 163)
 ACF.RocketTypes = {
 	Solid      = { Isp = 240, Density = 1.8, Structure = 0.12, Weight = 60, Throttle = false, Boom = 0.3 },
 	Liquid     = { Isp = 310, Density = 1.0, Structure = 0.10, Weight = 80, Throttle = true, Boom = 0.15 },
 	Hypergolic = { Isp = 280, Density = 1.25, Structure = 0.08, Weight = 100, Throttle = true, Boom = 0.6 },
+	ColdGas    = { Isp = 70, Density = 0.4, Structure = 0.8, Weight = 60, Throttle = true, Boom = 0 },
 }
 
 --- Mass and size of a rocket motor holding enough to burn Seconds at Thrust kN, SI units
@@ -34,8 +36,9 @@ ACF.Entities.AutoRegister(2026112206, function()
 		{ Value = "Solid", Label = "#acf.menu.rocket_engines.solid" },
 		{ Value = "Liquid", Label = "#acf.menu.rocket_engines.liquid" },
 		{ Value = "Hypergolic", Label = "#acf.menu.rocket_engines.hypergolic" },
+		{ Value = "ColdGas", Label = "#acf.menu.rocket_engines.cold_gas" },
 	}})
-	MENU_FIELD("Number", "Thrust",   {Title = "#acf.menu.fields.acf_rocket_engine.thrust", Min = 0.5, Max = 500, Default = 10, Decimals = 1})
+	MENU_FIELD("Number", "Thrust",   {Title = "#acf.menu.fields.acf_rocket_engine.thrust", Min = 0.5, Max = 1000, Default = 10, Decimals = 1})
 	MENU_FIELD("Number", "BurnTime", {Title = "#acf.menu.fields.acf_rocket_engine.burn_time", Min = 1, Max = 600, Default = 10, Decimals = 0})
 	MENU_FIELD("String", "Nozzle",   {Title = "#acf.menu.fields.acf_rocket_engine.nozzle", Default = "Fixed", Choices = ACF.NozzleChoices})
 	MENU_FIELD("String", "Design",   {Title = "#acf.menu.fields.design", Default = "US", Choices = ACF.AircraftDesignChoices})

@@ -5,9 +5,14 @@ ENT.ACF_PreventArmoring = false
 ENT.ACF_ControlSurface  = true
 ENT.ConvexMaterial      = "Wing"
 
-ACF.Entities.AutoRegister(2026112201, function()
+ACF.Entities.AutoRegister(2026122701, function()
+	MENU_FIELD("String", "Kind",      {Title = "#acf.menu.fields.acf_control_surface.kind", Default = "Flap", Choices = {
+		{ Value = "Flap", Label = "#acf.menu.control_surfaces.flap" },
+		{ Value = "GridFin", Label = "#acf.menu.control_surfaces.grid_fin" },
+	}})
 	MENU_FIELD("Number", "Chord",     {Title = "#acf.menu.fields.acf_control_surface.chord", Min = 2, Max = 120, Default = 12, Decimals = 2})
 	MENU_FIELD("Number", "Span",      {Title = "#acf.menu.fields.acf_control_surface.span", Min = 4, Max = 240, Default = 48, Decimals = 2})
+	MENU_FIELD("Number", "Width",     {Title = "#acf.menu.fields.acf_control_surface.width", Min = 4, Max = 240, Default = 30, Decimals = 2})
 	MENU_FIELD("Number", "Thickness", {Title = "#acf.menu.fields.acf_control_surface.thickness", Min = 0.25, Max = 12, Default = 0.5, Decimals = 2})
 	MENU_FIELD("Number", "Hinge",     {Title = "#acf.menu.fields.acf_control_surface.hinge", Min = 0, Max = 0.5, Default = 0, Decimals = 2})
 	MENU_FIELD("Number", "MaxDown",   {Title = "#acf.menu.fields.acf_control_surface.max_down", Min = 0, Max = 60, Default = 25, Decimals = 1})
@@ -17,12 +22,35 @@ end, "Control Surface")
 
 ENT.ACF_StaticWireInputs = {
 	"Deflection (Angle to move to, in degrees. Positive moves the trailing edge down.)",
+	"Fold (1 folds it down flat against the body, 0 swings it out. Grid fins only.)",
 }
 
 ENT.ACF_StaticWireOutputs = {
 	"Deflection (Current angle, in degrees.)",
 	"Entity (The control surface itself.) [ENTITY]",
 }
+
+local FoldTime = 1.5 -- seconds
+
+--- 0 when it's out, 1 when a grid fin is folded away
+function ENT:GetFold()
+	local Now  = CurTime()
+	local Last = self.ACF_FoldAt
+	local Cur  = self.ACF_Fold or self:GetNW2Float("ACF_FoldTarget", 0)
+
+	if Last ~= Now then
+		local Target = self:GetNW2Float("ACF_FoldTarget", 0)
+
+		if Last then
+			local Step = (Now - Last) / FoldTime
+			Cur = Cur + math.Clamp(Target - Cur, -Step, Step)
+		end
+
+		self.ACF_Fold, self.ACF_FoldAt = Cur, Now
+	end
+
+	return Cur
+end
 
 --- Current deflection in degrees, moving toward the target at the surface's rate
 --- Both realms run this, so the client follows along without being sent every step

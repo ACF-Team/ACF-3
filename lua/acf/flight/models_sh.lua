@@ -7,6 +7,7 @@ for _, Name in ipairs({
 	"jet_axial", "jet_centrifugal", "jet_turbofan", "jet_pulse", "jet_ram", "jet_motor", "rocket_engine", "burner", "puffer",
 	"intake_round", "intake_rectangle", "intake_half", "intake_wedge", "prop_hub", "prop_blade", "prop_duct", "rotor_hub", "rotor_grip",
 	"rotor_blade", "gear_strut", "gear_piston", "gear_fork", "gear_link", "gear_wheel", "control_surface",
+	"grid_fin", "rocket_leg_mount", "rocket_leg", "rocket_leg_strut", "rocket_leg_ball", "rocket_leg_foot",
 }) do
 	ACF.AircraftModels[Name] = "models/acf/aircraft/" .. Name .. ".mdl"
 end

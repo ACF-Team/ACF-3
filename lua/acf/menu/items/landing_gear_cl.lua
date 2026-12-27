@@ -20,15 +20,23 @@ ACF.Menu.RegisterPage({
 		Menu:AddLabel("#acf.menu.landing_gear.desc")
 		Menu:AddPresets(Gear)
 
+		Menu:AddField(Gear, "Kind")
 		Menu:AddField(Gear, "WheelDiameter")
 		Menu:AddField(Gear, "StrutLength")
+
+		local Reach = Menu:AddField(Gear, "Reach")
+
 		Menu:AddField(Gear, "Stroke")
 		Menu:AddField(Gear, "Retract")
 		Menu:AddField(Gear, "RetractTime")
 		Menu:AddField(Gear, "StartRetracted")
-		Menu:AddField(Gear, "Steerable")
-		Menu:AddField(Gear, "MaxSteer")
-		Menu:AddField(Gear, "TaxiDrive")
+
+		local WheelOnly = {
+			Menu:AddField(Gear, "Steerable"),
+			Menu:AddField(Gear, "MaxSteer"),
+			Menu:AddField(Gear, "TaxiDrive"),
+		}
+
 		Menu:AddField(Gear, "Design")
 
 		local Stats = Menu:AddLabel()
@@ -36,10 +44,25 @@ ACF.Menu.RegisterPage({
 		local function Update()
 			if not IsValid(Stats) then return end
 
-			local S = ACF.LandingGearSpecs(Gear:Get("WheelDiameter"), Gear:Get("StrutLength"), Gear:Get("Stroke"))
+			local S = ACF.LandingGearSpecs(Gear:Get("WheelDiameter"), Gear:Get("StrutLength"), Gear:Get("Stroke"), Gear:Get("Kind"), Gear:Get("Reach"))
 
 			Stats:SetText(language.GetPhrase("acf.menu.landing_gear.stats"):format(S.Rated / 1000, S.Mass, ACF.FormatCost(1 + S.Rated / 1000 * 0.4)))
 		end
+
+		local function UpdateKind()
+			local IsLeg = Gear:Get("Kind") == "Leg"
+
+			if IsValid(Reach) then Reach:SetVisible(IsLeg) end
+
+			for _, Panel in ipairs(WheelOnly) do
+				if IsValid(Panel) then Panel:SetVisible(not IsLeg) end
+			end
+
+			Menu:InvalidateLayout()
+		end
+
+		Gear:OnChange("GearKind", "Kind", UpdateKind)
+		UpdateKind()
 
 		Gear:OnChange("GearStats", nil, Update)
 		Update()

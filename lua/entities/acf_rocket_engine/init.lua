@@ -134,7 +134,7 @@ end
 function ENT:ACF_OnDamage(DmgResult, DmgInfo)
 	local HitRes = Damage.doPropDamage(self, DmgResult, DmgInfo)
 
-	if HitRes.Kill and not self.Exploding and (self.Propellant or 0) > 0 then
+	if HitRes.Kill and not self.Exploding and (self.Propellant or 0) > 0 and self.Specs.Boom > 0 then
 		self.Exploding = true
 
 		local Pos    = self:GetPos()

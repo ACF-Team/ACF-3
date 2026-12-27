@@ -3,9 +3,14 @@ DEFINE_BASECLASS("acf_base_scalable")
 ENT.ACF_Limit      = 16
 ENT.ACF_NoAeroBake = true
 
-ACF.Entities.AutoRegister(2026112301, function()
+ACF.Entities.AutoRegister(2026122701, function()
+	MENU_FIELD("String",  "Kind",           {Title = "#acf.menu.fields.acf_landing_gear.kind", Default = "Wheel", Choices = {
+		{ Value = "Wheel", Label = "#acf.menu.landing_gear.wheel" },
+		{ Value = "Leg", Label = "#acf.menu.landing_gear.leg" },
+	}})
 	MENU_FIELD("Number",  "WheelDiameter",  {Title = "#acf.menu.fields.acf_landing_gear.wheel_diameter", Min = 4, Max = 60, Default = 16, Decimals = 1})
 	MENU_FIELD("Number",  "StrutLength",    {Title = "#acf.menu.fields.acf_landing_gear.strut_length", Min = 6, Max = 150, Default = 30, Decimals = 1})
+	MENU_FIELD("Number",  "Reach",          {Title = "#acf.menu.fields.acf_landing_gear.reach", Min = 12, Max = 300, Default = 90, Decimals = 1})
 	MENU_FIELD("Number",  "Stroke",         {Title = "#acf.menu.fields.acf_landing_gear.stroke", Min = 1, Max = 40, Default = 8, Decimals = 1})
 	MENU_FIELD("String",  "Retract",        {Title = "#acf.menu.fields.acf_landing_gear.retract", Default = "Backward", Choices = {
 		{ Value = "Backward", Label = "#acf.menu.landing_gear.backward" },
@@ -47,11 +52,40 @@ ACF.LandingGearSwing = {
 
 --- Everything about a gear from its menu settings, the same numbers in the menu and on the server. Inches and kg
 --- Load ratings go with the tyre: about 12 kg per square inch of wheel, a Cub's 8 in wheel carries 770 kg, an airliner's 50 in one 30 tonnes
-function ACF.LandingGearSpecs(Diameter, Length, Stroke)
+--- A leg is one that folds out of a rocket, Reach is how far out its foot goes
+function ACF.LandingGearSpecs(Diameter, Length, Stroke, Kind, Reach)
 	local Rated  = 12 * Diameter * Diameter
 	local Mass   = 0.035 * Rated -- real gear is 3 to 5 percent of what it carries
 	local Radius = Diameter * 0.5
 	local Leg    = math.max(0.12 * Diameter, 1)
+
+	if Kind == "Leg" then
+		local Span  = math.sqrt(Reach * Reach + Length * Length)
+		local Girth = Span / 100
+
+		return {
+			IsLeg   = true,
+			Rated   = Rated,
+			Mass    = Mass,
+			Housing = 8 * Girth,
+			Radius  = Radius,
+			Width   = Diameter * 0.8,
+			Leg     = 2 * Girth,
+			Stroke  = math.min(Stroke, Length * 0.5),
+			Length  = Length,
+			Reach   = Reach,
+			Size    = Vector(8, 38, 8) * Girth,
+
+			-- The strut pushes straight up over the foot
+			Top    = Vector(Reach, 0, 0),
+			Hub    = Vector(Reach, 0, -Length),
+			DragAt = Vector(Reach, 0, -Length) * 0.5,
+			Area   = Reach * 22 * Girth,
+
+			HousingMass = Mass * 0.7,
+			WheelMass   = Mass * 0.3,
+		}
+	end
 
 	Stroke = math.min(Stroke, Length * 0.8)
 
@@ -67,6 +101,13 @@ function ACF.LandingGearSpecs(Diameter, Length, Stroke)
 		Leg     = Leg,
 		Stroke  = Stroke,
 		Length  = Length,
+		Size    = Vector(Leg, Leg, Housing),
+
+		-- Where the leg meets the airframe, and the wheel's middle fully extended, in the gear's own frame
+		Top    = Vector(0, 0, Housing * 0.5),
+		Hub    = Vector(0, 0, Housing * 0.5 - Length),
+		DragAt = Vector(0, 0, Housing * 0.5 - Length),
+		Area   = Diameter * math.max(Diameter * 0.32, 1.5) + Leg * Length,
 
 		-- The leg stays on the airframe, the wheel with its piston moves on its own
 		HousingMass = Mass * 0.4,
