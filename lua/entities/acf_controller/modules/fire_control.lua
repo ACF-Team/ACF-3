@@ -174,15 +174,19 @@ do
 			local CurrentGun = Order[State.Index]
 			State.Index = State.Index + 1
 
+			local Delay = 0 -- Nothing fired yet, so check the next gun on the next tick
+
 			if IsValid(CurrentGun) then
 				CurrentGun.Firing = true
 				local GunCanFire = CurrentGun.CanFire and CurrentGun:CanFire()
 				local RackCanFire = CurrentGun.CanShoot and CurrentGun:CanShoot()
-				if (GunCanFire or RackCanFire) then CurrentGun:Shoot() end
+				if (GunCanFire or RackCanFire) then
+					CurrentGun:Shoot()
+					Delay = OverrideDelay or (CurrentGun.FireDelay or CurrentGun.ReloadTime or 0) / Count
+				end
 				CurrentGun.Firing = false
 			end
 
-			local Delay = OverrideDelay or (CurrentGun.FireDelay or CurrentGun.ReloadTime or 0) / Count
 			timer.Create(TimerName, Delay, 1, FireNext)
 		end
 
