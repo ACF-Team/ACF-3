@@ -18,6 +18,17 @@ local StaticAt   = 0.6
 local Damping    = 0.35 -- of critical at the static point
 local Orifice    = 1.2  -- times the static load at 3 m/s of sink, the oil through the orifice
 local Rebound    = 1.5  -- extending is damped harder than compressing
+local StopAt     = 0.7  -- share of the stroke the rubber stop starts at. Thrust pushes the nose down a lot harder than the weight on it does
+local StopTicks  = 6    -- it takes about this many ticks to push back out what went past
+local StopEnd    = 1.2  -- squashed flat by here, a gear that got teleported or bent doesn't explode
+local StopSoak   = 0.12 -- share of what's still coming it takes out each tick
+
+local TrackTicks  = 4  -- ticks the strut's speed is measured over
+local GroundReach = 24 -- inches under the tyre it looks for the ground
+
+local BreakLoad  = 4    -- times what it's rated for
+local BreakTime  = 0.1  -- seconds the load is averaged over, a stone under the tyre isn't a crash
+local BreakRate  = 3    -- of its health per second, for each time its rating over that
 
 local TaxiSpeed  = 15   -- m/s, the taxi drive gives out past this
 local TaxiPush   = 0.15 -- of the weight on the wheel
@@ -124,6 +135,11 @@ function ENT:BuildWheel()
 	local Root = FindRoot(self)
 	if not IsValid(Root) or not IsValid(Root:GetPhysicsObject()) then return false end
 
+	-- An aircraft that's just been made doesn't know its mass yet, the wheel needs its share of it
+	local State = Flight.GetState(Root)
+	local MP    = State and State.MassProperties
+	if State and not MP then return false end
+
 	local Specs = self.Specs
 	local Hub   = self:LocalToWorld(WheelOf(Specs))
 	local Wheel = ents.Create("acf_landing_gear_part")
@@ -146,25 +162,40 @@ function ENT:BuildWheel()
 	local Owner = self:CPPIGetOwner()
 	if IsValid(Owner) and Wheel.CPPISetOwner then Wheel:CPPISetOwner(Owner) end
 
+	self.Wheel, self.Root = Wheel, Root
+	self.MassRatio = nil
+	self:ScaleWheel(MP and MP.Phys.Mass / MP.Real.Mass or 1)
+
+	-- Already moving and turning with the aircraft, or it'd be an anchor in the air
+	local RootPhys, WheelPhys = Root:GetPhysicsObject(), Wheel:GetPhysicsObject()
+
+	WheelPhys:SetVelocity(RootPhys:GetVelocityAtPoint(Hub))
+	WheelPhys:SetAngleVelocity(WheelPhys:WorldToLocalVector(RootPhys:LocalToWorldVector(RootPhys:GetAngleVelocity())))
+
 	-- A slider that only goes between two points, constraint.Slider has no ends
 	local Slider = ents.Create("phys_slideconstraint")
-	if not IsValid(Slider) then Wheel:Remove() return false end
+	if not IsValid(Slider) then self:RemoveWheel() return false end
 
 	Slider:SetPos(Hub + self:GetUp() * Specs.Stroke)
 	Slider:SetKeyValue("slideaxis", tostring(Hub))
 	Slider:SetKeyValue("spawnflags", 2) -- limit the ends
-	Slider:SetPhysConstraintObjects(Root:GetPhysicsObject(), Wheel:GetPhysicsObject())
+	Slider:SetPhysConstraintObjects(RootPhys, WheelPhys)
 	Slider:Spawn()
 	Slider:Activate()
 
 	Wheel:DeleteOnRemove(Slider)
 	constraint.NoCollide(Root, Wheel, 0, 0)
 
-	self.Wheel, self.Root = Wheel, Root
 	self:DeleteOnRemove(Wheel)
-	self.MassRatio = nil
-	self:ScaleWheel(1)
 	self:SetNW2Bool("ACF_GearBuilt", true)
+
+	-- The weight is shared between more wheels now
+	self.NextShare, self.Strain = 0, 0
+	self.Track = nil
+
+	for Gear in pairs(State and State.LandingGears or {}) do
+		if IsValid(Gear) then Gear.NextShare = 0 end
+	end
 
 	return true
 end
@@ -301,21 +332,24 @@ local function BodyMassAt(State, Pos, Dir)
 	return 1 / (1 / Real.Mass + Cx * Ix + Cy * Iy + Cz * Iz)
 end
 
--- What's under the wheel, looked up now and then
-local function ReadGround(SelfTbl, Wheel, Up, Radius)
-	if (SelfTbl.NextGround or 0) > CurTime() then return end
-
-	SelfTbl.NextGround = CurTime() + 0.5
-
-	local Pos = Wheel:GetPos()
-
+-- What's under the wheel, and how far off it the wheel is, inches. False with nothing under it, nil when it can't tell
+local function ReadGround(SelfTbl, Wheel, Pos, Up, Radius)
 	GroundRay.start  = Pos
-	GroundRay.endpos = Pos - Up * (Radius + 6)
+	GroundRay.endpos = Pos - Up * (Radius + GroundReach)
 	GroundRay.filter = { Wheel, SelfTbl.Root }
 
 	local Trace = util.TraceLine(GroundRay)
 
 	SelfTbl.Ground = Trace.Hit and Grounds[Trace.MatType] or Hard
+
+	if not Trace.Hit then return false end
+	if Trace.StartSolid then return end
+
+	-- On a slope the tyre touches off to the side
+	local Slope = Trace.HitNormal:Dot(Up)
+	if Slope < 0.5 then return end
+
+	return (Pos - Trace.HitPos):Dot(Up) - Radius / Slope
 end
 
 --- Called by the flight core every tick. The strut's spring and damper, then what the tyre does on the ground, and the drag
@@ -393,13 +427,33 @@ function ENT:ACF_FlightTick(State)
 	local Stroke = Specs.Stroke * InchToMeter
 	local X = (Specs.Length - (Top - Pos):Dot(Up)) * InchToMeter
 	local V = (WheelPhys:GetVelocity() - BasePhys:GetVelocityAtPoint(Top)):Dot(Up) * InchToMeter
+	local Out, OutV = X, V -- the wheel's own
+
+	-- Seams in flat ground kick the wheel up, harder the faster it rolls. The strut goes by the ground under it instead
+	local Gap = ReadGround(SelfTbl, Wheel, Pos, Up, Specs.Radius)
+	if Gap then X = X - Gap * InchToMeter end
+
+	-- Bumps are gone in a tick or two at speed, so the damper goes by how far the strut moved over a few
+	local Track = SelfTbl.Track
+
+	if not Track then
+		Track = { At = 0 }
+		for I = 1, TrackTicks do Track[I] = X - V * Dt * (TrackTicks + 1 - I) end
+		SelfTbl.Track = Track
+	end
+
+	local Slot = Track.At % TrackTicks + 1
+
+	V = (X - Track[Slot]) / (TrackTicks * Dt)
+	Track[Slot], Track.At = X, Slot
 
 	-- Gas spring sized so the aircraft's weight sits it at StaticAt of the stroke
-	local Static = SelfTbl.StaticLoad or Specs.Rated * Gravity * 0.3
+	local Rated  = Specs.Rated * Gravity
+	local Static = SelfTbl.StaticLoad or Rated * 0.3
 	local L0     = Column * Stroke
 	local Rest   = StaticAt * Stroke
 	local F0     = Static / ((L0 / (L0 - Rest)) ^ Polytropic - 1)
-	local XC     = Clamp(X, 0, Stroke) -- past the stroke it's on the stop, the slider takes it
+	local XC     = Clamp(X, 0, Stroke) -- past the stroke it's all on the stop
 	local Gas    = F0 * ((L0 / (L0 - XC)) ^ Polytropic - 1)
 	local Stiff  = F0 * Polytropic * L0 ^ Polytropic / (L0 - XC) ^ (Polytropic + 1)
 
@@ -413,10 +467,18 @@ function ENT:ACF_FlightTick(State)
 	local Mu = (SelfTbl.Load or 0) > 0 and Body or Body * Specs.WheelMass / (Body + Specs.WheelMass)
 	local Force = Gas + C * V / (1 + C * K * Dt / Mu)
 
+	-- The rubber at the end of the stroke, the slider's own end gives way under a whole aircraft
+	-- Pushes back what went past and stops what's still coming
+	local Past = min(X, Stroke * StopEnd) - Stroke * StopAt
+
+	if Past > 0 then
+		Force = Force + Body * (Past / (StopTicks * Dt) + max(V, 0) * StopSoak) / (K * Dt) * Settle
+	end
+
 	-- Hanging out past full length: the slider's end gives a little under the wheel, the top out stop pulls it back in
-	if X < 0 then
+	if Out < 0 then
 		local Mass = WheelPhys:GetMass()
-		local Pull = Mass * (-X / (3 * Dt) - V) / Dt * 0.5
+		local Pull = Mass * (-Out / (3 * Dt) - OutV) / Dt * 0.5
 
 		if Pull > 0 then
 			WheelPhys:ApplyForceCenter(Up * (Pull * Dt / InchToMeter))
@@ -427,6 +489,16 @@ function ENT:ACF_FlightTick(State)
 	if X <= 0 then Force = 0 end -- all the way out, nothing touching it
 	Force = max(Force, 0)
 
+	if Force <= 0 then SelfTbl.Strain = 0 end
+
+	-- In the air it only pushes its wheel back out
+	if Gap == false then
+		if Force > 0 then WheelPhys:ApplyForceCenter(Up * (-Force * K * Ratio * Dt / InchToMeter)) end
+
+		SelfTbl.Load, SelfTbl.Compression, SelfTbl.Strain = 0, 0, 0
+		return
+	end
+
 	SelfTbl.Load, SelfTbl.Compression = Force, Clamp(X / Stroke, 0, 1)
 
 	if Force <= 0 then return end
@@ -435,15 +507,14 @@ function ENT:ACF_FlightTick(State)
 	Flight.AddGroundForceRaw(Base, Up.x * Force, Up.y * Force, Up.z * Force, Top.x, Top.y, Top.z)
 	WheelPhys:ApplyForceCenter(Up * (-Force * K * Ratio * Dt / InchToMeter))
 
-	-- Past three times what it's rated for it starts to bend. Not while someone holds the aircraft with the physgun, nothing pushes back then
-	local Rated = Specs.Rated * Gravity
-	local Held  = State.Contraption and State.Contraption.IsPickedUp
+	-- Loaded too far past what it's rated for it starts to bend. Not while someone holds the aircraft with the physgun, nothing pushes back then
+	local Held = State.Contraption and State.Contraption.IsPickedUp
 
-	if Force > Rated * 3 and not Held then self:Overload(Force / Rated) end
+	SelfTbl.Strain = (SelfTbl.Strain or 0) + (Force - (SelfTbl.Strain or 0)) * min(Dt / BreakTime, 1)
+
+	if SelfTbl.Strain > Rated * BreakLoad and not Held then self:Overload(SelfTbl.Strain / Rated, Dt) end
 
 	-- The tyre. The sphere touching the ground has no friction, the grip is worked out here along the way the wheel points
-	ReadGround(SelfTbl, Wheel, Up, Specs.Radius)
-
 	local Ground  = SelfTbl.Ground or Hard
 	local Turn    = math.rad(-(SelfTbl.SteerAngle or 0))
 	local Forward = self:GetForward() * math.cos(Turn) - self:GetRight() * math.sin(Turn)
@@ -489,12 +560,12 @@ function ENT:ACF_FlightTick(State)
 	SelfTbl.Rolling = VF
 end
 
---- Too hard a landing: bends the gear in proportion to how far over it went
-function ENT:Overload(Times)
+--- Too hard a landing: bends the gear in proportion to how far over it went, and for how long
+function ENT:Overload(Times, Dt)
 	local Health = self.ACF and self.ACF.Health
 	if not Health then return end
 
-	local Loss = self.ACF.MaxHealth * 0.1 * (Times - 3)
+	local Loss = self.ACF.MaxHealth * BreakRate * (Times - BreakLoad) * Dt
 
 	self.ACF.Health = max(Health - Loss, 0)
 
