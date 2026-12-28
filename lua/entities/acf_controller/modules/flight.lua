@@ -646,6 +646,15 @@ function ENT:ProcessFlightReadouts(SelfTbl)
 	RecacheBindNW(self, SelfTbl, "AHS_MouseAim", SelfTbl.FlightMouseAim, self.SetNWBool)
 	RecacheBindNW(self, SelfTbl, "AHS_Warn", SelfTbl.FlightWarn or 0, self.SetNWInt)
 	RecacheBindNW(self, SelfTbl, "AHS_LandingGear", SelfTbl.FlightGearState or -1, self.SetNWInt)
+
+	-- Only an aircraft with a living pilot blacks out, drones don't
+	local Con, Pilot = Base:CFW_GetContraption(), false
+
+	for Crew in pairs(Con and Con.CrewsByType and Con.CrewsByType.Pilot or {}) do
+		if Crew.IsAlive then Pilot = true break end
+	end
+
+	RecacheBindNW(self, SelfTbl, "AHS_Pilot", Pilot, self.SetNWBool)
 end
 
 ENT.AddBindHandler("FlightMode", function(_, SelfTbl)

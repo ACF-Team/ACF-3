@@ -246,7 +246,87 @@ return function(State)
 		State.CamAng = Angle(Angles.p, Angles.y, 0)
 	end)
 
+	-- G strain, 0 clear to 1 out cold. Blackout builds above 5 G, redout below -2 G, both drain in about 3 seconds
+	local Black, Red = 0, 0
+
+	hook.Add("Think", "ACFAddonControllerGStrain", function()
+		local Controller = State.MyController
+
+		if not IsValid(Controller) or not State.FlightAircraft(Controller) or not Controller:GetNWBool("AHS_Pilot", false) then
+			Black, Red = 0, 0
+			return
+		end
+
+		local G, Dt = Controller:GetNWFloat("AHS_G"), FrameTime()
+
+		Black = math.Clamp(Black + (G > 5 and (G - 5) * 0.1 or -0.3) * Dt, 0, 1)
+		Red   = math.Clamp(Red + (G < -2 and (-2 - G) * 0.15 or -0.3) * Dt, 0, 1)
+	end)
+
+	local Grey = {
+		["$pp_colour_addr"] = 0, ["$pp_colour_addg"] = 0, ["$pp_colour_addb"] = 0, ["$pp_colour_brightness"] = 0,
+		["$pp_colour_contrast"] = 1, ["$pp_colour_mulr"] = 0, ["$pp_colour_mulg"] = 0, ["$pp_colour_mulb"] = 0,
+	}
+
+	-- Colour goes first
+	hook.Add("RenderScreenspaceEffects", "ACFAddonControllerGStrain", function()
+		if Black <= 0.15 then return end
+
+		Grey["$pp_colour_colour"] = 1 - math.min((Black - 0.15) / 0.3, 1)
+		DrawColorModify(Grey)
+	end)
+
+	-- A ring around the middle of the screen, fading from one alpha on the inner edge to another on the outer
+	local function Ring(Inner, Outer, InnerAlpha, OuterAlpha)
+		local x, y = ScrW() / 2, ScrH() / 2
+
+		local function Vertex(Angle, Radius, Alpha)
+			mesh.Position(Vector(x + math.cos(Angle) * Radius, y + math.sin(Angle) * Radius, 0))
+			mesh.Color(0, 0, 0, Alpha)
+			mesh.AdvanceVertex()
+		end
+
+		render.SetColorMaterial()
+		mesh.Begin(MATERIAL_QUADS, 48)
+
+		for I = 0, 47 do
+			local A, B = I / 48 * math.pi * 2, (I + 1) / 48 * math.pi * 2
+
+			Vertex(A, Outer, OuterAlpha)
+			Vertex(B, Outer, OuterAlpha)
+			Vertex(B, Inner, InnerAlpha)
+			Vertex(A, Inner, InnerAlpha)
+		end
+
+		mesh.End()
+	end
+
+	-- Then the edges close in until it's all black, over the HUD too
+	hook.Add("HUDPaint", "ACFAddonControllerGStrain", function()
+		local W, H = ScrW(), ScrH()
+
+		if Black > 0.4 then
+			local Corner = math.sqrt(W * W + H * H) / 2
+			local Inner  = Corner * (1 - (Black - 0.4) / 0.6)
+			local Alpha  = 255 * math.min((Black - 0.4) / 0.1, 1)
+
+			Ring(Inner, Inner + Corner * 0.35, 0, Alpha)
+			Ring(Inner + Corner * 0.35, Corner * 1.5, Alpha, Alpha)
+		end
+
+		if Black > 0.85 then
+			surface.SetDrawColor(0, 0, 0, 255 * math.min((Black - 0.85) / 0.15, 1))
+			surface.DrawRect(0, 0, W, H)
+		end
+
+		if Red > 0 then
+			surface.SetDrawColor(160, 0, 0, 220 * Red)
+			surface.DrawRect(0, 0, W, H)
+		end
+	end)
+
 	return function()
 		State.FlightAligned = nil
+		Black, Red = 0, 0
 	end
 end
