@@ -43,7 +43,7 @@ function Camera.SlewAngle(Ang, X, Y, Slew)
 end
 
 --- @return number # Near clip plane, the Wire camera controller's at every FOV
-function Camera.GetZNear(FOV)
+function Camera.GetZNear()
 	return 3
 end
 
