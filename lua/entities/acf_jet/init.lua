@@ -36,12 +36,7 @@ function ENT:ACF_PostUpdateEntityData()
 
 	local D, L = Specs.Diameter / InchToMeter, Specs.Length / InchToMeter
 
-	local Design = self:ACF_GetUserVar("Design")
-
-	ACF.DressAircraftPart(self, ACF.GetJetModel(Specs), Design, ACF.GetJetGroups(Specs, self:ACF_GetUserVar("Era"), self:ACF_GetUserVar("Nozzle"), Design))
-
-	-- Thrust along Up, the exhaust comes out the bottom
-	self:SetSize(Vector(D, D, L))
+	ACF.DressAircraftPart(self)
 	ACF.Contraption.SetMass(self, Specs.Mass)
 
 	self.Specs      = Specs

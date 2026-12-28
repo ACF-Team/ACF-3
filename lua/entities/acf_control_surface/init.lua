@@ -9,7 +9,6 @@ local Flight = ACF.Flight
 local InchToMeter = 0.0254
 local GridArea    = 3    -- a grid fin's walls steer about as well as this many plates of its chord, less what they take off each other
 local GridDrag    = 0.25 -- Cd over the whole face, from all the wall edges
-local GridPlate   = 0.12 -- thickness of its armor against the chord
 
 function ENT:ACF_PreSpawn()
 	self:SetScaledModel(ACF.AircraftModels.control_surface)
@@ -17,12 +16,10 @@ end
 
 function ENT:ACF_PostUpdateEntityData()
 	local IsGrid = self:ACF_GetUserVar("Kind") == "GridFin"
-	local Chord  = self:ACF_GetUserVar("Chord")
 	local Span   = self:ACF_GetUserVar("Span")
 	local Width  = self:ACF_GetUserVar("Width")
 
-	ACF.DressAircraftPart(self, IsGrid and ACF.AircraftModels.grid_fin or ACF.AircraftModels.control_surface)
-	self:SetSize(Vector(Chord, Span, IsGrid and Chord * GridPlate or self:ACF_GetUserVar("Thickness")))
+	ACF.DressAircraftPart(self)
 
 	self.ACF_GridArea    = IsGrid and GridArea or nil
 	self.ACF_FlightTick  = IsGrid and self.GridTick or nil

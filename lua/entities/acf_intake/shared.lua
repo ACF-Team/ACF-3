@@ -23,6 +23,13 @@ ACF.Entities.AutoRegister(2026112205, function()
 	LINKED_ENTITY_ARRAY_FIELD("Engines", {AcceptableClasses = {acf_jet = true}})
 end, "Intake")
 
+-- The opening faces up
+function ACF.AircraftLooks.acf_intake(Get)
+	local Shape = ACF.IntakeShapes[Get("Shape")] or ACF.IntakeShapes.Round
+
+	return Shape.Model, Vector(Get("Width"), Get("Height"), Get("Thickness"))
+end
+
 ENT.ACF_StaticWireOutputs = {
 	"Health (How much of the intake is left, 0 to 1.)",
 	"Entity (The intake itself.) [ENTITY]",

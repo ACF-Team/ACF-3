@@ -18,17 +18,7 @@ end
 function ENT:ACF_PostUpdateEntityData()
 	local Specs = ACF.RocketSpecs(self:ACF_GetUserVar("Type"), self:ACF_GetUserVar("Thrust"), self:ACF_GetUserVar("BurnTime"))
 
-	-- Thrust along Up, the exhaust comes out the bottom
-	local Design = self:ACF_GetUserVar("Design")
-	local Look   = ACF.AircraftDesigns[Design] or ACF.AircraftDesigns.US
-
-	-- Solid motors have the one nozzle at the end of the grain
-	ACF.DressAircraftPart(self, ACF.AircraftModels.rocket_engine, Design, {
-		motor = Specs.Type == "Liquid" and 1 or Specs.Type == "Hypergolic" and 2 or 0,
-		bell  = Specs.Type ~= "Solid" and Look.Bell or 0,
-	})
-
-	self:SetSize(Vector(Specs.Diameter, Specs.Diameter, Specs.Length) / InchToMeter)
+	ACF.DressAircraftPart(self)
 
 	self.Specs       = Specs
 	self.Propellant  = Specs.Propellant -- a fresh one from the menu comes full

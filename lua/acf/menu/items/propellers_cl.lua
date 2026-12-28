@@ -20,6 +20,7 @@ ACF.Menu.RegisterPage({
 		Menu:AddTitle("#acf.menu.propellers.settings")
 		Menu:AddLabel("#acf.menu.propellers.desc")
 		Menu:AddPresets(Prop)
+		ACF.GhostAircraftPart(Prop)
 
 		Menu:AddField(Prop, "Diameter")
 		Menu:AddField(Prop, "Blades")

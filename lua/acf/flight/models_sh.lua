@@ -66,10 +66,15 @@ function ACF.GetJetGroups(Specs, Era, Kind, DesignName)
 	}
 end
 
+--- What each part looks like, by class. Get reads one of its menu settings
+--- They return its model, size, design and bodygroups
+ACF.AircraftLooks = ACF.AircraftLooks or {}
+
 if CLIENT then return end
 
---- Gives a part its model, skin and bodygroups. Call it before SetSize
-function ACF.DressAircraftPart(Entity, Model, DesignName, Groups)
+--- Gives a part its model, skin, bodygroups and size
+function ACF.DressAircraftPart(Entity)
+	local Model, Size, DesignName, Groups = ACF.AircraftLooks[Entity:GetClass()](function(Name) return Entity:ACF_GetUserVar(Name) end)
 	local Design = Designs[DesignName]
 
 	if Entity.ScaleData.Path ~= Model then
@@ -86,4 +91,6 @@ function ACF.DressAircraftPart(Entity, Model, DesignName, Groups)
 
 		if ID >= 0 then Entity:SetBodygroup(ID, Value) end
 	end
+
+	Entity:SetSize(Size)
 end

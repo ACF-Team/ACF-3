@@ -115,6 +115,14 @@ ACF.Entities.AutoRegister(2026112204, function()
 	MENU_FIELD("String",  "Design",      {Title = "#acf.menu.fields.design", Default = "US", Choices = ACF.AircraftDesignChoices})
 end, "Jet")
 
+-- Thrust along Up, the exhaust comes out the bottom
+function ACF.AircraftLooks.acf_jet(Get)
+	local Era, Design = Get("Era"), Get("Design")
+	local Specs = ACF.JetSpecs(Get("Type"), Get("Bypass"), Get("Thrust"), Era, Get("Afterburner"), Get("Compressor"))
+
+	return ACF.GetJetModel(Specs), Vector(Specs.Diameter, Specs.Diameter, Specs.Length) / 0.0254, Design, ACF.GetJetGroups(Specs, Era, Get("Nozzle"), Design)
+end
+
 ENT.ACF_StaticWireInputs = {
 	"Active (Starts the engine when 1. It takes a while to spool up.)",
 	"Throttle (0 to 100.)",

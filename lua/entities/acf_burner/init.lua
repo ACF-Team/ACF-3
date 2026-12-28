@@ -16,9 +16,7 @@ end
 function ENT:ACF_PostUpdateEntityData()
 	local Power = self:ACF_GetUserVar("Power")
 
-	-- Balloon burners: about 3 MW in a coil the size of a bucket
-	ACF.DressAircraftPart(self, ACF.AircraftModels.burner)
-	self:SetSize(Vector(10, 10, 14) * math.Clamp((Power / 3000) ^ 0.3, 0.6, 2))
+	ACF.DressAircraftPart(self)
 	ACF.Contraption.SetMass(self, 8 + Power / 300)
 
 	self.Power = Power * 1000

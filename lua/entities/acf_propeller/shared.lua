@@ -21,6 +21,16 @@ ACF.Entities.AutoRegister(2026112202, function()
 	MENU_FIELD("String",  "Design",      {Title = "#acf.menu.fields.design", Default = "US", Choices = ACF.AircraftDesignChoices})
 end, "Propeller")
 
+-- The hub, the blades get drawn on it
+function ACF.AircraftLooks.acf_propeller(Get)
+	local D, Mode, Design = Get("Diameter"), Get("PitchMode"), Get("Design")
+	local Look   = ACF.AircraftDesigns[Design] or ACF.AircraftDesigns.US
+	local Moving = Mode == "Variable" or Mode == "ConstantSpeed"
+	local Hub    = math.max(D * 0.12, 3)
+
+	return ACF.AircraftModels.prop_hub, Vector(Hub, Hub, math.max(D * 0.1, 3)), Design, { spinner = Get("Pusher") and 3 or Moving and Look.Spinner or 2 }
+end
+
 ENT.ACF_StaticWireInputs = {
 	"Pitch (Blade angle to move to, in degrees at three quarters of the radius. Variable pitch only.)",
 	"RPM (Speed for the governor to hold. Constant speed only.)",

@@ -115,6 +115,16 @@ function ACF.LandingGearSpecs(Diameter, Length, Stroke, Kind, Reach)
 	}
 end
 
+function ACF.AircraftLooks.acf_landing_gear(Get)
+	local Specs   = ACF.LandingGearSpecs(Get("WheelDiameter"), Get("StrutLength"), Get("Stroke"), Get("Kind"), Get("Reach"))
+	local Retract = Get("Retract")
+
+	return Specs.IsLeg and ACF.AircraftModels.rocket_leg_mount or ACF.AircraftModels.gear_strut, Specs.Size, Get("Design"), {
+		pivot    = Retract == "Fixed" and 2 or (Retract == "Left" or Retract == "Right") and 1 or 0,
+		steering = not Specs.IsLeg and Get("Steerable") and 1 or 0,
+	}
+end
+
 --- 0 when it's up, 1 when it's down, moving toward the target at its own pace
 --- Both realms run this, so the client follows along without being sent every step
 function ENT:GetExtend()

@@ -19,6 +19,7 @@ ACF.Menu.RegisterPage({
 		Menu:AddTitle("#acf.menu.landing_gear.settings")
 		Menu:AddLabel("#acf.menu.landing_gear.desc")
 		Menu:AddPresets(Gear)
+		ACF.GhostAircraftPart(Gear)
 
 		Menu:AddField(Gear, "Kind")
 		Menu:AddField(Gear, "WheelDiameter")

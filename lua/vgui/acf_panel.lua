@@ -1011,7 +1011,8 @@ function PANEL:AddModelPreview(Model, Rotate, GhostEntClass)
 			Scale = Vector(Scale, Scale, Scale)
 		end
 
-		self.ModelScale = Scale
+		self.ModelScale    = Scale
+		self.AbsoluteScale = AbsoluteScale or false
 
 		local BoxSize = self.BoxSize
 		local BaseCamDistance = 1.2 * math.max(BoxSize.x, math.max(BoxSize.y, BoxSize.z))
@@ -1025,7 +1026,7 @@ function PANEL:AddModelPreview(Model, Rotate, GhostEntClass)
 
 		if GhostEntClass == "Primary" or GhostEntClass == "Secondary" then
 			local GhostData = {
-				[GhostEntClass] = {Scale = Scale or Vector(1, 1, 1), AbsoluteScale = AbsoluteScale, PosOffset = self.GhostPosOffset, AngOffset = self.GhostAngOffset}
+				[GhostEntClass] = {Scale = self.ModelScale, AbsoluteScale = self.AbsoluteScale, PosOffset = self.GhostPosOffset, AngOffset = self.GhostAngOffset}
 			}
 
 			ACF.UpdateGhostEntity(GhostData)
@@ -1095,7 +1096,7 @@ function PANEL:AddModelPreview(Model, Rotate, GhostEntClass)
 
 		if GhostEntClass == "Primary" or GhostEntClass == "Secondary" then
 			local GhostData = {
-				[GhostEntClass] = {Model = Path, Material = Material or "", Scale = self.ModelScale or Vector(1, 1, 1), PosOffset = self.GhostPosOffset, AngOffset = self.GhostAngOffset}
+				[GhostEntClass] = {Model = Path, Material = Material or "", Scale = self.ModelScale or Vector(1, 1, 1), AbsoluteScale = self.AbsoluteScale, PosOffset = self.GhostPosOffset, AngOffset = self.GhostAngOffset}
 			}
 
 			ACF.UpdateGhostEntity(GhostData)

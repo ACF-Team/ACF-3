@@ -11,8 +11,7 @@ function ENT:ACF_PreSpawn()
 end
 
 function ENT:ACF_PostUpdateEntityData()
-	ACF.DressAircraftPart(self, ACF.AircraftModels.puffer, nil, { ports = self:ACF_GetUserVar("TwoWay") and 0 or 1 })
-	self:SetSize(Vector(4, 4, 6))
+	ACF.DressAircraftPart(self)
 	ACF.Contraption.SetMass(self, 3)
 
 	self.Share   = self:ACF_GetUserVar("Share") / 100

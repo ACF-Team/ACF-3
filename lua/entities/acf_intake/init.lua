@@ -18,14 +18,10 @@ end
 function ENT:ACF_PostUpdateEntityData()
 	local Name  = self:ACF_GetUserVar("Shape")
 	local Shape = ACF.IntakeShapes[Name] or ACF.IntakeShapes.Round
-	local W, H, T = self:ACF_GetUserVar("Width"), self:ACF_GetUserVar("Height"), self:ACF_GetUserVar("Thickness")
 
-	ACF.DressAircraftPart(self, Shape.Model)
+	ACF.DressAircraftPart(self)
 
-	-- The opening faces up
-	self:SetSize(Vector(W, H, T))
-
-	self.IntakeArea = Shape.Area * W * H * InchToMeter * InchToMeter
+	self.IntakeArea = Shape.Area * self:ACF_GetUserVar("Width") * self:ACF_GetUserVar("Height") * InchToMeter * InchToMeter
 
 	-- The jets it feeds live in the user data, so a dupe links them again
 	if not self:ACF_GetUserVar("Engines") then self:ACF_SetUserVar("Engines", {}) end

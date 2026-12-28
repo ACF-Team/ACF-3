@@ -27,8 +27,6 @@ function ENT:ACF_PostUpdateEntityData()
 	local D      = self:ACF_GetUserVar("Diameter")
 	local Blades = math.Round(self:ACF_GetUserVar("Blades"))
 	local Mode   = self:ACF_GetUserVar("PitchMode")
-	local Hub    = max(D * 0.12, 3)
-	local Length = max(D * 0.1, 3)
 
 	if Mode ~= "Variable" and Mode ~= "ConstantSpeed" then Mode = "Fixed" end
 
@@ -38,11 +36,12 @@ function ENT:ACF_PostUpdateEntityData()
 	local Design = self:ACF_GetUserVar("Design")
 	local Look   = ACF.AircraftDesigns[Design] or ACF.AircraftDesigns.US
 
-	ACF.DressAircraftPart(self, ACF.AircraftModels.prop_hub, Design, { spinner = Pusher and 3 or Mode == "Fixed" and 2 or Look.Spinner })
+	ACF.DressAircraftPart(self)
+
+	local Length = self:GetSize().z
 
 	-- Wood for fixed pitch, swept ones once there's five or more
 	self:SetNW2Int("ACF_PropStyle", Mode == "Fixed" and 0 or Blades >= 5 and 2 or Look.Blade)
-	self:SetSize(Vector(Hub, Hub, Length))
 	self.In = Pusher and ACF.LocalPlane(Vector(0, 0, Length * 0.5), Vector(0, 0, -1)) or ACF.LocalPlane(Vector(0, 0, -Length * 0.5), Vector(0, 0, 1))
 
 	-- Wooden fixed pitch props are light, metal ones with a pitch change hub are not

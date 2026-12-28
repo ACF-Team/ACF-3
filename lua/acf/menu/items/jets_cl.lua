@@ -19,6 +19,7 @@ ACF.Menu.RegisterPage({
 		Menu:AddTitle("#acf.menu.jets.settings")
 		Menu:AddLabel("#acf.menu.jets.desc")
 		Menu:AddPresets(Jet)
+		ACF.GhostAircraftPart(Jet)
 
 		Menu:AddField(Jet, "Type")
 		Menu:AddField(Jet, "Bypass")
@@ -76,6 +77,7 @@ ACF.Menu.RegisterPage({
 		Menu:AddTitle("#acf.menu.intakes.settings")
 		Menu:AddLabel("#acf.menu.intakes.desc")
 		Menu:AddPresets(Intake)
+		ACF.GhostAircraftPart(Intake)
 
 		Menu:AddField(Intake, "Shape")
 		Menu:AddField(Intake, "Width")
@@ -103,6 +105,7 @@ ACF.Menu.RegisterPage({
 		Menu:AddTitle("#acf.menu.rocket_engines.settings")
 		Menu:AddLabel("#acf.menu.rocket_engines.desc")
 		Menu:AddPresets(Rocket)
+		ACF.GhostAircraftPart(Rocket)
 
 		Menu:AddField(Rocket, "Type")
 		Menu:AddField(Rocket, "Thrust")
@@ -145,6 +148,7 @@ ACF.Menu.RegisterPage({
 		Menu:AddTitle("#acf.menu.puffers.settings")
 		Menu:AddLabel("#acf.menu.puffers.desc")
 		Menu:AddPresets(Puffer)
+		ACF.GhostAircraftPart(Puffer)
 
 		Menu:AddField(Puffer, "Share")
 		Menu:AddField(Puffer, "TwoWay")
@@ -170,6 +174,7 @@ ACF.Menu.RegisterPage({
 		Menu:AddTitle("#acf.menu.burners.settings")
 		Menu:AddLabel("#acf.menu.burners.desc")
 		Menu:AddPresets(Burner)
+		ACF.GhostAircraftPart(Burner)
 
 		Menu:AddField(Burner, "Power")
 	end,

@@ -67,16 +67,12 @@ function ENT:ACF_PostUpdateEntityData()
 	local Taxi    = not IsLeg and self:ACF_GetUserVar("TaxiDrive")
 	local Twin    = Specs.Radius >= 20 -- airliner size, two wheels on one axle
 
-	ACF.DressAircraftPart(self, IsLeg and ACF.AircraftModels.rocket_leg_mount or ACF.AircraftModels.gear_strut, Design, {
-		pivot    = Retract == "Fixed" and 2 or (Retract == "Left" or Retract == "Right") and 1 or 0,
-		steering = Steered and 1 or 0,
-	})
+	ACF.DressAircraftPart(self)
 
 	self:SetNW2Float("ACF_GearLeg", Specs.Leg)
 	self:SetNW2Int("ACF_GearLegType", Twin and 3 or Steered and Look.SteeredLeg or Look.Leg)
 	self:SetNW2Int("ACF_GearTyres", Twin and 2 or Look.Tyres)
 	self:SetNW2Bool("ACF_GearDriven", Taxi)
-	self:SetSize(Specs.Size)
 	ACF.Contraption.SetMass(self, Specs.HousingMass)
 
 	self.Fixed     = Retract == "Fixed"

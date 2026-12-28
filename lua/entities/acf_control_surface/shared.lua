@@ -20,6 +20,15 @@ ACF.Entities.AutoRegister(2026122701, function()
 	MENU_FIELD("Number", "Rate",      {Title = "#acf.menu.fields.acf_control_surface.rate", Min = 5, Max = 120, Default = 60, Decimals = 0})
 end, "Control Surface")
 
+local GridPlate = 0.12 -- thickness of a grid fin's armor against the chord
+
+function ACF.AircraftLooks.acf_control_surface(Get)
+	local IsGrid = Get("Kind") == "GridFin"
+	local Chord  = Get("Chord")
+
+	return IsGrid and ACF.AircraftModels.grid_fin or ACF.AircraftModels.control_surface, Vector(Chord, Get("Span"), IsGrid and Chord * GridPlate or Get("Thickness"))
+end
+
 ENT.ACF_StaticWireInputs = {
 	"Deflection (Angle to move to, in degrees. Positive moves the trailing edge down.)",
 	"Fold (1 folds it down flat against the body, 0 swings it out. Grid fins only.)",

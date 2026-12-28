@@ -20,6 +20,7 @@ ACF.Menu.RegisterPage({
 		Menu:AddTitle("#acf.menu.rotors.settings")
 		Menu:AddLabel("#acf.menu.rotors.desc")
 		Menu:AddPresets(Rotor)
+		ACF.GhostAircraftPart(Rotor)
 
 		Menu:AddField(Rotor, "Diameter")
 		Menu:AddField(Rotor, "Blades")

@@ -20,6 +20,17 @@ ACF.Entities.AutoRegister(2026112203, function()
 	MENU_FIELD("String",  "Design",        {Title = "#acf.menu.fields.design", Default = "US", Choices = ACF.AircraftDesignChoices})
 end, "Rotor")
 
+-- The hub, the blades get drawn on it
+function ACF.AircraftLooks.acf_rotor(Get)
+	local D, Hub, Design = Get("Diameter"), Get("Hub"), Get("Design")
+	local Look = ACF.AircraftDesigns[Design] or ACF.AircraftDesigns.US
+	local Wide = math.max(D * 0.05, 4)
+
+	return ACF.AircraftModels.rotor_hub, Vector(Wide, Wide, math.max(D * 0.03, 4)), Design, {
+		hub = Hub == "Articulated" and 2 or Hub == "Hingeless" and 3 or math.Round(Get("Blades")) == 2 and Look.TwoBladeHub or 0,
+	}
+end
+
 ENT.ACF_StaticWireInputs = {
 	"Collective (Blade angle at three quarters of the radius, in degrees.)",
 	"CyclicPitch (Tilts the rotor forward, in degrees. Negative tilts it back.)",

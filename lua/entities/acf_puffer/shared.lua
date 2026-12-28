@@ -8,6 +8,10 @@ ACF.Entities.AutoRegister(2026112207, function()
 	LINKED_ENTITY_ARRAY_FIELD("Engines", {AcceptableClasses = {acf_jet = true}})
 end, "Puffer")
 
+function ACF.AircraftLooks.acf_puffer(Get)
+	return ACF.AircraftModels.puffer, Vector(4, 4, 6), nil, { ports = Get("TwoWay") and 0 or 1 }
+end
+
 ENT.ACF_StaticWireInputs = {
 	"Thrust (0 to 1 blows out the bottom and pushes up, -1 to 0 the other way if it has both ports.)",
 }

@@ -36,8 +36,8 @@ do -- Ghost entity handling
 		-- Release the old ghost entity
 		ReleaseGhost(Tool)
 
-		-- Don't allow ragdolls/effects to be ghosts
-		if not util.IsValidProp(Model) then return end
+		-- util.IsValidProp is false for anything the server hasn't loaded yet
+		if not ModelData.GetModelSize(Model) then return end
 
 		if CLIENT then
 			Tool.GhostEntity = ents.CreateClientProp(Model)
@@ -109,6 +109,14 @@ do -- Ghost entity handling
 		if EntData.Material then
 			GhostEnt:SetMaterial(EntData.Material)
 		end
+
+		GhostEnt:SetSkin(EntData.Skin or 0)
+
+		for Name, Value in pairs(EntData.Groups or {}) do
+			local ID = GhostEnt:FindBodygroupByName(Name)
+
+			if ID >= 0 then GhostEnt:SetBodygroup(ID, Value) end
+		end
 	end
 
 	local function ApplyGhostPhysics(GhostEnt, EntKey)
@@ -179,8 +187,16 @@ do -- Ghost entity handling
 		if not ShouldRun or not istable(NewGhostData) then return end
 
 		for EntKey, EntData in pairs(NewGhostData) do
+			local Current = GhostData[EntKey]
+
+			-- Don't keep what the last model needed
+			if EntData.Model then
+				Current.AbsoluteScale = false
+				Current.PosOffset, Current.AngOffset, Current.Skin, Current.Groups = nil, nil, nil, nil
+			end
+
 			for DataKey, DataVal in pairs(EntData) do
-				GhostData[EntKey][DataKey] = DataVal
+				Current[DataKey] = DataVal
 			end
 		end
 

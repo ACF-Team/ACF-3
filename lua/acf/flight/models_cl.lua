@@ -41,6 +41,24 @@ function ACF.TurnBone(Entity, Name, Turn, Shift)
 	if Shift then Entity:ManipulateBonePosition(ID, Shift) end
 end
 
+--- Shows a part on the toolgun, with what's set in its menu
+function ACF.GhostAircraftPart(Context)
+	local function Get(Name) return Context:Get(Name) end
+
+	local function Update()
+		-- Settings can change with another page open
+		if ACF.Menu.GetGhostClasses() ~= Context.ClassName then return end
+
+		local Model, Size, DesignName, Groups = ACF.AircraftLooks[Context.ClassName](Get)
+		local Design = ACF.AircraftDesigns[DesignName]
+
+		ACF.UpdateGhostEntity({ Primary = { Model = Model, Material = "", Scale = Size, Skin = Design and Design.Skin, Groups = Groups } })
+	end
+
+	Context:OnChange("ToolgunGhost", nil, Update)
+	Update()
+end
+
 local DrawScale = Vector()
 local Pose = Matrix()
 

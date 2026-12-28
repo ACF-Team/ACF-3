@@ -31,8 +31,6 @@ function ENT:ACF_PostUpdateEntityData()
 	local Blades = math.Round(self:ACF_GetUserVar("Blades"))
 	local Chord  = self:ACF_GetUserVar("Chord")
 	local Hub    = self:ACF_GetUserVar("Hub")
-	local Hub2   = max(D * 0.05, 4)
-	local Length = max(D * 0.03, 4)
 
 	if not Flight.RotorHinges[Hub] then Hub = "Teetering" end
 
@@ -40,12 +38,13 @@ function ENT:ACF_PostUpdateEntityData()
 	local Design = self:ACF_GetUserVar("Design")
 	local Look   = ACF.AircraftDesigns[Design] or ACF.AircraftDesigns.US
 
-	ACF.DressAircraftPart(self, ACF.AircraftModels.rotor_hub, Design, { hub = Hub == "Articulated" and 2 or Hub == "Hingeless" and 3 or Blades == 2 and Look.TwoBladeHub or 0 })
+	ACF.DressAircraftPart(self)
+
+	local Size = self:GetSize()
 
 	self:SetNW2Int("ACF_RotorTip", Look.Tip)
-	self:SetNW2Float("ACF_RotorHub", Hub2)
-	self:SetSize(Vector(Hub2, Hub2, Length))
-	self.In = ACF.LocalPlane(Vector(0, 0, -Length * 0.5), Vector(0, 0, 1))
+	self:SetNW2Float("ACF_RotorHub", Size.x)
+	self.In = ACF.LocalPlane(Vector(0, 0, -Size.z * 0.5), Vector(0, 0, 1))
 
 	-- Blades from real ones: R22 about 25 kg, UH-60 about 115 kg
 	local R     = D * 0.5 * InchToMeter

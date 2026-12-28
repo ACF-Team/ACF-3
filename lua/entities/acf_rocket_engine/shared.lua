@@ -44,6 +44,18 @@ ACF.Entities.AutoRegister(2026112206, function()
 	MENU_FIELD("String", "Design",   {Title = "#acf.menu.fields.design", Default = "US", Choices = ACF.AircraftDesignChoices})
 end, "Rocket Engine")
 
+-- Thrust along Up, the exhaust comes out the bottom
+function ACF.AircraftLooks.acf_rocket_engine(Get)
+	local Specs  = ACF.RocketSpecs(Get("Type"), Get("Thrust"), Get("BurnTime"))
+	local Design = Get("Design")
+	local Look   = ACF.AircraftDesigns[Design] or ACF.AircraftDesigns.US
+
+	return ACF.AircraftModels.rocket_engine, Vector(Specs.Diameter, Specs.Diameter, Specs.Length) / 0.0254, Design, {
+		motor = Specs.Type == "Liquid" and 1 or Specs.Type == "Hypergolic" and 2 or 0,
+		bell  = Specs.Type ~= "Solid" and Look.Bell or 0, -- solid motors have the one nozzle at the end of the grain
+	}
+end
+
 ENT.ACF_StaticWireInputs = {
 	"Ignite (Lights it. A solid motor burns until it's empty, liquid and hypergolic ones go out again at 0.)",
 	"Throttle (10 to 100, liquid and hypergolic only.)",
