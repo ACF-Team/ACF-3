@@ -99,11 +99,6 @@ Classes.DefineClass("ACF.Gearboxes.BaseGearbox", function(CLASS)
 
         function CLASS:PostStep() end
 
-        --- Whether a side with nothing to drive takes the drive from the other.
-        function CLASS:IsOpen()
-            return false
-        end
-
         do -- MARK: Commands
             local max      = math.max
             local BRAKES   = { Both = "Brake", Left = "Left Brake", Right = "Right Brake" }

@@ -1,4 +1,5 @@
-local Drivetrain = ACF.Mobility.Drivetrain
+local Drivetrain   = ACF.Mobility.Drivetrain
+local Differential = ACF.Classes.GetTypeByName( "ACF.Gearboxes.Differential" )
 
 local RPM_TO_RADS = ACF.RPMToRadS
 
@@ -26,6 +27,30 @@ end
 
 local function LockedRPM( ... )
     return Drivetrain.Adapters.Gearbox.GetLockedRPM( { Links = { ... } } )
+end
+
+-- What the clutch between a differential's sides holds, open or locked by its links. Sides lists what is linked,
+-- 0 left and 1 right
+local function LockerCapacity( Slip, Sides, Gearboxes )
+    local function Links( List )
+        local Set = {}
+
+        for _, Side in ipairs( List or {} ) do Set[{}] = { Side = Side } end
+
+        return function() return Set end
+    end
+
+    local Adapter = {
+        EntTbl  = { DiffSlip = Slip, DiffLocked = false, GearRatio = 0.25 },
+        Entity  = { GetDrivenWheels = Links( Sides ), GetDrivenGearboxes = Links( Gearboxes ), GetDrivenEffectors = Links() },
+        Carrier = { Impulse = 0 },
+        Locker  = {},
+        Operational = true,
+    }
+
+    Differential:PreStep( Adapter, true, 1 / 66 )
+
+    return Adapter.Locker.Capacity
 end
 
 return {
@@ -70,6 +95,24 @@ return {
             func = function()
                 expect( LockedRPM( BoxLink( 50, false, BoxLink( 50, false, Link( 50 ) ) ) ) ).to.aboutEqual( 50 / RPM_TO_RADS, 1e-6 )
                 expect( LockedRPM( BoxLink( 50, false, BoxLink( 50, false, Link( 0, false, false ) ) ) ) ).to.equal( nil )
+            end
+        },
+
+        {
+            name = "A differential with only one side linked is locked whatever its slip, so that side gets the torque",
+            func = function()
+                expect( LockerCapacity( 1, { 0 } ) ).to.equal( math.huge )
+                expect( LockerCapacity( 1, { 1, 1 } ) ).to.equal( math.huge )
+                expect( LockerCapacity( 0.5, {}, { 1 } ) ).to.equal( math.huge )
+            end
+        },
+
+        {
+            name = "With both sides linked, to wheels or gearboxes, only its slip locks a differential",
+            func = function()
+                expect( LockerCapacity( 1, { 0, 1 } ) ).to.equal( 0 )
+                expect( LockerCapacity( 1, { 0 }, { 1 } ) ).to.equal( 0 )
+                expect( LockerCapacity( 0, { 0, 1 } ) ).to.equal( math.huge )
             end
         },
     }

@@ -182,28 +182,11 @@ do -- Link, sizing and estimate checks ---------------------
 		end)
 	end
 
-	local OUTPUT_FIELDS = { "Wheels", "GearboxOut", "Effectors" }
-
-	-- A differential gives both sides the same torque, so a side driving nothing takes all of it unless 0 slip
-	-- or the Lock input locks the differential
-	local function HasEmptySide(Gearbox)
-		if not Gearbox.ClassData:IsOpen(Gearbox) then return false end
-
-		local Left, Right = false, false
-
-		for _, Field in ipairs(OUTPUT_FIELDS) do
-			for _, Link in pairs(Gearbox:ACF_GetUserVar(Field)) do
-				if Link.Side == 0 then Left = true else Right = true end
-			end
-		end
-
-		return Left ~= Right
-	end
-
 	function ENT:UpdateLinkHints()
 		ACF.Hints.Set(self, "gearbox_no_input", not (next(self.Engines) or next(self.GearboxIn)))
 		ACF.Hints.Set(self, "gearbox_no_output", not (next(self:ACF_GetUserVar("Wheels"))
 			or next(self:ACF_GetUserVar("GearboxOut")) or next(self:ACF_GetUserVar("Effectors"))))
-		ACF.Hints.Set(self, "differential_empty_side", HasEmptySide(self))
+
+		if self.ClassData.CanLock then self:UpdateOverlay() end -- It tells whether only one side is linked
 	end
 end ----------------------------------------------------

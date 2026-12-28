@@ -89,7 +89,7 @@ do -- Inputs -------------------------------------------
 
 		Entity.DiffLocked = Value ~= 0
 
-		Entity:UpdateLinkHints() -- A locked differential doesn't lose its drive to a side linked to nothing
+		Entity:UpdateOverlay()
 	end)
 
 	ACF.AddInputAction("acf_gearbox", "Brake", function(Entity, Value)

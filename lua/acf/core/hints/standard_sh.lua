@@ -136,14 +136,6 @@ do -- MARK: Mobility hints
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
-	Register("differential_empty_side", {
-		Title  = "One Side Unlinked",
-		Detail = "Power is lost to the unlinked side.",
-		Help   = "The unlinked side takes power from the linked one, proportional to Differential Slip. Set " ..
-			"Differential Slip to 0, use the Lock input or link the unlinked side.",
-		Ponder = "acf.tankbasics.drivetrain",
-	})
-
 	local function SizingExceeded(Data)
 		return "Rating exceeded by " .. ((Data.Percent or 0) - 100) .. "%"
 	end
