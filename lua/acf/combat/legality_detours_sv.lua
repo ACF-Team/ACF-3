@@ -1249,6 +1249,29 @@ local function SuspensionDetours()
         end)
     end
 
+    -- Creating one over an existing index replaces it, so creation is an adjustment too
+    local Creators = {
+        "hydraulic(n,e,v,b,v,n)", "hydraulic(n,e,v,b,v,n,n,n,s,n,n)", "hydraulic(n,e,v,b,v,n,n,n,s,n,n,v)",
+        "hydraulic(n,b,v,b,v,n)", "hydraulic(n,b,v,b,v,n,n,n,s,n,n)", "hydraulic(n,b,v,b,v,n,n,n,s,n,n,v)",
+        "hydraulic(n,e,v,e,v,n)", "hydraulic(n,e,v,e,v,n,n,s,n,n)", "hydraulic(n,e,v,e,v,n,n,n,s,n,n)",
+        "hydraulic(n,e,v,e,v,n,n,n,s,n,n,v)", "winch(n,e,v,e,v,n)",
+    }
+
+    -- Both ends are an entity or a bone
+    local function GetEnd(Value)
+        if type(Value) ~= "PhysObj" then return Value end
+
+        return IsValid(Value) and Value:GetEntity()
+    end
+
+    for _, Signature in ipairs(Creators) do
+        local Func Func = Detours.Expression2(Signature, function(Scope, Args, ...)
+            if not CanAdjust(Scope.player, GetEnd(Args[2]), GetEnd(Args[4])) then return end
+
+            return Func(Scope, Args, ...)
+        end)
+    end
+
     for _, Name in ipairs({ "setElasticConstant", "setElasticDamping", "setElasticLength" }) do
         local Func Func = Detours.Starfall("instance.Libraries.constraint." .. Name, function(Instance, Index, Ent, ...)
             if not CanAdjustEntity(Instance.player, Instance.Types.Entity.Unwrap(Ent)) then return end
