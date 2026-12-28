@@ -647,14 +647,15 @@ function ENT:ProcessFlightReadouts(SelfTbl)
 	RecacheBindNW(self, SelfTbl, "AHS_Warn", SelfTbl.FlightWarn or 0, self.SetNWInt)
 	RecacheBindNW(self, SelfTbl, "AHS_LandingGear", SelfTbl.FlightGearState or -1, self.SetNWInt)
 
-	-- Only an aircraft with a living pilot blacks out, drones don't
-	local Con, Pilot = Base:CFW_GetContraption(), false
+	-- Blackout follows the hardest pushed living pilot, drones have none
+	local Con, PilotG = Base:CFW_GetContraption(), 0
 
 	for Crew in pairs(Con and Con.CrewsByType and Con.CrewsByType.Pilot or {}) do
-		if Crew.IsAlive then Pilot = true break end
+		if Crew.IsAlive then PilotG = math.max(PilotG, Crew.GForce or 0) end
 	end
 
-	RecacheBindNW(self, SelfTbl, "AHS_Pilot", Pilot, self.SetNWBool)
+	-- Crew G has no direction, so the sign comes from the lift
+	RecacheBindNW(self, SelfTbl, "AHS_PilotG", math.Round(G < 0 and -PilotG or PilotG, 1), self.SetNWFloat)
 end
 
 ENT.AddBindHandler("FlightMode", function(_, SelfTbl)

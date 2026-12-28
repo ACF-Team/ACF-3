@@ -252,12 +252,12 @@ return function(State)
 	hook.Add("Think", "ACFAddonControllerGStrain", function()
 		local Controller = State.MyController
 
-		if not IsValid(Controller) or not State.FlightAircraft(Controller) or not Controller:GetNWBool("AHS_Pilot", false) then
+		if not IsValid(Controller) or not State.FlightAircraft(Controller) then
 			Black, Red = 0, 0
 			return
 		end
 
-		local G, Dt = Controller:GetNWFloat("AHS_G"), FrameTime()
+		local G, Dt = Controller:GetNWFloat("AHS_PilotG"), FrameTime()
 
 		Black = math.Clamp(Black + (G > 5 and (G - 5) * 0.1 or -0.3) * Dt, 0, 1)
 		Red   = math.Clamp(Red + (G < -2 and (-2 - G) * 0.15 or -0.3) * Dt, 0, 1)
