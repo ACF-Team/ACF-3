@@ -66,6 +66,9 @@ do -- Clientside settings
 		local Ropes = Base:AddCheckBox("#acf.menu.settings.effects_visual_elements.rope_links")
 		Ropes:SetConVar("acf_mobilityropelinks")
 
+		local Damage = Base:AddCheckBox("#acf.menu.settings.effects_visual_elements.draw_damage")
+		Damage:SetConVar("acf_drawdamage")
+
 		local TrueVisualsOpacity = Base:AddSlider("#acf.menu.settings.effects_visual_elements.true_visuals_opacity", 0, 1, 2)
 		TrueVisualsOpacity:SetConVar("acf_truevisuals_opacity")
 
