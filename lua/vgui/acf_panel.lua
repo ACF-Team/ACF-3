@@ -112,7 +112,7 @@ function PANEL:AddCheckBox(Text, ConVar)
 	--- And defines a setter function to react to OnChanged
 	--- If you want special logic for your DefineSetter, you can override after this call.
 	function Panel:LinkToServerData(Key)
-		local Value = ACF.GetSetting(Key)
+		local Value = ACF.GetServerData(Key, ACF.GetSetting(Key)) -- The saved value, which a restriction category may be overriding
 		self:SetValue(Value)
 		self:SetServerData(Key, "OnChange")
 		self:DefineSetter(function(Panel, _, _, Value)
@@ -370,7 +370,7 @@ function PANEL:AddSlider(Title, Min, Max, Decimals)
 		local Value, SettingData = ACF.GetSetting(Key)
 		Panel:SetDecimals(SettingData.Decimals or 0)
 		Panel:SetMinMax(SettingData.Min, SettingData.Max)
-		Panel:SetValue(Value)
+		Panel:SetValue(ACF.GetServerData(Key, Value))
 		self:SetServerData(Key, "OnValueChanged")
 		self:DefineSetter(function(Panel, _, _, Value)
 			Panel:SetValue(Value)

@@ -6,12 +6,20 @@ local Message  = SERVER and Messages.PrintLog or Messages.PrintChat
 -- Also write ACF.__OnDefinedSetting at this point, since now it's available and we'll want to register it for live updates
 
 function ACF.__OnDefinedSetting(Key, Default, TextWhenChanged, Callback)
-	ACF.AddServerDataCallback(Key, "Global Variable Callback", function(Player, _, Value)
+	local Setting  = ACF.__DefinedSettings[Key]
+	local Category = Setting.Category
+
+	local function Apply(Player, Value)
+		-- An unticked category holds its settings at their unrestricted values, the saved value is left alone
+		if Category and not ACF.GetServerBool(Category, true) then Value = Setting.UnrestrictedValue end
+
 		Value = Callback(Key, Value)
 
 		if Value == ACF[Key] then return end
 
 		ACF[Key] = Value
+
+		hook.Run("ACF_OnSettingChanged", Key, Value)
 
 		if CLIENT and not IsValid(Player) then return end
 
@@ -25,7 +33,13 @@ function ACF.__OnDefinedSetting(Key, Default, TextWhenChanged, Callback)
 
 			Message("Info", Text)
 		end
-	end)
+	end
+
+	ACF.AddServerDataCallback(Key, "Global Variable Callback", function(Player, _, Value) Apply(Player, Value) end)
+
+	if Category then
+		ACF.AddServerDataCallback(Category, "Restriction " .. Key, function(Player) Apply(Player, ACF.GetServerData(Key, Default)) end)
+	end
 
 	if SERVER then
 		ACF.PersistServerData(Key, Default)
