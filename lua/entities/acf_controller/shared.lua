@@ -33,6 +33,7 @@ ACF.Entities.AutoRegister(2026111701, function()
 	LINKED_ENTITY_FIELD("GuidanceComputer", {AcceptableClasses = {acf_computer = true}})
 	LINKED_ENTITY_FIELD("Radar",            {AcceptableClasses = {acf_radar = true, acf_irst = true}})
 	LINKED_ENTITY_FIELD("OpticController",  {AcceptableClasses = {acf_optic_controller = true}})
+	LINKED_ENTITY_FIELD("Radio",            {AcceptableClasses = {acf_radio = true}})
 
 	LINKED_ENTITY_ARRAY_FIELD("SteerPlates", {AcceptableClasses = {prop_physics = true}})
 	LINKED_ENTITY_ARRAY_FIELD("Turrets",     {AcceptableClasses = {acf_turret = true}})
