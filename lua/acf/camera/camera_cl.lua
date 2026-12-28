@@ -42,9 +42,9 @@ function Camera.SlewAngle(Ang, X, Y, Slew)
 	return Angle(math.Clamp(Ang.pitch + Y * Slew, -90, 90), Ang.yaw - X * Slew, 0)
 end
 
---- @return number # Near clip plane for the FOV, pushed out while zoomed in
+--- @return number # Near clip plane, the Wire camera controller's at every FOV
 function Camera.GetZNear(FOV)
-	return math.Remap(math.Clamp(FOV, 0, 90), 0, 90, 120, 5)
+	return 3
 end
 
 hook.Add("InputMouseApply", "ACF Camera", function(_, X, Y)
