@@ -6,7 +6,7 @@
 	"dupes": [
 		{
 			"path": "apc_01_cheap",
-			"name": "apc_01_cheap",
+			"name": "APC-01",
 			"type": "APC",
 			"mobility": "Wheeled",
 			"description": "",
@@ -18,7 +18,7 @@
 		},
 		{
 			"path": "ifv_01_mbthunter_optic_stripped",
-			"name": "ifv_01_mbthunter_optic_stripped",
+			"name": "IFV-01",
 			"type": "IFV",
 			"mobility": "Wheeled",
 			"description": "",
@@ -30,7 +30,7 @@
 		},
 		{
 			"path": "lmbt_01_era_optic",
-			"name": "lmbt_01_era_optic",
+			"name": "LMBT-01",
 			"type": "MBT",
 			"mobility": "Tracked",
 			"description": "",
@@ -42,7 +42,7 @@
 		},
 		{
 			"path": "mbt_02_big_mg_optic",
-			"name": "mbt_02_big_mg_optic",
+			"name": "MBT-02",
 			"type": "MBT",
 			"mobility": "Tracked",
 			"description": "",
@@ -54,7 +54,7 @@
 		},
 		{
 			"path": "mbt_03_compartment",
-			"name": "mbt_03_compartment",
+			"name": "MBT-03",
 			"type": "MBT",
 			"mobility": "Tracked",
 			"description": "",
@@ -66,7 +66,7 @@
 		},
 		{
 			"path": "spg_01_mouse_optic",
-			"name": "spg_01_mouse_optic",
+			"name": "SPG-01",
 			"type": "SPG",
 			"mobility": "Tracked",
 			"description": "",
@@ -78,7 +78,7 @@
 		},
 		{
 			"path": "spg_02_biggun",
-			"name": "spg_02_biggun",
+			"name": "SPG-02",
 			"type": "SPG",
 			"mobility": "Wheeled",
 			"description": "",
