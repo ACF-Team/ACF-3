@@ -1201,6 +1201,83 @@ local function ConstraintDetours()
     end
 end
 
+-- TARGET  : Elastic and hydraulic adjustment
+-- METHODS : Expression 2, Starfall, Wire hydraulic controller
+-- ON CALL : If an end is on an ACF contraption without a working suspension controller, block the call.
+local function SuspensionDetours()
+    local Warned = setmetatable({}, { __mode = "k" })
+
+    local function HasController(Contraption)
+        for Controller in pairs(Contraption.entsbyclass.acf_suspension_controller or {}) do
+            if ACF.IsOperational(Controller) then return true end
+        end
+
+        return false
+    end
+
+    local function CanAdjustEntity(Player, Entity)
+        if PreCheck() then return true end
+        if not IsValid(Entity) then return true end
+
+        local Contraption = Entity:CFW_GetContraption()
+        if not Contraption or not Contraption:ACF_IsACFContraption() then return true end
+        if HasController(Contraption) then return true end
+
+        -- Chips and gates retry every tick, so only warn every so often
+        if IsValid(Player) and (Warned[Player] or 0) < CurTime() then
+            Warned[Player] = CurTime() + 5
+            Notify.EntityWarningToPlayer(Entity, Player, "Cannot adjust suspension", "This vehicle needs an ACF Suspension Controller.")
+        end
+
+        return false
+    end
+
+    local function CanAdjust(Player, Entity1, Entity2)
+        return CanAdjustEntity(Player, Entity1) and CanAdjustEntity(Player, Entity2)
+    end
+
+    -- Expression 2, setConstant and setDamping adjust the same constraints as setLength
+    for _, Signature in ipairs({ "e:setLength(n,n)", "e:setConstant(n,n)", "e:setConstant(n,n,n)", "e:setDamping(n,n)" }) do
+        local Func Func = Detours.Expression2(Signature, function(Scope, Args, ...)
+            local Data = IsValid(Args[1]) and Args[1].E2Data
+            local Constraint = Data and Data.Ropes and Data.Ropes[Args[2]]
+
+            -- Ropes aren't suspension
+            if IsValid(Constraint) and Constraint.Type ~= "Rope" and not CanAdjust(Scope.player, Constraint.Ent1, Constraint.Ent2) then return end
+
+            return Func(Scope, Args, ...)
+        end)
+    end
+
+    for _, Name in ipairs({ "setElasticConstant", "setElasticDamping", "setElasticLength" }) do
+        local Func Func = Detours.Starfall("instance.Libraries.constraint." .. Name, function(Instance, Index, Ent, ...)
+            if not CanAdjustEntity(Instance.player, Instance.Types.Entity.Unwrap(Ent)) then return end
+
+            return Func(Instance, Index, Ent, ...)
+        end)
+    end
+
+    do
+        local Func Func = Detours.Starfall("instance.Libraries.constraint.elastic", function(Instance, Index, Ent1, Ent2, ...)
+            local Unwrap = Instance.Types.Entity.Unwrap
+            if not CanAdjust(Instance.player, Unwrap(Ent1), Unwrap(Ent2)) then return end
+
+            return Func(Instance, Index, Ent1, Ent2, ...)
+        end)
+    end
+
+    do
+        local Func Func = Detours.SENT("gmod_wire_hydraulic", "TriggerInput", function(self, iname, value)
+            local Constraint = self.constraint
+            local Stopping = (iname == "In" or iname == "Out") and value == 0
+
+            if not Stopping and IsValid(Constraint) and not CanAdjust(self:CPPIGetOwner(), Constraint.Ent1, Constraint.Ent2) then return end
+
+            return Func(self, iname, value)
+        end)
+    end
+end
+
 local function TriggerDetourRebuild()
     Detours.Loaded = true
 
@@ -1234,6 +1311,7 @@ local function TriggerDetourRebuild()
     WireForcerDetours()
 
     ConstraintDetours()
+    SuspensionDetours()
 end
 
 ACF.TriggerDetourRebuild = TriggerDetourRebuild
