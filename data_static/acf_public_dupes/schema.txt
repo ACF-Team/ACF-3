@@ -14,5 +14,6 @@ CREATE TEMP TABLE DupeData (
     type TEXT,
     mobility TEXT,
     packid TEXT REFERENCES PackData(packid) ON DELETE SET NULL,
-    description TEXT
+    description TEXT,
+    preview TEXT
 );

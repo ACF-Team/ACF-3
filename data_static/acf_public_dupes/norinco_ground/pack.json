@@ -10,6 +10,7 @@
 			"type": "IFV",
 			"mobility": "Tracked",
 			"description": "",
+			"preview": "A tracked fighting vehicle with a howitzer, autocannon and smoke launchers.",
 			"measured": {
 				"cost": 284.8,
 				"weight": 23163,
@@ -28,6 +29,7 @@
 			"type": "AA",
 			"mobility": "Tracked",
 			"description": "",
+			"preview": "A tracked anti-air vehicle with twin guns, missiles and radar.",
 			"measured": {
 				"cost": 279.31,
 				"weight": 17869,
@@ -46,6 +48,7 @@
 			"type": "SPG",
 			"mobility": "Tracked",
 			"description": "",
+			"preview": "A tracked self-propelled gun with a cannon, machine gun and smoke launchers.",
 			"measured": {
 				"cost": 391.62,
 				"weight": 25915,
@@ -62,8 +65,9 @@
 			"path": "wcv105",
 			"name": "WCV-105",
 			"type": "Light Tank",
-			"mobility": "Tracked",
+			"mobility": "Wheeled",
 			"description": "",
+			"preview": "A wheeled light tank with a cannon, machine gun and smoke launchers.",
 			"measured": {
 				"cost": 179.31,
 				"weight": 13478,
@@ -82,6 +86,7 @@
 			"type": "IFV",
 			"mobility": "Wheeled",
 			"description": "",
+			"preview": "A wheeled fighting vehicle with an autocannon, machine gun and smoke launchers.",
 			"measured": {
 				"cost": 127.45,
 				"weight": 11899,
@@ -100,6 +105,7 @@
 			"type": "Transport",
 			"mobility": "Wheeled",
 			"description": "",
+			"preview": "A small wheeled transport with a machine gun.",
 			"measured": {
 				"cost": 40.74,
 				"weight": 4495,
@@ -118,6 +124,7 @@
 			"type": "Transport",
 			"mobility": "Wheeled",
 			"description": "",
+			"preview": "A wheeled transport with a machine gun.",
 			"measured": {
 				"cost": 62.05,
 				"weight": 8120,
@@ -136,6 +143,7 @@
 			"type": "AA",
 			"mobility": "Tracked",
 			"description": "",
+			"preview": "A tracked anti-air vehicle with twin machine guns.",
 			"measured": {
 				"cost": 99.7,
 				"weight": 12841,
@@ -154,6 +162,7 @@
 			"type": "Light Tank",
 			"mobility": "Tracked",
 			"description": "",
+			"preview": "An amphibious light tank with a cannon and a machine gun.",
 			"measured": {
 				"cost": 159.02,
 				"weight": 16701,
@@ -174,6 +183,7 @@
 			"type": "SPG",
 			"mobility": "Tracked",
 			"description": "",
+			"preview": "A tracked self-propelled howitzer with a machine gun.",
 			"measured": {
 				"cost": 223.76,
 				"weight": 18546,

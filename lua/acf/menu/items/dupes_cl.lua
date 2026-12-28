@@ -65,13 +65,13 @@ local function LoadDupe(name, path)
 			local InvalidConditions = (SysTime() - Start > 5) or not IsValid(Player)
 			local Weapon = Player:GetActiveWeapon()
 			local IsToolGun = IsValid(Weapon) and Weapon:GetClass() == "gmod_tool"
-			local ValidConditions = IsToolGun and Weapon:GetMode() == "advdupe2" and AdvDupe2.Info ~= nil
+			local ValidConditions = IsToolGun and Weapon:GetMode() == "advdupe2" and AdvDupe2.Info ~= nil and IsValid(AdvDupe2.Info.File) -- Its labels are stale after a spawn menu reload
 
 			if InvalidConditions or ValidConditions then
+				hook.Remove("Think", "ACF_WaitForToolGun") -- First, so an error can't repeat every frame
 				if ValidConditions then
 					AdvDupe2.LoadGhosts(dupe, info, moreinfo, name)
 				end
-				hook.Remove("Think", "ACF_WaitForToolGun")
 			end
 		end)
 		spawnmenu.ActivateTool("advdupe2")
@@ -80,259 +80,298 @@ local function LoadDupe(name, path)
 	end
 end
 
+local function BuildBrowser()
+	local DupePath = "data_static/acf_public_dupes"
+	local ImagePath = "materials/acf_public_dupes"
+
+	-- SQL Initialization
+	sql.Query("DROP TABLE IF EXISTS DupeData")
+	sql.Query("DROP TABLE IF EXISTS PackData")
+
+	local Schema = file.Read(DupePath .. "/schema.txt", "GAME")
+	if Schema then sql.Query(Schema) end
+
+	local _, DupePacks = file.Find(DupePath .. "/*", "GAME")
+	for _, DupePack in ipairs(DupePacks) do
+		local Pack = util.JSONToTable(file.Read(DupePath .. "/" .. DupePack .. "/pack.json", "GAME") or "")
+		if not Pack then continue end
+
+		InsertRow("PackData", "packid, packname, author, contact", DupePack, Pack.name, Pack.author, Pack.contact)
+		for _, Dupe in ipairs(Pack.dupes) do
+			InsertRow("DupeData", "path, name, cost, weight, type, mobility, packid, description, preview", Dupe.path, Dupe.name, Dupe.measured.cost, Dupe.measured.weight, Dupe.type, Dupe.mobility, DupePack, Dupe.description, Dupe.preview)
+		end
+	end
+
+	local SW, SH = ScrW(), ScrH()
+	-- The spawn menu takes up about this much of the screen, so the side column and icons are sized from it
+	local RefWinW = math.max(560, math.Round(SW * 0.58))
+	local FontScale = math.Clamp(math.min(SW / 1920, SH / 1080), 0.75, 1)
+	local SideW = math.max(150, math.Round(RefWinW * 0.22))
+	local IconSz = math.max(60, math.floor((RefWinW - SideW - 40) / 4))
+
+	surface.CreateFont("ACF_Dupe_Title", { font = "Roboto", size = math.max(10, math.Round(18 * FontScale)), weight = 850, antialias = true })
+	surface.CreateFont("ACF_Dupe_Label", { font = "Roboto", size = math.max(10, math.Round(14 * FontScale)), weight = 650, antialias = true })
+	surface.CreateFont("ACF_Dupe_Control", { font = "Roboto", size = math.max(10, math.Round(14 * FontScale)), weight = 550, antialias = true })
+
+	local ElemH = math.max(18, math.Round(22 * FontScale))
+	local CollH = math.max(18, math.Round(24 * FontScale))
+	local SliderH = math.max(36, math.Round(43 * FontScale))
+
+	-- A DPanel gives ACF_Panel's dark text a light background
+	local Browser = vgui.Create("DPanel")
+	Browser:DockPadding(5, 5, 5, 5)
+
+	-- Left Column: Filters above the dupe information, scrolling if they don't both fit
+	local SideColumn = vgui.Create("Panel", Browser)
+	SideColumn:Dock(LEFT)
+	SideColumn:SetWide(SideW)
+
+	local SideScroll = vgui.Create("DScrollPanel", SideColumn)
+	SideScroll:Dock(FILL)
+
+	local FilterPanel = SideScroll:Add("ACF_Panel")
+	FilterPanel:Dock(TOP)
+
+	local InfoPanel = SideScroll:Add("ACF_Panel")
+	InfoPanel:Dock(TOP)
+
+	-- What the tiles don't show
+	local InfoContent, InfoCat = InfoPanel:AddCollapsible("Extra Information", true)
+	InfoCat.Header:SetFont("ACF_Dupe_Title")
+	InfoCat.Header:SetTall(CollH)
+	local Labels = {}
+	for _, name in ipairs({"Author", "Weight", "Date", "Time", "Size", "Controls"}) do
+		Labels[name] = InfoContent:AddLabel(name .. ": ")
+		Labels[name]:SetFont("ACF_Dupe_Label")
+	end
+
+	-- Center Panel: Selection
+	local SelectPanel = vgui.Create("DPanel", Browser)
+	SelectPanel:Dock(FILL)
+
+	local DupeSheet = vgui.Create("DPropertySheet", SelectPanel)
+	DupeSheet:Dock(FILL)
+
+	local function GetDupeFile(dupe)
+		return DupePath .. "/" .. dupe.packid .. "/" .. dupe.path .. ".txt"
+	end
+
+	local function ShowInfo(dupe)
+		local FilePath = GetDupeFile(dupe)
+		local readFile = file.Open(FilePath, "rb", "GAME")
+		if not readFile then return end
+
+		local readData = readFile:Read(readFile:Size())
+		readFile:Close()
+
+		local success, info = pcall(GetInfo, readData:sub(7))
+
+		if success then
+			Labels.Date:SetText("Date: " .. (info.date or "Unknown"))
+			Labels.Time:SetText("Time: " .. (info.time or "Unknown"))
+			Labels.Size:SetText("Size: " .. string.NiceSize(tonumber(info.size or 0)))
+
+			for _, name in ipairs({"Author", "Weight"}) do
+				Labels[name]:SetText(name .. ": " .. (dupe[string.lower(name)] or "Unknown"))
+			end
+
+			local Description = dupe.description ~= "" and dupe.description or DefaultDescription
+			Labels.Controls:SetText("Controls:\n" .. Description)
+		end
+	end
+
+	local function OnDupeClicked(_, _, New)
+		if not New or not New.Data then return end
+
+		LoadDupe(New.Data.name, GetDupeFile(New.Data)) -- While the menu is open, so the tool's panel can build
+		g_SpawnMenu:SetHangOpen(false) -- Otherwise Close only releases the hold from having used a text entry
+		g_SpawnMenu:Close()
+	end
+
+	local ListContainer = vgui.Create("DPanel")
+	DupeSheet:AddSheet("All Dupes", ListContainer, "icon16/shape_square.png")
+
+	local DupeList = vgui.Create("DPanelSelect", ListContainer)
+	DupeList:Dock(FILL)
+	DupeList.OnActivePanelChanged = OnDupeClicked
+
+	local PackLists = {}
+	local Packs = sql.Query("SELECT packid, packname FROM PackData")
+	if Packs then
+		for _, pack in ipairs(Packs) do
+			local PackContainer = vgui.Create("DPanel")
+			DupeSheet:AddSheet(pack.packname, PackContainer, "icon16/shape_square.png")
+
+			local PackList = vgui.Create("DPanelSelect", PackContainer)
+			PackList:Dock(FILL)
+			PackList.OnActivePanelChanged = OnDupeClicked
+
+			PackLists[pack.packid] = PackList
+		end
+	end
+
+	-- Filters
+	local FilterContent, FilterCat = FilterPanel:AddCollapsible("Dupe Filters", true)
+	FilterCat.Header:SetFont("ACF_Dupe_Title")
+	FilterCat.Header:SetTall(CollH)
+
+	local FilterPack = FilterContent:AddComboBox("Pack")
+	FilterPack:SetFont("ACF_Dupe_Control")
+	FilterPack:SetTall(ElemH)
+	FilterPack:AddChoice("Any Pack", nil)
+	FilterPack:ChooseOptionID(1)
+	if Packs then
+		for _, pack in ipairs(Packs) do FilterPack:AddChoice(pack.packname, pack.packid) end
+	end
+
+	local FilterType = FilterContent:AddComboBox("Type")
+	FilterType:SetFont("ACF_Dupe_Control")
+	FilterType:SetTall(ElemH)
+	FilterType:AddChoice("Any Type", nil)
+	FilterType:ChooseOptionID(1)
+	local Types = sql.Query("SELECT DISTINCT type FROM DupeData")
+	if Types then
+		for _, type in ipairs(Types) do FilterType:AddChoice(type.type, type.type) end
+	end
+
+	local FilterMobility = FilterContent:AddComboBox("Mobility")
+	FilterMobility:SetFont("ACF_Dupe_Control")
+	FilterMobility:SetTall(ElemH)
+	FilterMobility:AddChoice("Any Mobility", nil)
+	FilterMobility:ChooseOptionID(1)
+	local MobilityOptions = sql.Query("SELECT DISTINCT mobility FROM DupeData")
+	if MobilityOptions then
+		for _, option in ipairs(MobilityOptions) do FilterMobility:AddChoice(option.mobility, option.mobility) end
+	end
+
+	local CostData = sql.QueryRow("SELECT min(cost) AS Min, max(cost) AS Max FROM DupeData")
+	local CMin, CMax = CostData.Min, CostData.Max
+	local FilterCostMin = FilterContent:AddSlider("Min Cost", CMin, CMax)
+	FilterCostMin.Label:SetFont("ACF_Dupe_Control")
+	FilterCostMin:SetTall(SliderH)
+	local FilterCostMax = FilterContent:AddSlider("Max Cost", CMin, CMax)
+	FilterCostMax.Label:SetFont("ACF_Dupe_Control")
+	FilterCostMax:SetTall(SliderH)
+	FilterCostMax:SetValue(CMax)
+
+	local SortLabel = FilterContent:AddLabel("Sort By")
+	SortLabel:SetFont("ACF_Dupe_Control")
+
+	local SortBy = FilterContent:AddComboBox("Sort By")
+	SortBy:SetFont("ACF_Dupe_Control")
+	SortBy:SetTall(ElemH)
+	SortBy:AddChoice("None", nil)
+	SortBy:AddChoice("Cost", "cost")
+	SortBy:AddChoice("Weight", "weight")
+	SortBy:ChooseOptionID(1)
+
+	local function CreateDupeIcon(dupe, sz)
+		local FilePath = ImagePath .. "/" .. dupe.packid .. "/" .. dupe.path
+		local Icon = vgui.Create("DImageButton")
+		Icon:SetSize(sz, sz)
+		Icon:SetMaterial(Material(FilePath .. ".jpg"))
+		Icon:SetTooltip("Click to spawn dupe")
+		Icon:SetTooltipDelay(0)
+		Icon.Data = dupe
+		Icon.OnCursorEntered = function(Panel)
+			Panel:InvalidateLayout(true) -- What DImageButton does by default
+			ShowInfo(dupe)
+		end
+		local Cost = "$" .. math.Round(tonumber(dupe.cost))
+
+		-- Shorten names that would run into the cost
+		surface.SetFont("ACF_Dupe_Label")
+		local CostW, TextH = surface.GetTextSize(Cost)
+		local Room = sz - CostW - 15
+		local StripH = TextH + 6
+		local Name = dupe.name
+		if surface.GetTextSize(Name) > Room then
+			while #Name > 0 and surface.GetTextSize(Name .. "...") > Room do Name = Name:sub(1, -2) end
+			Name = Name .. "..."
+		end
+
+		local Preview = dupe.preview ~= "" and markup.Parse("<font=ACF_Dupe_Label><colour=255,255,255>" .. markup.Escape(dupe.preview) .. "</colour></font>", sz - 10)
+		local Fade = 0
+		Icon.m_Image.PaintOver = function(_, w, h) -- On the image, as selecting replaces the button's PaintOver
+			Fade = math.Approach(Fade, Icon:IsHovered() and 1 or 0, RealFrameTime() * 5) -- Takes 0.2 s each way
+			if Preview and Fade > 0 then
+				surface.SetDrawColor(0, 0, 0, 180 * Fade)
+				surface.DrawRect(0, StripH, w, h - StripH * 2)
+				Preview:Draw(5, StripH + 4, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 255 * Fade)
+			end
+
+			-- Shade the top and bottom strips so the text reads over bright images
+			surface.SetDrawColor(0, 0, 0, 140)
+			surface.DrawRect(0, 0, w, StripH)
+			surface.DrawRect(0, h - StripH, w, StripH)
+
+			draw.SimpleTextOutlined(Name, "ACF_Dupe_Label", 5, 3, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 1, color_black)
+			draw.SimpleTextOutlined(Cost, "ACF_Dupe_Label", w - 5, 3, color_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP, 1, color_black)
+			draw.SimpleTextOutlined(dupe.type, "ACF_Dupe_Label", 5, h - 3, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_BOTTOM, 1, color_black)
+			draw.SimpleTextOutlined(dupe.packname, "ACF_Dupe_Label", w - 5, h - 3, color_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_BOTTOM, 1, color_black)
+		end
+		return Icon
+	end
+
+	local function ApplyFilter()
+		local _, pack = FilterPack:GetSelected()
+		local _, type = FilterType:GetSelected()
+		local _, mobility = FilterMobility:GetSelected()
+		local _, sort = SortBy:GetSelected()
+		local cmin, cmax = FilterCostMin:GetValue(), FilterCostMax:GetValue()
+
+		local query = "SELECT * FROM DupeData NATURAL JOIN PackData WHERE cost BETWEEN " .. cmin .. " AND " .. cmax
+		if pack then query = query .. " AND packid = " .. sql.SQLStr(pack) end
+		if type then query = query .. " AND type = " .. sql.SQLStr(type) end
+		if mobility then query = query .. " AND mobility = " .. sql.SQLStr(mobility) end
+		if sort then query = query .. " ORDER BY " .. sort end
+
+		local sz = IconSz
+
+		local dupes = sql.Query(query) or {}
+		DupeList:Clear()
+		for _, PackList in pairs(PackLists) do PackList:Clear() end
+
+		for _, dupe in ipairs(dupes) do
+			DupeList:AddPanel(CreateDupeIcon(dupe, sz))
+
+			local PackList = PackLists[dupe.packid]
+			if PackList then PackList:AddPanel(CreateDupeIcon(dupe, sz)) end
+		end
+	end
+
+	-- Each change restarts the timer, so a slider drag runs one query with the latest values
+	local function QueueFilter()
+		timer.Create("ACF_DupeFilter", 0.25, 1, function()
+			if IsValid(Browser) then ApplyFilter() end
+		end)
+	end
+
+	FilterPack.OnSelect = QueueFilter
+	FilterType.OnSelect = QueueFilter
+	FilterMobility.OnSelect = QueueFilter
+	FilterCostMin.OnValueChanged = QueueFilter
+	FilterCostMax.OnValueChanged = QueueFilter
+	SortBy.OnSelect = QueueFilter
+
+	ApplyFilter() -- Load initial list with default filters
+
+	return Browser
+end
+
+local TabName = "ACF Public Dupes"
+
+spawnmenu.AddCreationTab(TabName, BuildBrowser, "icon16/shield.png", 201) -- After Dupes and Saves, which are both 200
+
 local function CreateMenu(Menu)
 	-- Using Wrapper methods for the sidebar entries
 	Menu:AddTitle("#acf.menu.dupe.desc1")
 	Menu:AddLabel("#acf.menu.dupe.desc2")
 
-	local CurrentDupeName = nil
-	local CurrentDupePath = nil
+	local OpenBrowser = Menu:AddButton("Open Dupe Browser")
 
-	local OpenDupeWindow = Menu:AddButton("Open Dupe Browser")
-
-	function OpenDupeWindow:DoClick()
-		local DupePath = "data_static/acf_public_dupes"
-		local ImagePath = "materials/acf_public_dupes"
-
-		-- SQL Initialization
-		sql.Query("DROP TABLE IF EXISTS DupeData")
-		sql.Query("DROP TABLE IF EXISTS PackData")
-
-		local Schema = file.Read(DupePath .. "/schema.txt", "GAME")
-		if Schema then sql.Query(Schema) end
-
-		local _, DupePacks = file.Find(DupePath .. "/*", "GAME")
-		for _, DupePack in ipairs(DupePacks) do
-			local Pack = util.JSONToTable(file.Read(DupePath .. "/" .. DupePack .. "/pack.json", "GAME") or "")
-			if not Pack then continue end
-
-			InsertRow("PackData", "packid, packname, author, contact", DupePack, Pack.name, Pack.author, Pack.contact)
-			for _, Dupe in ipairs(Pack.dupes) do
-				InsertRow("DupeData", "path, name, cost, weight, type, mobility, packid, description", Dupe.path, Dupe.name, Dupe.measured.cost, Dupe.measured.weight, Dupe.type, Dupe.mobility, DupePack, Dupe.description)
-			end
-		end
-
-		local SW, SH = ScrW(), ScrH()
-		-- Window: fixed proportion of the actual screen, works at any resolution
-		local RefWinW = math.max(560, math.Round(SW * 0.633))
-		local WinH = math.Round(SH * 0.778)
-		local FontScale = math.Clamp(math.min(SW / 1920, SH / 1080), 0.75, 1)
-		local SideW = math.max(150, math.Round(RefWinW * 0.22))
-		local IconSz = math.max(60, math.floor((RefWinW - 2 * SideW - 40) / 3))
-		local WinW = 2 * SideW + 40 + 5 * IconSz
-
-		surface.CreateFont("ACF_Dupe_Title", { font = "Roboto", size = math.max(10, math.Round(18 * FontScale)), weight = 850, antialias = true })
-		surface.CreateFont("ACF_Dupe_Label", { font = "Roboto", size = math.max(10, math.Round(14 * FontScale)), weight = 650, antialias = true })
-		surface.CreateFont("ACF_Dupe_Control", { font = "Roboto", size = math.max(10, math.Round(14 * FontScale)), weight = 550, antialias = true })
-
-		local ElemH = math.max(18, math.Round(22 * FontScale))
-		local CollH = math.max(18, math.Round(24 * FontScale))
-		local SliderH = math.max(36, math.Round(43 * FontScale))
-
-		-- Main Window (Still a Frame, but we'll use ACF_Panel for the guts)
-		local DupeFrame = vgui.Create("DFrame")
-		DupeFrame:SetTitle("ACF Community Dupe Browser")
-		DupeFrame:SetSize(WinW, WinH)
-		DupeFrame:Center()
-		DupeFrame:MakePopup()
-		DupeFrame:SetSizable(true)
-
-		-- Right Panel: Info (Using ACF_Panel wrapper)
-		local InfoPanel = vgui.Create("ACF_Panel", DupeFrame)
-		InfoPanel:Dock(RIGHT)
-		InfoPanel:SetWide(SideW)
-
-		-- File Info Section
-		local FileInfoContent, FileInfoCat = InfoPanel:AddCollapsible("Dupe Information (File)", true)
-		FileInfoCat.Header:SetFont("ACF_Dupe_Title")
-		FileInfoCat.Header:SetTall(CollH)
-		local DupeLabels = {}
-		for _, name in ipairs({"Name", "Date", "Time", "Size"}) do
-			DupeLabels[name] = FileInfoContent:AddLabel(name .. ": ")
-			DupeLabels[name]:SetFont("ACF_Dupe_Label")
-		end
-
-		local MetaInfoContent, MetaInfoCat = InfoPanel:AddCollapsible("Dupe Information (Meta)", true)
-		MetaInfoCat.Header:SetFont("ACF_Dupe_Title")
-		MetaInfoCat.Header:SetTall(CollH)
-		local MetaLabels = {}
-		for _, name in ipairs({"Author", "Type", "Weight", "Cost", "Description"}) do
-			MetaLabels[name] = MetaInfoContent:AddLabel(name .. ": ")
-			MetaLabels[name]:SetFont("ACF_Dupe_Label")
-		end
-
-		-- Load Button
-		local DupeLoadButton = InfoPanel:AddButton("Load Selected")
-		DupeLoadButton:SetFont("ACF_Dupe_Control")
-		DupeLoadButton:SetTall(ElemH)
-		DupeLoadButton:Dock(BOTTOM)
-
-		-- Center Panel: Selection
-		local SelectPanel = vgui.Create("DPanel", DupeFrame)
-		SelectPanel:Dock(FILL)
-
-		local DupeSheet = vgui.Create("DPropertySheet", SelectPanel)
-		DupeSheet:Dock(FILL)
-
-		local function OnDupeSelected(_, _, New)
-			if not New or not New.Data then return end
-
-			local FilePath = DupePath .. "/" .. New.Data.packid .. "/" .. New.Data.path .. ".txt"
-			local readFile = file.Open(FilePath, "rb", "GAME")
-			if not readFile then return end
-
-			local readData = readFile:Read(readFile:Size())
-			readFile:Close()
-
-			local success, info = pcall(GetInfo, readData:sub(7))
-
-			if success then
-				DupeLabels.Name:SetText("Name: " .. (New.Data.name or "Unknown"))
-				DupeLabels.Date:SetText("Date: " .. (info.date or "Unknown"))
-				DupeLabels.Time:SetText("Time: " .. (info.time or "Unknown"))
-				DupeLabels.Size:SetText("Size: " .. string.NiceSize(tonumber(info.size or 0)))
-
-				for name, label in pairs(MetaLabels) do
-					label:SetText(name .. ": " .. (New.Data[string.lower(name)] or "Unknown"))
-				end
-
-				local Description = New.Data.description ~= "" and New.Data.description or DefaultDescription
-				MetaLabels.Description:SetText("Description: " .. Description)
-
-				CurrentDupeName = New.Data.name
-				CurrentDupePath = FilePath
-			end
-		end
-
-		local ListContainer = vgui.Create("DPanel")
-		DupeSheet:AddSheet("All Dupes", ListContainer, "icon16/shape_square.png")
-
-		local DupeList = vgui.Create("DPanelSelect", ListContainer)
-		DupeList:Dock(FILL)
-		DupeList.OnActivePanelChanged = OnDupeSelected
-
-		local PackLists = {}
-		local Packs = sql.Query("SELECT packid, packname FROM PackData")
-		if Packs then
-			for _, pack in ipairs(Packs) do
-				local PackContainer = vgui.Create("DPanel")
-				DupeSheet:AddSheet(pack.packname, PackContainer, "icon16/shape_square.png")
-
-				local PackList = vgui.Create("DPanelSelect", PackContainer)
-				PackList:Dock(FILL)
-				PackList.OnActivePanelChanged = OnDupeSelected
-
-				PackLists[pack.packid] = PackList
-			end
-		end
-
-		DupeLoadButton.DoClick = function()
-			if CurrentDupePath then
-				DupeFrame:Close()
-				LoadDupe(CurrentDupeName, CurrentDupePath)
-			end
-		end
-
-		-- Left Panel: Filters
-		local FilterPanel = vgui.Create("ACF_Panel", DupeFrame)
-		FilterPanel:Dock(LEFT)
-		FilterPanel:SetWide(SideW)
-
-		local FilterContent, FilterCat = FilterPanel:AddCollapsible("Dupe Filters", true)
-		FilterCat.Header:SetFont("ACF_Dupe_Title")
-		FilterCat.Header:SetTall(CollH)
-
-		local FilterAuthor = FilterContent:AddComboBox("Author")
-		FilterAuthor:SetFont("ACF_Dupe_Control")
-		FilterAuthor:SetTall(ElemH)
-		FilterAuthor:AddChoice("Any Author", nil)
-		FilterAuthor:ChooseOptionID(1)
-		local Authors = sql.Query("SELECT DISTINCT author FROM PackData")
-		if Authors then
-			for _, author in ipairs(Authors) do FilterAuthor:AddChoice(author.author, author.author) end
-		end
-
-		local FilterType = FilterContent:AddComboBox("Type")
-		FilterType:SetFont("ACF_Dupe_Control")
-		FilterType:SetTall(ElemH)
-		FilterType:AddChoice("Any Type", nil)
-		FilterType:ChooseOptionID(1)
-		local Types = sql.Query("SELECT DISTINCT type FROM DupeData")
-		if Types then
-			for _, type in ipairs(Types) do FilterType:AddChoice(type.type, type.type) end
-		end
-
-		local WeightData = sql.QueryRow("SELECT min(weight) AS Min, max(weight) AS Max FROM DupeData")
-		local WMin, WMax = WeightData.Min, WeightData.Max
-		local FilterWeightMin = FilterContent:AddSlider("Min Weight", WMin, WMax)
-		FilterWeightMin.Label:SetFont("ACF_Dupe_Control")
-		FilterWeightMin:SetTall(SliderH)
-		local FilterWeightMax = FilterContent:AddSlider("Max Weight", WMin, WMax)
-		FilterWeightMax.Label:SetFont("ACF_Dupe_Control")
-		FilterWeightMax:SetTall(SliderH)
-		FilterWeightMax:SetValue(WMax)
-
-		local CostData = sql.QueryRow("SELECT min(cost) AS Min, max(cost) AS Max FROM DupeData")
-		local CMin, CMax = CostData.Min, CostData.Max
-		local FilterCostMin = FilterContent:AddSlider("Min Cost", CMin, CMax)
-		FilterCostMin.Label:SetFont("ACF_Dupe_Control")
-		FilterCostMin:SetTall(SliderH)
-		local FilterCostMax = FilterContent:AddSlider("Max Cost", CMin, CMax)
-		FilterCostMax.Label:SetFont("ACF_Dupe_Control")
-		FilterCostMax:SetTall(SliderH)
-		FilterCostMax:SetValue(CMax)
-
-		local FilterMobility = FilterContent:AddComboBox("Mobility")
-		FilterMobility:SetFont("ACF_Dupe_Control")
-		FilterMobility:SetTall(ElemH)
-		FilterMobility:AddChoice("Any Mobility", nil)
-		FilterMobility:ChooseOptionID(1)
-		local MobilityOptions = sql.Query("SELECT DISTINCT mobility FROM DupeData")
-		if MobilityOptions then
-			for _, option in ipairs(MobilityOptions) do FilterMobility:AddChoice(option.mobility, option.mobility) end
-		end
-
-		local function CreateDupeIcon(dupe, sz)
-			local FilePath = ImagePath .. "/" .. dupe.packid .. "/" .. dupe.path
-			local Icon = vgui.Create("DImageButton")
-			Icon:SetSize(sz, sz)
-			Icon:SetMaterial(Material(FilePath .. ".jpg"))
-			Icon:SetTooltip(dupe.name)
-			Icon.Data = dupe
-			return Icon
-		end
-
-		local ApplyFilter = FilterPanel:AddButton("Apply Filters")
-		ApplyFilter:SetFont("ACF_Dupe_Control")
-		ApplyFilter:SetTall(ElemH)
-		ApplyFilter:Dock(BOTTOM)
-		ApplyFilter.DoClick = function()
-			local _, author = FilterAuthor:GetSelected()
-			local _, type = FilterType:GetSelected()
-			local _, mobility = FilterMobility:GetSelected()
-			local wmin, wmax = FilterWeightMin:GetValue(), FilterWeightMax:GetValue()
-			local cmin, cmax = FilterCostMin:GetValue(), FilterCostMax:GetValue()
-
-			local query = "SELECT * FROM DupeData NATURAL JOIN PackData WHERE weight BETWEEN " .. wmin .. " AND " .. wmax .. " AND cost BETWEEN " .. cmin .. " AND " .. cmax
-			if author then query = query .. " AND author = " .. sql.SQLStr(author) end
-			if type then query = query .. " AND type = " .. sql.SQLStr(type) end
-			if mobility then query = query .. " AND mobility = " .. sql.SQLStr(mobility) end
-
-			local sz = IconSz
-
-			local dupes = sql.Query(query) or {}
-			DupeList:Clear()
-			for _, PackList in pairs(PackLists) do PackList:Clear() end
-
-			for _, dupe in ipairs(dupes) do
-				DupeList:AddPanel(CreateDupeIcon(dupe, sz))
-
-				local PackList = PackLists[dupe.packid]
-				if PackList then PackList:AddPanel(CreateDupeIcon(dupe, sz)) end
-			end
-		end
-
-		ApplyFilter.DoClick() -- Load initial list with default filters
+	function OpenBrowser:DoClick()
+		g_SpawnMenu:OpenCreationMenuTab(TabName)
 	end
 end
 

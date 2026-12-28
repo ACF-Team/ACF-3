@@ -189,6 +189,7 @@ do -- ACF global vars
 	ACF.Volume               = 1 -- Global volume for ACF sounds
 	ACF.MobilityLinkDistance = 650 -- Maximum distance, in inches, at which mobility-related components will remain linked with each other
 	ACF.LinkDistance         = 650 -- Maximum distance, in inches, at which components will remain linked with each other
+	ACF.MaxTraceLength       = math.Clamp(1.732050807569 * 2 * (MAX_COORD_FLOAT or 16384), 0, 1000000) -- Diagonal of the largest possible map, for long range traces
 	ACF.KillIconColor        = Color(200, 200, 48)
 
 	ACF.ColorArray = {
@@ -519,6 +520,7 @@ elseif CLIENT then
 	CreateClientConVar("acf_legalhints", 1, true, true, "If enabled, ACF will throw a warning hint whenever an entity gets disabled.", 0, 1)
 	CreateClientConVar("acf_legalvisuals", 1, true, true, "If enabled, ACF will highlight your disabled entities, and the unmet requirements of your entities, and show what is causing it.", 0, 1)
 	CreateClientConVar("acf_legalshame", 0, true, true, "If enabled, you will get a message in console from the server if someone else has an ACF entity get disabled, but only when the server has that logging enabled.", 0, 1)
+	CreateClientConVar("acf_drawdamage", 1, true, false, "Whether or not to draw damage effects on damaged entities", 0, 1)
 	CreateClientConVar("acf_debris", 1, true, false, "Toggles ACF Debris.", 0, 1)
 	CreateClientConVar("acf_debris_autolod", 1, true, false, "Automatically disables some effects on debris if FPS is low.", 0, 1)
 	CreateClientConVar("acf_debris_collision", 0, true, false, "Toggles debris collisions with other entities.", 0, 1)

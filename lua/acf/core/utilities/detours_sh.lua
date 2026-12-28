@@ -81,6 +81,8 @@ end
 
 
 function Detours.SENT(ClassName, MethodName, Hook)
+    if not scripted_ents.GetStored(ClassName) then return end -- The addon providing this entity isn't installed
+
     return Detours.New("scripted_ents.GetStored(\"" .. ClassName .. "\").t." .. MethodName, Hook)
 end
 

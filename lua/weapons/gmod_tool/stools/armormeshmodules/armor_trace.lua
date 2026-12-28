@@ -8,7 +8,7 @@ local function GetTraceDir(Tool)
 	return Dir
 end
 
-local MaxTraceDist = 32768
+local MaxTraceDist = ACF.MaxTraceLength
 
 -- Gathers every meshed entity along the ray in one FindAlongRay pass and resolves their convex
 -- stacks together, like the test_trace concommand in volumetrics_sh.lua.

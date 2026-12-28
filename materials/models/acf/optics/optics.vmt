@@ -1,0 +1,21 @@
+VertexLitGeneric
+{
+	$basetexture "models/acf/optics/optics"
+	$bumpmap "models/acf/optics/optics_normal"
+	$surfaceprop canister
+
+	$envmap "env_cubemap"
+	$normalmapalphaenvmapmask 1
+	$envmaptint "[0.04 0.03 0.01]"
+	$envmapfresnel 1
+
+	$phong 1
+	$phongfresnelranges "[1 1 2]"
+	$phongtint "[0.6 0.6 0.8]"
+	$phongexponent 3
+	$phongboost 1
+
+	$blendtintbybasealpha 1
+
+	$model 1
+}

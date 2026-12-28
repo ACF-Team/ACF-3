@@ -10,8 +10,8 @@ Classes.DefineClass("ACF.Sensors.Optic.Camera", "ACF.Sensors.Optic", function(CL
 	CLASS.Name       = "Optic"
 	CLASS.ID         = "Optic"
 	CLASS.Entity     = "acf_optic"
-	CLASS.SpawnModel = "models/maxofs2d/camera.mdl"
-	CLASS.Model      = "models/maxofs2d/camera.mdl" -- Of every generation
+	CLASS.SpawnModel = "models/acf/optics/optic_gen2.mdl"
+	CLASS.Model      = "models/acf/optics/optic_gen2.mdl"
 	CLASS.Preview    = { FOV = 100 }
 
 	-- The optic entity's own settings, below the class description
@@ -28,6 +28,7 @@ Classes.DefineClass("ACF.Sensors.Optic.Camera.Gen0", "ACF.Sensors.Optic.Camera",
 	CLASS.Name        = "Gen 0 Optic"
 	CLASS.ID          = "Optic-Gen0"
 	CLASS.Description = "#acf.descs.sensors.optic.camera.gen0"
+	CLASS.Model       = "models/acf/optics/optic_gen0.mdl" -- The TPN-1 night sight
 	CLASS.Mass        = 60
 	CLASS.Cost        = 2
 	CLASS.MinFOV      = 8 -- The TPN-1 night sight's fixed 6 degree view
@@ -38,6 +39,7 @@ Classes.DefineClass("ACF.Sensors.Optic.Camera.Gen1", "ACF.Sensors.Optic.Camera",
 	CLASS.Name        = "Gen 1 Optic"
 	CLASS.ID          = "Optic-Gen1"
 	CLASS.Description = "#acf.descs.sensors.optic.camera.gen1"
+	CLASS.Model       = "models/acf/optics/optic_gen1.mdl" -- The M1's gunner's primary sight
 	CLASS.Mass        = 40
 	CLASS.Cost        = 5
 	CLASS.MinFOV      = 3.4 -- The M60A3 TTS thermal sight's 5 by 2.58 degree narrow view
@@ -49,6 +51,7 @@ Classes.DefineClass("ACF.Sensors.Optic.Camera.Gen2", "ACF.Sensors.Optic.Camera",
 	CLASS.Name        = "Gen 2 Optic"
 	CLASS.ID          = "Optic-Gen2"
 	CLASS.Description = "#acf.descs.sensors.optic.camera.gen2"
+	CLASS.Model       = "models/acf/optics/optic_gen2.mdl" -- The PERI-R17A2 commander's sight
 	CLASS.Mass        = 30
 	CLASS.Cost        = 10
 	CLASS.MinFOV      = 3 -- The Catherine-XP thermal camera's 3 by 2.25 degree narrow view
@@ -60,6 +63,7 @@ Classes.DefineClass("ACF.Sensors.Optic.Camera.Gen3", "ACF.Sensors.Optic.Camera",
 	CLASS.Name        = "Gen 3 Optic"
 	CLASS.ID          = "Optic-Gen3"
 	CLASS.Description = "#acf.descs.sensors.optic.camera.gen3"
+	CLASS.Model       = "models/acf/optics/optic_gen3.mdl" -- The SEOSS 300 sensor head
 	CLASS.Mass        = 20
 	CLASS.Cost        = 20
 	CLASS.MinFOV      = 2.45 -- The Catherine MP thermal camera's narrow view, 2.3 degrees across a 5:4 frame
