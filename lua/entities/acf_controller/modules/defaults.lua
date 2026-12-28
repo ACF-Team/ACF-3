@@ -20,8 +20,8 @@ do
 
         HUDType = 1,
         HUDScale = 1,
-        HUDColor = Vector(1, 0.5, 0),
-        HUDColor2 = Vector(1, 0.5, 0),
+        HUDColor = Vector(0, 1, 0.25),
+        HUDColor2 = Vector(0, 1, 0.25),
 
         BrakeStrength = 300,
         BrakeStrengthTop = 300,

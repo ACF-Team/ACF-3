@@ -233,40 +233,6 @@ return function(State)
         if subtext then SimpleText(subtext, font, x + 36 * scale, y + 38 * scale, col_bg, TEXT_ALIGN_RIGHT, TEXT_ALIGN_BOTTOM) end
     end
 
-    local FlightWarnings = { "STALL", "OVERLOAD" }
-    local GearStates = { [0] = "UP", [1] = "MOVING", [2] = "DOWN" }
-
-    -- The aircraft we're flying, nil when not
-    local function Flying(Controller)
-        if not Controller:GetNWBool("AHS_Flight", false) then return end
-
-        local Pod  = LocalPlayer():GetVehicle()
-        local Base = IsValid(Pod) and Pod:GetParent()
-
-        return IsValid(Base) and Base or nil
-    end
-
-    -- Where it's really going, from how far it moved since last frame. The client has no physics for it to ask
-    -- Smoothed over about a tenth of a second, or it shakes with the frame times
-    local function FlightPath(Aircraft)
-        local Pos, Now = Aircraft:GetPos(), RealTime()
-        local Last = State.FlightPathLast
-
-        State.FlightPathLast = { Aircraft, Pos, Now }
-
-        if not Last or Last[1] ~= Aircraft then State.FlightPathVel = nil return end
-
-        local Dt = Now - Last[3]
-        if Dt <= 0 then return State.FlightPathVel end
-
-        local Vel = (Pos - Last[2]) / Dt
-        local Old = State.FlightPathVel
-
-        State.FlightPathVel = Old and LerpVector(math.min(Dt * 10, 1), Old, Vel) or Vel
-
-        return State.FlightPathVel
-    end
-
     -- HUD RELATED
     local white = Color(255, 255, 255, 255)
     local dimmed = Color(150, 150, 150, 255)
@@ -318,32 +284,18 @@ return function(State)
 
         local Font = GetFont(Scale)
 
-        -- Flying, the crosshair sits where the nose and its guns point. The middle of the screen is where the instructor flies to
-        local Aircraft = Flying(State.MyController)
-        local cx, cy = x, y
-        local PathVel, AoA
-
-        if Aircraft then
-            local Nose = (Aircraft:GetPos() + Aircraft:GetForward() * 50000):ToScreen()
-            cx, cy = Nose.visible and Nose.x or nil, Nose.y
-
-            -- Below walking pace there's no path worth showing
-            PathVel = FlightPath(Aircraft)
-            if PathVel and PathVel:LengthSqr() < 200 * 200 then PathVel = nil end
-
-            if PathVel then
-                local Local = Aircraft:WorldToLocal(Aircraft:GetPos() + PathVel)
-                AoA = math.deg(math.atan2(-Local.z, Local.x))
-            end
-        end
+        local Aircraft = State.FlightAircraft(State.MyController)
 
         -- HUD 1
         local HudType = State.MyController:GetHUDType()
         if HudType == 0 then
-            if cx then
-                DrawRect( cx - 20 * Scale, cy - thick / 2, 40 * Scale, thick )
-                DrawRect( cx - thick / 2, cy - 20 * Scale, thick, 40 * Scale )
+            if not Aircraft then
+                DrawRect( x - 20 * Scale, y - thick / 2, 40 * Scale, thick )
+                DrawRect( x - thick / 2, y - 20 * Scale, thick, 40 * Scale )
             end
+
+            -- Flying, the ammo text moves down out of the ladder's way
+            local y = Aircraft and y + 200 * Scale or y
 
             local AmmoType, AmmoCount = State.MyController:GetNWString("AHS_Primary_AT", ""), State.MyController:GetNWInt("AHS_Primary_SL", 0)
             DrawText(AmmoType .. " | " .. AmmoCount, Font, x - 10 * Scale, y + 50 * Scale, Col, TEXT_ALIGN_RIGHT)
@@ -370,72 +322,119 @@ return function(State)
                 DrawReload(State.MyController:GetNWEntity( Prefix, nil ), Ready, 10 * Scale / Index, Progress)
             end
         elseif HudType == 1 or HudType == 2 then
-            -- Crosshair, none while the nose is off screen
-            if cx and HudType == 1 then
-                DrawRect( cx - 120 * Scale, cy - thick / 2, 240 * Scale, thick )
-                DrawRect( cx - thick / 2, cy - 60 * Scale, thick, 120 * Scale )
+            -- Tank sight and panels, the flight HUD replaces them
+            if not Aircraft then
+                -- Crosshair
+                if HudType == 1 then
+                    DrawRect( x - 120 * Scale, y - thick / 2, 240 * Scale, thick )
+                    DrawRect( x - thick / 2, y - 60 * Scale, thick, 120 * Scale )
 
-                DrawRect( cx - 170 * Scale, cy - thick / 2, 40 * Scale, thick )
-                DrawRect( cx + 130 * Scale, cy - thick / 2, 40 * Scale, thick )
+                    DrawRect( x - 170 * Scale, y - thick / 2, 40 * Scale, thick )
+                    DrawRect( x + 130 * Scale, y - thick / 2, 40 * Scale, thick )
 
-                DrawRect( cx - thick / 2, cy - 110 * Scale, thick, 40 * Scale )
-                DrawRect( cx - thick / 2, cy + 70 * Scale, thick, 40 * Scale )
-            elseif cx and HudType == 2 then
-                -- length 10, plus, offset 2 from center
-                DrawCenterRect(cx + 7, cy, 10, thick, Scale)
-                DrawCenterRect(cx - 7, cy, 10, thick, Scale)
-                DrawCenterRect(cx, cy + 7, thick, 10, Scale)
-                DrawCenterRect(cx, cy - 7, thick, 10, Scale)
+                    DrawRect( x - thick / 2, y - 110 * Scale, thick, 40 * Scale )
+                    DrawRect( x - thick / 2, y + 70 * Scale, thick, 40 * Scale )
+                else
+                    -- length 10, plus, offset 2 from center
+                    DrawCenterRect(x + 7, y, 10, thick, Scale)
+                    DrawCenterRect(x - 7, y, 10, thick, Scale)
+                    DrawCenterRect(x, y + 7, thick, 10, Scale)
+                    DrawCenterRect(x, y - 7, thick, 10, Scale)
 
-                -- length 40, plus, offset 52 from center
-                DrawCenterRect(cx + 52, cy, 40, thick, Scale)
-                DrawCenterRect(cx - 52, cy, 40, thick, Scale)
-                DrawCenterRect(cx, cy + 52, thick, 40, Scale)
-                DrawCenterRect(cx, cy - 52, thick, 40, Scale)
+                    -- length 40, plus, offset 52 from center
+                    DrawCenterRect(x + 52, y, 40, thick, Scale)
+                    DrawCenterRect(x - 52, y, 40, thick, Scale)
+                    DrawCenterRect(x, y + 52, thick, 40, Scale)
+                    DrawCenterRect(x, y - 52, thick, 40, Scale)
 
-                -- length 80, horizontal bars, vertical 32 horizontal 72
-                DrawCenterRect(cx + 72, cy + 32, 80, thick, Scale)
-                DrawCenterRect(cx + 72, cy - 32, 80, thick, Scale)
-                DrawCenterRect(cx - 72, cy + 32, 80, thick, Scale)
-                DrawCenterRect(cx - 72, cy - 32, 80, thick, Scale)
+                    -- length 80, horizontal bars, vertical 32 horizontal 72
+                    DrawCenterRect(x + 72, y + 32, 80, thick, Scale)
+                    DrawCenterRect(x + 72, y - 32, 80, thick, Scale)
+                    DrawCenterRect(x - 72, y + 32, 80, thick, Scale)
+                    DrawCenterRect(x - 72, y - 32, 80, thick, Scale)
 
-                -- length 40, vertical bars, horizontal 112
-                DrawCenterRect(cx, cy + 112, thick, 40, Scale)
-                DrawCenterRect(cx, cy - 112, thick, 40, Scale)
+                    -- length 40, vertical bars, horizontal 112
+                    DrawCenterRect(x, y + 112, thick, 40, Scale)
+                    DrawCenterRect(x, y - 112, thick, 40, Scale)
 
-                -- length 80, horizontal bars, horizontal 192
-                DrawCenterRect(cx + 192, cy, 80, thick, Scale)
-                DrawCenterRect(cx - 192, cy, 80, thick, Scale)
+                    -- length 80, horizontal bars, horizontal 192
+                    DrawCenterRect(x + 192, y, 80, thick, Scale)
+                    DrawCenterRect(x - 192, y, 80, thick, Scale)
 
-                -- length thick, square, horizontal 112
-                DrawCenterRect(cx + 112, cy, 2, 2, Scale)
-                DrawCenterRect(cx - 112, cy, 2, 2, Scale)
+                    -- length thick, square, horizontal 112
+                    DrawCenterRect(x + 112, y, 2, 2, Scale)
+                    DrawCenterRect(x - 112, y, 2, 2, Scale)
+                end
+
+                -- View border
+                DrawRect( x - 400 * Scale, y - 200 * Scale, thick * 2, 60 * Scale)
+                DrawRect( x - 400 * Scale, y + 140 * Scale, thick * 2, 60 * Scale)
+                DrawRect( x + 400 * Scale, y - 200 * Scale, thick * 2, 60 * Scale)
+                DrawRect( x + 400 * Scale, y + 140 * Scale, thick * 2, 60 * Scale)
+
+                DrawRect( x - 400 * Scale, y - 200 * Scale, 60 * Scale, thick * 2)
+                DrawRect( x - 400 * Scale, y + 200 * Scale, 60 * Scale, thick * 2)
+                DrawRect( x + 340 * Scale, y - 200 * Scale, 60 * Scale, thick * 2)
+                DrawRect( x + 340 * Scale, y + 200 * Scale, 60 * Scale, thick * 2)
+
+                surface.SetDrawColor(0, 0, 0, 200)
+                surface.DrawRect(x - 400 * Scale, y + 205 * Scale, 90 * Scale, 90 * Scale)
+                surface.DrawRect(x + 300 * Scale, y + 205 * Scale, 100 * Scale, 90 * Scale)
+                surface.SetDrawColor(Col)
+                surface.DrawOutlinedRect(x - 399 * Scale, y + 206 * Scale, 88 * Scale, 88 * Scale)
+                surface.DrawOutlinedRect(x + 301 * Scale, y + 206 * Scale, 98 * Scale, 88 * Scale)
+
+                SetDrawColor( Col )
+
+                -- Top down compass in the bottom left panel, north is up. The hull follows the baseplate, the turret and barrel follow the view
+                local PanelX, PanelY, PanelW, PanelH = x - 399 * Scale, y + 206 * Scale, 88 * Scale, 88 * Scale
+                local CenterX, CenterY = PanelX + PanelW / 2, PanelY + PanelH / 2
+                local Baseplate = State.MyController:GetNWEntity("AHS_Baseplate", nil)
+                -- Heading from each forward vector flattened onto the ground, so pitch and roll can't skew it (world yaw 90 is north)
+                local function HeadingOf(Forward) return math.atan2(Forward.y, Forward.x) end
+                local Gun = State.MyController:GetNWEntity("AHS_Primary", nil)
+                local HullYaw = HeadingOf((IsValid(Baseplate) and Baseplate or State.MyController):GetForward())
+                local TurretYaw = HeadingOf(IsValid(Gun) and Gun:GetForward() or LocalPlayer():EyeAngles():Forward())
+
+                SetDrawColor(Col)
+                DrawText("N", Font, CenterX, PanelY + 1 * Scale, Col, TEXT_ALIGN_CENTER)
+                DrawText("S", Font, CenterX, PanelY + PanelH - 15 * Scale, Col, TEXT_ALIGN_CENTER)
+                DrawText("W", Font, PanelX + 5 * Scale, CenterY - 7 * Scale, Col, TEXT_ALIGN_LEFT)
+                DrawText("E", Font, PanelX + PanelW - 5 * Scale, CenterY - 7 * Scale, Col, TEXT_ALIGN_RIGHT)
+
+                -- Points are (forward, right) offsets from the center, rotated so world yaw 0 (east) points right on screen
+                local function Poly(Yaw, Points)
+                    local Cos, Sin = math.cos(Yaw), math.sin(Yaw)
+                    local Last
+                    for i = 1, #Points + 1 do
+                        local P = Points[i > #Points and 1 or i]
+                        local PX = CenterX + (Cos * P[1] + Sin * P[2]) * Scale
+                        local PY = CenterY + (-Sin * P[1] + Cos * P[2]) * Scale
+                        if Last then DrawLine(Last[1], Last[2], PX, PY) end
+                        Last = {PX, PY}
+                    end
+                end
+
+                Poly(HullYaw, {{-16, -11}, {-16, 11}, {16, 11}, {16, -11}}) -- Hull
+                Poly(HullYaw, {{-16, -11}, {-16, -7}, {16, -7}, {16, -11}}) -- Tracks
+                Poly(HullYaw, {{-16, 11}, {-16, 7}, {16, 7}, {16, 11}})
+                Poly(HullYaw, {{13, -7}, {13, 7}}) -- Double up the front edge
+                for Side = -6, 6, 0.75 do Poly(HullYaw, {{9, Side}, {15, 0}}) end -- Filled arrow pointing at the front
+                Poly(TurretYaw, {{-6, -5}, {-6, 5}, {6, 5}, {6, -5}}) -- Turret
+                Poly(TurretYaw, {{6, 0}, {26, 0}}) -- Barrel
+
+                -- Speed, Gear, Fuel, Crew
+                local unit = State.MyController:GetSpeedUnit() == 0 and " KPH" or " MPH"
+
+                DrawText("SPD: " .. State.MyController:GetNWFloat("AHS_Speed") .. unit, Font, x + 310 * Scale, y + 210 * Scale, Col, TEXT_ALIGN_LEFT)
+                DrawText("Gear: " .. State.MyController:GetNWFloat("AHS_Gear"), Font, x + 310 * Scale, y + 230 * Scale, Col, TEXT_ALIGN_LEFT)
+                DrawText("RPM: " .. State.MyController:GetNWFloat("AHS_RPM"), Font, x + 310 * Scale, y + 250 * Scale, Col, TEXT_ALIGN_LEFT)
+
+                local unit = State.MyController:GetFuelUnit() == 0 and " L" or " G"
+                local Fuel = State.MyController:GetNWFloat("AHS_Fuel")
+                local FuelCap = State.MyController:GetNWFloat("AHS_FuelCap")
+                DrawText("Fuel: " .. Fuel .. " / " .. FuelCap .. unit, Font, x + 310 * Scale, y + 270 * Scale, Col, TEXT_ALIGN_LEFT)
             end
-
-            -- View border
-            DrawRect( x - 400 * Scale, y - 200 * Scale, thick * 2, 60 * Scale)
-            DrawRect( x - 400 * Scale, y + 140 * Scale, thick * 2, 60 * Scale)
-            DrawRect( x + 400 * Scale, y - 200 * Scale, thick * 2, 60 * Scale)
-            DrawRect( x + 400 * Scale, y + 140 * Scale, thick * 2, 60 * Scale)
-
-            DrawRect( x - 400 * Scale, y - 200 * Scale, 60 * Scale, thick * 2)
-            DrawRect( x - 400 * Scale, y + 200 * Scale, 60 * Scale, thick * 2)
-            DrawRect( x + 340 * Scale, y - 200 * Scale, 60 * Scale, thick * 2)
-            DrawRect( x + 340 * Scale, y + 200 * Scale, 60 * Scale, thick * 2)
-
-            -- Aircraft have more readouts, the gear one only with gear
-            local HasGear = Aircraft and GearStates[State.MyController:GetNWInt("AHS_LandingGear", -1)] ~= nil
-            local Rows = Aircraft and (HasGear and 8 or 7) or 4
-
-            surface.SetDrawColor(0, 0, 0, 200)
-            surface.DrawRect(x - 400 * Scale, y + 205 * Scale, 90 * Scale, 90 * Scale)
-            surface.DrawRect(x + 300 * Scale, y + 205 * Scale, 100 * Scale, (10 + Rows * 20) * Scale)
-            surface.SetDrawColor(Col)
-            surface.DrawOutlinedRect(x - 399 * Scale, y + 206 * Scale, 88 * Scale, 88 * Scale)
-            surface.DrawOutlinedRect(x + 301 * Scale, y + 206 * Scale, 98 * Scale, (8 + Rows * 20) * Scale)
-
-            -- Ammo type | Ammo count | Time left
-            SetDrawColor( Col )
 
             -- Reload rings at the crosshair. The ammo readout itself lives in the tiles along the top
             for Index, Prefix in pairs(WeaponNWPrefixes) do
@@ -444,72 +443,6 @@ return function(State)
                 local Progress = 1 - (TimeLeft / State.MyController:GetNWFloat(Prefix .. "_RT", 0))
                 DrawReload(State.MyController:GetNWEntity( Prefix, nil ), Ready, 10 * Scale / Index, Progress)
             end
-
-            -- Top down compass in the bottom left panel, north is up. The hull follows the baseplate, the turret and barrel follow the view
-            local PanelX, PanelY, PanelW, PanelH = x - 399 * Scale, y + 206 * Scale, 88 * Scale, 88 * Scale
-            local CenterX, CenterY = PanelX + PanelW / 2, PanelY + PanelH / 2
-            local Baseplate = State.MyController:GetNWEntity("AHS_Baseplate", nil)
-            -- Heading from each forward vector flattened onto the ground, so pitch and roll can't skew it (world yaw 90 is north)
-            local function HeadingOf(Forward) return math.atan2(Forward.y, Forward.x) end
-            local Gun = State.MyController:GetNWEntity("AHS_Primary", nil)
-            local HullYaw = HeadingOf((IsValid(Baseplate) and Baseplate or State.MyController):GetForward())
-            local TurretYaw = HeadingOf(IsValid(Gun) and Gun:GetForward() or LocalPlayer():EyeAngles():Forward())
-
-            SetDrawColor(Col)
-            DrawText("N", Font, CenterX, PanelY + 1 * Scale, Col, TEXT_ALIGN_CENTER)
-            DrawText("S", Font, CenterX, PanelY + PanelH - 15 * Scale, Col, TEXT_ALIGN_CENTER)
-            DrawText("W", Font, PanelX + 5 * Scale, CenterY - 7 * Scale, Col, TEXT_ALIGN_LEFT)
-            DrawText("E", Font, PanelX + PanelW - 5 * Scale, CenterY - 7 * Scale, Col, TEXT_ALIGN_RIGHT)
-
-            -- Points are (forward, right) offsets from the center, rotated so world yaw 0 (east) points right on screen
-            local function Poly(Yaw, Points)
-                local Cos, Sin = math.cos(Yaw), math.sin(Yaw)
-                local Last
-                for i = 1, #Points + 1 do
-                    local P = Points[i > #Points and 1 or i]
-                    local PX = CenterX + (Cos * P[1] + Sin * P[2]) * Scale
-                    local PY = CenterY + (-Sin * P[1] + Cos * P[2]) * Scale
-                    if Last then DrawLine(Last[1], Last[2], PX, PY) end
-                    Last = {PX, PY}
-                end
-            end
-
-            Poly(HullYaw, {{-16, -11}, {-16, 11}, {16, 11}, {16, -11}}) -- Hull
-            Poly(HullYaw, {{-16, -11}, {-16, -7}, {16, -7}, {16, -11}}) -- Tracks
-            Poly(HullYaw, {{-16, 11}, {-16, 7}, {16, 7}, {16, 11}})
-            Poly(HullYaw, {{13, -7}, {13, 7}}) -- Double up the front edge
-            for Side = -6, 6, 0.75 do Poly(HullYaw, {{9, Side}, {15, 0}}) end -- Filled arrow pointing at the front
-            Poly(TurretYaw, {{-6, -5}, {-6, 5}, {6, 5}, {6, -5}}) -- Turret
-            Poly(TurretYaw, {{6, 0}, {26, 0}}) -- Barrel
-
-            -- Speed, Gear, Fuel, Crew
-            local unit = State.MyController:GetSpeedUnit() == 0 and " KPH" or " MPH"
-            local FuelRow = 270
-
-            if Aircraft then
-                DrawText("SPD: " .. State.MyController:GetNWInt("AHS_IAS") .. unit, Font, x + 310 * Scale, y + 210 * Scale, Col, TEXT_ALIGN_LEFT)
-                DrawText("ALT: " .. State.MyController:GetNWInt("AHS_Alt") .. " m", Font, x + 310 * Scale, y + 230 * Scale, Col, TEXT_ALIGN_LEFT)
-                DrawText(("VS: %+.1f m/s"):format(State.MyController:GetNWFloat("AHS_VS")), Font, x + 310 * Scale, y + 250 * Scale, Col, TEXT_ALIGN_LEFT)
-                DrawText("THR: " .. State.MyController:GetNWInt("AHS_Throttle") .. "%", Font, x + 310 * Scale, y + 270 * Scale, Col, TEXT_ALIGN_LEFT)
-                DrawText(("G: %.1f"):format(State.MyController:GetNWFloat("AHS_G")), Font, x + 310 * Scale, y + 290 * Scale, Col, TEXT_ALIGN_LEFT)
-                DrawText(AoA and ("AOA: %.1f°"):format(AoA) or "AOA: -", Font, x + 310 * Scale, y + 310 * Scale, Col, TEXT_ALIGN_LEFT)
-                FuelRow = 330
-
-                local Gear = GearStates[State.MyController:GetNWInt("AHS_LandingGear", -1)]
-                if Gear then
-                    DrawText("GEAR: " .. Gear, Font, x + 310 * Scale, y + 330 * Scale, Col, TEXT_ALIGN_LEFT)
-                    FuelRow = 350
-                end
-            else
-                DrawText("SPD: " .. State.MyController:GetNWFloat("AHS_Speed") .. unit, Font, x + 310 * Scale, y + 210 * Scale, Col, TEXT_ALIGN_LEFT)
-                DrawText("Gear: " .. State.MyController:GetNWFloat("AHS_Gear"), Font, x + 310 * Scale, y + 230 * Scale, Col, TEXT_ALIGN_LEFT)
-                DrawText("RPM: " .. State.MyController:GetNWFloat("AHS_RPM"), Font, x + 310 * Scale, y + 250 * Scale, Col, TEXT_ALIGN_LEFT)
-            end
-
-            local unit = State.MyController:GetFuelUnit() == 0 and " L" or " G"
-            local Fuel = State.MyController:GetNWFloat("AHS_Fuel")
-            local FuelCap = State.MyController:GetNWFloat("AHS_FuelCap")
-            DrawText("Fuel: " .. Fuel .. " / " .. FuelCap .. unit, Font, x + 310 * Scale, y + FuelRow * Scale, Col, TEXT_ALIGN_LEFT)
 
             -- Ballistic Computer, Smoke Launchers, Crew
             local ax, ay = x + 268 * Scale, y - 246 * Scale
@@ -557,36 +490,7 @@ return function(State)
             end
         end
 
-        if Aircraft then
-            if HudType == 0 then
-                local unit = State.MyController:GetSpeedUnit() == 0 and " KPH" or " MPH"
-                DrawText(State.MyController:GetNWInt("AHS_IAS") .. unit .. " | " .. State.MyController:GetNWInt("AHS_Alt") .. " m", Font, x - 10 * Scale, y + 110 * Scale, Col, TEXT_ALIGN_RIGHT)
-                DrawText(State.MyController:GetNWInt("AHS_Throttle") .. "% | " .. ("%.1f G"):format(State.MyController:GetNWFloat("AHS_G")) .. (AoA and (" | %.0f° AOA"):format(AoA) or ""), Font, x + 10 * Scale, y + 110 * Scale, Col, TEXT_ALIGN_LEFT)
-            end
-
-            -- Velocity vector: a ring with wings and a tail where it's really heading
-            if PathVel then
-                local Path = (Aircraft:GetPos() + PathVel:GetNormalized() * 50000):ToScreen()
-
-                if Path.visible then
-                    local r = 7 * Scale
-                    DrawCircle(Path.x, Path.y, r, Col)
-                    DrawRect(Path.x - r - 10 * Scale, Path.y - thick / 2, 10 * Scale, thick)
-                    DrawRect(Path.x + r, Path.y - thick / 2, 10 * Scale, thick)
-                    DrawRect(Path.x - thick / 2, Path.y - r - 7 * Scale, thick, 7 * Scale)
-                end
-            end
-
-            -- Where the instructor flies to
-            if State.MyController:GetNWBool("AHS_MouseAim", true) then
-                DrawCircle(x, y, 8 * Scale, Col)
-            else
-                DrawText("MANUAL", Font, x, y + 130 * Scale, Col, TEXT_ALIGN_CENTER)
-            end
-
-            local Warn = FlightWarnings[State.MyController:GetNWInt("AHS_Warn", 0)]
-            if Warn and CurTime() % 0.6 < 0.4 then DrawText(Warn, Font, x, y + 150 * Scale, ColorNotReady, TEXT_ALIGN_CENTER) end
-        end
+        if Aircraft then State.DrawFlightHUD(State.MyController, Aircraft, Col, Font, Scale) end
 
         local ColData2 = State.MyController:GetHUDColor2()
         if ColData2 == Vector() then ColData2 = Vector(0, 1, 1) end
