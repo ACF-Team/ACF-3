@@ -197,6 +197,21 @@ ACF.RegisterClassUnlink("acf_optic_controller", "prop_vehicle_prisoner_pod", fun
 	return true, "Seat unlinked successfully!"
 end)
 
+-- A baseplate stands for its seat, which sits inside it and is hard to aim at
+ACF.RegisterClassLink("acf_optic_controller", "acf_baseplate", function(Controller, Baseplate)
+	local Seat = Baseplate:ACF_GetUserVar("Seat")
+	if not IsValid(Seat) then return false, "This baseplate has no seat." end
+
+	return Controller:Link(Seat)
+end)
+
+ACF.RegisterClassUnlink("acf_optic_controller", "acf_baseplate", function(Controller, Baseplate)
+	local Seat = Baseplate:ACF_GetUserVar("Seat")
+	if not IsValid(Seat) then return false, "This baseplate has no seat." end
+
+	return Controller:Unlink(Seat)
+end)
+
 ACF.RegisterClassLink("acf_optic_controller", "acf_optic", function(Controller, Optic)
 	if Controller:ACF_GetUserVar("Optics")[Optic] then return false, "This optic controller is already linked to this optic." end
 	if IsValid(Optic.Controller) then return false, "This optic is already linked to another optic controller." end
