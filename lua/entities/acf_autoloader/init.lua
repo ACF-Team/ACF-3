@@ -192,7 +192,7 @@ function ENT:GetReloadEffAuto(Gun, Ammo)
 	-- ...but ram shells in the same direction the gun fires them
 	local RamAngle = math.deg(math.acos(math.Clamp(self:GetForward():Dot(GunForward), -1, 1)))
 	local GunArmAngle = PositionAngle + RamAngle
-	local GunArmAngleAligned = GunArmAngle < ACF.AutoloaderMaxAngleDiff
+	local GunArmAngleAligned = not ACF.EnforceRequirements or GunArmAngle < ACF.AutoloaderMaxAngleDiff
 	self:SetRequirement("autoloader_breech_alignment", GunArmAngleAligned,
 		{ Angle = math.Round(GunArmAngle), Limit = ACF.AutoloaderMaxAngleDiff, Weapon = Gun })
 
@@ -206,14 +206,14 @@ function ENT:GetReloadEffAuto(Gun, Ammo)
 	TraceConfig.start = AutoloaderPos
 	TraceConfig.endpos = BreechPos
 	local TraceResult = TraceLine(TraceConfig)
-	self:SetRequirement("autoloader_path_breech", not TraceResult.Hit,
+	self:SetRequirement("autoloader_path_breech", not (ACF.EnforceRequirements and TraceResult.Hit),
 		TraceResult.Hit and { Blocker = TraceResult.Entity, HitPos = self:WorldToLocal(TraceResult.HitPos), Target = Gun })
 
 	-- Check LOS from arm to ammo is unobstructed
 	TraceConfig.start = AutoloaderPos
 	TraceConfig.endpos = AmmoPos
 	TraceResult = TraceLine(TraceConfig)
-	self:SetRequirement("autoloader_path_ammo", not TraceResult.Hit,
+	self:SetRequirement("autoloader_path_ammo", not (ACF.EnforceRequirements and TraceResult.Hit),
 		TraceResult.Hit and { Blocker = TraceResult.Entity, HitPos = self:WorldToLocal(TraceResult.HitPos), Target = Ammo })
 
 	ACF.Hints.Set(self, "autoloader_mount_points", Gun.IsACFRack and table.Count(Gun.MountPoints) ~= 1)

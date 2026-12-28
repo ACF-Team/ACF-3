@@ -117,12 +117,12 @@ do -- Random timer crew stuff
 			Debug.Line(TraceResult.HitPos, BreechPos, 1, COLOR_RED, true)
 		end
 
-		local LOSBlocked = ACF.LegalChecks and TraceResult.Hit
+		local LOSBlocked = ACF.EnforceRequirements and TraceResult.Hit
 
 		ACF.Hints.Set(Crew, "crew_breech_los", LOSBlocked, LOSBlocked and { Gun = Gun, Blocker = TraceResult.Entity } or nil)
 		Crew:UpdateOverlay()
 		-- A crew member who can't reach the breech contributes nothing
-		if TraceResult.Hit then
+		if LOSBlocked then
 			BlockedCrew = BlockedCrew + 1
 			return 0
 		end

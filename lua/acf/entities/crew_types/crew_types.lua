@@ -250,7 +250,7 @@ Classes.DefineClass("ACF.CrewTypes.Driver", "ACF.CrewTypes.BaseCrewType", functi
 		Facing = Facing - Up * Facing:Dot(Up) -- Flatten so only yaw counts, not recline
 		Facing:Normalize()
 		local Yaw = math.deg(math.acos(math.Clamp(Facing:Dot(Baseplate:GetForward()), -1, 1)))
-		Crew.DriverAligned = Yaw <= ACF.DriverMaxYawDiff
+		Crew.DriverAligned = not ACF.EnforceRequirements or Yaw <= ACF.DriverMaxYawDiff
 		ACF.Hints.Set(Crew, "driver_yaw", not Crew.DriverAligned, {
 			Deviation = math.Round(Yaw),
 			Limit     = ACF.DriverMaxYawDiff,

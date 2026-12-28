@@ -190,12 +190,12 @@ do	-- Metamethods
 			if not self.IsRemote then
 				local CarriedMass = (Linked.TurretData and Linked.TurretData.TotalMass or 0) + (Linked.ACF and Linked.ACF.Mass or 0)
 
-				local MassOK = self:SetRequirement("turret_controller_mass", CarriedMass <= ACF.LightweightTurretMassLimit,
+				local MassOK = self:SetRequirement("turret_controller_mass", not ACF.EnforceLimits or CarriedMass <= ACF.LightweightTurretMassLimit,
 					{ Mass = math.Round(CarriedMass), Limit = ACF.LightweightTurretMassLimit, Turret = Linked })
 
 				local MaxCaliber = GetTurretMaxCaliber(Linked)
 
-				local CaliberOK = self:SetRequirement("turret_controller_caliber", MaxCaliber <= ACF.LightweightTurretCaliberLimit,
+				local CaliberOK = self:SetRequirement("turret_controller_caliber", not ACF.EnforceLimits or MaxCaliber <= ACF.LightweightTurretCaliberLimit,
 					{ Caliber = MaxCaliber, Limit = ACF.LightweightTurretCaliberLimit, Turret = Linked })
 
 				Light = MassOK and CaliberOK
@@ -369,6 +369,7 @@ do	-- Remote Turret Controllers link to a Gunner-role crew member
 			return false, "This controller can only link to Gunners, Commanders, or Pilots."
 		end
 		if This:GetPos():DistToSqr(GetCrewBodyPos(Crew)) > MaxDistance then return false, "This crew member is too far from the controller." end
+		if not ACF.EnforceRequirements then return true end
 		if This:GetParent() ~= Crew:GetParent() then return false, "This controller must share a parent with the crew member." end
 		if not IsInFront(This, Crew) then return false, "This crew member must be in front of the controller." end
 		if not HasLineOfSight(This, Crew) then return false, "This controller must have line of sight to the crew member." end
@@ -381,7 +382,7 @@ do	-- Remote Turret Controllers link to a Gunner-role crew member
 		-- to crew could fail with a misleading parent-mismatch error instead of the real reason
 		if not This.IsRemote then return false, "Lightweight Turret Controllers link to turrets, not crew." end
 
-		if This:GetParent() ~= Crew:GetParent() then return false, "This controller must share a parent with the crew member." end
+		if ACF.EnforceRequirements and This:GetParent() ~= Crew:GetParent() then return false, "This controller must share a parent with the crew member." end
 		return true
 	end)
 

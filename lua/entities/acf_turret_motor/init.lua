@@ -162,14 +162,22 @@ do	-- Metamethods and other important stuff
 			local Center     = -Turret:OBBCenter()
 			local Radius     = math.sqrt(MaxDist)
 
-			local Parented = self:SetRequirement("turret_motor_parent", IsValid(Parent) and (Parent == Turret or not IsValid(RingParent) or Parent == RingParent), { Turret = Turret })
-			local NearRing = self:SetRequirement("turret_motor_near_ring", LocDist <= MaxDist, { Turret = Turret, Center = Center, Radius = Radius, Distance = math.sqrt(LocDist) })
-			local Level    = self:SetRequirement("turret_motor_ring_height", Height <= MaxHeight, { Turret = Turret, Center = Center, Radius = Radius, Height = Height, Limit = MaxHeight })
+			local Free     = not ACF.EnforceBuildRules
+			local Parented = self:SetRequirement("turret_motor_parent", Free or (IsValid(Parent) and (Parent == Turret or not IsValid(RingParent) or Parent == RingParent)), { Turret = Turret })
+			local NearRing = self:SetRequirement("turret_motor_near_ring", Free or LocDist <= MaxDist, { Turret = Turret, Center = Center, Radius = Radius, Distance = math.sqrt(LocDist) })
+			local Level    = self:SetRequirement("turret_motor_ring_height", Free or Height <= MaxHeight, { Turret = Turret, Center = Center, Radius = Radius, Height = Height, Limit = MaxHeight })
 
 			self.ValidPlacement = Parented and NearRing and Level
 
 			if not self.ValidPlacement then self:SetActive(false) end
 		end
+
+		-- Placement is otherwise only checked on linking and parenting
+		hook.Add("ACF_OnSettingChanged", "ACF Turret Motor Placement", function(Key)
+			if Key ~= "EnforceBuildRules" then return end
+
+			for _, Motor in ipairs(ents.FindByClass("acf_turret_motor")) do Motor:ValidatePlacement() end
+		end)
 
 		function ENT:IsActive()
 			if self.Disabled then return false end

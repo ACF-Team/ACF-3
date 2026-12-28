@@ -213,7 +213,7 @@ local function EnforceLimits(crew)
 	local CrewsByType = Contraption.CrewsByType or {}
 
 	local Limit = CrewType.LimitConVar
-	if Limit then
+	if Limit and ACF.EnforceLimits then
 		local Crews = CrewsByType[CrewTypeID]
 		local Count = Crews and table.Count(Crews) or 0
 
@@ -223,7 +223,7 @@ local function EnforceLimits(crew)
 		end
 	end
 
-	if CrewType.EnforceLimits then CrewType.EnforceLimits(crew) end
+	if CrewType.EnforceLimits and ACF.EnforceBuildRules then CrewType.EnforceLimits(crew) end
 end
 
 local Vector0  = Vector(0, 0, 0)
