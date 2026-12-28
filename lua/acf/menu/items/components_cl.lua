@@ -128,7 +128,7 @@ RegisterComponentPage("acf_autoloader", "#acf.menu.weaponry", "#acf.menu.compone
 RegisterComponentPage("acf_computer", "#acf.menu.weaponry", "#acf.menu.components.computers", "computer", 301)
 RegisterComponentPage("acf_waterjet", "#acf.menu.mobility", "#acf.menu.components.waterjets", "water", 401)
 RegisterComponentPage("acf_exhaust", "#acf.menu.mobility", "#acf.menu.components.exhausts", "weather_clouds", 402)
-RegisterComponentPage("acf_suspension_controller", "#acf.menu.mobility", "#acf.menu.components.suspension_controllers", "arrow_updown", 403)
+RegisterComponentPage("acf_suspension_controller", "#acf.menu.mobility", "#acf.menu.components.suspension_controllers", "arrow_inout", 403)
 RegisterComponentPage("acf_optic_controller", "#acf.menu.sensors", "#acf.menu.sensors.optic_controllers", "monitor", 3.5)
 RegisterComponentPage("acf_ir_lamp", "#acf.menu.sensors", "#acf.menu.sensors.ir_lamps", "lightbulb", 3.6)
 RegisterComponentPage("acf_sensorsync", "#acf.menu.sensors", "#acf.menu.sensors.sync", "arrow_join", 4)
