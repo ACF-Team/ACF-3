@@ -913,7 +913,7 @@ do	-- Spawn and Update funcs
 		local MotorDistance = IsValid(Motor) and (Motor.CompSize * 7.5) or 0
 		local MaxDistance 	= (((SelfTbl.TurretData.RingSize / 2) * 1.2) + 12 + MotorDistance) ^ 2
 
-		if IsValid(Motor) and Motor:GetPos():DistToSqr(self:GetPos()) > MaxDistance then
+		if ACF.EnforceBuildRules and IsValid(Motor) and Motor:GetPos():DistToSqr(self:GetPos()) > MaxDistance then
 			local USound = UnlinkSound:format(math.random(1, 3))
 
 			Sounds.SendSound(self, USound, 70, 100, 1)
