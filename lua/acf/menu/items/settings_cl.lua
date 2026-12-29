@@ -218,8 +218,6 @@ do -- Serverside settings
 		Base:AddCheckBox("#acf.menu.settings.restrictions.build"):LinkToServerData("EnforceBuildRules")
 			Base:AddHelp("#acf.menu.settings.restrictions.build_desc")
 
-		LinkRestriction(Base:AddSlider("#acf.menu.settings.general.max_driveshaft_angle"), "MaxDriveshaftAngle")
-
 		Base:AddCheckBox("#acf.menu.settings.restrictions.chips"):LinkToServerData("EnforceChipRules")
 			Base:AddHelp("#acf.menu.settings.restrictions.chips_desc")
 
@@ -235,8 +233,6 @@ do -- Serverside settings
 			Base:AddHelp("#acf.menu.settings.general.cost_limit_ground_desc")
 		LinkRestriction(Base:AddSlider("#acf.menu.settings.general.cost_limit_air"), "CostLimitAir")
 			Base:AddHelp("#acf.menu.settings.general.cost_limit_air_desc")
-		LinkRestriction(Base:AddSlider("#acf.menu.settings.general.max_armor_volume_air"), "MaxArmorVolumeAir")
-			Base:AddHelp("#acf.menu.settings.general.max_armor_volume_air_desc")
 	end)
 
 	ACF.AddServerSettings(51, "#acf.menu.settings.weapons", function(Base)

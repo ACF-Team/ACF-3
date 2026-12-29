@@ -122,17 +122,19 @@ do -- ACF global vars
 	ACF.ModelData            = ACF.ModelData or { Models = {} }
 
 	-- General Settings
+	ACF.MaxDriveshaftAngle = 85 -- Max deviation of a driveshaft from its input and output directions, 180 when build rules are off
+	ACF.MaxArmorVolumeAir  = 44000 -- Aircraft armor volume budget, 0 (no limit) when vehicle limits are off
+
 	-- Restriction categories, every new restriction belongs to one so servers that turned it off are unaffected
-	ACF.DefineSetting("EnforceBuildRules",    true,   "Build rule restrictions have been %s.", ACF.BooleanDataCallback(), false)
+	ACF.DefineSetting("EnforceBuildRules",    true,   "Build rule restrictions have been %s.", ACF.BooleanDataCallback(function(Value) ACF.MaxDriveshaftAngle = Value and 85 or 180 end), false)
 	ACF.DefineSetting("EnforceChipRules",     true,   "Chip and tool restrictions have been %s.", ACF.BooleanDataCallback(), false)
 	ACF.DefineSetting("EnforceRequirements",  true,   "Crew, fuel and player requirements have been %s.", ACF.BooleanDataCallback(function(Value) ACF.CrewFallbackCoef = Value and 0.1 or 1 end), false)
-	ACF.DefineSetting("EnforceLimits",        true,   "Vehicle limits have been %s.", ACF.BooleanDataCallback(), false)
+	ACF.DefineSetting("EnforceLimits",        true,   "Vehicle limits have been %s.", ACF.BooleanDataCallback(function(Value) ACF.MaxArmorVolumeAir = Value and 44000 or 0 end), false)
 
 	ACF.DefineSetting("AllowAdminData",       false,  "Admin server data access has been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("NameAndShame",         true,   "Console messages for failed legality checks have been %s.", ACF.BooleanDataCallback(), false)
 	ACF.DefineSetting("CostLimitGround",      500,    "Ground vehicle cost limit has been set to %s.", ACF.FloatDataCallback(0, 5000, 0), 0, "EnforceLimits")
 	ACF.DefineSetting("CostLimitAir",         200,    "Aircraft cost limit has been set to %s.", ACF.FloatDataCallback(0, 2000, 0), 0, "EnforceLimits")
-	ACF.DefineSetting("MaxArmorVolumeAir",    44000,  "Aircraft max armor volume has been set to %s.", ACF.FloatDataCallback(0, 100000, 0), 0, "EnforceLimits")
 
 	ACF.DefineSetting("GunsCanFire",          true,   "Gunfire has been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("GunsCanSmoke",         true,   "Gun sounds and particles have been %s.", ACF.BooleanDataCallback())
@@ -169,9 +171,6 @@ do -- ACF global vars
 
 	ACF.DefineSetting("EnableSafezones",      true,   "Safezones have been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("NoclipOutsideZones",   true,   "Noclipping outside safezones has been %s.", ACF.BooleanDataCallback())
-
-	-- The deviation of the input direction from the shaft + the output direction from the shaft cannot exceed this
-	ACF.DefineSetting("MaxDriveshaftAngle",   85,    nil, ACF.FloatDataCallback(85, 180, 0), 360, "EnforceBuildRules")
 
 	ACF.DefineSetting("EnableKillFeedCost",   true,   "Kill feed cost display has been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("KillLogFlushInterval", 30,    "Kill log disk-write interval has been set to %s seconds.", ACF.FloatDataCallback(15, 600, 0))
