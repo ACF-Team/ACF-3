@@ -42,12 +42,12 @@
 			"description": "H to enable mouse aim mode\nSpace/Shift to increase/decrease collective\nALT A/D for Yaw\nW/S Pitch\nMouse 1 for guns\nMouse 2 for rockets",
 			"preview": "A scrap-built helicopter with guns and rockets.",
 			"measured": {
-				"cost": 77.22,
-				"weight": 1630,
+				"cost": 78.1,
+				"weight": 1827,
 				"travel": {
 					"air": true
 				},
-				"crc": "4152969534"
+				"crc": "2940188551"
 			}
 		},
 		{

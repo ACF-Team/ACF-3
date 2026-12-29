@@ -164,8 +164,8 @@
 			"description": "",
 			"preview": "An amphibious light tank with a cannon and a machine gun.",
 			"measured": {
-				"cost": 159.02,
-				"weight": 16701,
+				"cost": 156.95,
+				"weight": 10272,
 				"travel": {
 					"ground": true,
 					"water": true
@@ -174,7 +174,7 @@
 				"swim": 2.2,
 				"speed": 320,
 				"turntime": 4.0,
-				"crc": "2746835748"
+				"crc": "4237087812"
 			}
 		},
 		{
