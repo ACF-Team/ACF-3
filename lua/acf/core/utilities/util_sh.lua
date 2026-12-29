@@ -1324,10 +1324,7 @@ do -- Reload related
 	--- @param Model any The model of the seat
 	--- @return unknown Pod The generated seat
 	function ACF.GenerateLuaSeat(Entity, Player, Pos, Angle, Model)
-		if not Player:CheckLimit("vehicles") then return end
-
 		local Pod = ents.Create("prop_vehicle_prisoner_pod")
-		Player:AddCount("vehicles", Pod)
 		if IsValid(Pod) and IsValid(Player) then
 			Pod:SetAngles(Angle)
 			Pod:SetModel(Model)
@@ -1396,6 +1393,22 @@ do -- Reload related
 				return ACF_Starfall_DetourComponentRightClick(self, trace)
 			end
 		end
+
+		-- A pasted baseplate seat skips the vehicle limit, as sandbox checks and counts nothing without a player
+		if SERVER then
+			ACF.Sandbox_MakeSeat = ACF.Sandbox_MakeSeat or duplicator.FindEntityClass("prop_vehicle_prisoner_pod").Func
+
+			duplicator.RegisterEntityClass("prop_vehicle_prisoner_pod", function(Player, Pos, Ang, Model, Class, VName, Data)
+				-- Anyone can edit a dupe, so its mark only counts on the baseplate's model, up to the baseplate limit
+				local Free = IsValid(Player) and Model == "models/holograms/cube.mdl" and ACF.DupeTable(Data.ACF).LuaGeneratedSeat
+					and Player:GetCount("acf_seats") < GetConVar("sbox_max_acf_baseplate"):GetInt()
+				local Pod  = ACF.Sandbox_MakeSeat(not Free and Player or nil, Pos, Ang, Model, Class, VName, Data)
+
+				if Free and IsValid(Pod) then Player:AddCount("acf_seats", Pod) end
+
+				return Pod
+			end, "Pos", "Ang", "Model", "Class", "VehicleName", "Data")
+		end
 	end)
 
 	--- Configures a lua seat after it has been created.
@@ -1428,6 +1441,9 @@ do -- Reload related
 
 		Pod.ACF_InvisibleToBallistics = true
 		Pod.ACF_InvisibleToTrace = true
+
+		-- Announced to hooks only, as the gamemode would count it towards the vehicle limit
+		if IsValid(Player) then hook.Call("PlayerSpawnedVehicle", nil, Player, Pod) end
 	end
 end
 
