@@ -16,8 +16,7 @@
 				"weight": 3638,
 				"travel": {
 					"water": true
-				},
-				"crc": "1643482122"
+				}
 			}
 		},
 		{
@@ -30,8 +29,7 @@
 			"measured": {
 				"cost": 202.96,
 				"weight": 8830,
-				"travel": {},
-				"crc": "79122360"
+				"travel": {}
 			}
 		},
 		{
@@ -46,8 +44,7 @@
 				"weight": 1827,
 				"travel": {
 					"air": true
-				},
-				"crc": "2940188551"
+				}
 			}
 		},
 		{
@@ -63,8 +60,7 @@
 				"travel": {
 					"ground": true
 				},
-				"maxslope": 43,
-				"crc": "2804298122"
+				"maxslope": 43
 			}
 		}
 	]

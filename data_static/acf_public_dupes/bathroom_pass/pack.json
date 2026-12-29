@@ -19,8 +19,7 @@
 				},
 				"maxslope": 44,
 				"speed": 435,
-				"turntime": 3.4,
-				"crc": "2329014156"
+				"turntime": 3.4
 			}
 		},
 		{
@@ -38,8 +37,7 @@
 				},
 				"maxslope": 42,
 				"speed": 375,
-				"turntime": 5.5,
-				"crc": "3539268468"
+				"turntime": 5.5
 			}
 		}
 	]

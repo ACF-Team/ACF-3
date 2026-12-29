@@ -61,8 +61,7 @@
 			"preview": "A main battle tank with a 125 mm cannon and a machine gun.",
 			"measured": {
 				"cost": 356.29,
-				"weight": 40845,
-				"crc": "3523924920"
+				"weight": 40845
 			}
 		},
 		{

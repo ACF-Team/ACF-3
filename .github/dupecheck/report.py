@@ -9,7 +9,6 @@ import pathlib
 import re
 import subprocess
 import sys
-import zlib
 
 PACKS = pathlib.Path(__file__).resolve().parents[2] / "data_static" / "acf_public_dupes"
 
@@ -65,6 +64,10 @@ def pending_values(revision, pack_file):
     return {dupe["path"]: dupe["measured"] for dupe in pack["dupes"]}
 
 
+def unchanged_since(revision, dupe_file):
+    return subprocess.call(["git", "-C", str(PACKS), "diff", "--quiet", revision, "--", str(dupe_file)]) == 0
+
+
 def check(rows, write, only=None, pending=None):
     """Returns the report, how many dupes have a complete result, and how many fail a functional test."""
     incomplete, failures, optional, changes = [], [], [], []
@@ -83,7 +86,7 @@ def check(rows, write, only=None, pending=None):
                 # Keep what an open pull request already measured, as long as the dupe hasn't changed since
                 values = waiting.get(dupe["path"])
                 dupe_file = pack_file.parent / f"{dupe['path']}.txt"
-                if values and values != dupe["measured"] and values.get("crc") == str(zlib.crc32(dupe_file.read_bytes())):
+                if values and values != dupe["measured"] and unchanged_since(pending, dupe_file):
                     dupe["measured"] = values
                     changed = True
                 continue
@@ -113,11 +116,8 @@ def check(rows, write, only=None, pending=None):
             if (cost, weight) == (old.get("cost"), old.get("weight")):
                 continue
 
-            crc = str(zlib.crc32((pack_file.parent / f"{dupe['path']}.txt").read_bytes()))
-            stale = "crc" in old and old["crc"] != crc and ("travel" in old or "maxslope" in old)
-            changes.append((name, f"{old.get('cost')} → {cost}", f"{old.get('weight')} → {weight}",
-                            "dupe changed, travel and maxslope may be stale" if stale else ""))
-            dupe["measured"] = {**old, "cost": cost, "weight": weight, "crc": crc}
+            changes.append((name, f"{old.get('cost')} → {cost}", f"{old.get('weight')} → {weight}"))
+            dupe["measured"] = {**old, "cost": cost, "weight": weight}
             changed = True
 
         if write and changed:
@@ -138,7 +138,7 @@ def check(rows, write, only=None, pending=None):
     if optional:
         parts.append(section(f"Warnings ({len(optional)})", table(fault_header, optional), True))
     if changes:
-        parts.append(section("Cost and weight changes", table(("Dupe", "Cost", "Weight (kg)", "Note"), changes)))
+        parts.append(section("Cost and weight changes", table(("Dupe", "Cost", "Weight (kg)"), changes)))
 
     return "\n\n".join(parts) + "\n", complete, failing
 
