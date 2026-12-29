@@ -11,6 +11,7 @@ import subprocess
 import sys
 
 PACKS = pathlib.Path(__file__).resolve().parents[2] / "data_static" / "acf_public_dupes"
+VALUES = ("cost", "weight", "firepower", "mobility", "armor")
 
 
 def read_log(path):
@@ -102,22 +103,21 @@ def check(rows, write, only=None, pending=None):
                 entry = (name, fault.get("id"), fault.get("count"), fault.get("message"), fault.get("entity", ""))
                 (optional if fault.get("optional") else failures).append(entry)
 
-            cost, weight = row.get("cost"), row.get("weight")
             if missing:
                 incomplete.append((name, f"{len(missing)} entities did not spawn, first: {missing[0]}"))
                 continue
-            if row.get("settled") is not True or not is_number(cost) or not is_number(weight):
+            if row.get("settled") is not True or not all(is_number(row.get(key)) for key in VALUES):
                 incomplete.append((name, "cost or weight never settled"))
                 continue
 
             complete += 1
             old = dupe["measured"]
-            cost, weight = number(cost), number(weight)
-            if (cost, weight) == (old.get("cost"), old.get("weight")):
+            new = {key: number(row[key]) for key in VALUES}
+            if all(new[key] == old.get(key) for key in VALUES):
                 continue
 
-            changes.append((name, f"{old.get('cost')} → {cost}", f"{old.get('weight')} → {weight}"))
-            dupe["measured"] = {**old, "cost": cost, "weight": weight}
+            changes.append((name, *(new[key] if new[key] == old.get(key) else f"{old.get(key)} → {new[key]}" for key in VALUES)))
+            dupe["measured"] = {**old, **new}
             changed = True
 
         if write and changed:
@@ -127,7 +127,7 @@ def check(rows, write, only=None, pending=None):
     parts = [
         "# Public dupe check",
         f"{complete} of {total} dupes checked. {failing} with failing tests, "
-        f"{len(changes)} with a different cost or weight.",
+        f"{len(changes)} with different measured values.",
     ]
     fault_header = ("Dupe", "Test", "Count", "First fault", "Entity")
 
@@ -138,7 +138,8 @@ def check(rows, write, only=None, pending=None):
     if optional:
         parts.append(section(f"Warnings ({len(optional)})", table(fault_header, optional), True))
     if changes:
-        parts.append(section("Cost and weight changes", table(("Dupe", "Cost", "Weight (kg)"), changes)))
+        header = ("Dupe", "Cost", "Weight (kg)", "Firepower", "Mobility", "Armor")
+        parts.append(section("Measured value changes", table(header, changes)))
 
     return "\n\n".join(parts) + "\n", complete, failing
 

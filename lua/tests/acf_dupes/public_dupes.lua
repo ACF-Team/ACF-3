@@ -224,7 +224,24 @@ local function Autotest( Ents )
     return Faults, Baseplates
 end
 
--- Returns the point cost and the physical mass in kg
+-- Splits a cost breakdown into the dupe browser's three bars. Crew, chips and baseplates count towards none of them
+local Mobility = { acf_engine = true, acf_gearbox = true, acf_fueltank = true, acf_exhaust = true, acf_waterjet = true }
+local Neither  = { acf_crew = true, acf_baseplate = true, acf_receiver = true }
+
+local function Split( Breakdown )
+    local Parts = { firepower = 0, mobility = 0, armor = Breakdown["**ARMOR"] or 0 } -- Includes the baseplate's armor
+
+    for Class, Cost in pairs( Breakdown ) do
+        if Mobility[Class] then Parts.mobility = Parts.mobility + Cost
+        elseif string.StartsWith( Class, "acf_" ) and not Neither[Class] then Parts.firepower = Parts.firepower + Cost end
+    end
+
+    for Name, Cost in pairs( Parts ) do Parts[Name] = math.Round( Cost, 2 ) end
+
+    return Parts
+end
+
+-- Returns the point cost, the physical mass in kg and the cost split
 local function Measure( Ents )
     local List, Weight = {}, 0
 
@@ -236,27 +253,27 @@ local function Measure( Ents )
         List[#List + 1] = Ent
     end
 
-    local Cost = ACF.Contraption.CostSystem.CalcCostsFromEnts( List )
+    local Cost, Breakdown = ACF.Contraption.CostSystem.CalcCostsFromEnts( List )
 
-    return math.Round( Cost, 2 ), math.Round( Weight )
+    return math.Round( Cost, 2 ), math.Round( Weight ), Split( Breakdown )
 end
 
 -- Links, crew and primitives settle over a few seconds, so wait until the numbers stop moving
 local function MeasureSettled( Ents )
-    local Cost, Weight = Measure( Ents )
+    local Cost, Weight, Parts = Measure( Ents )
     local Stable = 0
 
     for _ = 1, 20 do
         Sleep( 1 )
 
-        local NewCost, NewWeight = Measure( Ents )
+        local NewCost, NewWeight, NewParts = Measure( Ents )
         Stable = ( NewCost == Cost and NewWeight == Weight ) and Stable + 1 or 0
-        Cost, Weight = NewCost, NewWeight
+        Cost, Weight, Parts = NewCost, NewWeight, NewParts
 
         if Stable >= 3 then break end
     end
 
-    return Cost, Weight, Stable >= 3
+    return Cost, Weight, Parts, Stable >= 3
 end
 
 local function GetMissing( Ents, Saved )
@@ -296,7 +313,7 @@ for _, Name in ipairs( GetDupes() ) do
             local Ents  = AdvDupe2.duplicator.Paste( Bot, Saved, Dupe.Constraints, Vector( 0, 0, 500 ), Angle(), nil, true )
             State.Ents  = Ents
 
-            local Cost, Weight, Settled = MeasureSettled( Ents )
+            local Cost, Weight, Parts, Settled = MeasureSettled( Ents )
             local Missing = GetMissing( Ents, Saved )
 
             local Faults, Baseplates = Autotest( Ents )
@@ -304,6 +321,7 @@ for _, Name in ipairs( GetDupes() ) do
 
             print( "ACFDUPE " .. util.TableToJSON( {
                 dupe = Name, cost = Cost, weight = Weight, settled = Settled,
+                firepower = Parts.firepower, mobility = Parts.mobility, armor = Parts.armor,
                 missing = Missing, baseplates = Baseplates, faults = Faults
             } ) )
 
