@@ -22,13 +22,144 @@ local function RestoreMass()
     end )
 end
 
-local function Paste( Player, Name )
+local function Decode( Name )
     local OK, Dupe = AdvDupe2.Decode( file.Read( DupePath .. Name .. ".txt", "GAME" ) )
     assert( OK, "Could not decode the dupe: " .. tostring( Dupe ) )
 
-    local Ents = AdvDupe2.duplicator.Paste( Player, Dupe.Entities, Dupe.Constraints, Vector( 0, 0, 500 ), Angle(), nil, true )
+    return Dupe
+end
 
-    return Ents, Dupe.Entities
+-- Chip scan: points a reviewer at Starfall and E2 code worth reading. Finding nothing doesn't prove a chip is safe.
+-- "fail" turns the check red, "warn" is only listed
+local Libraries = { file = "Files", sql = "SQL", socket = "Sockets", websocket = "Sockets", http = "Web requests" }
+local WarnOnly  = { ["Web requests"] = true, ["Web address"] = true, ["Possibly encoded"] = true, ["Calls by name"] = true }
+
+local Functions = {
+    Starfall = {
+        ["loadURL"] = "Web requests", ["setTextureURL"] = "Web requests", ["concmd"] = "Console commands",
+        ["setClipboardText"] = "Clipboard", ["setupPermissionRequest"] = "Permission request",
+        ["loadstring"] = "Runs code from strings", ["setfenv"] = "Environment access", ["getfenv"] = "Environment access",
+        ["_G"] = "Environment access", ["_ENV"] = "Environment access"
+    },
+    E2 = { ["runOnFile"] = "Files", ["runOnList"] = "Files", ["runOnHTTP"] = "Web requests", ["concmd"] = "Console commands" }
+}
+
+local E2Prefixes = {
+    { "^fileLoad", "Files" }, { "^fileRead", "Files" }, { "^fileWrite", "Files" }, { "^fileAppend", "Files" },
+    { "^fileList", "Files" }, { "^fileCan", "Files" }, { "^fileName", "Files" }, { "^fileStatus", "Files" },
+    { "^fileClk", "Files" }, { "^http%u", "Web requests" },
+    { "^remoteUpload", "Uploads code to chips" }, { "^remoteSetCode", "Uploads code to chips" }
+}
+
+-- A library counts when it's indexed or passed around, such as "file.read" or "local f = file"
+local function IsLibraryUse( Code, Start, Stop )
+    local Before = string.sub( Code, math.max( 1, Start - 20 ), Start - 1 )
+    local After  = string.sub( Code, Stop, Stop + 40 )
+
+    if not string.find( Before, "[%.:]$" ) and ( string.find( After, "^%s*%.%s*[%a_]" ) or string.find( After, "^%s*%[" ) ) then return true end
+
+    return string.find( Before, "[=%(,{%[]%s*$" ) and not string.find( After, "^%s*=[^=]" )
+end
+
+-- Returns { [Label] = { line = first line, count = hits } }
+local function ScanCode( Language, Code )
+    local Found = {}
+
+    local function Add( Label, Position )
+        local Line = select( 2, string.gsub( string.sub( Code, 1, Position ), "\n", "" ) ) + 1
+        local Hit  = Found[Label]
+
+        if not Hit then Found[Label] = { line = Line, count = 1 }
+        else Hit.count = Hit.count + 1 end
+    end
+
+    for Start, Word, Stop in string.gmatch( Code, "()([%a_][%w_]*)()" ) do
+        local Label = Functions[Language][Word]
+
+        if Language == "E2" then
+            for _, Prefix in ipairs( E2Prefixes ) do
+                if string.find( Word, Prefix[1] ) then Label = Prefix[2] end
+            end
+        elseif Libraries[Word] and IsLibraryUse( Code, Start, Stop ) then
+            Label = Libraries[Word]
+        end
+
+        if Label then Add( Label, Start ) end
+    end
+
+    for Start in string.gmatch( Code, "()[Hh][Tt][Tt][Pp][Ss]?://" ) do Add( "Web address", Start ) end
+
+    if Language == "E2" then
+        for Start in string.gmatch( Code, "()\"[^\"\n]*\"%s*%(" ) do Add( "Calls by name", Start ) end
+    end
+
+    for Start, Line in string.gmatch( Code, "()([^\n]+)" ) do
+        local _, Decimal = string.gsub( Line, "\\%d+", "" )
+        local _, Hex     = string.gsub( Line, "\\x%x%x", "" )
+
+        if #Line >= 1000 or Decimal + Hex >= 8 then Add( "Possibly encoded", Start ) end
+    end
+
+    return Found
+end
+
+local function StarfallFiles( Data )
+    if not istable( Data.source ) then
+        return Data.files == "" and {} or SF.DecompressFiles( Data.files )
+    end
+
+    local Files = {}
+    for Name, Code in pairs( Data.source ) do Files[Name] = string.gsub( string.gsub( Code, "\5", "\n" ), "\4", "\"" ) end
+
+    return Files
+end
+
+local function E2Files( Data )
+    local Files = { [Data._name or "generic"] = string.gsub( string.gsub( Data._original, "\163", "\"" ), "\128", "\n" ) }
+    for Name, Code in pairs( Data.inc_files or {} ) do Files[Name] = Code end
+
+    return Files
+end
+
+-- Reads every chip's source wherever it sits in the dupe, without running it
+local function ScanChips( Saved )
+    local Faults, Seen = {}, {}
+
+    local function Report( Language, Files )
+        for Name, Code in pairs( Files ) do
+            -- The report is rendered as Markdown, so no source code goes in it and names are stripped down
+            local File = string.gsub( tostring( Name ), "[^%w %._/%-]", "?" )
+
+            for Label, Hit in pairs( ScanCode( Language, Code ) ) do
+                Faults[#Faults + 1] = {
+                    id       = "Chip: " .. Label,
+                    optional = WarnOnly[Label] or false,
+                    count    = Hit.count,
+                    message  = "Line " .. Hit.line,
+                    entity   = Language .. " " .. File
+                }
+            end
+        end
+    end
+
+    local function Walk( Table )
+        if Seen[Table] then return end
+        Seen[Table] = true
+
+        if istable( Table.starfall ) then Report( "Starfall", StarfallFiles( Table.starfall ) ) end
+        if isstring( Table._original ) then Report( "E2", E2Files( Table ) ) end
+
+        for _, Value in pairs( Table ) do
+            if istable( Value ) then Walk( Value ) end
+        end
+    end
+
+    local OK, Error = pcall( Walk, Saved )
+    if not OK then
+        Faults[#Faults + 1] = { id = "Chip: Not scanned", optional = false, count = 1, message = tostring( Error ) }
+    end
+
+    return Faults
 end
 
 -- The workflow lists the dupes to check, or "all"
@@ -159,13 +290,17 @@ for _, Name in ipairs( GetDupes() ) do
 
             RestoreMass()
 
-            local Ents, Saved = Paste( Bot, Name )
-            State.Ents = Ents
+            local Dupe  = Decode( Name )
+            local Chips = ScanChips( Dupe.Entities ) -- Before pasting, which can change the saved tables
+            local Saved = Dupe.Entities
+            local Ents  = AdvDupe2.duplicator.Paste( Bot, Saved, Dupe.Constraints, Vector( 0, 0, 500 ), Angle(), nil, true )
+            State.Ents  = Ents
 
             local Cost, Weight, Settled = MeasureSettled( Ents )
             local Missing = GetMissing( Ents, Saved )
 
             local Faults, Baseplates = Autotest( Ents )
+            table.Add( Faults, Chips )
 
             print( "ACFDUPE " .. util.TableToJSON( {
                 dupe = Name, cost = Cost, weight = Weight, settled = Settled,

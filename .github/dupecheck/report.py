@@ -136,7 +136,7 @@ def check(rows, write, only=None, pending=None):
     if failures:
         parts.append(section("Failing tests", table(fault_header, failures)))
     if optional:
-        parts.append(section(f"Optimization warnings ({len(optional)})", table(fault_header, optional), True))
+        parts.append(section(f"Warnings ({len(optional)})", table(fault_header, optional), True))
     if changes:
         parts.append(section("Cost and weight changes", table(("Dupe", "Cost", "Weight (kg)", "Note"), changes)))
 
