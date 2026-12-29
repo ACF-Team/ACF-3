@@ -69,15 +69,15 @@
 			"description": "",
 			"preview": "A wheeled light tank with a cannon, machine gun and smoke launchers.",
 			"measured": {
-				"cost": 179.31,
-				"weight": 13478,
+				"cost": 188.35,
+				"weight": 13309,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 32,
 				"speed": 670,
 				"turntime": 3.8,
-				"crc": "725754801"
+				"crc": "4287272196"
 			}
 		},
 		{
@@ -88,15 +88,15 @@
 			"description": "",
 			"preview": "A wheeled fighting vehicle with an autocannon, machine gun and smoke launchers.",
 			"measured": {
-				"cost": 127.45,
-				"weight": 11899,
+				"cost": 133.35,
+				"weight": 11483,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 37,
 				"speed": 590,
 				"turntime": 3.3,
-				"crc": "258267012"
+				"crc": "3505824011"
 			}
 		},
 		{
@@ -107,15 +107,15 @@
 			"description": "",
 			"preview": "A small wheeled transport with a machine gun.",
 			"measured": {
-				"cost": 40.74,
-				"weight": 4495,
+				"cost": 42.08,
+				"weight": 4693,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 37,
 				"speed": 615,
 				"turntime": 4.4,
-				"crc": "102252985"
+				"crc": "1846552915"
 			}
 		},
 		{
@@ -126,15 +126,15 @@
 			"description": "",
 			"preview": "A wheeled transport with a machine gun.",
 			"measured": {
-				"cost": 62.05,
-				"weight": 8120,
+				"cost": 68.48,
+				"weight": 8861,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 43,
 				"speed": 485,
 				"turntime": 2.2,
-				"crc": "231159703"
+				"crc": "3622806505"
 			}
 		},
 		{
@@ -145,15 +145,15 @@
 			"description": "",
 			"preview": "A tracked anti-air vehicle with twin machine guns.",
 			"measured": {
-				"cost": 99.7,
-				"weight": 12841,
+				"cost": 103.9,
+				"weight": 13525,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 31,
 				"speed": 455,
 				"turntime": 4.9,
-				"crc": "1146871788"
+				"crc": "3867727441"
 			}
 		},
 		{
@@ -185,15 +185,15 @@
 			"description": "",
 			"preview": "A tracked self-propelled howitzer with a machine gun.",
 			"measured": {
-				"cost": 223.76,
-				"weight": 18546,
+				"cost": 238.83,
+				"weight": 19772,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 28,
 				"speed": 455,
 				"turntime": 3.3,
-				"crc": "1309573814"
+				"crc": "857600008"
 			}
 		}
 	]

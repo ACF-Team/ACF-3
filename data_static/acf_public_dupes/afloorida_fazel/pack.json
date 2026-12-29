@@ -12,12 +12,12 @@
 			"description": "WASD\nMouse 1 HMG\nMouse 2 ATGMs",
 			"preview": "The aliens have taken to the water.",
 			"measured": {
-				"cost": 190.68,
-				"weight": 3663,
+				"cost": 203.94,
+				"weight": 3638,
 				"travel": {
 					"water": true
 				},
-				"crc": "2104899301"
+				"crc": "2110403364"
 			}
 		},
 		{
@@ -28,10 +28,10 @@
 			"description": "Mouse 1 to fire\nCTRL to change view",
 			"preview": "A makeshift mortar emplacement.",
 			"measured": {
-				"cost": 203.43,
-				"weight": 8052,
+				"cost": 202.96,
+				"weight": 8830,
 				"travel": {},
-				"crc": "2552534612"
+				"crc": "79122360"
 			}
 		},
 		{
