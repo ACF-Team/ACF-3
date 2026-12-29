@@ -7,6 +7,7 @@ import json
 import math
 import pathlib
 import re
+import subprocess
 import sys
 import zlib
 
@@ -55,7 +56,17 @@ def section(title, body, collapsed=False):
     return f"## {title}\n\n{body}"
 
 
-def check(rows, write):
+def pending_values(revision, pack_file):
+    """The measured values in an earlier revision of a pack, by dupe path."""
+    path = pack_file.relative_to(PACKS.parents[1]).as_posix()
+    try:
+        pack = json.loads(subprocess.check_output(["git", "-C", str(PACKS), "show", f"{revision}:{path}"]))
+    except subprocess.CalledProcessError:
+        return {}  # A new pack
+    return {dupe["path"]: dupe["measured"] for dupe in pack["dupes"]}
+
+
+def check(rows, write, only=None, pending=None):
     """Returns the report, and how many dupes have a complete result."""
     incomplete, failures, armor, optional, changes = [], [], [], [], []
     total = complete = 0
@@ -63,10 +74,21 @@ def check(rows, write):
     for pack_file in sorted(PACKS.glob("*/pack.json")):
         pack = json.loads(pack_file.read_text(encoding="utf-8"))
         changed = False
+        waiting = pending_values(pending, pack_file) if pending else {}
 
         for dupe in pack["dupes"]:
             name = f"{pack_file.parent.name}/{dupe['path']}"
             row = rows.get(name)
+
+            if only is not None and name not in only:
+                # Keep what an open pull request already measured, as long as the dupe hasn't changed since
+                values = waiting.get(dupe["path"])
+                dupe_file = pack_file.parent / f"{dupe['path']}.txt"
+                if values and values != dupe["measured"] and values.get("crc") == str(zlib.crc32(dupe_file.read_bytes())):
+                    dupe["measured"] = values
+                    changed = True
+                continue
+
             total += 1
 
             if row is None:
@@ -129,9 +151,12 @@ def main():
     parser.add_argument("log", type=pathlib.Path, help="the GLuaTest server log")
     parser.add_argument("--report", type=pathlib.Path, help="file to add the report to, instead of printing it")
     parser.add_argument("--write", action="store_true", help="write the measured values to pack.json")
+    parser.add_argument("--only", default="all", help='the dupes that were checked, separated by spaces, or "all"')
+    parser.add_argument("--pending", help="revision whose measured values are kept for the dupes not checked")
     args = parser.parse_args()
 
-    report, complete = check(read_log(args.log), args.write)
+    only = None if args.only == "all" else set(args.only.split())
+    report, complete = check(read_log(args.log), args.write, only, args.pending)
 
     if args.report:
         with args.report.open("a", encoding="utf-8") as out:

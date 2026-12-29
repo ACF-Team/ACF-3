@@ -31,15 +31,21 @@ local function Paste( Player, Name )
     return Ents, Dupe.Entities
 end
 
+-- The workflow lists the dupes to check, or "all"
 local function GetDupes()
     local Dupes = {}
+    local List = string.Trim( file.Read( "data_static/acf_dupecheck.txt", "GAME" ) or "all" )
+    local Only = List ~= "all" and {}
+
+    for _, Name in ipairs( Only and string.Explode( " ", List ) or {} ) do Only[Name] = true end
     local _, Packs = file.Find( DupePath .. "*", "GAME" )
 
     for _, Pack in ipairs( Packs ) do
         local Info = util.JSONToTable( file.Read( DupePath .. Pack .. "/pack.json", "GAME" ) or "" )
 
         for _, Dupe in ipairs( Info and Info.dupes or {} ) do
-            Dupes[#Dupes + 1] = Pack .. "/" .. Dupe.path
+            local Name = Pack .. "/" .. Dupe.path
+            if not Only or Only[Name] then Dupes[#Dupes + 1] = Name end
         end
     end
 

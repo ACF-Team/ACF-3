@@ -18,19 +18,46 @@ on:
     - '.github/workflows/dupecheck.yml'
 
 jobs:
+  changed:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      dupes: ${{ steps.changed.outputs.dupes }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # A manual run has nothing to compare with, so it checks every dupe
+      - name: List the changed dupes
+        id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          dupes="$(python3 .github/dupecheck/changed.py "${BASE:+$BASE...HEAD}${BEFORE:+$BEFORE..HEAD}")"
+          echo "dupes=$dupes" >> "$GITHUB_OUTPUT"
+          echo "Dupes to check: ${dupes:-none}"
+
   dupecheck:
+    needs: changed
+    if: needs.changed.outputs.dupes != ''
     uses: CFC-Servers/GLuaTest/.github/workflows/run_tests.yml@main
 
     with:
       requirements: .github/dupecheck/requirements.txt
       server-cfg: .github/dupecheck/server.cfg
       timeout: "10"
-      additional-setup: python3 project/.github/dupecheck/fetch_make_spherical.py garrysmod_override/addons/make_spherical
+      additional-setup: |
+        python3 project/.github/dupecheck/fetch_make_spherical.py garrysmod_override/addons/make_spherical
+        echo "${{ needs.changed.outputs.dupes }}" > garrysmod_override/addons/project/data_static/acf_dupecheck.txt
       logs-as-artifact: "true"
 
   report:
-    needs: dupecheck
-    if: ${{ !cancelled() }}
+    needs: [changed, dupecheck]
+    if: ${{ !cancelled() && needs.dupecheck.result != 'skipped' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -44,11 +71,13 @@ jobs:
           path: ${{ runner.temp }}
 
       - name: Write the report
-        run: python3 .github/dupecheck/report.py "$RUNNER_TEMP/gluatest-log-public.log" --report "$GITHUB_STEP_SUMMARY"
+        env:
+          DUPES: ${{ needs.changed.outputs.dupes }}
+        run: python3 .github/dupecheck/report.py "$RUNNER_TEMP/gluatest-log-public.log" --only "$DUPES" --report "$GITHUB_STEP_SUMMARY"
 
   # Opens or updates one pull request with the measured costs and weights, for review
   update:
-    needs: [dupecheck, report]
+    needs: [changed, dupecheck, report]
     if: github.repository == 'ACF-Team/ACF-3' && github.ref == 'refs/heads/dev' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
@@ -69,7 +98,17 @@ jobs:
           path: ${{ runner.temp }}
 
       - name: Write the measured values
-        run: python3 .github/dupecheck/report.py "$RUNNER_TEMP/gluatest-log-public.log" --report "$RUNNER_TEMP/report.md" --write
+        env:
+          DUPES: ${{ needs.changed.outputs.dupes }}
+        run: |
+          pending=()
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            git fetch --depth 1 origin "$BRANCH"
+            pending=(--pending FETCH_HEAD)
+          fi
+
+          python3 .github/dupecheck/report.py "$RUNNER_TEMP/gluatest-log-public.log" --only "$DUPES" \
+            --report "$RUNNER_TEMP/report.md" --write "${pending[@]}"
 
       - name: Open or update the pull request
         run: |
