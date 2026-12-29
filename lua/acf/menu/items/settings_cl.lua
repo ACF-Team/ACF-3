@@ -164,26 +164,7 @@ end
 do -- Serverside settings
 	ACF.AddMenuItem(101, "#acf.menu.settings", "#acf.menu.settings.server", "server", ACF.GenerateServerSettings)
 
-	local function SetDefinedServerSettingsToPreset(UseUnrestricted)
-		for SettingKey, SettingData in pairs(ACF.__DefinedSettings) do
-			-- Unrestricting turns the categories off and leaves the saved values under them alone
-			if SettingData.UnrestrictedValue ~= nil and not (UseUnrestricted and SettingData.Category) then
-				local Value = SettingData.Default
-				if UseUnrestricted then Value = SettingData.UnrestrictedValue end
-				if Value ~= nil then ACF.SetServerData(SettingKey, Value, true) end
-			end
-		end
-	end
-
 	ACF.AddServerSettings(1, "#acf.menu.settings.general", function(Base)
-		Base:AddButton("#acf.menu.settings.general.default_values", function()
-			SetDefinedServerSettingsToPreset(false)
-		end)
-
-		Base:AddButton("#acf.menu.settings.general.unrestricted_values", function()
-			SetDefinedServerSettingsToPreset(true)
-		end)
-
 		Base:AddCheckBox("#acf.menu.settings.general.allow_admin"):          LinkToServerData("ServerDataAllowAdmin")
 			Base:AddHelp("#acf.menu.settings.general.allow_admin_desc")
 
@@ -198,12 +179,10 @@ do -- Serverside settings
 			Base:AddHelp("#acf.menu.settings.general.smoke_wind_desc")
 	end)
 
-	-- Greys out a setting while its restriction category is off
-	local function LinkRestriction(Panel, Key)
-		local Category = ACF.__DefinedSettings[Key].Category
-
+	-- Greys out a limit while vehicle limits are off
+	local function LinkLimit(Panel, Key)
 		function Panel:Think()
-			local Enforced = ACF.GetServerBool(Category, true)
+			local Enforced = ACF.GetServerBool("EnforceLimits", true)
 
 			self:SetMouseInputEnabled(Enforced)
 			self:SetAlpha(Enforced and 255 or 80)
@@ -229,9 +208,9 @@ do -- Serverside settings
 		Base:AddCheckBox("#acf.menu.settings.restrictions.limits"):LinkToServerData("EnforceLimits")
 			Base:AddHelp("#acf.menu.settings.restrictions.limits_desc")
 
-		LinkRestriction(Base:AddSlider("#acf.menu.settings.general.cost_limit_ground"), "CostLimitGround")
+		LinkLimit(Base:AddSlider("#acf.menu.settings.general.cost_limit_ground"), "CostLimitGround")
 			Base:AddHelp("#acf.menu.settings.general.cost_limit_ground_desc")
-		LinkRestriction(Base:AddSlider("#acf.menu.settings.general.cost_limit_air"), "CostLimitAir")
+		LinkLimit(Base:AddSlider("#acf.menu.settings.general.cost_limit_air"), "CostLimitAir")
 			Base:AddHelp("#acf.menu.settings.general.cost_limit_air_desc")
 	end)
 

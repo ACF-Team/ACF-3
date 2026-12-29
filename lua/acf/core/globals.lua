@@ -26,24 +26,19 @@ do
 	-- standard for a specific type; see ACF.BooleanDataCallback, FloatDataCallback, etc for examples of how that
 	-- behavior works.
 
-	-- UnrestrictedValue denotes the value that should be used if restrictions are removed.
-	-- Category is the key of a restriction category, while that is off the setting is held at its UnrestrictedValue
-
-	function ACF.DefineSetting(Key, Default, TextWhenChanged, Callback, UnrestrictedValue, Category)
+	function ACF.DefineSetting(Key, Default, TextWhenChanged, Callback)
 		ACF[Key] = Default
 
 		SettingData.Key             = Key
 		SettingData.Default         = Default
 		SettingData.TextWhenChanged = TextWhenChanged
 		SettingData.Callback        = Callback
-		SettingData.UnrestrictedValue = UnrestrictedValue
-		SettingData.Category        = Category
 
 		ACF.__DefinedSettings[Key]  = SettingData
 		SettingData                 = {}
 
 		if ACF.__OnDefinedSetting then
-			ACF.__OnDefinedSetting(Key, Default, TextWhenChanged, Callback, UnrestrictedValue)
+			ACF.__OnDefinedSetting(Key, Default, TextWhenChanged, Callback)
 		end
 	end
 
@@ -126,15 +121,15 @@ do -- ACF global vars
 	ACF.MaxArmorVolumeAir  = 44000 -- Aircraft armor volume budget, 0 (no limit) when vehicle limits are off
 
 	-- Restriction categories, every new restriction belongs to one so servers that turned it off are unaffected
-	ACF.DefineSetting("EnforceBuildRules",    true,   "Build rule restrictions have been %s.", ACF.BooleanDataCallback(function(Value) ACF.MaxDriveshaftAngle = Value and 85 or 180 end), false)
-	ACF.DefineSetting("EnforceChipRules",     true,   "Chip and tool restrictions have been %s.", ACF.BooleanDataCallback(), false)
-	ACF.DefineSetting("EnforceRequirements",  true,   "Crew, fuel and player requirements have been %s.", ACF.BooleanDataCallback(function(Value) ACF.CrewFallbackCoef = Value and 0.1 or 1 end), false)
-	ACF.DefineSetting("EnforceLimits",        true,   "Vehicle limits have been %s.", ACF.BooleanDataCallback(function(Value) ACF.MaxArmorVolumeAir = Value and 44000 or 0 end), false)
+	ACF.DefineSetting("EnforceBuildRules",    true,   "Build rule restrictions have been %s.", ACF.BooleanDataCallback(function(Value) ACF.MaxDriveshaftAngle = Value and 85 or 180 end))
+	ACF.DefineSetting("EnforceChipRules",     true,   "Chip and tool restrictions have been %s.", ACF.BooleanDataCallback())
+	ACF.DefineSetting("EnforceRequirements",  true,   "Crew, fuel and player requirements have been %s.", ACF.BooleanDataCallback(function(Value) ACF.CrewFallbackCoef = Value and 0.1 or 1 end))
+	ACF.DefineSetting("EnforceLimits",        true,   "Vehicle limits have been %s.", ACF.BooleanDataCallback(function(Value) ACF.MaxArmorVolumeAir = Value and 44000 or 0 end))
 
 	ACF.DefineSetting("AllowAdminData",       false,  "Admin server data access has been %s.", ACF.BooleanDataCallback())
-	ACF.DefineSetting("NameAndShame",         true,   "Console messages for failed legality checks have been %s.", ACF.BooleanDataCallback(), false)
-	ACF.DefineSetting("CostLimitGround",      500,    "Ground vehicle cost limit has been set to %s.", ACF.FloatDataCallback(0, 5000, 0), 0, "EnforceLimits")
-	ACF.DefineSetting("CostLimitAir",         200,    "Aircraft cost limit has been set to %s.", ACF.FloatDataCallback(0, 2000, 0), 0, "EnforceLimits")
+	ACF.DefineSetting("NameAndShame",         true,   "Console messages for failed legality checks have been %s.", ACF.BooleanDataCallback())
+	ACF.DefineSetting("CostLimitGround",      500,    "Ground vehicle cost limit has been set to %s.", ACF.FloatDataCallback(0, 5000, 0))
+	ACF.DefineSetting("CostLimitAir",         200,    "Aircraft cost limit has been set to %s.", ACF.FloatDataCallback(0, 2000, 0))
 
 	ACF.DefineSetting("GunsCanFire",          true,   "Gunfire has been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("GunsCanSmoke",         true,   "Gun sounds and particles have been %s.", ACF.BooleanDataCallback())
@@ -159,8 +154,8 @@ do -- ACF global vars
 	ACF.DefineSetting("KEPush",               true,   "Kinetic energy entity pushing has been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("RecoilPush",           true,   "Recoil entity pushing has been %s.", ACF.BooleanDataCallback())
 
-	ACF.DefineSetting("AllowFunEnts",              true,     "Fun Entities have been %s.", ACF.BooleanDataCallback(), true)
-	ACF.DefineSetting("ShowFunMenu",               true,     "The Fun Entities menu option has been %s.", ACF.BooleanDataCallback(), true)
+	ACF.DefineSetting("AllowFunEnts",              true,     "Fun Entities have been %s.", ACF.BooleanDataCallback())
+	ACF.DefineSetting("ShowFunMenu",               true,     "The Fun Entities menu option has been %s.", ACF.BooleanDataCallback())
 
 	ACF.DefineSetting("WorkshopContent",      true,   "Workshop content downloading has been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("WorkshopExtras",       false,  "Extra Workshop content downloading has been %s.", ACF.BooleanDataCallback())
