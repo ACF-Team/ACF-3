@@ -46,6 +46,17 @@ local function UpdateCamera(Entity)
 	Cameras[Entity] = Entity.Active and ACF.IsOperational(Entity) or nil
 end
 
+-- Damage never calls Enable or Disable, so breaking and repairing are picked up here
+local function OnConditionChanged(Entity)
+	if Entity:GetClass() ~= "acf_optic_controller" then return end
+
+	UpdateMode(Entity)
+	UpdateCamera(Entity)
+end
+
+hook.Add("ACF_OnEntityDestroyed", "ACF Optic Controller", OnConditionChanged)
+hook.Add("ACF_OnEntityRestored", "ACF Optic Controller", OnConditionChanged)
+
 local function SetFOV(Entity, FOV)
 	if Entity.FOV == FOV then return end
 
