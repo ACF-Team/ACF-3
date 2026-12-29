@@ -207,11 +207,16 @@ local function IsConvexArmored(Ent, ConvexID, Convex)
     return IsArmorSet(Convex.Material)
 end
 
+-- SProps detail models that don't need armor: light_a1 to light_d4, and antenna_32, 64 and 96
+local function IsArmorExempt(Model)
+    return string.match(Model, "^models/sprops/trans/lights/light_") or string.match(Model, "^models/sprops/trans/misc/antenna_")
+end
+
 -- Returns the IDs of an armorable entity's convexes that have no armor set
 local function GetUnarmoredConvexes(Ent)
     local Mesh      = Ent.ACF_Volumetric_Mesh
     local Unarmored = {}
-    if not Mesh or Ent.IsACFEntity or Ent.ACF_PreventArmoring or Ent:IsVehicle() then return Unarmored end
+    if not Mesh or Ent.IsACFEntity or Ent.ACF_PreventArmoring or Ent:IsVehicle() or IsArmorExempt(Ent:GetModel()) then return Unarmored end
 
     for ConvexID, Convex in ipairs(Mesh.Convexes) do
         if not IsConvexArmored(Ent, ConvexID, Convex) then table.insert(Unarmored, ConvexID) end
