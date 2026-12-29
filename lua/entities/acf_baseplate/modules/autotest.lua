@@ -217,6 +217,7 @@ local function GetUnarmoredConvexes(Ent)
     local Mesh      = Ent.ACF_Volumetric_Mesh
     local Unarmored = {}
     if not Mesh or Ent.IsACFEntity or Ent.ACF_PreventArmoring or Ent:IsVehicle() or IsArmorExempt(Ent:GetModel()) then return Unarmored end
+    if not IsValid(Ent:GetParent()) then return Unarmored end -- Physical entities like axles and wheels don't need armor
 
     for ConvexID, Convex in ipairs(Mesh.Convexes) do
         if not IsConvexArmored(Ent, ConvexID, Convex) then table.insert(Unarmored, ConvexID) end
