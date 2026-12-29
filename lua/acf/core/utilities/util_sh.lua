@@ -1069,6 +1069,7 @@ do -- Crew related
 		InitFields(Config)
 
 		local RealLoop
+		local Starting   = true -- True only during the first, synchronous iteration
 		local Cancelled  = false
 		local Finished   = false
 		local Paused     = false
@@ -1142,6 +1143,10 @@ do -- Crew related
 			-- If time left then recurse, otherwise call Finish
 			if timeleft > engine.TickInterval() then
 				timer.Simple(timeleft, RealLoop)
+			elseif Starting then
+				-- Never finish inside the call that created the timer: a Finish that starts a new timer
+				-- (a gun firing and chambering its next round) would otherwise recurse until the stack overflows
+				timer.Simple(0, RealLoop)
 			else
 				if Finish and not Finished then Finished = true Finish(Config) end
 				return
@@ -1150,6 +1155,7 @@ do -- Crew related
 
 		if not Config.Delay then RealLoop()
 		else timer.Simple(Config.Delay, RealLoop) end
+		Starting = false
 
 		return ProxyObject
 	end
