@@ -30,7 +30,7 @@ do -- MARK: Evaluation
 	function Evaluate(Entity)
 		local Failures = {}
 
-		if not ACF.LegalChecks then return Failures end
+		if not ACF.EnforceBuildRules then return Failures end
 		if Entity.ACF_IsNotLegalityChecked then return Failures end
 
 		local EntTbl = Entity:GetTable()
@@ -192,7 +192,7 @@ do -- MARK: Violation state
 
 		Apply(Entity, Changed)
 
-		if ACF.LegalChecks or next(Violations) then Schedule(Entity, math.Rand(1, 3)) end
+		if ACF.EnforceBuildRules or next(Violations) then Schedule(Entity, math.Rand(1, 3)) end
 
 		Legality.Draw(Entity, Changed)
 

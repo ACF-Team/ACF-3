@@ -132,7 +132,7 @@ local ang_meta, aunwrap = instance.Types.Angle, instance.Types.Angle.Unwrap
 local vec_meta, vunwrap = instance.Types.Vector, instance.Types.Vector.Unwrap
 
 local function RestrictInfo(Entity)
-	if not ACF.RestrictInfo then return false end
+	if not ACF.EnforceChipRules then return false end
 
 	return not isOwner(instance, Entity)
 end
@@ -252,7 +252,7 @@ end
 -- @shared
 -- @return boolean True if restricted, False if not
 function acf_library.infoRestricted()
-	return ACF.RestrictInfo
+	return ACF.EnforceChipRules
 end
 
 --- Returns current ACF drag divisor
@@ -947,7 +947,7 @@ if SERVER then
 	-- @return boolean The result of the operation
 	-- @return string The result message
 	function ents_methods:acfLinkTo(target, notify)
-		if not ACF.AllowDynamicLinking then
+		if ACF.EnforceChipRules then
 			if notify then
 				Notify.EntityWarningToPlayer(unwrap(target), instance.player, "Dynamic linking has been disabled on this server.")
 			end

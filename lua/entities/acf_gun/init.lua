@@ -161,7 +161,7 @@ do -- Random timer crew stuff
 		-- Check space behind breech
 		local IsBlocked, Room = false, nil
 
-		if ACF.LegalChecks and SelfTbl.BulletData and SelfTbl.ClassData.BreechConfigs then
+		if ACF.EnforceBuildRules and SelfTbl.BulletData and SelfTbl.ClassData.BreechConfigs then
 			-- Check assuming 2 piece for now.
 			local ShellLength = (SelfTbl.BulletData.RoundLength or ((SelfTbl.BulletData.PropLength or 0) + (SelfTbl.BulletData.ProjLength or 0))) / ACF.InchToCm / 2
 			local p1 = SelfTbl.BreechPos
@@ -593,7 +593,7 @@ do -- Metamethods --------------------------------
 		-- Requires belt fed weapons to have their ammo crate mounted on the same turret ring/baseplate
 		-- Exceptions for aircraft (maybe this should be refined later?)
 		local function BeltFedCheck(Entity, Crate)
-			if not ACF.LegalChecks then return true end
+			if not ACF.EnforceBuildRules then return true end
 
 			-- Check only runs if both entities have parents
 			-- This is fine due to other restrictions in place

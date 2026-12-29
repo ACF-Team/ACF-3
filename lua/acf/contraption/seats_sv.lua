@@ -67,14 +67,14 @@ hook.Add("OnEntityCreated", "ACF_SeatLegality", function(Entity)
             Driver:ExitVehicle()
         end
 
-        if not ACF.VehicleLegalChecks then return end
+        if not ACF.EnforceBuildRules then return end
 
         ACF.CheckLegal(Entity)
     end)
 end)
 
 hook.Add("CanPlayerEnterVehicle", "ACF_SeatLegality", function(Player, Entity)
-    if not ACF.VehicleLegalChecks or not Entity.ACF then return end
+    if not ACF.EnforceBuildRules or not Entity.ACF then return end
     if Entity.ACF and Entity.ACF.LuaGeneratedSeat then return end -- Crew/Baseplate seat bypass
 
     if not Entity:GetTable().ACF_Restricted then return end

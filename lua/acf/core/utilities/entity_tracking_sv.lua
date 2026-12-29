@@ -13,7 +13,7 @@ local IsPhysObjValid = ACF.Optimizations.IsPhysObjValid
 local function UpdateValues(Contraption)
 	local Entity = Contraption.ACF_Baseplate
 	-- If legal checks are disabled, use any ancestor
-	if not ACF.LegalChecks and not IsEntityValid(Entity) and Contraption and Contraption.families then
+	if not ACF.EnforceBuildRules and not IsEntityValid(Entity) and Contraption and Contraption.families then
 		local NextFamily = next(Contraption.families)
 		if NextFamily then
 			local Ancestor   = NextFamily.ancestor
@@ -98,7 +98,7 @@ function ACF.GetEntitiesInCone(Position, Direction, Degrees, Contraption)
 		local EntityContraption = Entity:CFW_GetContraption()
 		if Contraption and EntityContraption == Contraption then continue end
 
-		if ACF.LegalChecks and Entity:GetClass() == "acf_baseplate" and Entity.Disabled then continue end
+		if ACF.EnforceBuildRules and Entity:GetClass() == "acf_baseplate" and Entity.Disabled then continue end
 
 		if ACF.Countermeasures.ConeContainsPos(Position, Direction, Degrees, Entity:GetPos()) then
 			Result[Entity] = true
@@ -124,7 +124,7 @@ function ACF.GetEntitiesInShapes(Shapes, Contraption)
 		local EntityContraption = Entity:CFW_GetContraption()
 		if Contraption and EntityContraption == Contraption then continue end
 
-		if ACF.LegalChecks and Entity:GetClass() == "acf_baseplate" and Entity.Disabled then continue end
+		if ACF.EnforceBuildRules and Entity:GetClass() == "acf_baseplate" and Entity.Disabled then continue end
 
 		ACF.Countermeasures.MatchShapes(Result, Entity, Entity:GetPos(), Shapes)
 	end

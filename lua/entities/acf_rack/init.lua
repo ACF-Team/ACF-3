@@ -156,7 +156,7 @@ do
 		-- Check space behind breech
 		local IsBlocked, Room = false, nil
 
-		if ACF.LegalChecks and self.BulletData --[[ useless? and self.BulletData.AmmoType ~= "Empty"]] and self.ClassData.BreechConfigs then
+		if ACF.EnforceBuildRules and self.BulletData --[[ useless? and self.BulletData.AmmoType ~= "Empty"]] and self.ClassData.BreechConfigs then
 			local IdName      = self.BulletData.WeaponType
 			local IdClass     = GetMissileClass(IdName)
 			if not IdClass then return end

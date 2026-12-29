@@ -218,34 +218,15 @@ do -- Serverside settings
 		Base:AddCheckBox("#acf.menu.settings.restrictions.build"):LinkToServerData("EnforceBuildRules")
 			Base:AddHelp("#acf.menu.settings.restrictions.build_desc")
 
-		LinkRestriction(Base:AddCheckBox("#acf.menu.settings.general.legal_checks"), "LegalChecks")
-		LinkRestriction(Base:AddCheckBox("#acf.menu.settings.general.legal_checks_vehicle"), "VehicleLegalChecks")
-		LinkRestriction(Base:AddCheckBox("#acf.menu.settings.fun_menu.arbitrary_parents"), "AllowArbitraryParents")
-			Base:AddHelp("#acf.menu.settings.fun_menu.arbitrary_parents_desc")
 		LinkRestriction(Base:AddSlider("#acf.menu.settings.general.max_driveshaft_angle"), "MaxDriveshaftAngle")
 
 		Base:AddCheckBox("#acf.menu.settings.restrictions.chips"):LinkToServerData("EnforceChipRules")
 			Base:AddHelp("#acf.menu.settings.restrictions.chips_desc")
 
-		LinkRestriction(Base:AddCheckBox("#acf.menu.settings.general.legality_detours"), "LegalityDetours")
-			Base:AddHelp("#acf.menu.settings.general.legality_detours_desc")
-		LinkRestriction(Base:AddCheckBox("#acf.menu.settings.general.allow_dynamic_linking"), "AllowDynamicLinking")
-			Base:AddHelp("#acf.menu.settings.general.allow_dynamic_linking_desc")
-		LinkRestriction(Base:AddCheckBox("#acf.menu.settings.general.allow_wire_flir"), "AllowWireFLIR")
-			Base:AddHelp("#acf.menu.settings.general.allow_wire_flir_desc")
-		LinkRestriction(Base:AddCheckBox("#acf.menu.settings.general.restrict_info"), "RestrictInfo")
-			Base:AddHelp("#acf.menu.settings.general.restrict_info_desc")
 
 		Base:AddCheckBox("#acf.menu.settings.restrictions.requirements"):LinkToServerData("EnforceRequirements")
 			Base:AddHelp("#acf.menu.settings.restrictions.requirements_desc")
 
-		LinkRestriction(Base:AddCheckBox("#acf.menu.settings.general.crew_required"), "CrewRequired")
-			Base:AddHelp("#acf.menu.settings.general.crew_required_desc")
-		LinkRestriction(Base:AddCheckBox("#acf.menu.settings.general.crew_morale_deaths"), "CrewMoraleDeathEnabled")
-			Base:AddHelp("#acf.menu.settings.general.crew_morale_deaths_desc")
-		LinkRestriction(Base:AddCheckBox("#acf.menu.settings.general.require_fuel"), "RequireFuel")
-		LinkRestriction(Base:AddCheckBox("#acf.menu.settings.general.lethal_entity_player_checks"), "LethalEntityPlayerChecks")
-			Base:AddHelp("#acf.menu.settings.general.lethal_entity_player_checks_desc")
 
 		Base:AddCheckBox("#acf.menu.settings.restrictions.limits"):LinkToServerData("EnforceLimits")
 			Base:AddHelp("#acf.menu.settings.restrictions.limits_desc")

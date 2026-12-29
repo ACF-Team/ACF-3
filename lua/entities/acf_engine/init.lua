@@ -248,7 +248,7 @@ function ENT:CalcRPM(SelfTbl)
 
 		SelfTbl.FuelUsage = 60 * Consumption / DeltaTime
 		ENTITY.GetTable(FuelTank).Consume(FuelTank, Consumption)
-	elseif ACF.RequireFuel then -- Stay active if fuel consumption is disabled
+	elseif ACF.EnforceRequirements then -- Stay active if fuel consumption is disabled
 		SetActive(self, false, SelfTbl)
 
 		SelfTbl.FuelUsage = 0

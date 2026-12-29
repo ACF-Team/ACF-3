@@ -131,7 +131,7 @@ do -- MARK: Parenting restrictions
 		Detail = "Must be part of a contraption.",
 		Help   = "Parent or constrain the engine to the vehicle.",
 	}, {
-		Applies = function(_, EntTbl) return EntTbl.IsACFEngine and EntTbl.Active and not ACF.AllowArbitraryParents end,
+		Applies = function(_, EntTbl) return EntTbl.IsACFEngine and EntTbl.Active and ACF.EnforceBuildRules end,
 		Check   = function(Entity) return Entity:CFW_GetContraption() ~= nil end,
 	})
 
@@ -282,7 +282,7 @@ do -- MARK: Seat restrictions
 		Help   = "Replace the seat with one of the allowed seat models.",
 	}, {
 		Applies = function(Entity, EntTbl)
-			if not ACF.VehicleLegalChecks then return false end
+			if not ACF.EnforceBuildRules then return false end
 			if not Entity:IsVehicle() or not EntTbl.VehicleTable then return false end
 
 			return not (EntTbl.ACF and EntTbl.ACF.LuaGeneratedSeat) -- Crew/Baseplate seat bypass

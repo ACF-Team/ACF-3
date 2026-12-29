@@ -83,7 +83,7 @@ end
 local LastContraption
 
 local function sample()
-    if not ACF.LegalChecks then return end
+    if not ACF.EnforceBuildRules then return end
 
     local Contr = nextKey(CFW.Contraptions, LastContraption)
     if not Contr then return end

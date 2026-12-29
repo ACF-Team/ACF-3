@@ -45,14 +45,14 @@ return {
             name = "Is Legal when checks are disabled",
 
             func = function( State )
-                State.OriginalLegalChecks = ACF.LegalChecks
-                ACF.LegalChecks = false
+                State.OriginalLegalChecks = ACF.EnforceBuildRules
+                ACF.EnforceBuildRules = false
 
                 expect( ACF.Legality.Evaluate( State.Ent )[1] ).to.beNil()
             end,
 
             cleanup = function( State )
-                ACF.LegalChecks = State.OriginalLegalChecks
+                ACF.EnforceBuildRules = State.OriginalLegalChecks
             end
         },
 
