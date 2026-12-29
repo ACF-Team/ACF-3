@@ -22,7 +22,6 @@ ACF.ControllerBinds = {
 	{ ID = "PointTrack",       Label = "Toggle Optic Point Tracking", Default = { KEY_G }, Clientside = true },
 	-- Use the linked datalink radio
 	{ ID = "SendCallout",      Label = "Send Radio Callout", Default = { KEY_B }, Clientside = true },
-	{ ID = "ToggleRadio",      Label = "Toggle Radio",    Default = { KEY_J }, Clientside = true },
 }
 
 -- Bits used to network an action as its index into ACF.ControllerBinds instead of its ID string

@@ -327,6 +327,17 @@ end)
 
 ACF.RegisterClassLinkCheck("acf_radio", "prop_vehicle_prisoner_pod", CheckLinkDistance)
 
+-- A baseplate's own seat is hidden inside it, so linking the baseplate links that seat
+for _, Method in ipairs({ "Link", "Unlink" }) do
+	ACF["RegisterClass" .. Method]("acf_radio", "acf_baseplate", function(Radio, Baseplate)
+		local Seat = Baseplate:ACF_GetUserVar("Seat")
+
+		if not IsValid(Seat) then return false, "This baseplate has no seat." end
+
+		return Radio[Method](Radio, Seat)
+	end)
+end
+
 for _, Class in ipairs({ "acf_radar", "acf_irst", "acf_sensorsync" }) do
 	ACF.RegisterClassLink("acf_radio", Class, function(Radio, Sensor)
 		local Sensors = Radio:ACF_GetUserVar("Sensors")

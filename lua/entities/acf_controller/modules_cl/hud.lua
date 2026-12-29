@@ -149,11 +149,10 @@ return function(State)
     end)
 
     hook.Add("ACF_ControllerBindChanged", "ACFControllerRadio", function(ActionID, Down)
-        if ActionID ~= "SendCallout" and ActionID ~= "ToggleRadio" or not Down then return end
+        if ActionID ~= "SendCallout" or not Down then return end
         if not IsValid(State.MyController) then return end
         net.Start("ACF_Controller_Radio")
         net.WriteUInt(State.MyController:EntIndex(), MAX_EDICT_BITS)
-        net.WriteBool(ActionID == "ToggleRadio")
         net.SendToServer()
     end)
 

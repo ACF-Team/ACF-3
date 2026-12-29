@@ -39,7 +39,7 @@ util.AddNetworkString("ACF_Controller_Receivers")	-- Relay LWS/RWS data
 util.AddNetworkString("ACF_Controller_Radar")	-- Relay radar data
 util.AddNetworkString("ACF_Controller_Unflip")	-- Trigger the linked baseplate's Unflip input
 util.AddNetworkString("ACF_Controller_ToggleRadar")	-- Turn the linked radar or IRST on or off
-util.AddNetworkString("ACF_Controller_Radio")	-- Turn the linked radio on or off, or call out what the driver looks at
+util.AddNetworkString("ACF_Controller_Radio")	-- Call out what the driver looks at over the linked radio
 util.AddNetworkString("ACF_Controller_Button")	-- Forward button presses and releases to the client, PlayerButtonDown/Up don't fire client side in singleplayer
 util.AddNetworkString("ACF_Controller_Action")	-- Receive rebound keyboard actions from the client
 

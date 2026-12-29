@@ -4,7 +4,7 @@ local Classes = ACF.Classes
 -- Datalink radios by generation: Interval is how often the picture updates, Error how far received positions are off in units
 Classes.DefineClass("ACF.Components.Radio", "ACF.Components.BaseComponent", function(CLASS)
 	local Text = "Update Interval : %s s\nPosition Error : %s\nMass : %s kg\nCost : %s\n"
-	local Help = "Link a radio to a seat to see its markers from there. It shares what it knows with its owner's other radios, and with the players its owner ticked under Permissions > Datalink Sharing. All generations share callouts and friendly positions, 1 and up also share the targets of linked radars and IRSTs."
+	local Help = "Link a radio to a seat or baseplate to see its markers from there. It shares what it knows with its owner's other radios, and with the players its owner ticked under Permissions > Datalink Sharing. All generations share callouts and friendly positions, 1 and up also share the targets of linked radars and IRSTs."
 
 	CLASS.Name    = "Radio"
 	CLASS.Icon    = "icon16/transmit.png"
