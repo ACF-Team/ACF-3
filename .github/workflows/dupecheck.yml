@@ -51,7 +51,6 @@ jobs:
       server-cfg: .github/dupecheck/server.cfg
       timeout: "10"
       additional-setup: |
-        python3 project/.github/dupecheck/fetch_make_spherical.py garrysmod_override/addons/make_spherical
         echo "${{ needs.changed.outputs.dupes }}" > garrysmod_override/addons/project/data_static/acf_dupecheck.txt
       logs-as-artifact: "true"
 
