@@ -32,9 +32,10 @@ return function(State)
         local Ent = net.ReadEntity()
         local WeaponSlot = net.ReadUInt(2)
         local AmmoName = net.ReadString()
-        local RoundID = net.ReadString()
-        local MaxPen = net.ReadUInt(16)
-        local AmmoCount = net.ReadUInt(16)
+        local Listed = net.ReadBool() -- False once no linked crate holds the round
+        local RoundID = Listed and net.ReadString()
+        local MaxPen = Listed and net.ReadUInt(16)
+        local AmmoCount = Listed and net.ReadUInt(16)
 
         if not IsValid(Ent) then return end
 
@@ -44,6 +45,13 @@ return function(State)
         Ent.AmmoByWeaponAndName[WeaponSlot] = ByName
 
         local Ammo = ByName[AmmoName]
+        if not Listed then
+            if Ammo then
+                ByName[AmmoName] = nil
+                table.RemoveByValue(Ent.AmmoSortedByWeapon[WeaponSlot], Ammo)
+            end
+            return
+        end
         if not Ammo then
             local IconName = Classes.GetSubtypeByName("ACF.Ammunition.BaseAmmo", RoundID).SpawnIcon -- Something bad has happened if this doesn't work
             Ammo = {Name = AmmoName, RoundID = RoundID, MaxPen = MaxPen, Material = Material(IconName), Count = 0}
@@ -122,7 +130,7 @@ return function(State)
             local Sorted = AllSorted and AllSorted[WeaponSlot]
             for i = 1, #(Sorted or {}) do
                 KeyIndex = KeyIndex + 1
-                if Button == KeyIndex + 1 then SelectAmmo(WeaponSlot, i) end
+                if KeyIndex <= 9 and Button == KeyIndex + 1 then SelectAmmo(WeaponSlot, i) end
             end
         end
     end
@@ -471,7 +479,7 @@ return function(State)
 
                         -- Penetration tells apart entries sharing an ammo type
                         local MaxPen = Ammo.MaxPen > 0 and Ammo.MaxPen or nil
-                        local Lighting = Ammo.RoundID == LoadedAmmoType and white or dimmed
+                        local Lighting = ACF.GetLegacyStyleClassName(Ammo.RoundID) == LoadedAmmoType and white or dimmed
                         DrawPictograph(Ammo.Material, Ammo.Count, Font, ax, ay, Scale, Lighting, Col, shade, MaxPen)
 
                         OffsetX = OffsetX + IconSpacing
@@ -539,4 +547,10 @@ return function(State)
             if not next(State.MyController.RadarData or {}) then State.SelectedTargetID = nil end
         end
     end)
+
+    -- The server sends every count again to a driver who just sat down
+    return function()
+        State.MyController.AmmoByWeaponAndName = nil
+        State.MyController.AmmoSortedByWeapon = nil
+    end
 end
