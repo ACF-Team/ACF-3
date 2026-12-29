@@ -61,7 +61,8 @@ do
 		if not IsValid(Entity) then return end
 		if Entity.Driver ~= ply then return end
 		local OpticController = Entity:ACF_GetUserVar("OpticController")
-		if IsValid(OpticController) then OpticController[Method](OpticController) end
+		-- Only while the driver is the one looking through it, not changing somebody else's view
+		if IsValid(OpticController) and OpticController:GetNW2Entity("ACF_OpticViewer") == ply then OpticController[Method](OpticController) end
 	end)
 
 	net.Receive("ACF_Controller_CamData", function(_, ply)

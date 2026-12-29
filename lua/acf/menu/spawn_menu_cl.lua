@@ -208,7 +208,50 @@ do -- ACF Menu context panel
 		return Rows
 	end
 
+	local function ShowNodes(Parent)
+		for _, Node in ipairs(Parent:GetChildNodes()) do
+			Node:SetVisible(true)
+
+			if Node.Master then ShowNodes(Node) end
+		end
+
+		Parent:InvalidateChildren()
+	end
+
+	-- Shows the nodes matching the query, the groups leading to them and everything in a matching group
+	-- Returns how many rows are showing under Parent
+	local function FilterNodes(Parent, Query, ParentMatches)
+		local Rows = 0
+
+		for _, Node in ipairs(Parent:GetChildNodes()) do
+			local Matches = ParentMatches or language.GetPhrase(Node:GetText()):lower():find(Query, 1, true) ~= nil
+			local Inner   = Node.Master and FilterNodes(Node, Query, Matches) or 0
+			local Shown   = Matches or Inner > 0
+
+			Node:SetVisible(Shown)
+
+			if Shown then
+				Rows = Rows + 1 + Inner
+
+				if Node.Master then
+					Node.AllowExpand = true
+					Node:SetExpanded(true, true)
+				end
+			end
+		end
+
+		Parent:InvalidateChildren()
+
+		return Rows
+	end
+
+	local function SetRows(Tree, Rows)
+		Tree:SetHeight(Tree:GetLineHeight() * (0.5 + Rows))
+	end
+
 	local function UpdateTree(Tree, New)
+		if Tree.Query then return SetRows(Tree, FilterNodes(Tree:Root(), Tree.Query)) end
+
 		local Path  = {}
 		local Group = New:GetParentNode()
 
@@ -217,9 +260,7 @@ do -- ACF Menu context panel
 			Group = Group:GetParentNode()
 		end
 
-		local Rows = SetBranches(Tree:Root(), Path, true)
-
-		Tree:SetHeight(Tree:GetLineHeight() * (0.5 + Rows))
+		SetRows(Tree, SetBranches(Tree:Root(), Path, true))
 	end
 
 	local function FixStupidNodeCutoffTextIssue(Node)
@@ -402,10 +443,54 @@ do -- ACF Menu context panel
 		PopulateTree(Tree)
 	end
 
+	local function FindFirstShown(Parent)
+		for _, Node in ipairs(Parent:GetChildNodes()) do
+			if not Node:IsVisible() then continue end
+			if not Node.Master then return Node end
+
+			local Found = FindFirstShown(Node)
+
+			if Found then return Found end
+		end
+	end
+
+	local function AddSearchBar(Menu)
+		-- The helper's own sub-panel keeps the entry in place when focusing moves it in front of its siblings
+		local _, Label, Search = Menu:AddTextEntry("")
+		Label:SetVisible(false)
+		Search:DockMargin(0, 0, 0, 0)
+		Search:SetUpdateOnType(true)
+
+		-- Drawn here as some skins leave out the built in placeholder
+		function Search:PaintOver(_, h)
+			if self:GetText() ~= "" then return end
+
+			draw.SimpleText(language.GetPhrase("acf.menu.search"), "DermaDefault", 4, h * 0.5, self:GetPlaceholderColor(), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		end
+
+		function Search:OnValueChange(Value)
+			local Tree = Menu.Tree
+
+			Tree.Query = Value ~= "" and Value:lower() or nil
+
+			if not Tree.Query then ShowNodes(Tree:Root()) end
+			if Tree.Selected then UpdateTree(Tree, Tree.Selected) end
+		end
+
+		-- Enter opens the first page left in the list
+		function Search:OnEnter()
+			local Node = Menu.Tree.Query and FindFirstShown(Menu.Tree:Root())
+
+			if Node then Menu.Tree:SetSelectedItem(Node) end
+		end
+	end
+
 	--- Generates the menu used in the main menu tool.
 	--- @param Panel panel The base panel to build the menu off of.
 	function ACF.CreateSpawnMenu(Panel)
 		local Menu = ACF.InitMenuBase(Panel, "SpawnMenu", "acf_reload_spawn_menu")
+		AddSearchBar(Menu)
+
 		local Tree = Menu:AddPanel("DTree")
 		SetupMenuTree(Menu, Tree)
 	end

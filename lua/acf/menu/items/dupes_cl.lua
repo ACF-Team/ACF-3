@@ -126,6 +126,20 @@ local function BuildBrowser()
 	SideColumn:Dock(LEFT)
 	SideColumn:SetWide(SideW)
 
+	-- Packs are only read while building, so refreshing builds a new browser in place of this one
+	local Refresh = vgui.Create("DButton", SideColumn)
+	Refresh:Dock(BOTTOM)
+	Refresh:SetText("Refresh Listings")
+	Refresh:SetFont("ACF_Dupe_Control")
+	Refresh:SetTall(ElemH)
+
+	function Refresh:DoClick()
+		local New = BuildBrowser()
+		New:SetParent(Browser:GetParent())
+		New:Dock(FILL)
+		Browser:Remove()
+	end
+
 	local SideScroll = vgui.Create("DScrollPanel", SideColumn)
 	SideScroll:Dock(FILL)
 

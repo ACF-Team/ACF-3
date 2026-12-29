@@ -1,0 +1,92 @@
+{
+	"packid": "kinetic_pack_3",
+	"name": "Kinetic Pack 3",
+	"author": "Merydian9",
+	"contact": "allyforhire",
+	"dupes": [
+		{
+			"path": "apc_01_cheap",
+			"name": "APC-01",
+			"type": "APC",
+			"mobility": "Wheeled",
+			"description": "",
+			"preview": "A cheap wheeled armored carrier with a machine gun.",
+			"measured": {
+				"cost": 39,
+				"weight": 2400
+			}
+		},
+		{
+			"path": "ifv_01_mbthunter_optic_stripped",
+			"name": "IFV-01",
+			"type": "IFV",
+			"mobility": "Wheeled",
+			"description": "",
+			"preview": "A wheeled fighting vehicle with a 60 mm autocannon.",
+			"measured": {
+				"cost": 350,
+				"weight": 36200
+			}
+		},
+		{
+			"path": "lmbt_01_era_optic",
+			"name": "LMBT-01",
+			"type": "MBT",
+			"mobility": "Tracked",
+			"description": "",
+			"preview": "A main battle tank with a 105 mm cannon, machine gun and smoke launchers.",
+			"measured": {
+				"cost": 332,
+				"weight": 34800
+			}
+		},
+		{
+			"path": "mbt_02_big_mg_optic",
+			"name": "MBT-02",
+			"type": "MBT",
+			"mobility": "Tracked",
+			"description": "",
+			"preview": "A main battle tank with a 120 mm cannon and a machine gun.",
+			"measured": {
+				"cost": 343,
+				"weight": 39200
+			}
+		},
+		{
+			"path": "mbt_03_compartment",
+			"name": "MBT-03",
+			"type": "MBT",
+			"mobility": "Tracked",
+			"description": "",
+			"preview": "A main battle tank with a 125 mm cannon and a machine gun.",
+			"measured": {
+				"cost": 357,
+				"weight": 41100
+			}
+		},
+		{
+			"path": "spg_01_mouse_optic",
+			"name": "SPG-01",
+			"type": "SPG",
+			"mobility": "Tracked",
+			"description": "",
+			"preview": "A light self-propelled gun with a 75 mm cannon and a machine gun.",
+			"measured": {
+				"cost": 168,
+				"weight": 11700
+			}
+		},
+		{
+			"path": "spg_02_biggun",
+			"name": "SPG-02",
+			"type": "SPG",
+			"mobility": "Wheeled",
+			"description": "",
+			"preview": "A wheeled self-propelled gun with a 203 mm howitzer.",
+			"measured": {
+				"cost": 309,
+				"weight": 18600
+			}
+		}
+	]
+}

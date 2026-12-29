@@ -30,7 +30,10 @@ local function OnActiveChanged(Controller, Ply, Active)
 	Controller.Active = Active
 	Controller.Driver = Active and Ply or NULL
 	TrackDriver(Ply, Active and Controller or nil)
-	if Active then Controller:AnalyzeCams() end -- Recalculate filter for the cameras
+	if Active then
+		Controller:AnalyzeCams() -- Recalculate filter for the cameras
+		Controller:ResetAmmoCounts()
+	end
 
 	for Turret in pairs(Controller:ACF_GetUserVar("Turrets")) do
 		if IsValid(Turret) then Turret:TriggerInput("Active", Active and not Controller.TurretLocked) end
