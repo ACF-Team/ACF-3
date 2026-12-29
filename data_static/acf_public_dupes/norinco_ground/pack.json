@@ -14,6 +14,9 @@
 			"measured": {
 				"cost": 284.8,
 				"weight": 23163,
+				"firepower": 172.77,
+				"mobility": 22.07,
+				"armor": 83.96,
 				"travel": {
 					"ground": true
 				},
@@ -32,6 +35,9 @@
 			"measured": {
 				"cost": 279.31,
 				"weight": 17869,
+				"firepower": 186.78,
+				"mobility": 28.65,
+				"armor": 59.88,
 				"travel": {
 					"ground": true
 				},
@@ -50,6 +56,9 @@
 			"measured": {
 				"cost": 391.62,
 				"weight": 25915,
+				"firepower": 291.13,
+				"mobility": 28.65,
+				"armor": 64.84,
 				"travel": {
 					"ground": true
 				},
@@ -68,6 +77,9 @@
 			"measured": {
 				"cost": 188.35,
 				"weight": 13309,
+				"firepower": 121.22,
+				"mobility": 23.15,
+				"armor": 38.54,
 				"travel": {
 					"ground": true
 				},
@@ -86,6 +98,9 @@
 			"measured": {
 				"cost": 133.86,
 				"weight": 11600,
+				"firepower": 70.02,
+				"mobility": 23.15,
+				"armor": 36.42,
 				"travel": {
 					"ground": true
 				},
@@ -104,6 +119,9 @@
 			"measured": {
 				"cost": 42.08,
 				"weight": 4693,
+				"firepower": 9.36,
+				"mobility": 14.18,
+				"armor": 14.39,
 				"travel": {
 					"ground": true
 				},
@@ -122,6 +140,9 @@
 			"measured": {
 				"cost": 68.48,
 				"weight": 8861,
+				"firepower": 9.46,
+				"mobility": 24.53,
+				"armor": 29.41,
 				"travel": {
 					"ground": true
 				},
@@ -140,6 +161,9 @@
 			"measured": {
 				"cost": 103.9,
 				"weight": 13525,
+				"firepower": 29.68,
+				"mobility": 15.07,
+				"armor": 54.15,
 				"travel": {
 					"ground": true
 				},
@@ -158,6 +182,9 @@
 			"measured": {
 				"cost": 156.95,
 				"weight": 10272,
+				"firepower": 73.27,
+				"mobility": 16.8,
+				"armor": 58.58,
 				"travel": {
 					"ground": true,
 					"water": true
@@ -178,6 +205,9 @@
 			"measured": {
 				"cost": 238.83,
 				"weight": 19772,
+				"firepower": 145.4,
+				"mobility": 17.56,
+				"armor": 13.53,
 				"travel": {
 					"ground": true
 				},

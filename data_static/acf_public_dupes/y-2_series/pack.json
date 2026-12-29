@@ -14,6 +14,9 @@
 			"measured": {
 				"cost": 337.93,
 				"weight": 28876,
+				"firepower": 199.41,
+				"mobility": 22.15,
+				"armor": 110.37,
 				"travel": {
 					"ground": true
 				},
