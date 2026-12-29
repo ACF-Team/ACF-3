@@ -3,12 +3,15 @@ DEFINE_BASECLASS("acf_base_simple")
 ENT.Author    = "ACF Team"
 ENT.ACF_Limit = 4
 
+ENT.CalloutLife = 15 -- Seconds a callout lasts
+
 ACF.Entities.AutoRegister(2026122701, function()
 	MENU_FIELD("ACF.Components.Radio", "Radio", {
 		Title                     = "Radio",
 		InstantiateTypeForDefault = "ACF.Components.Radio.Gen0",
 		OnlyAllowSubtypes         = true,
 	})
+	LINKED_ENTITY_FIELD("Seat", {AcceptableClasses = {prop_vehicle_prisoner_pod = true}})
 	LINKED_ENTITY_ARRAY_FIELD("Sensors", {AcceptableClasses = {acf_radar = true, acf_irst = true, acf_sensorsync = true}})
 end, "Radio", "Radios")
 

@@ -10,7 +10,7 @@ local Damage          = ACF.Damage
 local Radios          = {}
 local MaxDistance     = ACF.LinkDistance * ACF.LinkDistance
 local DefaultType     = "ACF.Components.Radio.Gen0"
-local CalloutLife     = 15 -- Seconds a callout lasts
+local CalloutLife     = ENT.CalloutLife
 local CalloutCooldown = { [0] = 5, 1, 1 } -- Seconds between callouts, by generation
 local MaxCallouts     = 4 -- Per radio
 local CalloutCount    = 0
@@ -71,12 +71,7 @@ local function CanShare(From, To)
 end
 
 local function CanHear(Radio, Other)
-	if Other == Radio or not IsOn(Other) or not CanShare(Other, Radio) then return false end
-
-	local Range = math.min(Radio.Range, Other.Range) * ACF.MeterToInch
-	local Start, End = Radio:GetPos(), Other:GetPos()
-
-	return Start:DistToSqr(End) <= Range * Range
+	return Other ~= Radio and IsOn(Other) and CanShare(Other, Radio)
 end
 
 --- @return Vector # A random horizontal offset no longer than Radius
@@ -170,34 +165,15 @@ local function ReceiveTracks(Radio, Other, Known, Add)
 	end
 end
 
--- Seated players see the radios of the vehicle they're in, the owner sees theirs while on foot
-local function GetViewers(Radio)
-	local Viewers = {}
-	local Owner   = Radio:CPPIGetOwner()
-	local Own     = Radio:CFW_GetContraption()
-
-	for _, Player in player.Iterator() do
-		local Seat = Player:GetVehicle()
-
-		if IsValid(Seat) then
-			if Own and Seat:CFW_GetContraption() == Own then Viewers[#Viewers + 1] = Player end
-		elseif Player == Owner then
-			Viewers[#Viewers + 1] = Player
-		end
-	end
-
-	return Viewers
-end
-
 local function SendPicture(Radio, List)
-	local Viewers = GetViewers(Radio)
+	local Seat   = Radio:ACF_GetUserVar("Seat")
+	local Viewer = IsValid(Seat) and Seat:GetDriver()
 
-	if not Viewers[1] then return end
+	if not IsValid(Viewer) then return end -- Only whoever sits in the linked seat sees it
 
 	local Count = math.min(#List, MaxMarkers)
 
 	net.Start("ACF_Radio_Picture", Radio.Interval < 1) -- Fast pictures may drop one, the next is right behind
-	net.WriteUInt(Radio:EntIndex(), MAX_EDICT_BITS)
 	net.WriteUInt(Radio.Generation, 2)
 	net.WriteFloat(Radio.Interval)
 	net.WriteUInt(Count, 6)
@@ -221,7 +197,7 @@ local function SendPicture(Radio, List)
 		net.WriteString(Entry.Sender)
 	end
 
-	net.Send(Viewers)
+	net.Send(Viewer)
 end
 
 local function Publish(Radio)
@@ -324,11 +300,32 @@ end)
 -- Linking
 --===============================================================================================--
 
-local function CheckLinkDistance(Radio, Sensor)
-	if Radio:GetPos():DistToSqr(Sensor:GetPos()) <= MaxDistance then return true end
+local function CheckLinkDistance(Radio, Target)
+	if Radio:GetPos():DistToSqr(Target:GetPos()) <= MaxDistance then return true end
 
-	return false, "The radio is too far from this sensor."
+	return false, "The radio is too far from this entity."
 end
+
+ACF.RegisterClassLink("acf_radio", "prop_vehicle_prisoner_pod", function(Radio, Seat)
+	if IsValid(Radio:ACF_GetUserVar("Seat")) then return false, "This radio is already linked to a seat." end
+
+	local Near, Reason = CheckLinkDistance(Radio, Seat)
+	if not Near then return false, Reason end
+
+	Radio:ACF_SetUserVar("Seat", Seat)
+
+	return true, "Seat linked successfully!"
+end)
+
+ACF.RegisterClassUnlink("acf_radio", "prop_vehicle_prisoner_pod", function(Radio, Seat)
+	if Radio:ACF_GetUserVar("Seat") ~= Seat then return false, "This radio is not linked to this seat." end
+
+	Radio:ACF_SetUserVar("Seat", nil)
+
+	return true, "Seat unlinked successfully!"
+end)
+
+ACF.RegisterClassLinkCheck("acf_radio", "prop_vehicle_prisoner_pod", CheckLinkDistance)
 
 for _, Class in ipairs({ "acf_radar", "acf_irst", "acf_sensorsync" }) do
 	ACF.RegisterClassLink("acf_radio", Class, function(Radio, Sensor)
@@ -407,7 +404,6 @@ do -- Updating
 		self.Generation  = Radio.Generation
 		self.Interval    = Radio.Interval
 		self.Error       = Radio.Error
-		self.Range       = Radio.Range
 		self.BaseCost    = Radio.Cost
 
 		self:ACF_SetEntityName("ACF " .. self.Name)

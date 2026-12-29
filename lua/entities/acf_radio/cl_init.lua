@@ -3,10 +3,11 @@ include("shared.lua")
 -- HUD markers of what the player's radio receives, drawn more precisely the newer the radio
 local ACF      = ACF
 local Show     = CreateClientConVar("acf_radio_hud", "1", true, false, "Whether datalink markers are drawn.", 0, 1)
-local Pictures = {} -- Radio entity index -> the last picture it sent
+local Latest -- The last picture the seat's radio sent
 local Kinds    = { [0] = "Friendly", "Callout", "Contraption", "Missile", "Player" }
 local Colors   = { Friendly = Color(90, 200, 255), Callout = Color(255, 210, 70), Contraption = Color(255, 90, 70), Missile = Color(255, 90, 70), Player = Color(255, 90, 70) }
 local Short    = { Contraption = "TGT", Missile = "MSL" } -- Labels of sensor contacts
+local Life     = ENT.CalloutLife
 local Trail    = 4 -- Past positions a generation 1 radio remembers of each friendly
 local Margin   = 60 -- Pixels the arrows to off-screen markers keep from the screen's edge
 local Sounds   = CreateClientConVar("acf_radio_sounds", "1", true, false, "Whether datalink audio cues are played.", 0, 1)
@@ -20,36 +21,9 @@ local Cues     = {
 	Missile     = "npc/attack_helicopter/aheli_megabomb_siren1.wav", -- A new missile contact
 }
 
---- @return number # Squared distance to the radio, huge while the client doesn't have it
-local function GetDistance(Index)
-	local Radio = Entity(Index)
-
-	return IsValid(Radio) and Radio:GetPos():DistToSqr(LocalPlayer():EyePos()) or math.huge
-end
-
---- @return table|nil # The picture of the newest generation still being sent, the closest radio's among those
-local function GetPicture()
-	local Best, Distance
-
-	for Index, Picture in pairs(Pictures) do
-		if CurTime() - Picture.Time > Picture.Interval + 0.5 then
-			Pictures[Index] = nil
-			continue
-		end
-
-		local Away = GetDistance(Index)
-
-		if not Best or Picture.Generation > Best.Generation or Picture.Generation == Best.Generation and Away < Distance then
-			Best, Distance = Picture, Away
-		end
-	end
-
-	return Best
-end
-
--- One sound per kind of news, only for the picture the HUD shows
+-- One sound per kind of news
 local function PlayCues(Picture)
-	if not Sounds:GetBool() or GetPicture() ~= Picture then return end
+	if not Sounds:GetBool() then return end
 
 	local Now, Played = CurTime(), {}
 
@@ -71,8 +45,7 @@ local function ReadVector()
 end
 
 net.Receive("ACF_Radio_Picture", function()
-	local Index   = net.ReadUInt(MAX_EDICT_BITS)
-	local Old     = Pictures[Index]
+	local Old     = Latest
 	local Picture = { Generation = net.ReadUInt(2), Interval = net.ReadFloat(), Time = CurTime(), Entries = {}, Trails = {} }
 
 	for I = 1, net.ReadUInt(6) do
@@ -89,7 +62,7 @@ net.Receive("ACF_Radio_Picture", function()
 		end
 	end
 
-	Pictures[Index] = Picture
+	Latest = Picture
 
 	PlayCues(Picture)
 end)
@@ -116,9 +89,9 @@ end
 local function DrawSymbol(Entry, X, Y)
 	local S = 8
 
-	if Entry.Type == "Friendly" then
-		surface.DrawCircle(X, Y, S, surface.GetDrawColor())
-	elseif Entry.Type == "Callout" then
+	if Entry.Type == "Friendly" then return end -- Only labelled
+
+	if Entry.Type == "Callout" then
 		surface.DrawLine(X - S, Y, X + S, Y)
 		surface.DrawLine(X, Y - S, X, Y + S)
 	elseif Entry.IRST then
@@ -157,11 +130,10 @@ local function DrawArrow(Position, Detail, Color)
 end
 
 hook.Add("HUDPaint", "ACF Radio Markers", function()
-	if not Show:GetBool() then return end
+	local Picture = Latest
 
-	local Picture = GetPicture()
-
-	if not Picture then return end
+	if not Show:GetBool() or not Picture or not LocalPlayer():InVehicle() then return end
+	if CurTime() - Picture.Time > Picture.Interval + 0.5 then return end -- The radio stopped sending
 
 	local Generation = Picture.Generation
 	local Elapsed    = CurTime() - Picture.Time
@@ -174,6 +146,8 @@ hook.Add("HUDPaint", "ACF Radio Markers", function()
 		local Position = Entry.Position + Entry.Velocity * Elapsed -- Moves between updates, the velocity being zero below generation 2
 		local Color    = Colors[Entry.Type]
 		local Alpha    = Generation >= 2 and 255 or 255 * Fresh
+
+		if Entry.Type == "Callout" then Alpha = 255 * math.max(1 - (Entry.Age + Elapsed) / Life, 0) end -- Fades over its life
 
 		surface.SetDrawColor(Color.r, Color.g, Color.b, Alpha)
 
@@ -208,8 +182,6 @@ hook.Add("HUDPaint", "ACF Radio Markers", function()
 
 		local Named  = Entry.Type == "Friendly" or Entry.Type == "Callout"
 		local Name   = Named and Entry.Sender or (Entry.IRST and "IRST " or "") .. (Short[Entry.Type] or Entry.Type)
-
-		if Entry.Type == "Callout" then Detail = Detail .. ", " .. math.floor(Entry.Age + Elapsed) .. " s ago" end
 
 		draw.SimpleTextOutlined(Name, "DermaDefaultBold", Screen.x, Screen.y + 10, Faded, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, 1, ColorAlpha(color_black, Alpha))
 		draw.SimpleTextOutlined(Detail, "DermaDefault", Screen.x, Screen.y + 24, Faded, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, 1, ColorAlpha(color_black, Alpha))
