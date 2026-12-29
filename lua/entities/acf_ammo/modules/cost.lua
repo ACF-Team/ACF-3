@@ -27,3 +27,16 @@ function ENT:GetCost()
 
 	return Cost
 end
+
+-- Rounds the crate is short of as a list of { Name, Count, Cost } per kind, Cost being one round's, in the order SetAmount fills them
+function ENT:GetMissingRounds()
+	local Missing = {}
+
+	for Index = #self.RoundKinds, 1, -1 do
+		local Kind = self.RoundKinds[Index]
+
+		Missing[#Missing + 1] = { Name = Kind.Name, Count = Kind.Target - Kind.Count, Cost = GetRoundCost(self, Kind) }
+	end
+
+	return Missing
+end

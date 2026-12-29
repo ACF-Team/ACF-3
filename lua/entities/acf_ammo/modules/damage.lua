@@ -132,3 +132,12 @@ function ENT:Detonate(VisualOnly)
 	self:Disable()
 	self:UpdateOverlay(true)
 end
+
+-- Brings a destroyed crate back, holding whatever it had left, which is nothing if it blew up
+function ENT:Revive()
+	self.Exploding  = nil
+	self.ACF.Health = self.ACF.MaxHealth
+
+	self:UpdateLoading()
+	ACF.RefreshCondition(self)
+end
