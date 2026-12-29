@@ -7,7 +7,7 @@ function ACF.DupeTable(Value)
 end
 
 do -- Combat state
-	local CombatTimeout = 30 / engine.TickInterval() -- 30 seconds
+	local CombatTimeout = 15 / engine.TickInterval() -- 15 seconds
 
 	--- Whether an entity's contraption has fired a weapon or taken prop damage recently.
 	--- Shared by anything that should pause while a vehicle is actively fighting (crew health
