@@ -52,6 +52,9 @@ local function GetDupes()
     return Dupes
 end
 
+-- A baseplate that suppresses more tests than this fails the check, so they can't all be switched off
+local MaxSuppressed = 5
+
 -- Lists the autotest faults of every baseplate, skipping the tests the dupe suppresses
 local function Autotest( Ents )
     local Faults, Baseplates = {}, 0
@@ -61,7 +64,15 @@ local function Autotest( Ents )
 
         Baseplates = Baseplates + 1
 
-        for _, Result in ipairs( ACF.RunAllBaseplateAutotests( Ent, ACF.GetBaseplateSuppressedTests( Ent ) ) ) do
+        local Suppressed = ACF.GetBaseplateSuppressedTests( Ent )
+        local IDs        = table.GetKeys( Suppressed )
+
+        if #IDs > MaxSuppressed then
+            table.sort( IDs )
+            Faults[#Faults + 1] = { id = "Suppressed tests", optional = false, count = #IDs, message = table.concat( IDs, ", " ) }
+        end
+
+        for _, Result in ipairs( ACF.RunAllBaseplateAutotests( Ent, Suppressed ) ) do
             if Result.OK then continue end
 
             local List = istable( Result.Results ) and Result.Results
