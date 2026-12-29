@@ -1,0 +1,86 @@
+name: Public Dupe Check
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+    - 'lua/**'
+    - 'data_static/acf_public_dupes/**'
+    - '.github/dupecheck/**'
+    - '.github/workflows/dupecheck.yml'
+  push:
+    branches:
+      - "dev"
+
+jobs:
+  dupecheck:
+    uses: CFC-Servers/GLuaTest/.github/workflows/run_tests.yml@main
+
+    with:
+      requirements: .github/dupecheck/requirements.txt
+      server-cfg: .github/dupecheck/server.cfg
+      timeout: "10"
+      additional-setup: python3 project/.github/dupecheck/fetch_make_spherical.py garrysmod_override/addons/make_spherical
+      logs-as-artifact: "true"
+
+  report:
+    needs: dupecheck
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: gluatest-log-public
+          path: ${{ runner.temp }}
+
+      - name: Write the report
+        run: python3 .github/dupecheck/report.py "$RUNNER_TEMP/gluatest-log-public.log" --report "$GITHUB_STEP_SUMMARY"
+
+  # Opens or updates one pull request with the measured costs and weights, for review
+  update:
+    needs: [dupecheck, report]
+    if: github.repository == 'ACF-Team/ACF-3' && github.ref == 'refs/heads/dev' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency: dupe-measurements
+    env:
+      BRANCH: bot/dupe-measurements
+      TITLE: Update public dupe costs and weights
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: gluatest-log-public
+          path: ${{ runner.temp }}
+
+      - name: Write the measured values
+        run: python3 .github/dupecheck/report.py "$RUNNER_TEMP/gluatest-log-public.log" --report "$RUNNER_TEMP/report.md" --write
+
+      - name: Open or update the pull request
+        run: |
+          if git diff --quiet; then
+            echo "Costs and weights are up to date."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git commit -am "$TITLE"
+          git push --force origin "$BRANCH"
+
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            gh pr edit "$BRANCH" --body-file "$RUNNER_TEMP/report.md"
+          else
+            gh pr create --base dev --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/report.md"
+          fi
