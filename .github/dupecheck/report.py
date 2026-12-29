@@ -12,7 +12,6 @@ import sys
 import zlib
 
 PACKS = pathlib.Path(__file__).resolve().parents[2] / "data_static" / "acf_public_dupes"
-ARMOR = "Armor/Unarmored"  # Fires on most dupes' antennas and lights, so it's listed apart from the rest
 
 
 def read_log(path):
@@ -67,8 +66,8 @@ def pending_values(revision, pack_file):
 
 
 def check(rows, write, only=None, pending=None):
-    """Returns the report, and how many dupes have a complete result."""
-    incomplete, failures, armor, optional, changes = [], [], [], [], []
+    """Returns the report, how many dupes have a complete result, and how many fail a functional test."""
+    incomplete, failures, optional, changes = [], [], [], []
     total = complete = 0
 
     for pack_file in sorted(PACKS.glob("*/pack.json")):
@@ -98,7 +97,7 @@ def check(rows, write, only=None, pending=None):
             missing = as_list(row.get("missing"))
             for fault in as_list(row.get("faults")):
                 entry = (name, fault.get("id"), fault.get("count"), fault.get("message"), fault.get("entity", ""))
-                (optional if fault.get("optional") else armor if fault.get("id") == ARMOR else failures).append(entry)
+                (optional if fault.get("optional") else failures).append(entry)
 
             cost, weight = row.get("cost"), row.get("weight")
             if missing:
@@ -136,14 +135,12 @@ def check(rows, write, only=None, pending=None):
         parts.append(section("Not fully checked", table(("Dupe", "Why"), incomplete)))
     if failures:
         parts.append(section("Failing tests", table(fault_header, failures)))
-    if armor:
-        parts.append(section(f"Unarmored convexes ({len(armor)} dupes)", table(fault_header, armor), True))
     if optional:
         parts.append(section(f"Optimization warnings ({len(optional)})", table(fault_header, optional), True))
     if changes:
         parts.append(section("Cost and weight changes", table(("Dupe", "Cost", "Weight (kg)", "Note"), changes)))
 
-    return "\n\n".join(parts) + "\n", complete
+    return "\n\n".join(parts) + "\n", complete, failing
 
 
 def main():
@@ -153,10 +150,11 @@ def main():
     parser.add_argument("--write", action="store_true", help="write the measured values to pack.json")
     parser.add_argument("--only", default="all", help='the dupes that were checked, separated by spaces, or "all"')
     parser.add_argument("--pending", help="revision whose measured values are kept for the dupes not checked")
+    parser.add_argument("--strict", action="store_true", help="exit with an error if a dupe fails a functional test")
     args = parser.parse_args()
 
     only = None if args.only == "all" else set(args.only.split())
-    report, complete = check(read_log(args.log), args.write, only, args.pending)
+    report, complete, failing = check(read_log(args.log), args.write, only, args.pending)
 
     if args.report:
         with args.report.open("a", encoding="utf-8") as out:
@@ -165,8 +163,8 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8")
         print(report)
 
-    # Faults never fail the job, but nothing checked at all means the check itself is broken
-    return 0 if complete else 1
+    # Nothing checked at all means the check itself is broken
+    return 1 if not complete or (args.strict and failing) else 0
 
 
 if __name__ == "__main__":

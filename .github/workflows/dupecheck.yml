@@ -73,12 +73,15 @@ jobs:
       - name: Write the report
         env:
           DUPES: ${{ needs.changed.outputs.dupes }}
-        run: python3 .github/dupecheck/report.py "$RUNNER_TEMP/gluatest-log-public.log" --only "$DUPES" --report "$GITHUB_STEP_SUMMARY"
+        run: python3 .github/dupecheck/report.py "$RUNNER_TEMP/gluatest-log-public.log" --only "$DUPES" --report "$GITHUB_STEP_SUMMARY" --strict
 
   # Opens or updates one pull request with the measured costs and weights, for review
   update:
     needs: [changed, dupecheck, report]
-    if: github.repository == 'ACF-Team/ACF-3' && github.ref == 'refs/heads/dev' && github.event_name != 'pull_request'
+    # A failing dupe turns the report red, but its cost and weight still get updated
+    if: >-
+      !cancelled() && needs.dupecheck.result == 'success' &&
+      github.repository == 'ACF-Team/ACF-3' && github.ref == 'refs/heads/dev' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     permissions:
       contents: write

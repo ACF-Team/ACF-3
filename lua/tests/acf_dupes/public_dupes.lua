@@ -161,7 +161,7 @@ for _, Name in ipairs( GetDupes() ) do
                 missing = Missing, baseplates = Baseplates, faults = Faults
             } ) )
 
-            done() -- The report lists missing entities and faults, neither of them fails the check
+            done() -- The report job judges the results, so a failing dupe doesn't stop the server run
         end,
 
         cleanup = function( State )
