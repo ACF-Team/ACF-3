@@ -88,15 +88,15 @@
 			"description": "",
 			"preview": "A wheeled fighting vehicle with an autocannon, machine gun and smoke launchers.",
 			"measured": {
-				"cost": 133.35,
-				"weight": 11483,
+				"cost": 133.86,
+				"weight": 11600,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 37,
 				"speed": 590,
 				"turntime": 3.3,
-				"crc": "3505824011"
+				"crc": "1533194118"
 			}
 		},
 		{
