@@ -60,6 +60,10 @@ do -- Clientside settings
 
 			return Value
 		end)
+
+		local Datalink = Base:AddCheckBox("#acf.menu.settings.datalink_sounds")
+		Datalink:SetConVar("acf_radio_sounds")
+		Base:AddHelp("#acf.menu.settings.datalink_sounds_desc")
 	end)
 
 	ACF.AddClientSettings(101, "#acf.menu.settings.effects_visual_elements", function(Base)
