@@ -300,11 +300,7 @@ function Damage.doPropDamage(Entity, DmgResult, DmgInfo)
 	HitRes.Damage = HitRes.Damage * Coef -- Erroneous :(
 	HitRes.Kill = false
 
-	-- Mark contraption as in combat when taking damage
 	local Contraption = Entity:CFW_GetContraption()
-	if Contraption then
-		Contraption.InCombat = engine.TickCount()
-	end
 
 	local MeshData   = Entity.ACF_Volumetric_Mesh
 	local ConvexHits = DmgInfo and DmgInfo:GetConvexHits()
@@ -372,6 +368,10 @@ function Damage.dealDamage(Entity, DmgResult, DmgInfo)
 
 		if MethodResult == false then return HitRes end
 	end
+
+	-- Marked here, as entities with their own ACF_OnDamage (crew, turrets) don't all go through doPropDamage
+	local Contraption = Entity:CFW_GetContraption()
+	if Contraption then Contraption.InCombat = engine.TickCount() end
 
 	hook.Run("ACF_OnDamageEntity", Entity, DmgResult, DmgInfo)
 
