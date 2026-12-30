@@ -22,4 +22,6 @@ function ENT:ACF_UpdateOverlayState(State)
 	State:AddEngineTorque("Torque", self.PeakTorque)
 	State:AddKeyValue("Powerband", ("%s - %s RPM"):format(self.PeakMinRPM, self.PeakMaxRPM))
 	State:AddKeyValue("Redline", ("%s RPM"):format(self.LimitRPM))
+
+	if self.TypeData.CanStall then State:AddKeyValue("Launch Clutch", self:HasLaunchClutch() and "Installed" or "None") end
 end

@@ -121,7 +121,7 @@ function ELEMENT.PostRender(Target, Slot)
     Overlay.DrawOutlinedRect(X, BarY, W, BarH, Overlay.COLOR_SECONDARY_COLOR, 2)
     Overlay.DrawRect(HandleX - 1, HandleY - 1, HANDLE_WIDTH + 2, HandleH + 2, Overlay.COLOR_TEXT_DARK)
     Overlay.DrawRect(HandleX, HandleY, HANDLE_WIDTH, HandleH, Overlay.COLOR_TEXT)
-    Overlay.AddSlider(Target, Label, X, HandleY, W, HandleH)
+    Overlay.AddSlider(Target, Label, X, 0, W, HandleY + HandleH) -- With the text above, as the bar alone is easy to miss
 end
 
 Overlay.DefineElementType("SpeedSlider", ELEMENT)

@@ -492,7 +492,8 @@ if SERVER then
 		return CreateEntity(pos, ang, data, "acf_fueltank", "Fuel Tank")
 	end
 
-	--- Creates an ACF gearbox using the information from the data table argument
+	--- Creates an ACF gearbox using the information from the data table argument.
+	-- Gear ratios are in the legacy format (Driven/Driver)
 	-- @server
 	-- @param Vector pos The position to create the gearbox at
 	-- @param Angle ang The angle to create the gearbox at
@@ -1416,7 +1417,7 @@ if SERVER then
 		return This.GearCount or 0
 	end
 
-	--- Returns the final ratio for an ACF gearbox
+	--- Returns the final ratio for an ACF gearbox, in the legacy format (Driven/Driver)
 	-- @server
 	-- @return number The final ratio
 	function ents_methods:acfFinalRatio()
@@ -1430,7 +1431,7 @@ if SERVER then
 		return This.FinalDrive or 0
 	end
 
-	--- Returns the total ratio (current gear * final) for an ACF gearbox
+	--- Returns the total ratio (current gear * final) for an ACF gearbox, in the legacy format (Driven/Driver)
 	-- @server
 	-- @return number The total ratio
 	function ents_methods:acfTotalRatio()
@@ -1502,9 +1503,10 @@ if SERVER then
 		return This.InGear or false
 	end
 
-	--- Returns the ratio for a specified gear of an ACF gearbox
+	--- Returns the ratio for a specified gear of an ACF gearbox, in the legacy format (Driven/Driver)
 	-- @server
-	-- @param number gear The ratio for the specified gear
+	-- @param number gear The gear
+	-- @return number The ratio
 	function ents_methods:acfGearRatio(gear)
 		CheckType(self, ents_metatable)
 		CheckLuaType(gear, TYPE_NUMBER)
@@ -1518,9 +1520,10 @@ if SERVER then
 		return This.Gears[math.floor(gear)] or 0
 	end
 
-	-- Returns whether a gearbox is using realistic or legacy ratios
+	--- Returns whether the Ratio output and CVT Ratio input of a gearbox use realistic ratios (Driver/Driven).
+	-- Functions always use legacy ratios (Driven/Driver)
 	-- @server
-	-- @return boolean True if a gearbox is using realistic ratios.
+	-- @return boolean True if its wires use realistic ratios
 	function ents_methods:acfIsRealisticRatio()
 		CheckType(self, ents_metatable)
 
@@ -1548,7 +1551,7 @@ if SERVER then
 
 	--- Sets the gear ratio of a CVT, set to 0 to use built-in algorithm
 	-- @server
-	-- @param number ratio The gear ratio
+	-- @param number ratio The gear ratio, in the legacy format (Driven/Driver)
 	function ents_methods:acfCVTRatio(ratio)
 		CheckType(self, ents_metatable)
 		CheckLuaType(ratio, TYPE_NUMBER)
@@ -1561,7 +1564,7 @@ if SERVER then
 
 		CheckPerms(instance, This, "entities.acf")
 
-		This:TriggerInput("CVT Ratio", math.Clamp(ratio, 0, 1))
+		This:SetCVTRatio(math.Clamp(ratio, 0, 1))
 	end
 
 	--- Sets the current gear for an ACF gearbox

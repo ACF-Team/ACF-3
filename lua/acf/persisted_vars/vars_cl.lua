@@ -23,6 +23,3 @@ ACF.PersistClientData("SupplySizeX", 24)
 ACF.PersistClientData("SupplySizeY", 24)
 ACF.PersistClientData("SupplySizeZ", 24)
 ACF.PersistClientData("SupplyShape", "Box")
-
--- Gearbox
-ACF.PersistClientData("GearboxRealisticRatio", false)

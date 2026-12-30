@@ -6,12 +6,7 @@ local min, max = math.min, math.max
 local Path     = {} -- What the walk in progress is on, so a loop of links ends
 
 -- Figures from the links as made: every engine at its peak, every gearbox in its lowest or its top gear,
--- each sharing its torque evenly between what it drives.
-
-local function CountOutputs(Gearbox)
-	return table.Count(Gearbox:GetDrivenWheels()) + table.Count(Gearbox:GetDrivenGearboxes())
-		+ table.Count(Gearbox:GetDrivenEffectors())
-end
+-- each sharing its torque between what it drives as its class does.
 
 --- @return number # Nm an engine at its peak puts into each gearbox or wheel it drives
 function Estimates.GetEngineShare(Engine)
@@ -20,13 +15,11 @@ function Estimates.GetEngineShare(Engine)
 	return Count > 0 and Engine.PeakTorque / Count or 0
 end
 
---- @param Gearbox entity
---- @param Known table # Gearbox to its answer, kept by the caller for one estimate
---- @return number # Nm each output of a gearbox gets in its lowest gear, its input capped at its rating
-function Estimates.GetPerOutput(Gearbox, Known)
-	local Each = Known[Gearbox]
+-- Nm a gearbox passes on in its lowest gear, its input capped at its rating
+local function GetOutput(Gearbox, Known)
+	local Output = Known[Gearbox]
 
-	if Each then return Each end
+	if Output then return Output end
 
 	Known[Gearbox] = 0 -- A loop of links back to this gearbox adds nothing
 
@@ -37,16 +30,24 @@ function Estimates.GetPerOutput(Gearbox, Known)
 	end
 
 	for Source in pairs(Gearbox.GearboxIn) do
-		if IsValid(Source) then Input = Input + Estimates.GetPerOutput(Source, Known) end
+		local Link = IsValid(Source) and Source:GetDrivenGearboxes()[Gearbox]
+
+		if Link then Input = Input + Estimates.GetLinkTorque(Source, Link, Known) end
 	end
 
-	local Count = CountOutputs(Gearbox)
+	Output = Mobility.Sizing.GetLowGearOutput(Gearbox, Input)
 
-	Each = Count > 0 and Mobility.Sizing.GetLowGearOutput(Gearbox, Input) / Count or 0
+	Known[Gearbox] = Output
 
-	Known[Gearbox] = Each
+	return Output
+end
 
-	return Each
+--- @param Gearbox entity
+--- @param Link table # From it to something it drives
+--- @param Known table # Gearbox to its output, kept by the caller for one estimate
+--- @return number # Nm that gets there in its lowest gear
+function Estimates.GetLinkTorque(Gearbox, Link, Known)
+	return GetOutput(Gearbox, Known) * Gearbox.ClassData:GetOutputShare(Gearbox, Link.Side)
 end
 
 --- Over the path that reduces most and the one that reduces least.

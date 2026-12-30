@@ -615,6 +615,7 @@ do
         end
 
         local HiddenSlots = Overlay.BeginPages(State, Target)
+        Overlay.HideDetails(State, HiddenSlots)
 
         for Idx, ElementSlot in State:IterateElementSlots() do
             if not HiddenSlots[Idx] then
@@ -693,11 +694,13 @@ do
         OverlayOffset:SetUnpacked(math.Round(TargetX), math.Round((TargetY - (TotalH / (2 / YScale))) + PER_SLOT_VERTICAL_PADDING), 0)
         OverlayMatrix:Translate(OverlayOffset)
         OverlayMatrix:Scale(OverlayScale)
-        Overlay.PlacePageArrows(XScale, YScale)
+        Overlay.PlaceButtons(XScale, YScale)
         Overlay.PlaceSliders(XScale, YScale)
 
         local BoxX, BoxY, BoxW, BoxH = TargetX - (TotalW / (2 / XScale)), TargetY - (TotalH / (2 / YScale)), TotalW * XScale, TotalH * YScale
         Overlay.DrawFrameBackground(BoxX, BoxY, BoxW, BoxH)
+
+        if not StopTime then Overlay.SetBounds(Target, BoxX, BoxY, BoxW, BoxH) end
 
         cam.PushModelMatrix(OverlayMatrix)
         -- Draw all cached calls.
@@ -716,7 +719,8 @@ do
     end
 
     hook.Add("HUDPaint", "ACF_OverlayRender", function()
-        Overlay.ResetPageArrows()
+        Overlay.UpdateBlockedClicks()
+        Overlay.ResetButtons()
         Overlay.UpdateSliders()
 
         if Overlay.UpdateHelpExpand then Overlay.UpdateHelpExpand() end

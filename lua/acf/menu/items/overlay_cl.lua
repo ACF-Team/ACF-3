@@ -41,7 +41,7 @@ ACF.AddClientSettings(501, "Overlay", function(Base)
         State:AddSize("Size element", 1, 1, 2)
         State:AddCoordinates("Coordinates element", 6039.13, -501.582, -11079.23)
         State:AddHeader("Specialized Elements", 2)
-        State:AddGearRatio("Gear Ratio element", 0.2, "", false)
+        State:AddGearRatio("Gear Ratio element", 0.2)
         State:AddEnginePower("Engine Power element", 256)
         State:AddEngineTorque("Engine Torque element", 512)
 
@@ -63,6 +63,10 @@ ACF.AddClientSettings(501, "Overlay", function(Base)
     end
     local CONVAR = FindMetaTable("ConVar")
     LinkToConVar(Base:AddSlider("Overlay Scale", 0, 3, 2), "SetValue", "OnValueChanged", "acf_overlay_scale", CONVAR.GetFloat, CONVAR.SetFloat, 0.1)
+
+    local Simple = Base:AddCheckBox("Simple overlay")
+    Simple:SetConVar("acf_overlay_simple")
+    Base:AddHelp("Shows only the stats you need to get a vehicle going. You can also switch it on the overlay of a gearbox or baseplate, with the context menu open.")
 
     local Sticky = Base:AddCheckBox("Keep overlay in context menu")
     Sticky:SetConVar("acf_overlay_contextmenu_sticky")

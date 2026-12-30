@@ -20,6 +20,14 @@ function ENT:Command(Name, Value)
 	self:TriggerInput(Name, Value)
 end
 
+--- For chips, which use legacy ratios whatever its wires do.
+--- @param Ratio number # Legacy ratio of a CVT, 0 to have it choose
+function ENT:SetCVTRatio(Ratio)
+	if self.GearboxRealisticRatio and Ratio ~= 0 then Ratio = 1 / Ratio end -- As its input will read it
+
+	self:TriggerInput("CVT Ratio", Ratio)
+end
+
 --- The next commands are all carried out, whatever came before.
 function ENT:ForgetCommands()
 	self.Commands = nil

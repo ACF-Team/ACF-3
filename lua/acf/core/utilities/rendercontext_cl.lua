@@ -10,11 +10,12 @@ end
 
 -- The context menu's world clicker moves the aim vector with the cursor, so the eye trace follows the mouse
 local function KeepLastLookAt(Lookat, LastLookAt, Origin)
-    if IsValid(Lookat) and Lookat.ACF_HasOverlay and InRange(Lookat, Origin) then return false end
     if not IsValid(LastLookAt) or not LastLookAt.ACF_HasOverlay or not InRange(LastLookAt, Origin) then return false end
     if not STICKY_CVAR:GetBool() then return false end
+    if not IsValid(g_ContextMenu) or not g_ContextMenu:IsVisible() then return false end
+    if ACF.Overlay.GetUnderCursor() == LastLookAt then return true end -- Whatever is behind it isn't pointed at
 
-    return IsValid(g_ContextMenu) and g_ContextMenu:IsVisible()
+    return not (IsValid(Lookat) and Lookat.ACF_HasOverlay and InRange(Lookat, Origin))
 end
 
 timer.Create("ACF_RenderContextPopulate_HighFreq", 0.1, 0, function()

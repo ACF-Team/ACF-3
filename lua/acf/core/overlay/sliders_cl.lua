@@ -101,11 +101,4 @@ do -- MARK: Dragging
 
 		Follow(Slider)
 	end)
-
-	-- Keeps the click from also reaching the held weapon through the context menu's world clicker
-	hook.Add("PreventScreenClicks", "ACF_OverlaySliders", function()
-		if not IsShown() then DragTarget = nil end
-
-		if DragTarget or SliderAt(gui.MousePos()) then return true end
-	end)
 end

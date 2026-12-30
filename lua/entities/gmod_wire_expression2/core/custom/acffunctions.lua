@@ -698,7 +698,7 @@ e2function number entity:acfNumGears()
 	return this.GearCount or 0
 end
 
--- Returns the final ratio for an ACF gearbox
+-- Returns the final ratio for an ACF gearbox, in the legacy format
 e2function number entity:acfFinalRatio()
 	if not IsACFEntity(this) then return 0 end
 	if RestrictInfo(self, this) then return 0 end
@@ -706,7 +706,7 @@ e2function number entity:acfFinalRatio()
 	return this.FinalDrive or 0
 end
 
--- Returns the total ratio (current gear * final) for an ACF gearbox
+-- Returns the total ratio (current gear * final) for an ACF gearbox, in the legacy format
 e2function number entity:acfTotalRatio()
 	if not IsACFEntity(this) then return 0 end
 	if RestrictInfo(self, this) then return 0 end
@@ -748,7 +748,7 @@ e2function number entity:acfInGear()
 	return this.InGear and 1 or 0
 end
 
--- Returns the ratio for a specified gear of an ACF gearbox
+-- Returns the ratio for a specified gear of an ACF gearbox, in the legacy format
 e2function number entity:acfGearRatio(number Gear)
 	if not IsACFEntity(this) then return 0 end
 	if RestrictInfo(self, this) then return 0 end
@@ -757,7 +757,7 @@ e2function number entity:acfGearRatio(number Gear)
 	return this.Gears[floor(Gear)] or 0
 end
 
--- Returns whether a gearbox is using realistic or legacy ratios
+-- Returns whether the wires of a gearbox use realistic ratios. Functions always use legacy ones
 e2function number entity:acfIsRealisticRatio()
 	if not IsACFEntity(this) then return 0 end
 	if RestrictInfo(self, this) then return 0 end
@@ -773,12 +773,14 @@ e2function number entity:acfTorqueOut()
 	return math.min(this.TotalReqTq or 0, this.MaxTorque or 0) / (this.GearRatio or 1)
 end
 
--- Sets the gear ratio of a CVT, set to 0 to use built-in algorithm
+-- Sets the gear ratio of a CVT in the legacy format, set to 0 to use built-in algorithm
 e2function void entity:acfCVTRatio(number Ratio)
 	if not IsACFEntity(this) then return end
 	if not isOwner(self, this) then return end
 
-	this:TriggerInput("CVT Ratio", math.Clamp(Ratio, 0, 1))
+	if not this.CVT then return end
+
+	this:SetCVTRatio(math.Clamp(Ratio, 0, 1))
 end
 
 -- Sets the current gear for an ACF gearbox

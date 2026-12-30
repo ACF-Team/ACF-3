@@ -12,11 +12,11 @@ local Known          = {} -- Scratch, for the torque each gearbox on the way pas
 -- Total torque and largest gear speed, radius and grip over what turns wheels, for one estimate
 local Drive          = {}
 
--- Adds these wheels to the vehicle's drive, each getting Torque in Nm and turning at most Spin in rad/s
+-- Adds these wheels to the vehicle's drive, together getting Torque in Nm and turning at most Spin in rad/s
 local function AddDrive(Wheels, Torque, Spin)
-	local Count, Radius, Grip = Estimates.SurveyWheels(Wheels)
+	local _, Radius, Grip = Estimates.SurveyWheels(Wheels)
 
-	Drive.Torque    = Drive.Torque + Torque * Count
+	Drive.Torque    = Drive.Torque + Torque
 	Drive.GearSpeed = max(Drive.GearSpeed, Spin * Radius)
 	Drive.Radius    = max(Drive.Radius, Radius)
 	Drive.Grip      = max(Drive.Grip, Grip)
@@ -52,7 +52,13 @@ function Estimates.ForVehicle(Baseplate)
 		if next(Wheels) then
 			local Low, Top, Redline = Estimates.GetGearing(Gearbox)
 
-			if Low then AddDrive(Wheels, Estimates.GetPerOutput(Gearbox, Known), Redline * RPM_TO_RADS * Top) end
+			if Low then
+				local Torque = 0
+
+				for _, Link in pairs(Wheels) do Torque = Torque + Estimates.GetLinkTorque(Gearbox, Link, Known) end
+
+				AddDrive(Wheels, Torque, Redline * RPM_TO_RADS * Top)
+			end
 		end
 	end
 
@@ -60,7 +66,7 @@ function Estimates.ForVehicle(Baseplate)
 		local Wheels = Engine:GetDrivenWheels()
 
 		if next(Wheels) then
-			AddDrive(Wheels, Estimates.GetEngineShare(Engine), Engine.LimitRPM * RPM_TO_RADS)
+			AddDrive(Wheels, Estimates.GetEngineShare(Engine) * table.Count(Wheels), Engine.LimitRPM * RPM_TO_RADS)
 		end
 
 		Power = Power + Engine.PeakPower * 1000 * Estimates.GetPathEfficiency(Engine)

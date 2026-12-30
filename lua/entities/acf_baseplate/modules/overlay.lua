@@ -20,12 +20,15 @@ function ENT:ACF_UpdateOverlayState(State)
 		State:AddLabel("Alt + E Entry Disabled")
 	end
 
+	State:SetDetails(true)
 	State:AddKeyValue("Network Optimization", self:ACF_GetUserVar("NetworkOptimization") and "Enabled" or "Disabled")
 	State:AddKeyValue("Unfreeze On Entry", self:ACF_GetUserVar("UnfreezeOnEntry") and "Enabled" or "Disabled")
 
 	if TypeName == "ACF.Baseplates.Recreational" then
 		State:AddKeyValue("Recreational Explosions", BaseplateType.ExplodeOnCollisions and "Enabled" or "Disabled")
 	end
+
+	State:SetDetails(false)
 
 	local Estimate = self.VehicleEstimate
 
@@ -39,7 +42,9 @@ function ENT:ACF_UpdateOverlayState(State)
 
 	if BaseplateType.Flies then return end -- The ground figures mean nothing in the air
 
+	State:SetDetails(true)
 	State:AddKeyValue("Rolling Resistance", ForceText(Estimate.Rolling))
+	State:SetDetails(false)
 
 	if not Estimate.TopSpeed then return end
 
