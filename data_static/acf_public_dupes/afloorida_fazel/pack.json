@@ -16,7 +16,7 @@
 				"weight": 3663,
 				"firepower": 162.95,
 				"mobility": 15.78,
-				"armor": 4.99,
+				"armor": 8.11,
 				"travel": {
 					"water": true
 				}
@@ -34,7 +34,7 @@
 				"weight": 8938,
 				"firepower": 196.94,
 				"mobility": 0,
-				"armor": 0.21,
+				"armor": 1.02,
 				"travel": {}
 			}
 		},
@@ -50,7 +50,7 @@
 				"weight": 1853,
 				"firepower": 48.97,
 				"mobility": 15.25,
-				"armor": 0.35,
+				"armor": 2.68,
 				"travel": {
 					"air": true
 				}
@@ -68,7 +68,7 @@
 				"weight": 5363,
 				"firepower": 90.15,
 				"mobility": 19.58,
-				"armor": 5.96,
+				"armor": 13.5,
 				"travel": {
 					"ground": true
 				},
