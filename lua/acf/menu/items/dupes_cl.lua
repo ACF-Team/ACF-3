@@ -1,17 +1,7 @@
 local DefaultDescription = [[
-!Some vehicles may not have everything listed below!
-
 Look at baseplate or wheels with physgun and press R to unfreeze. Then press ALT + E anywhere on the vehicle to enter.
 
-W/A/S/D/Space for movement and brakes
-R to toggle turret lock
-Mouse3 for ballistic computer lase
-F for radar lock
-
-Mouse1 for primary weapon
-Mouse2 for secondary weapon
-Left Alt for tertiary weapon
-Shift for smokes
+Uses your AIO keybinds
 
 Number 1/2/3/... to select the next ammo type to load, double press to force a reload
 ]]
