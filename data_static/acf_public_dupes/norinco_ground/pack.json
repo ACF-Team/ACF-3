@@ -79,7 +79,7 @@
 				"weight": 13353,
 				"firepower": 121.22,
 				"mobility": 23.15,
-				"armor": 38.54,
+				"armor": 38.98,
 				"travel": {
 					"ground": true
 				},
@@ -100,7 +100,7 @@
 				"weight": 11617,
 				"firepower": 70.02,
 				"mobility": 23.15,
-				"armor": 36.42,
+				"armor": 36.69,
 				"travel": {
 					"ground": true
 				},
@@ -121,7 +121,7 @@
 				"weight": 4693,
 				"firepower": 9.36,
 				"mobility": 14.18,
-				"armor": 14.39,
+				"armor": 14.55,
 				"travel": {
 					"ground": true
 				},
@@ -142,7 +142,7 @@
 				"weight": 8861,
 				"firepower": 9.46,
 				"mobility": 24.53,
-				"armor": 29.41,
+				"armor": 29.49,
 				"travel": {
 					"ground": true
 				},
@@ -184,7 +184,7 @@
 				"weight": 10286,
 				"firepower": 73.27,
 				"mobility": 16.8,
-				"armor": 58.58,
+				"armor": 60.87,
 				"travel": {
 					"ground": true,
 					"water": true
@@ -207,7 +207,7 @@
 				"weight": 19857,
 				"firepower": 145.4,
 				"mobility": 17.56,
-				"armor": 13.53,
+				"armor": 69.87,
 				"travel": {
 					"ground": true
 				},
