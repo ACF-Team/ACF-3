@@ -49,7 +49,7 @@
 			"preview": "A tracked self-propelled gun with a cannon, machine gun and smoke launchers.",
 			"measured": {
 				"cost": 391.62,
-				"weight": 25915,
+				"weight": 26007,
 				"travel": {
 					"ground": true
 				},
@@ -67,7 +67,7 @@
 			"preview": "A wheeled light tank with a cannon, machine gun and smoke launchers.",
 			"measured": {
 				"cost": 188.35,
-				"weight": 13309,
+				"weight": 13353,
 				"travel": {
 					"ground": true
 				},
@@ -85,7 +85,7 @@
 			"preview": "A wheeled fighting vehicle with an autocannon, machine gun and smoke launchers.",
 			"measured": {
 				"cost": 133.86,
-				"weight": 11600,
+				"weight": 11617,
 				"travel": {
 					"ground": true
 				},
@@ -157,7 +157,7 @@
 			"preview": "An amphibious light tank with a cannon and a machine gun.",
 			"measured": {
 				"cost": 156.95,
-				"weight": 10272,
+				"weight": 10286,
 				"travel": {
 					"ground": true,
 					"water": true
@@ -177,7 +177,7 @@
 			"preview": "A tracked self-propelled howitzer with a machine gun.",
 			"measured": {
 				"cost": 238.83,
-				"weight": 19772,
+				"weight": 19857,
 				"travel": {
 					"ground": true
 				},

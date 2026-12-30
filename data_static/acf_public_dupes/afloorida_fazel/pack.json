@@ -12,8 +12,8 @@
 			"description": "WASD\nMouse 1 HMG\nMouse 2 ATGMs",
 			"preview": "The aliens have taken to the water.",
 			"measured": {
-				"cost": 203.94,
-				"weight": 3638,
+				"cost": 190.68,
+				"weight": 3663,
 				"travel": {
 					"water": true
 				}
@@ -28,7 +28,7 @@
 			"preview": "A makeshift mortar emplacement.",
 			"measured": {
 				"cost": 202.96,
-				"weight": 8830,
+				"weight": 8938,
 				"travel": {}
 			}
 		},
@@ -40,8 +40,8 @@
 			"description": "H to enable mouse aim mode\nSpace/Shift to increase/decrease collective\nALT A/D for Yaw\nW/S Pitch\nMouse 1 for guns\nMouse 2 for rockets",
 			"preview": "A scrap-built helicopter with guns and rockets.",
 			"measured": {
-				"cost": 78.1,
-				"weight": 1827,
+				"cost": 76.91,
+				"weight": 1853,
 				"travel": {
 					"air": true
 				}
