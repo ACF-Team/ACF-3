@@ -282,6 +282,16 @@ local function BuildBrowser()
 		Browser:Remove()
 	end
 
+	-- As on the AIO controller's menu page
+	local Rebind = vgui.Create("DButton", SideColumn)
+	Rebind:Dock(BOTTOM)
+	Rebind:DockMargin(0, 0, 0, 5)
+	Rebind:SetText("Rebind Keys")
+	Rebind:SetFont("ACF_Dupe_Control")
+	Rebind:SetTall(ElemH)
+
+	function Rebind:DoClick() ACF.OpenControllerBindsMenu() end
+
 	local SideScroll = vgui.Create("DScrollPanel", SideColumn)
 	SideScroll:Dock(FILL)
 
