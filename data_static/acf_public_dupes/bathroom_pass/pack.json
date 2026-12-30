@@ -22,73 +22,7 @@
 				},
 				"maxslope": 44,
 				"speed": 435,
-				"turntime": 3.4,
-				"features": {
-					"weapons": [
-						{
-							"name": "125C",
-							"count": 1,
-							"ammo": [
-								{
-									"name": "APFSDS",
-									"count": 12,
-									"pen": 431,
-									"velocity": 1200
-								},
-								{
-									"name": "HE",
-									"count": 3,
-									"pen": 71,
-									"blast": 19.1,
-									"velocity": 518
-								}
-							]
-						},
-						{
-							"name": "12.7MG",
-							"count": 2,
-							"ammo": [
-								{
-									"name": "AP",
-									"count": 1215,
-									"pen": 25,
-									"velocity": 965
-								}
-							]
-						}
-					],
-					"parts": [
-						{
-							"name": "40mm Smoke Launcher",
-							"model": "models/launcher/40mmsl.mdl",
-							"count": 5
-						},
-						{
-							"name": "Autoloader",
-							"model": "models/acf/autoloader_tractorbeam.mdl",
-							"count": 1
-						},
-						{
-							"name": "Dual Axis Turret Gyro",
-							"model": "models/acf/core/t_gyro.mdl",
-							"count": 1
-						}
-					],
-					"crew": [
-						{
-							"name": "Commander",
-							"count": 1
-						},
-						{
-							"name": "Driver",
-							"count": 1
-						},
-						{
-							"name": "Gunner",
-							"count": 1
-						}
-					]
-				}
+				"turntime": 3.4
 			}
 		},
 		{
@@ -109,73 +43,7 @@
 				},
 				"maxslope": 42,
 				"speed": 375,
-				"turntime": 5.5,
-				"features": {
-					"weapons": [
-						{
-							"name": "130C",
-							"count": 1,
-							"ammo": [
-								{
-									"name": "APFSDS",
-									"count": 14,
-									"pen": 650,
-									"velocity": 1469
-								},
-								{
-									"name": "HE",
-									"count": 4,
-									"pen": 78,
-									"blast": 20.6,
-									"velocity": 512
-								}
-							]
-						},
-						{
-							"name": "40LAC",
-							"count": 1,
-							"ammo": [
-								{
-									"name": "APCR",
-									"count": 330,
-									"pen": 84,
-									"velocity": 1062
-								}
-							]
-						}
-					],
-					"parts": [
-						{
-							"name": "Autoloader",
-							"model": "models/acf/autoloader_tractorbeam.mdl",
-							"count": 1
-						},
-						{
-							"name": "Dual Axis Turret Gyro",
-							"model": "models/acf/core/t_gyro.mdl",
-							"count": 2
-						},
-						{
-							"name": "Small Directional Radar",
-							"model": "models/radar/radar_sml.mdl",
-							"count": 1
-						}
-					],
-					"crew": [
-						{
-							"name": "Commander",
-							"count": 1
-						},
-						{
-							"name": "Driver",
-							"count": 1
-						},
-						{
-							"name": "Gunner",
-							"count": 2
-						}
-					]
-				}
+				"turntime": 5.5
 			}
 		}
 	]

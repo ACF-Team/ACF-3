@@ -76,10 +76,10 @@ jobs:
           DUPES: ${{ needs.changed.outputs.dupes }}
         run: python3 .github/dupecheck/report.py "$RUNNER_TEMP/gluatest-log-public.log" --only "$DUPES" --report "$GITHUB_STEP_SUMMARY" --strict
 
-  # Opens or updates one pull request with the values the dupe browser shows, for review
+  # Opens or updates one pull request with the measured costs and weights, for review
   update:
     needs: [changed, dupecheck, report]
-    # A failing dupe turns the report red, but its measured values still get updated
+    # A failing dupe turns the report red, but its cost and weight still get updated
     if: >-
       !cancelled() && needs.dupecheck.result == 'success' &&
       github.repository == 'ACF-Team/ACF-3' && github.ref == 'refs/heads/dev' && github.event_name != 'pull_request'
@@ -90,7 +90,7 @@ jobs:
     concurrency: dupe-measurements
     env:
       BRANCH: bot/dupe-measurements
-      TITLE: Update public dupe measurements
+      TITLE: Update public dupe costs and weights
       GH_TOKEN: ${{ github.token }}
 
     steps:
@@ -117,7 +117,7 @@ jobs:
       - name: Open or update the pull request
         run: |
           if git diff --quiet; then
-            echo "The measured values are up to date."
+            echo "Costs and weights are up to date."
             exit 0
           fi
 

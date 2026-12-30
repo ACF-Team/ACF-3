@@ -241,93 +241,6 @@ local function Split( Breakdown )
     return Parts
 end
 
--- What the dupe browser lists on a hovered tile
-local PartClasses = {
-    acf_turret_gyro = true, acf_turret_computer = true, acf_autoloader = true, acf_radar = true, acf_irst = true, acf_optic = true
-}
-
--- Adds to the count of the entry with a name, which is created if the list doesn't have it, and returns the entry
-local function Tally( List, Name, Count )
-    for _, Entry in ipairs( List ) do
-        if Entry.name == Name then
-            Entry.count = Entry.count + Count
-
-            return Entry
-        end
-    end
-
-    local Entry = { name = Name, count = Count }
-    List[#List + 1] = Entry
-
-    return Entry
-end
-
-local function TallyWeapon( Weapons, Name, Count, Caliber )
-    local Weapon = Tally( Weapons, Name, Count )
-    Weapon.ammo, Weapon.caliber = Weapon.ammo or {}, Caliber
-
-    return Weapon
-end
-
-local function GunName( Gun ) return string.gsub( Gun.ShortName, "mm", "" ) end
-
--- Lists the crate's rounds under the weapon it feeds. Each ammo type shows the figures of its best penetrating round
-local function AddCrate( Weapons, Crate )
-    local Linked = next( Crate.Weapons )
-    if not IsValid( Linked ) or Crate.Weapon == "ACF.Guns.SmokeLauncher" then return end
-
-    -- Such as ACF.Missiles.AntiTankGuided.9M133
-    local Group, Missile = string.match( Crate.Weapon, "^(ACF%.Missiles%..+)%.([^%.]+)$" )
-    local Weapon = Missile and TallyWeapon( Weapons, Missile .. " " .. ACF.Classes.GetTypeByName( Group ).ID, 0, 0 )
-        or TallyWeapon( Weapons, GunName( Linked ), 0, Linked.Caliber )
-
-    for _, Kind in ipairs( Crate.RoundKinds ) do -- A crate can hold a mix
-        local Display = Kind.Ammo:GetDisplayData( Kind.BulletData )
-        local Type    = string.match( ACF.Classes.GetTypeName( Kind.Ammo:GetType() ), "[^%.]+$" )
-        local Round   = Tally( Weapon.ammo, Type, Kind.Target )
-        local Pen     = math.Round( Display.MaxPen or 0 )
-
-        if Pen >= ( Round.pen or 0 ) then
-            Round.pen      = Pen > 0 and Pen or nil
-            Round.blast    = Display.BlastRadius and math.Round( Display.BlastRadius, 1 )
-            Round.velocity = not Missile and math.Round( Kind.BulletData.MuzzleVel ) or nil
-        end
-    end
-end
-
-local function IsIdleGyro( Ent )
-    return Ent:GetClass() == "acf_turret_gyro" and not ( IsValid( Ent.Turret ) or IsValid( Ent["Turret-H"] ) or IsValid( Ent["Turret-V"] ) )
-end
-
-local function GetFeatures( Ents )
-    local Weapons, Parts, Crew = {}, {}, {}
-
-    for _, Ent in pairs( Ents ) do
-        if not IsValid( Ent ) or IsIdleGyro( Ent ) then continue end
-
-        local Class   = Ent:GetClass()
-        local IsSmoke = Class == "acf_gun" and Ent.Class == "ACF.Guns.SmokeLauncher"
-
-        if IsSmoke or PartClasses[Class] then Tally( Parts, Ent.Name or "Autoloader", 1 ).model = Ent:GetModel()
-        elseif Class == "acf_gun" then TallyWeapon( Weapons, GunName( Ent ), 1, Ent.Caliber )
-        elseif Class == "acf_ammo" then AddCrate( Weapons, Ent )
-        elseif Class == "acf_crew" then Tally( Crew, Ent.CrewType.Name, 1 ) end
-    end
-
-    -- Sorted, so an unchanged dupe always reads the same
-    table.SortByMember( Parts, "name", true )
-    table.SortByMember( Crew, "name", true )
-    table.sort( Weapons, function( A, B )
-        if A.caliber ~= B.caliber then return A.caliber > B.caliber end
-
-        return A.name < B.name
-    end )
-
-    for _, Weapon in ipairs( Weapons ) do table.SortByMember( Weapon.ammo, "name", true ) end
-
-    return { weapons = Weapons, parts = Parts, crew = Crew }
-end
-
 -- Returns the point cost, the physical mass in kg and the cost split
 local function Measure( Ents )
     local List, Weight = {}, 0
@@ -409,7 +322,7 @@ for _, Name in ipairs( GetDupes() ) do
             print( "ACFDUPE " .. util.TableToJSON( {
                 dupe = Name, cost = Cost, weight = Weight, settled = Settled,
                 firepower = Parts.firepower, mobility = Parts.mobility, armor = Parts.armor,
-                missing = Missing, baseplates = Baseplates, faults = Faults, features = GetFeatures( Ents )
+                missing = Missing, baseplates = Baseplates, faults = Faults
             } ) )
 
             done() -- The report job judges the results, so a failing dupe doesn't stop the server run

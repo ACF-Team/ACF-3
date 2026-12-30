@@ -1,6 +1,6 @@
 """Turns the dupe check's server log into a Markdown report, and can write the measured values to pack.json.
 
-The log comes from a server that runs the dupes' chips, so only known dupes, plain numbers and short names are taken from it.
+The log comes from a server that runs the dupes' chips, so only known dupes and plain numbers are taken from it.
 """
 import argparse
 import json
@@ -12,7 +12,6 @@ import sys
 
 PACKS = pathlib.Path(__file__).resolve().parents[2] / "data_static" / "acf_public_dupes"
 VALUES = ("cost", "weight", "firepower", "mobility", "armor")
-FEATURES = ("weapons", "parts", "crew", "name", "model", "count", "pen", "blast", "velocity", "ammo")
 
 
 def read_log(path):
@@ -38,15 +37,6 @@ def is_number(value):
 
 def number(value):
     return int(value) if value == int(value) else value
-
-
-def clean(value):
-    """Reduces a result's features to known keys, plain numbers and short names."""
-    if isinstance(value, dict):
-        return {key: clean(value[key]) for key in FEATURES if key in value}
-    if isinstance(value, list):
-        return [clean(item) for item in value]
-    return number(value) if is_number(value) else re.sub(r"[^\w /.-]", "", str(value), flags=re.ASCII)[:64]
 
 
 def cell(text):
@@ -119,19 +109,14 @@ def check(rows, write, only=None, pending=None):
             if row.get("settled") is not True or not all(is_number(row.get(key)) for key in VALUES):
                 incomplete.append((name, "cost or weight never settled"))
                 continue
-            if not isinstance(row.get("features"), dict):
-                incomplete.append((name, "no equipment listed"))
-                continue
 
             complete += 1
             old = dupe["measured"]
-            new = {**{key: number(row[key]) for key in VALUES}, "features": clean(row["features"])}
-            if all(new[key] == old.get(key) for key in new):
+            new = {key: number(row[key]) for key in VALUES}
+            if all(new[key] == old.get(key) for key in VALUES):
                 continue
 
-            listed = (new[key] if new[key] == old.get(key) else f"{old.get(key)} → {new[key]}" for key in VALUES)
-            equipment = "" if new["features"] == old.get("features") else "changed"
-            changes.append((name, *listed, equipment))
+            changes.append((name, *(new[key] if new[key] == old.get(key) else f"{old.get(key)} → {new[key]}" for key in VALUES)))
             dupe["measured"] = {**old, **new}
             changed = True
 
@@ -153,7 +138,7 @@ def check(rows, write, only=None, pending=None):
     if optional:
         parts.append(section(f"Warnings ({len(optional)})", table(fault_header, optional), True))
     if changes:
-        header = ("Dupe", "Cost", "Weight (kg)", "Firepower", "Mobility", "Armor", "Equipment")
+        header = ("Dupe", "Cost", "Weight (kg)", "Firepower", "Mobility", "Armor")
         parts.append(section("Measured value changes", table(header, changes)))
 
     return "\n\n".join(parts) + "\n", complete, failing

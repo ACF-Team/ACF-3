@@ -19,52 +19,6 @@
 				"armor": 8.11,
 				"travel": {
 					"water": true
-				},
-				"features": {
-					"weapons": [
-						{
-							"name": "20LAC",
-							"count": 1,
-							"ammo": [
-								{
-									"name": "APHE",
-									"count": 675,
-									"pen": 20,
-									"blast": 1.2,
-									"velocity": 731
-								}
-							]
-						},
-						{
-							"name": "9M133 ATGM",
-							"count": 0,
-							"ammo": [
-								{
-									"name": "HEAT",
-									"count": 16,
-									"pen": 1153,
-									"blast": 7.8
-								}
-							]
-						}
-					],
-					"parts": [
-						{
-							"name": "Autoloader",
-							"model": "models/acf/autoloader_tractorbeam.mdl",
-							"count": 2
-						}
-					],
-					"crew": [
-						{
-							"name": "Driver",
-							"count": 1
-						},
-						{
-							"name": "Gunner",
-							"count": 1
-						}
-					]
 				}
 			}
 		},
@@ -81,35 +35,7 @@
 				"firepower": 196.94,
 				"mobility": 0,
 				"armor": 1.02,
-				"travel": {},
-				"features": {
-					"weapons": [
-						{
-							"name": "280MO",
-							"count": 1,
-							"ammo": [
-								{
-									"name": "HE",
-									"count": 12,
-									"pen": 185,
-									"blast": 34.4,
-									"velocity": 283
-								}
-							]
-						}
-					],
-					"parts": [],
-					"crew": [
-						{
-							"name": "Gunner",
-							"count": 1
-						},
-						{
-							"name": "Loader",
-							"count": 4
-						}
-					]
-				}
+				"travel": {}
 			}
 		},
 		{
@@ -127,41 +53,6 @@
 				"armor": 2.68,
 				"travel": {
 					"air": true
-				},
-				"features": {
-					"weapons": [
-						{
-							"name": "12.7RAC",
-							"count": 1,
-							"ammo": [
-								{
-									"name": "AP",
-									"count": 2250,
-									"pen": 11,
-									"velocity": 803
-								}
-							]
-						},
-						{
-							"name": "40mm FFAR",
-							"count": 0,
-							"ammo": [
-								{
-									"name": "HEAT",
-									"count": 16,
-									"pen": 34,
-									"blast": 3.1
-								}
-							]
-						}
-					],
-					"parts": [],
-					"crew": [
-						{
-							"name": "Pilot",
-							"count": 2
-						}
-					]
 				}
 			}
 		},
@@ -181,55 +72,7 @@
 				"travel": {
 					"ground": true
 				},
-				"maxslope": 43,
-				"features": {
-					"weapons": [
-						{
-							"name": "155MO",
-							"count": 1,
-							"ammo": [
-								{
-									"name": "HE",
-									"count": 12,
-									"pen": 98,
-									"blast": 22.8,
-									"velocity": 270
-								}
-							]
-						},
-						{
-							"name": "7.62MG",
-							"count": 1,
-							"ammo": [
-								{
-									"name": "AP",
-									"count": 840,
-									"pen": 10,
-									"velocity": 965
-								}
-							]
-						}
-					],
-					"parts": [],
-					"crew": [
-						{
-							"name": "Commander",
-							"count": 1
-						},
-						{
-							"name": "Driver",
-							"count": 1
-						},
-						{
-							"name": "Gunner",
-							"count": 1
-						},
-						{
-							"name": "Loader",
-							"count": 1
-						}
-					]
-				}
+				"maxslope": 43
 			}
 		}
 	]

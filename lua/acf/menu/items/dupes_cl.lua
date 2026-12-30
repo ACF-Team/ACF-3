@@ -54,139 +54,6 @@ local CostBars = {
 	{ Label = "Armor", Column = "armorcost", Color = Color(150, 200, 90) },
 }
 
--- The preview, cut at a word to fit a number of lines
-local function ParsePreview(Text, Width, Lines)
-	local function Parse(String) return markup.Parse("<font=ACF_Dupe_Label><colour=255,255,255>" .. markup.Escape(String) .. "</colour></font>", Width) end
-
-	surface.SetFont("ACF_Dupe_Label")
-	local _, LineH = surface.GetTextSize("A")
-	local Parsed = Parse(Text)
-
-	while Parsed:GetHeight() > LineH * Lines + 1 and Text:find(" ") do
-		Text = Text:match("^(.*) ")
-		Parsed = Parse(Text .. "...")
-	end
-
-	return Parsed
-end
-
-local CrewIcon    = Material("icon16/user.png")
-local IconBacking = Color(225, 225, 225)
-
--- What a tile lists about its vehicle when hovered, as text and icons that flow left to right.
--- One with Break starts a row if there is room, one with Fixed always does
-local function ListFeatures(Features)
-	local Items = {}
-	local function Add(Item) Items[#Items + 1] = Item end
-	local function Label(Entry) return (Entry.count > 1 and Entry.count .. "x " or "") .. Entry.name end
-
-	for _, Weapon in ipairs(Features.weapons or {}) do
-		Add({ Text = Label(Weapon), Break = true, Shells = #Weapon.ammo })
-
-		for _, Round in ipairs(Weapon.ammo) do
-			local Type = ACF.Classes.GetTypeByName("ACF.Ammunition." .. Round.name)
-			local Tip = { Weapon.name .. " " .. Round.name, "Rounds: " .. Round.count }
-
-			if Round.pen then Tip[#Tip + 1] = (Round.name == "HE" and "Fragment penetration: " or "Penetration: ") .. Round.pen .. " mm" end
-			if Round.blast then Tip[#Tip + 1] = "Blast radius: " .. Round.blast .. " m" end
-			if Round.velocity then Tip[#Tip + 1] = "Muzzle velocity: " .. Round.velocity .. " m/s" end
-
-			Add({ Icon = Material(Type and Type.SpawnIcon or "icon16/help.png", "smooth"), Shell = true, Tip = Tip })
-		end
-	end
-
-	for i, Part in ipairs(Features.parts or {}) do Add({ Model = Part.model, Tip = { Label(Part) }, Fixed = i == 1 }) end
-
-	local Crew = {}
-	for i, Role in ipairs(Features.crew or {}) do Crew[i] = Role.count .. "x " .. Role.name end
-
-	if Crew[1] then Add({ Icon = CrewIcon, Tip = Crew, Fixed = #Features.parts == 0 }) end
-
-	return Items
-end
-
--- A box of details beside the cursor, kept inside the tile
-local function DrawTip(Lines, X, Y, TileW, TileH)
-	surface.SetFont("ACF_Dupe_Small")
-
-	local Width, LineH = 0, select(2, surface.GetTextSize("A"))
-	for _, Line in ipairs(Lines) do Width = math.max(surface.GetTextSize(Line), Width) end
-
-	local W, H = Width + 10, #Lines * LineH + 8
-	X = math.Clamp(X + 10, 0, math.max(TileW - W, 0))
-	Y = Y + H + 14 > TileH and Y - H - 4 or Y + 14
-
-	draw.RoundedBox(4, X, Y, W, H, color_black)
-	for i, Line in ipairs(Lines) do draw.SimpleText(Line, "ACF_Dupe_Small", X + 5, Y + 4 + (i - 1) * LineH, color_white) end
-end
-
--- Places the items and returns functions that draw them and find the one at a position, or nothing if there are none.
--- Weapons are run together if the list is taller than Room. GetTop is given its height and returns where it starts
-local function LayoutFeatures(Features, Parent, Left, Width, Room, GetTop)
-	local Items = ListFeatures(Features)
-	if not Items[1] then return end
-
-	surface.SetFont("ACF_Dupe_Small")
-	local Size = select(2, surface.GetTextSize("A")) + 6
-
-	local function Place(Compact)
-		local X, Y = 0, 0
-
-		for _, Item in ipairs(Items) do
-			local W = Item.Text and surface.GetTextSize(Item.Text) or Size
-			local Tail = Item.Shells and 6 + Item.Shells * (Size + 1) or 0 -- A weapon wraps along with its shells
-
-			if X > 0 and (Item.Fixed or (Item.Break and not Compact) or X + W + Tail > Width) then X, Y = 0, Y + Size + 1 end
-
-			Item.X, Item.Y = Left + X, Y
-			X = X + W + (Item.Shell and 1 or 6)
-		end
-
-		return Y + Size
-	end
-
-	local ListH = Place()
-	if ListH > Room then ListH = Place(true) end
-
-	local Top = GetTop(ListH)
-	for _, Item in ipairs(Items) do
-		Item.Y = Item.Y + Top
-
-		if Item.Model then
-			Item.Image = vgui.Create("ModelImage", Parent)
-			Item.Image:SetPos(Item.X, Item.Y)
-			Item.Image:SetSize(Size, Size)
-			Item.Image:SetModel(Item.Model)
-			Item.Image:SetMouseInputEnabled(false)
-			Item.Image:SetPaintedManually(true)
-		end
-	end
-
-	return function(Fade)
-		local Alpha = 255 * Fade
-
-		for _, Item in ipairs(Items) do
-			if Item.Shell or Item.Image then draw.RoundedBox(3, Item.X, Item.Y, Size, Size, ColorAlpha(IconBacking, Alpha)) end
-
-			if Item.Text then
-				draw.SimpleText(Item.Text, "ACF_Dupe_Small", Item.X, Item.Y + 3, ColorAlpha(CostBars[1].Color, Alpha))
-			elseif Item.Icon then
-				surface.SetMaterial(Item.Icon)
-				surface.SetDrawColor(255, 255, 255, Alpha)
-				surface.DrawTexturedRect(Item.X, Item.Y, Size, Size)
-			else
-				surface.SetAlphaMultiplier(Fade)
-				Item.Image:PaintManual()
-				surface.SetAlphaMultiplier(1)
-			end
-		end
-	end, function(X, Y)
-		for _, Item in ipairs(Items) do
-			if Item.Tip and X >= Item.X and X < Item.X + Size and Y >= Item.Y and Y < Item.Y + Size then return Item.Tip end
-		end
-	end
-end
-
 local function LoadDupe(name, path)
 	local read = file.Read(path, "GAME")
 	local success, dupe, info, moreinfo = AdvDupe2.Decode(read)
@@ -239,7 +106,7 @@ local function BuildBrowser()
 		InsertRow("PackData", "packid, packname, author, contact", DupePack, Pack.name, Pack.author, Pack.contact)
 		for _, Dupe in ipairs(Pack.dupes) do
 			local Measured = Dupe.measured
-			InsertRow("DupeData", "path, name, cost, weight, firepowercost, mobilitycost, armorcost, features, type, mobility, packid, description, preview", Dupe.path, Dupe.name, Measured.cost, Measured.weight, Measured.firepower, Measured.mobility, Measured.armor, util.TableToJSON(Measured.features or {}), Dupe.type, Dupe.mobility, DupePack, Dupe.description, Dupe.preview)
+			InsertRow("DupeData", "path, name, cost, weight, firepowercost, mobilitycost, armorcost, type, mobility, packid, description, preview", Dupe.path, Dupe.name, Measured.cost, Measured.weight, Measured.firepower, Measured.mobility, Measured.armor, Dupe.type, Dupe.mobility, DupePack, Dupe.description, Dupe.preview)
 		end
 	end
 
@@ -252,7 +119,6 @@ local function BuildBrowser()
 
 	surface.CreateFont("ACF_Dupe_Title", { font = "Roboto", size = math.max(10, math.Round(18 * FontScale)), weight = 850, antialias = true })
 	surface.CreateFont("ACF_Dupe_Label", { font = "Roboto", size = math.max(10, math.Round(14 * FontScale)), weight = 650, antialias = true })
-	surface.CreateFont("ACF_Dupe_Small", { font = "Roboto", size = math.max(10, math.Round(16 * FontScale)), weight = 600, antialias = true })
 	surface.CreateFont("ACF_Dupe_Control", { font = "Roboto", size = math.max(10, math.Round(14 * FontScale)), weight = 550, antialias = true })
 
 	local ElemH = math.max(18, math.Round(22 * FontScale))
@@ -456,7 +322,7 @@ local function BuildBrowser()
 			Name = Name .. "..."
 		end
 
-		local Preview = dupe.preview ~= "" and ParsePreview(dupe.preview, sz - 10, 2)
+		local Preview = dupe.preview ~= "" and markup.Parse("<font=ACF_Dupe_Label><colour=255,255,255>" .. markup.Escape(dupe.preview) .. "</colour></font>", sz - 10)
 		local Fade = 0
 
 		local Bars, LabelW, ValueW = {}, 0, 0
@@ -470,28 +336,12 @@ local function BuildBrowser()
 			LabelW = math.max(surface.GetTextSize(Bar.Label), LabelW)
 			ValueW = math.max(surface.GetTextSize(Value), ValueW)
 		end
-
-		-- Between the preview and the bars. The preview gives up lines when the list needs the room
-		local Bottom = sz - StripH - #Bars * TextH - 3
-		local function Below() return StripH + 4 + (Preview and Preview:GetHeight() + 4 or 0) end
-
-		local List, FindTip = LayoutFeatures(util.JSONToTable(dupe.features) or {}, Icon.m_Image, 5, sz - 10, Bottom - Below(), function(ListH)
-			local Room = Bottom - ListH
-
-			if Preview and Below() > Room then Preview = ParsePreview(dupe.preview, sz - 10, 1) end
-			if Below() > Room then Preview = false end
-
-			return Below()
-		end)
-
-		local Tipped = false
-		Icon.m_Image.PaintOver = function(Image, w, h) -- On the image, as selecting replaces the button's PaintOver
+		Icon.m_Image.PaintOver = function(_, w, h) -- On the image, as selecting replaces the button's PaintOver
 			Fade = math.Approach(Fade, Icon:IsHovered() and 1 or 0, RealFrameTime() * 5) -- Takes 0.2 s each way
-			if (Preview or List or Bars[1]) and Fade > 0 then
-				surface.SetDrawColor(0, 0, 0, 215 * Fade)
+			if (Preview or Bars[1]) and Fade > 0 then
+				surface.SetDrawColor(0, 0, 0, 180 * Fade)
 				surface.DrawRect(0, StripH, w, h - StripH * 2)
 				if Preview then Preview:Draw(5, StripH + 4, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 255 * Fade) end
-				if List then List(Fade) end
 
 				-- Stacked against the bottom strip
 				local Alpha = 255 * Fade
@@ -519,17 +369,6 @@ local function BuildBrowser()
 			draw.SimpleTextOutlined(Cost, "ACF_Dupe_Label", w - 5, 3, color_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP, 1, color_black)
 			draw.SimpleTextOutlined(dupe.type, "ACF_Dupe_Label", 5, h - 3, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_BOTTOM, 1, color_black)
 			draw.SimpleTextOutlined(dupe.packname, "ACF_Dupe_Label", w - 5, h - 3, color_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_BOTTOM, 1, color_black)
-
-			local X, Y = Image:CursorPos()
-			local Tip = FindTip and Icon:IsHovered() and FindTip(X, Y)
-
-			if Tip then DrawTip(Tip, X, Y, w, h) end
-
-			-- The tile's own tooltip would cover the popup
-			if Tipped ~= (Tip ~= nil) then
-				Tipped = Tip ~= nil
-				if Tipped then EndTooltip(Icon) else ChangeTooltip(Icon) end
-			end
 		end
 		return Icon
 	end

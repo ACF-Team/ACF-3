@@ -22,78 +22,7 @@
 				},
 				"maxslope": 44,
 				"speed": 580,
-				"turntime": 3.2,
-				"features": {
-					"weapons": [
-						{
-							"name": "125C",
-							"count": 1,
-							"ammo": [
-								{
-									"name": "APFSDS",
-									"count": 14,
-									"pen": 262,
-									"velocity": 1355
-								}
-							]
-						},
-						{
-							"name": "12.7MG",
-							"count": 1,
-							"ammo": [
-								{
-									"name": "AP",
-									"count": 216,
-									"pen": 25,
-									"velocity": 965
-								}
-							]
-						},
-						{
-							"name": "7.62MG",
-							"count": 1,
-							"ammo": [
-								{
-									"name": "AP",
-									"count": 792,
-									"pen": 10,
-									"velocity": 965
-								}
-							]
-						}
-					],
-					"parts": [
-						{
-							"name": "50mm Smoke Launcher",
-							"model": "models/launcher/40mmsl.mdl",
-							"count": 3
-						},
-						{
-							"name": "Autoloader",
-							"model": "models/acf/autoloader_tractorbeam.mdl",
-							"count": 1
-						},
-						{
-							"name": "Dual Axis Turret Gyro",
-							"model": "models/acf/core/t_gyro.mdl",
-							"count": 1
-						}
-					],
-					"crew": [
-						{
-							"name": "Commander",
-							"count": 1
-						},
-						{
-							"name": "Driver",
-							"count": 1
-						},
-						{
-							"name": "Gunner",
-							"count": 1
-						}
-					]
-				}
+				"turntime": 3.2
 			}
 		}
 	]
