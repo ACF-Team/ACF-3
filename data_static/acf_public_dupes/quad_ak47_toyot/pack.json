@@ -12,12 +12,11 @@
 			"description": "R unlocks/locks the turret",
 			"preview": "A good early game vehicle for lightly armored aircraft and infantry. 12mm RHA armor all round and 25mm for the grill.",
 			"measured": {
-				"cost": 62.59,
-				"weight": 4505,
+				"cost": 62.86,
+				"weight": 4535,
 				"travel": {
 					"ground": true
-				},
-				"crc": "2025879512"
+				}
 			}
 		}
 	]

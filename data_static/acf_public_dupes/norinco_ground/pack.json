@@ -19,8 +19,7 @@
 				},
 				"maxslope": 30,
 				"speed": 525,
-				"turntime": 3.7,
-				"crc": "2697456643"
+				"turntime": 3.7
 			}
 		},
 		{
@@ -38,8 +37,7 @@
 				},
 				"maxslope": 31,
 				"speed": 555,
-				"turntime": 3.2,
-				"crc": "1110620351"
+				"turntime": 3.2
 			}
 		},
 		{
@@ -57,8 +55,7 @@
 				},
 				"maxslope": 31,
 				"speed": 545,
-				"turntime": 3.5,
-				"crc": "624440944"
+				"turntime": 3.5
 			}
 		},
 		{
@@ -69,15 +66,14 @@
 			"description": "",
 			"preview": "A wheeled light tank with a cannon, machine gun and smoke launchers.",
 			"measured": {
-				"cost": 179.31,
-				"weight": 13478,
+				"cost": 188.35,
+				"weight": 13309,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 32,
 				"speed": 670,
-				"turntime": 3.8,
-				"crc": "725754801"
+				"turntime": 3.8
 			}
 		},
 		{
@@ -88,15 +84,14 @@
 			"description": "",
 			"preview": "A wheeled fighting vehicle with an autocannon, machine gun and smoke launchers.",
 			"measured": {
-				"cost": 127.45,
-				"weight": 11899,
+				"cost": 133.86,
+				"weight": 11600,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 37,
 				"speed": 590,
-				"turntime": 3.3,
-				"crc": "258267012"
+				"turntime": 3.3
 			}
 		},
 		{
@@ -107,15 +102,14 @@
 			"description": "",
 			"preview": "A small wheeled transport with a machine gun.",
 			"measured": {
-				"cost": 40.74,
-				"weight": 4495,
+				"cost": 42.08,
+				"weight": 4693,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 37,
 				"speed": 615,
-				"turntime": 4.4,
-				"crc": "102252985"
+				"turntime": 4.4
 			}
 		},
 		{
@@ -126,15 +120,14 @@
 			"description": "",
 			"preview": "A wheeled transport with a machine gun.",
 			"measured": {
-				"cost": 62.05,
-				"weight": 8120,
+				"cost": 68.48,
+				"weight": 8861,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 43,
 				"speed": 485,
-				"turntime": 2.2,
-				"crc": "231159703"
+				"turntime": 2.2
 			}
 		},
 		{
@@ -145,15 +138,14 @@
 			"description": "",
 			"preview": "A tracked anti-air vehicle with twin machine guns.",
 			"measured": {
-				"cost": 99.7,
-				"weight": 12841,
+				"cost": 103.9,
+				"weight": 13525,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 31,
 				"speed": 455,
-				"turntime": 4.9,
-				"crc": "1146871788"
+				"turntime": 4.9
 			}
 		},
 		{
@@ -164,8 +156,8 @@
 			"description": "",
 			"preview": "An amphibious light tank with a cannon and a machine gun.",
 			"measured": {
-				"cost": 159.02,
-				"weight": 16701,
+				"cost": 156.95,
+				"weight": 10272,
 				"travel": {
 					"ground": true,
 					"water": true
@@ -173,8 +165,7 @@
 				"maxslope": 31,
 				"swim": 2.2,
 				"speed": 320,
-				"turntime": 4.0,
-				"crc": "2746835748"
+				"turntime": 4.0
 			}
 		},
 		{
@@ -185,15 +176,14 @@
 			"description": "",
 			"preview": "A tracked self-propelled howitzer with a machine gun.",
 			"measured": {
-				"cost": 223.76,
-				"weight": 18546,
+				"cost": 238.83,
+				"weight": 19772,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 28,
 				"speed": 455,
-				"turntime": 3.3,
-				"crc": "1309573814"
+				"turntime": 3.3
 			}
 		}
 	]
