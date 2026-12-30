@@ -13,7 +13,7 @@
 			"preview": "Y-266 (Y-2 family): 28t light-medium tank, 13.5 hp/ton mobility, TRM 3 115mm gun (APDS/HE/HEATFS), 14.5mm MG, 384hp engine/601L fuel, stabilized electric turret. Multi-theater camo.",
 			"measured": {
 				"cost": 337.93,
-				"weight": 28876,
+				"weight": 28898,
 				"travel": {
 					"ground": true
 				},

@@ -13,7 +13,7 @@
 			"preview": "A cheap main battle tank made in an even cheaper warehouse. Versatile?",
 			"measured": {
 				"cost": 479.21,
-				"weight": 46592,
+				"weight": 46614,
 				"travel": {
 					"ground": true
 				},
@@ -31,7 +31,7 @@
 			"preview": "Not a shed.",
 			"measured": {
 				"cost": 454.92,
-				"weight": 43866,
+				"weight": 43893,
 				"travel": {
 					"ground": true
 				},

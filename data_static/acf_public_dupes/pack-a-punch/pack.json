@@ -13,7 +13,7 @@
 			"preview": "T85M Tempere 2.\n700Hp, 80Km/h max, 28.8 hp/ton.",
 			"measured": {
 				"cost": 285.16,
-				"weight": 23916,
+				"weight": 23937,
 				"travel": {
 					"ground": true
 				},
