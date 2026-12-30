@@ -152,7 +152,7 @@ local function BuildBrowser()
 	local Rebind = vgui.Create("DButton", SideColumn)
 	Rebind:Dock(BOTTOM)
 	Rebind:DockMargin(0, 0, 0, 5)
-	Rebind:SetText("Rebind Keys")
+	Rebind:SetText("View/Change AIO Keybinds")
 	Rebind:SetFont("ACF_Dupe_Control")
 	Rebind:SetTall(ElemH)
 
@@ -333,7 +333,7 @@ local function BuildBrowser()
 			local Points = tonumber(dupe[Bar.Column])
 			if not Points then continue end -- Not measured yet
 
-			local Value = "$" .. math.Round(Points)
+			local Value = math.Round(Points) .. "p"
 			local Share = math.Clamp(Points / math.max(tonumber(dupe.cost), 1), 0, 1)
 			Bars[#Bars + 1] = { Label = Bar.Label, Color = Bar.Color, Value = Value, Share = Share }
 			LabelW = math.max(surface.GetTextSize(Bar.Label), LabelW)
