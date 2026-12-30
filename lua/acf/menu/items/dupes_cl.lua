@@ -443,7 +443,7 @@ local function BuildBrowser()
 			Panel:InvalidateLayout(true) -- What DImageButton does by default
 			ShowInfo(dupe)
 		end
-		local Cost = "$" .. math.Round(tonumber(dupe.cost))
+		local Cost = math.Round(tonumber(dupe.cost)) .. "p"
 
 		-- Shorten names that would run into the cost
 		surface.SetFont("ACF_Dupe_Label")
