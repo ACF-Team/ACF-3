@@ -50,7 +50,6 @@ ACF.RegisterClassLink("acf_exhaust", "acf_engine", function(Exhaust, Engine)
 	local Engines = Exhaust:ACF_GetUserVar("Engines")
 
 	if Engines[Engine] then return false, "This exhaust is already linked to this engine." end
-	if not Engine.FuelTypes[Diesel] then return false, "Only an engine that can burn diesel can feed an exhaust." end
 	if Exhaust:GetPos():DistToSqr(Engine:GetPos()) > MaxDistance then return false, "This engine is too far away from this exhaust." end
 
 	Engines[Engine] = true
