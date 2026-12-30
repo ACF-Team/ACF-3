@@ -1035,8 +1035,13 @@ do	-- Spawn and Update funcs
 			if not IsValid(self) then return end
 			SelfTbl = ENTITY.GetTable(self)
 
-			if IsValid(SelfTbl.ACF_TurretAncestor) then
-				SelfTbl.ACF_TurretAncestor:UpdateTurretMass(true)
+			local Ancestor = SelfTbl.ACF_TurretAncestor
+
+			if IsValid(Ancestor) then
+				Ancestor:UpdateTurretMass(true)
+
+				-- A stale ancestor can end up as our child, and the two then update each other forever
+				if not Contraption.HasAncestor(self, Ancestor) then SelfTbl.ACF_TurretAncestor = nil end
 			end
 
 			BuildWatchlist(self)
