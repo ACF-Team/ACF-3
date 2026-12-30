@@ -12,8 +12,11 @@
 			"description": "",
 			"preview": "A cheap wheeled armored carrier with a machine gun.",
 			"measured": {
-				"cost": 39,
-				"weight": 2400
+				"cost": 39.41,
+				"weight": 2408,
+				"firepower": 13.0,
+				"mobility": 13.15,
+				"armor": 10.27
 			}
 		},
 		{
@@ -24,8 +27,11 @@
 			"description": "",
 			"preview": "A wheeled fighting vehicle with a 60 mm autocannon.",
 			"measured": {
-				"cost": 350,
-				"weight": 36200
+				"cost": 295.72,
+				"weight": 36188,
+				"firepower": 138.34,
+				"mobility": 37.96,
+				"armor": 114.42
 			}
 		},
 		{
@@ -36,8 +42,11 @@
 			"description": "",
 			"preview": "A main battle tank with a 105 mm cannon, machine gun and smoke launchers.",
 			"measured": {
-				"cost": 332,
-				"weight": 34800
+				"cost": 332.27,
+				"weight": 34838,
+				"firepower": 123.02,
+				"mobility": 38.19,
+				"armor": 164.06
 			}
 		},
 		{
@@ -48,8 +57,11 @@
 			"description": "",
 			"preview": "A main battle tank with a 120 mm cannon and a machine gun.",
 			"measured": {
-				"cost": 343,
-				"weight": 39200
+				"cost": 343.2,
+				"weight": 39181,
+				"firepower": 116.87,
+				"mobility": 51.01,
+				"armor": 168.32
 			}
 		},
 		{
@@ -60,8 +72,11 @@
 			"description": "",
 			"preview": "A main battle tank with a 125 mm cannon and a machine gun.",
 			"measured": {
-				"cost": 357,
-				"weight": 41100
+				"cost": 356.29,
+				"weight": 40845,
+				"firepower": 132.69,
+				"mobility": 43.38,
+				"armor": 174.22
 			}
 		},
 		{
@@ -72,8 +87,11 @@
 			"description": "",
 			"preview": "A light self-propelled gun with a 75 mm cannon and a machine gun.",
 			"measured": {
-				"cost": 168,
-				"weight": 11700
+				"cost": 168.1,
+				"weight": 11653,
+				"firepower": 75.63,
+				"mobility": 23.24,
+				"armor": 64.23
 			}
 		},
 		{
@@ -84,8 +102,11 @@
 			"description": "",
 			"preview": "A wheeled self-propelled gun with a 203 mm howitzer.",
 			"measured": {
-				"cost": 309,
-				"weight": 18600
+				"cost": 308.95,
+				"weight": 18583,
+				"firepower": 203.69,
+				"mobility": 26.84,
+				"armor": 72.42
 			}
 		}
 	]

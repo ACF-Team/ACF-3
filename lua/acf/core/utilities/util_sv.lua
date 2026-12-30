@@ -7,7 +7,7 @@ function ACF.DupeTable(Value)
 end
 
 do -- Combat state
-	local CombatTimeout = 30 / engine.TickInterval() -- 30 seconds
+	local CombatTimeout = 15 / engine.TickInterval() -- 15 seconds
 
 	--- Whether an entity's contraption has fired a weapon or taken prop damage recently.
 	--- Shared by anything that should pause while a vehicle is actively fighting (crew health
@@ -16,6 +16,14 @@ do -- Combat state
 	function ACF.IsContraptionInCombat(Entity)
 		local Contraption = Entity:CFW_GetContraption()
 		return Contraption and Contraption.InCombat and (engine.TickCount() - Contraption.InCombat) < CombatTimeout
+	end
+
+	--- Seconds until an entity's contraption leaves combat, 0 if it isn't in it
+	--- @param Entity table Any entity belonging to the contraption to check
+	function ACF.GetCombatTimeLeft(Entity)
+		if not ACF.IsContraptionInCombat(Entity) then return 0 end
+
+		return (CombatTimeout - (engine.TickCount() - Entity:CFW_GetContraption().InCombat)) * engine.TickInterval()
 	end
 end
 

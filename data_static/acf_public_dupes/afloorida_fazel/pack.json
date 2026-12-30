@@ -14,10 +14,12 @@
 			"measured": {
 				"cost": 190.68,
 				"weight": 3663,
+				"firepower": 162.95,
+				"mobility": 15.78,
+				"armor": 8.11,
 				"travel": {
 					"water": true
-				},
-				"crc": "2104899301"
+				}
 			}
 		},
 		{
@@ -28,10 +30,12 @@
 			"description": "Mouse 1 to fire\nCTRL to change view",
 			"preview": "A makeshift mortar emplacement.",
 			"measured": {
-				"cost": 203.43,
-				"weight": 8052,
-				"travel": {},
-				"crc": "2552534612"
+				"cost": 202.96,
+				"weight": 8938,
+				"firepower": 196.94,
+				"mobility": 0,
+				"armor": 1.02,
+				"travel": {}
 			}
 		},
 		{
@@ -42,12 +46,14 @@
 			"description": "H to enable mouse aim mode\nSpace/Shift to increase/decrease collective\nALT A/D for Yaw\nW/S Pitch\nMouse 1 for guns\nMouse 2 for rockets",
 			"preview": "A scrap-built helicopter with guns and rockets.",
 			"measured": {
-				"cost": 77.22,
-				"weight": 1630,
+				"cost": 76.91,
+				"weight": 1853,
+				"firepower": 48.97,
+				"mobility": 15.25,
+				"armor": 2.68,
 				"travel": {
 					"air": true
-				},
-				"crc": "4152969534"
+				}
 			}
 		},
 		{
@@ -60,11 +66,13 @@
 			"measured": {
 				"cost": 128.24,
 				"weight": 5363,
+				"firepower": 90.15,
+				"mobility": 19.58,
+				"armor": 13.5,
 				"travel": {
 					"ground": true
 				},
-				"maxslope": 43,
-				"crc": "2804298122"
+				"maxslope": 43
 			}
 		}
 	]

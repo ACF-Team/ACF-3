@@ -12,15 +12,17 @@
 			"description": "",
 			"preview": "A cheap main battle tank made in an even cheaper warehouse. Versatile?",
 			"measured": {
-				"cost": 410.39,
-				"weight": 36967,
+				"cost": 479.21,
+				"weight": 46614,
+				"firepower": 159.94,
+				"mobility": 37.75,
+				"armor": 277.52,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 44,
 				"speed": 435,
-				"turntime": 3.4,
-				"crc": "395090549"
+				"turntime": 3.4
 			}
 		},
 		{
@@ -33,13 +35,15 @@
 			"measured": {
 				"cost": 454.92,
 				"weight": 43893,
+				"firepower": 214.97,
+				"mobility": 45.1,
+				"armor": 189.85,
 				"travel": {
 					"ground": true
 				},
 				"maxslope": 42,
 				"speed": 375,
-				"turntime": 5.5,
-				"crc": "1476978467"
+				"turntime": 5.5
 			}
 		}
 	]

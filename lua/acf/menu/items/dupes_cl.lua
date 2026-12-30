@@ -47,6 +47,13 @@ local function InsertRow(name, columns, ...)
 	sql.Query("INSERT INTO " .. name .. " (" .. columns .. ") VALUES (" .. table.concat(values, ", ") .. ")")
 end
 
+-- The point costs shown when hovering a tile, as bars filled by their share of the dupe's cost
+local CostBars = {
+	{ Label = "Firepower", Column = "firepowercost", Color = Color(230, 90, 70) },
+	{ Label = "Mobility", Column = "mobilitycost", Color = Color(80, 160, 235) },
+	{ Label = "Armor", Column = "armorcost", Color = Color(150, 200, 90) },
+}
+
 local function LoadDupe(name, path)
 	local read = file.Read(path, "GAME")
 	local success, dupe, info, moreinfo = AdvDupe2.Decode(read)
@@ -98,7 +105,8 @@ local function BuildBrowser()
 
 		InsertRow("PackData", "packid, packname, author, contact", DupePack, Pack.name, Pack.author, Pack.contact)
 		for _, Dupe in ipairs(Pack.dupes) do
-			InsertRow("DupeData", "path, name, cost, weight, type, mobility, packid, description, preview", Dupe.path, Dupe.name, Dupe.measured.cost, Dupe.measured.weight, Dupe.type, Dupe.mobility, DupePack, Dupe.description, Dupe.preview)
+			local Measured = Dupe.measured
+			InsertRow("DupeData", "path, name, cost, weight, firepowercost, mobilitycost, armorcost, type, mobility, packid, description, preview", Dupe.path, Dupe.name, Measured.cost, Measured.weight, Measured.firepower, Measured.mobility, Measured.armor, Dupe.type, Dupe.mobility, DupePack, Dupe.description, Dupe.preview)
 		end
 	end
 
@@ -306,12 +314,40 @@ local function BuildBrowser()
 
 		local Preview = dupe.preview ~= "" and markup.Parse("<font=ACF_Dupe_Label><colour=255,255,255>" .. markup.Escape(dupe.preview) .. "</colour></font>", sz - 10)
 		local Fade = 0
+
+		local Bars, LabelW, ValueW = {}, 0, 0
+		for _, Bar in ipairs(CostBars) do
+			local Points = tonumber(dupe[Bar.Column])
+			if not Points then continue end -- Not measured yet
+
+			local Value = "$" .. math.Round(Points)
+			local Share = math.Clamp(Points / math.max(tonumber(dupe.cost), 1), 0, 1)
+			Bars[#Bars + 1] = { Label = Bar.Label, Color = Bar.Color, Value = Value, Share = Share }
+			LabelW = math.max(surface.GetTextSize(Bar.Label), LabelW)
+			ValueW = math.max(surface.GetTextSize(Value), ValueW)
+		end
 		Icon.m_Image.PaintOver = function(_, w, h) -- On the image, as selecting replaces the button's PaintOver
 			Fade = math.Approach(Fade, Icon:IsHovered() and 1 or 0, RealFrameTime() * 5) -- Takes 0.2 s each way
-			if Preview and Fade > 0 then
+			if (Preview or Bars[1]) and Fade > 0 then
 				surface.SetDrawColor(0, 0, 0, 180 * Fade)
 				surface.DrawRect(0, StripH, w, h - StripH * 2)
-				Preview:Draw(5, StripH + 4, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 255 * Fade)
+				if Preview then Preview:Draw(5, StripH + 4, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 255 * Fade) end
+
+				-- Stacked against the bottom strip
+				local Alpha = 255 * Fade
+				local BarX, BarW = LabelW + 10, w - LabelW - ValueW - 20
+				for i, Bar in ipairs(Bars) do
+					local Y = h - StripH - (#Bars - i + 1) * TextH - 3
+					local Fill = Bar.Color
+
+					draw.SimpleText(Bar.Label, "ACF_Dupe_Label", 5, Y, ColorAlpha(color_white, Alpha))
+					draw.SimpleText(Bar.Value, "ACF_Dupe_Label", w - 5, Y, ColorAlpha(color_white, Alpha), TEXT_ALIGN_RIGHT)
+
+					surface.SetDrawColor(255, 255, 255, 40 * Fade)
+					surface.DrawRect(BarX, Y + TextH * 0.3, BarW, TextH * 0.4)
+					surface.SetDrawColor(Fill.r, Fill.g, Fill.b, Alpha)
+					surface.DrawRect(BarX, Y + TextH * 0.3, BarW * Bar.Share, TextH * 0.4)
+				end
 			end
 
 			-- Shade the top and bottom strips so the text reads over bright images
