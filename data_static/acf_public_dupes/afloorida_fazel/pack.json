@@ -12,12 +12,11 @@
 			"description": "WASD\nMouse 1 HMG\nMouse 2 ATGMs",
 			"preview": "The aliens have taken to the water.",
 			"measured": {
-				"cost": 190.68,
-				"weight": 3663,
+				"cost": 203.94,
+				"weight": 3638,
 				"travel": {
 					"water": true
-				},
-				"crc": "2104899301"
+				}
 			}
 		},
 		{
@@ -28,10 +27,9 @@
 			"description": "Mouse 1 to fire\nCTRL to change view",
 			"preview": "A makeshift mortar emplacement.",
 			"measured": {
-				"cost": 203.43,
-				"weight": 8052,
-				"travel": {},
-				"crc": "2552534612"
+				"cost": 202.96,
+				"weight": 8830,
+				"travel": {}
 			}
 		},
 		{
@@ -42,12 +40,11 @@
 			"description": "H to enable mouse aim mode\nSpace/Shift to increase/decrease collective\nALT A/D for Yaw\nW/S Pitch\nMouse 1 for guns\nMouse 2 for rockets",
 			"preview": "A scrap-built helicopter with guns and rockets.",
 			"measured": {
-				"cost": 77.22,
-				"weight": 1630,
+				"cost": 78.1,
+				"weight": 1827,
 				"travel": {
 					"air": true
-				},
-				"crc": "4152969534"
+				}
 			}
 		},
 		{
@@ -63,8 +60,7 @@
 				"travel": {
 					"ground": true
 				},
-				"maxslope": 43,
-				"crc": "2804298122"
+				"maxslope": 43
 			}
 		}
 	]

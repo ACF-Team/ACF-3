@@ -207,11 +207,17 @@ local function IsConvexArmored(Ent, ConvexID, Convex)
     return IsArmorSet(Convex.Material)
 end
 
+-- SProps detail models that don't need armor: light_a1 to light_d4, and antenna_32, 64 and 96
+local function IsArmorExempt(Model)
+    return string.match(Model, "^models/sprops/trans/lights/light_") or string.match(Model, "^models/sprops/trans/misc/antenna_")
+end
+
 -- Returns the IDs of an armorable entity's convexes that have no armor set
 local function GetUnarmoredConvexes(Ent)
     local Mesh      = Ent.ACF_Volumetric_Mesh
     local Unarmored = {}
-    if not Mesh or Ent.IsACFEntity or Ent.ACF_PreventArmoring or Ent:IsVehicle() then return Unarmored end
+    if not Mesh or Ent.IsACFEntity or Ent.ACF_PreventArmoring or Ent:IsVehicle() or IsArmorExempt(Ent:GetModel()) then return Unarmored end
+    if not IsValid(Ent:GetParent()) then return Unarmored end -- Physical entities like axles and wheels don't need armor
 
     for ConvexID, Convex in ipairs(Mesh.Convexes) do
         if not IsConvexArmored(Ent, ConvexID, Convex) then table.insert(Unarmored, ConvexID) end
@@ -295,11 +301,22 @@ end, function(Env)
     end
 end, "Ensure all guns and racks are linked to ammo crates, and all ammo crates are linked to guns or racks")
 
+-- Guidance types that steer from a computer, the others are unguided or have their own seeker
+local ComputerGuidance = {
+    ["Radio (MCLOS)"]  = true,
+    ["Radio (SACLOS)"] = true,
+    ["Wire (MCLOS)"]   = true,
+    ["Wire (SACLOS)"]  = true,
+    ["Laser"]          = true,
+    ["GPS Guided"]     = true,
+}
+
 RegisterTest("Links", "Guidance", "Links/Guidance", Severity.Functional, function(Env)
     local Faults = {}
     for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_rack, {"Computer"})) do
         for crate in pairs(e:ACF_GetUserVar("Crates") or {}) do
-            if crate.Guidance ~= "Dumb" then table.insert(Faults, {Ent = e, Msg = "Guided rack needs link to guidance computer"}) break end
+            local Missile = crate:ACF_GetUserVar("Weapon") -- Guidance is a setting of the crate's missile
+            if Missile and Missile.Guidance and ComputerGuidance[Missile.Guidance.Name] then table.insert(Faults, {Ent = e, Msg = "Guided rack needs link to guidance computer"}) break end
         end
     end
     for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_computer, {"Weapons"})) do table.insert(Faults, {Ent = e, Msg = "Guidance computer needs link to guns or racks"}) end

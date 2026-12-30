@@ -1,0 +1,132 @@
+name: Public Dupe Check
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+    - 'data_static/acf_public_dupes/**'
+    - 'lua/tests/acf_dupes/**'
+    - '.github/dupecheck/**'
+    - '.github/workflows/dupecheck.yml'
+  push:
+    branches:
+      - "dev"
+    paths:
+    - 'data_static/acf_public_dupes/**'
+    - 'lua/tests/acf_dupes/**'
+    - '.github/dupecheck/**'
+    - '.github/workflows/dupecheck.yml'
+
+jobs:
+  changed:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      dupes: ${{ steps.changed.outputs.dupes }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # A manual run has nothing to compare with, so it checks every dupe
+      - name: List the changed dupes
+        id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          dupes="$(python3 .github/dupecheck/changed.py "${BASE:+$BASE...HEAD}${BEFORE:+$BEFORE..HEAD}")"
+          echo "dupes=$dupes" >> "$GITHUB_OUTPUT"
+          echo "Dupes to check: ${dupes:-none}"
+
+  dupecheck:
+    needs: changed
+    if: needs.changed.outputs.dupes != ''
+    uses: CFC-Servers/GLuaTest/.github/workflows/run_tests.yml@main
+
+    with:
+      requirements: .github/dupecheck/requirements.txt
+      server-cfg: .github/dupecheck/server.cfg
+      timeout: "10"
+      additional-setup: |
+        echo "${{ needs.changed.outputs.dupes }}" > garrysmod_override/addons/project/data_static/acf_dupecheck.txt
+      logs-as-artifact: "true"
+
+  report:
+    needs: [changed, dupecheck]
+    if: ${{ !cancelled() && needs.dupecheck.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: gluatest-log-public
+          path: ${{ runner.temp }}
+
+      - name: Write the report
+        env:
+          DUPES: ${{ needs.changed.outputs.dupes }}
+        run: python3 .github/dupecheck/report.py "$RUNNER_TEMP/gluatest-log-public.log" --only "$DUPES" --report "$GITHUB_STEP_SUMMARY" --strict
+
+  # Opens or updates one pull request with the measured costs and weights, for review
+  update:
+    needs: [changed, dupecheck, report]
+    # A failing dupe turns the report red, but its cost and weight still get updated
+    if: >-
+      !cancelled() && needs.dupecheck.result == 'success' &&
+      github.repository == 'ACF-Team/ACF-3' && github.ref == 'refs/heads/dev' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency: dupe-measurements
+    env:
+      BRANCH: bot/dupe-measurements
+      TITLE: Update public dupe costs and weights
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: gluatest-log-public
+          path: ${{ runner.temp }}
+
+      - name: Write the measured values
+        env:
+          DUPES: ${{ needs.changed.outputs.dupes }}
+        run: |
+          pending=()
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            git fetch --depth 1 origin "$BRANCH"
+            pending=(--pending FETCH_HEAD)
+          fi
+
+          python3 .github/dupecheck/report.py "$RUNNER_TEMP/gluatest-log-public.log" --only "$DUPES" \
+            --report "$RUNNER_TEMP/report.md" --write "${pending[@]}"
+
+      - name: Open or update the pull request
+        run: |
+          if git diff --quiet; then
+            echo "Costs and weights are up to date."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git commit -am "$TITLE"
+          git push --force origin "$BRANCH"
+
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            gh pr edit "$BRANCH" --body-file "$RUNNER_TEMP/report.md"
+          else
+            gh pr create --base dev --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/report.md"
+          fi
