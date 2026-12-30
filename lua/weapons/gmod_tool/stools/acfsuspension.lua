@@ -268,7 +268,9 @@ elseif SERVER then -- Serverside-only stuff
 	--- Creates an axis center constraint between the wheel and the palte
 	--- This forces the wheel to rotate in place, in the forward/backward direction
 	local function Axis(Wheel, Plate)
-		return constraint.Axis(Wheel, Plate, 0, 0, Vector(0, 0, 0), Vector(0, 0, 0), 0, 0, 0, 0, Vector(0, 1, 0), false)
+		local Axle = ACF.WheelAxes[ACF.GetWheelAxis(Wheel, Plate:GetRight())] -- Models have theirs along different axes
+
+		return constraint.Axis(Wheel, Plate, 0, 0, Vector(0, 0, 0), Vector(0, 0, 0), 0, 0, 0, 0, Axle, false)
 	end
 
 	--- Creates a adv ballsocket constraint between the wheel and the plate
