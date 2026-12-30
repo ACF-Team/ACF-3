@@ -323,8 +323,8 @@ local function BuildBrowser()
 			local Value = "$" .. math.Round(Points)
 			local Share = math.Clamp(Points / math.max(tonumber(dupe.cost), 1), 0, 1)
 			Bars[#Bars + 1] = { Label = Bar.Label, Color = Bar.Color, Value = Value, Share = Share }
-			LabelW = math.max(LabelW, (surface.GetTextSize(Bar.Label)))
-			ValueW = math.max(ValueW, (surface.GetTextSize(Value)))
+			LabelW = math.max(surface.GetTextSize(Bar.Label), LabelW)
+			ValueW = math.max(surface.GetTextSize(Value), ValueW)
 		end
 		Icon.m_Image.PaintOver = function(_, w, h) -- On the image, as selecting replaces the button's PaintOver
 			Fade = math.Approach(Fade, Icon:IsHovered() and 1 or 0, RealFrameTime() * 5) -- Takes 0.2 s each way
