@@ -4,7 +4,7 @@ Classes.DefineClass("ACF.Missiles.SurfaceToAir", "ACF.Missiles.BaseMissile", fun
 	CLASS.ID			= "SAM"
 	CLASS.Description	= "#acf.descs.missiles.surfacetoair"
 	CLASS.Sound			= "acf_missiles/missiles/missile_rocket.mp3"
-	CLASS.Effect		= "Rocket Motor"
+	CLASS.Motor			= "Smoky"
 	CLASS.Spread		= 1
 	CLASS.Blacklist		= { ["ACF.Ammunition.AP"] = true, ["ACF.Ammunition.APHE"] = true, ["ACF.Ammunition.HEAT"] = true, ["ACF.Ammunition.HP"] = true, ["ACF.Ammunition.FL"] = true, ["ACF.Ammunition.SM"] = true }
 	CLASS.LimitConVar	= {

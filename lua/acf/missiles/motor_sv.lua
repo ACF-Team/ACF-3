@@ -28,7 +28,8 @@ function Missiles.SetMotorState(Missile, Enabled)
 		if Missile.Detonated then return end
 
 		Missile.Thrust = Missile.MaxThrust
-		Missile:SetNW2Float("LightSize", Missile.BulletData.Caliber)
+		Missile:SetMotorType(Missile.Motor)
+		Missile:SetMotorSize(Missile.BulletData.Caliber)
 
 		Sounds.SendSound(Missile, Missile.Sound, 180, math.random(99, 101), 1)
 
@@ -43,7 +44,7 @@ function Missiles.SetMotorState(Missile, Enabled)
 	else
 		Missile.Thrust = 0
 		Missile:StopParticles()
-		Missile:SetNW2Float("LightSize", 0)
+		Missile:SetMotorSize(0)
 	end
 
 	Missile.MotorEnabled = Enabled

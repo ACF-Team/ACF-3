@@ -116,6 +116,7 @@ function Missiles.Create(Spec, Options)
 	Missile.ForcedMass      = Data.Mass or 10
 	Missile.ForcedArmor     = Round.Armor
 	Missile.Effect          = Data.Effect or Class.Effect
+	Missile.Motor           = Data.Motor or Class.Motor or ""
 	Missile.NoDamage        = Options.Protected or Data.NoDamage
 	Missile.HitDeviate      = Data.HitDeviate
 	Missile.ExhaustPos      = Data.ExhaustPos or Vector()

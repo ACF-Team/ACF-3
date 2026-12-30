@@ -1,21 +1,20 @@
 include("shared.lua")
 
-local ACF        = ACF
-local LightColor = Color(255, 128, 48)
+DEFINE_BASECLASS("base_wire_entity")
 
-local function RenderMotorLight(Entity)
-	local Size = Entity:GetNW2Float("LightSize")
+local ACF = ACF
 
-	if Size <= 0 then return end
+function ENT:DriveEffects(...)
+	return ACF.DriveMotor(self, ...)
+end
 
-	local Index = Entity:EntIndex()
-	local Pos = Entity:GetPos() - Entity:GetForward() * 64
+function ENT:Think(...)
+	ACF.SmoothFlight(self)
+	ACF.RunAircraftEffects(self, self:GetMotorSize() > 0, 250000)
 
-	ACF.RenderLight(Index, Size * 175, LightColor, Pos)
+	return BaseClass.Think(self, ...)
 end
 
 function ENT:Draw()
 	self:DrawModel()
-
-	RenderMotorLight(self)
 end

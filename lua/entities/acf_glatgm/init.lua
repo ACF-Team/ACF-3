@@ -72,7 +72,8 @@ function ACF.MakeGLATGM(Player, Gun, BulletData)
 	Entity:PhysicsInit(SOLID_VPHYSICS)
 	Entity:SetMoveType(MOVETYPE_VPHYSICS)
 
-	ParticleEffectAttach("Rocket Motor GLATGM", 4, Entity, 1)
+	Entity:SetMotorType("Smokeless")
+	Entity:SetMotorSize(BulletData.Caliber)
 
 	Entity.Owner        = Player
 	Entity.Name         = Caliber .. "mm Gun Launched Missile"

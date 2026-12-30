@@ -314,8 +314,9 @@ function ACF.DriveFlame(Fx, Key, Entity, LookName, Pos, Dir, Radius, Power, Eye,
 end
 
 --- Shimmer behind a hot nozzle
-function ACF.DriveHeat(Fx, Key, Pos, Dir, Radius, Power, Distance)
-	local Effect = Fx:Set(Key, Power > 0.15 and Distance < NearBy and "acf_exhaust_heat" or nil, Pos, Dir)
+-- @param Range How close it has to be, if not the usual.
+function ACF.DriveHeat(Fx, Key, Pos, Dir, Radius, Power, Distance, Range)
+	local Effect = Fx:Set(Key, Power > 0.15 and Distance < (Range or NearBy) and "acf_exhaust_heat" or nil, Pos, Dir)
 	if not Effect then return end
 
 	Place(Effect, Pos, Dir)
@@ -343,7 +344,7 @@ end
 ACF.GetSunlit = GetSunlit
 
 --- Smoke or vapour left in the air
--- @param Name The system, acf_exhaust_trail, acf_rocket_trail, acf_puffer or one of acf_vapour.pcf.
+-- @param Name The system, acf_exhaust_trail, acf_rocket_trail, acf_puffer, acf_missile_trail or one of acf_vapour.pcf.
 -- @param Amount 0 to 1, how thick it is.
 -- @param Sunlit For white vapour, see GetSunlit.
 -- Puffs can't keep up with a fast part, a ribbon takes over then.

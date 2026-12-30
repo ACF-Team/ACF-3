@@ -4,7 +4,7 @@ Classes.DefineClass("ACF.Missiles.FoldingFinRocket", "ACF.Missiles.BaseMissile",
 	CLASS.ID			= "FFAR"
 	CLASS.Description	= "#acf.descs.missiles.foldingfinrocket"
 	CLASS.Sound			= "acf_missiles/missiles/missile_rocket.mp3"
-	CLASS.Effect		= "Rocket Motor"
+	CLASS.Motor			= "Smoky"
 	CLASS.Spread		= 1
 	CLASS.Blacklist		= { ["ACF.Ammunition.AP"] = true, ["ACF.Ammunition.APHE"] = true, ["ACF.Ammunition.HP"] = true, ["ACF.Ammunition.FL"] = true }
 	CLASS.LimitConVar	= {
