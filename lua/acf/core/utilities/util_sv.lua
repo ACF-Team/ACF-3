@@ -17,6 +17,14 @@ do -- Combat state
 		local Contraption = Entity:CFW_GetContraption()
 		return Contraption and Contraption.InCombat and (engine.TickCount() - Contraption.InCombat) < CombatTimeout
 	end
+
+	--- Seconds until an entity's contraption leaves combat, 0 if it isn't in it
+	--- @param Entity table Any entity belonging to the contraption to check
+	function ACF.GetCombatTimeLeft(Entity)
+		if not ACF.IsContraptionInCombat(Entity) then return 0 end
+
+		return (CombatTimeout - (engine.TickCount() - Entity:CFW_GetContraption().InCombat)) * engine.TickInterval()
+	end
 end
 
 do -- Primitives
