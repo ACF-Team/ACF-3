@@ -32,6 +32,8 @@ Classes.DefineClass("ACF.Gearboxes.Auto", "ACF.Gearboxes.BaseGearbox", function(
 	CLASS.ShiftsItself	= true -- From the vehicle's speed
 	CLASS.CreateMenu	= ACF.AutomaticGearboxMenu
 	CLASS.CanSetGears 	= true
+	CLASS.GearRatios	= { Min = 0.6, Max = 8 }
+	CLASS.FinalRatios	= { Min = 1, Max = 6 }
 	CLASS.Gears 		= {
 		Min	= 0,
 		Max	= 10,
@@ -88,7 +90,7 @@ Classes.DefineClass("ACF.Gearboxes.Auto", "ACF.Gearboxes.BaseGearbox", function(
 				Data.Gear8 = nil
 			end
 
-			Data.Reverse = math.Clamp(Reverse, ACF.MinGearRatioLegacy, ACF.MaxGearRatioLegacy)
+			Data.Reverse = ACF.ClampGearRatio(Reverse, Class.GearRatios)
 		end
 	end
 	CLASS.SetupInputs = function(_, List)
@@ -114,21 +116,17 @@ Classes.DefineClass("ACF.Gearboxes.Auto", "ACF.Gearboxes.BaseGearbox", function(
 		local Gears     = Gearbox.Gears
 
 		for I = 1, Gearbox.MaxGear do
-			local Ratio = ACF.ConvertGearRatio(Gears[I], Gearbox.GearboxRealisticRatio)
 			local KPH = math.Round(Points[I] / 10.936, 1)
 			local MPH = math.Round(Points[I] / 17.6, 1)
 
-			State:AddGearRatio("Gear " .. I, Ratio, GearText:format(KPH, MPH), not Gearbox.GearboxRealisticRatio)
+			State:AddGearRatio("Gear " .. I, Gears[I], GearText:format(KPH, MPH))
 		end
 
-		local Reverse = ACF.ConvertGearRatio(Gears[Gearbox.GearCount], Gearbox.GearboxRealisticRatio)
-		State:AddGearRatio("Reverse Gear", Reverse, "", not Gearbox.GearboxRealisticRatio, true)
+		State:AddGearRatio("Reverse Gear", Gears[Gearbox.GearCount])
 	end
 
 	if SERVER then -- MARK: Drivetrain
 		local ENTITY = FindMetaTable("Entity")
-
-		CLASS.LaunchClutch = true -- As a torque converter would, so it pulls away and stops without stalling
 
 		--- In drive it shifts by the vehicle's speed, whatever its input turns at.
 		function CLASS:UpdateGearing(Adapter, Entity, EntTbl)

@@ -59,6 +59,8 @@ Classes.DefineClass("ACF.EngineTypes.Turbine", "ACF.EngineTypes.BaseEngineType",
 		return BEARINGS * Engine.Torque, 0, WINDAGE * Engine.Torque
 	end
 
+	CLASS.CanStall = false
+
 	if SERVER then -- MARK: Running
 		-- A gas turbine with a free power turbine. Its gas generator runs at any output speed, so a load can
 		-- hold the output still but never stall it.
@@ -80,8 +82,6 @@ Classes.DefineClass("ACF.EngineTypes.Turbine", "ACF.EngineTypes.BaseEngineType",
 		local IDLE_FUEL  = 0.1
 		local SETTLED    = 1e-3 -- Below which a gas generator with no fuel counts as stopped
 		local RPM_PER_KW = 9548.8 -- Nm * rpm per kW
-
-		CLASS.CanStall = false
 
 		function CLASS:InitState(EntTbl)
 			EntTbl.Spool        = EntTbl.Spool or 0

@@ -83,11 +83,11 @@ do -- MARK: Shafts
 		Body.Omega = RPM / #Engines * RPM_TO_RADS
 
 		return {
-			Body        = Body,
-			Engines     = Engines,
-			Stalling    = {}, -- Adapters of its engines that can stall, for the launch clutch
-			Gearboxes   = Gearboxes,
-			LaunchFeeds = {},
+			Body      = Body,
+			Engines   = Engines,
+			Stalling  = {}, -- Adapters of its engines that can stall, for the launch clutch
+			HasLaunch = false, -- Whether any of its engines has one. It does for all, as they turn as one
+			Gearboxes = Gearboxes,
 		}
 	end
 
@@ -130,9 +130,7 @@ do -- MARK: Outputs
 
 				if not Gearbox.ACF_InputOmega then Body.Omega = Shaft.Body.Omega end
 
-				Box:AddFeed(Clutch, true)
-
-				if Box.Class.LaunchClutch then Shaft.LaunchFeeds[#Shaft.LaunchFeeds + 1] = Clutch end
+				Box:AddFeed(Clutch, Shaft.Engines)
 			end
 		end
 	end
@@ -145,7 +143,7 @@ do -- MARK: Outputs
 			local Clutch = AddClutch(System, Box:GetSideBody(Link.Side), BodyOf[Target])
 
 			Box:AddLink(Clutch, Link, Boxes[Target])
-			Boxes[Target]:AddFeed(Clutch, false)
+			Boxes[Target]:AddFeed(Clutch, nil, Box)
 		end
 	end
 
@@ -295,6 +293,19 @@ local function Enroll(Entity, Train)
 	Entity.ACF_Powertrain = Train
 end
 
+-- It slips every clutch that takes drive from the shaft, which are those from First on
+local function AddLaunchClutch(Shaft, System, First)
+	local Feeds = {}
+
+	for I = First, #System.Clutches do
+		local Clutch = System.Clutches[I]
+
+		if Clutch.Input == Shaft.Body then Feeds[#Feeds + 1] = Clutch end
+	end
+
+	if Feeds[1] then System:AddLimit(Drivetrain.Limits.LaunchClutch.ForEngines(Shaft.Body, Feeds, Shaft.Stalling)) end
+end
+
 -- A drivetrain short of its solver, which its entities are not told of. Works says which engines are on a
 -- shaft. Without it every engine is.
 local function Assemble(Root, Works)
@@ -321,17 +332,17 @@ local function Assemble(Root, Works)
 			Adapters[#Adapters + 1] = Adapter
 
 			if Adapter.Type.CanStall then Shaft.Stalling[#Shaft.Stalling + 1] = Adapter end
+
+			Shaft.HasLaunch = Shaft.HasLaunch or Engine:HasLaunchClutch()
 		end
 	end
+
+	local FirstOutput = #System.Clutches + 1 -- Those so far are the engines' own friction
 
 	BuildOutputs(Engines, Gearboxes, ShaftOf, Shafts, BodyOf, Train, System, Adapters)
 
 	for _, Shaft in ipairs(Shafts) do
-		local Feeds = Shaft.LaunchFeeds
-
-		if Feeds[1] and Shaft.Stalling[1] then
-			System:AddLimit(Drivetrain.Limits.LaunchClutch.ForEngines(Shaft.Body, Feeds, Shaft.Stalling))
-		end
+		if Shaft.HasLaunch then AddLaunchClutch(Shaft, System, FirstOutput) end
 	end
 
 	return Train, Engines, Gearboxes
@@ -357,10 +368,11 @@ function Drivetrain.Build(Root)
 end
 
 do -- MARK: Linking
-	local REFUSED = "Cannot link: it would close a loop, or join two differentials by their sides."
+	local REFUSED = "Cannot link: it would close a loop, or join two differentials that can slip. " ..
+		"One of them needs a Differential Slip of 0, or only one side linked."
 
 	--- Ends a link function. A drivetrain is solved as a tree, so the link just made is taken off again when
-	--- it would close a loop or join two differentials by their sides. Every engine counts as working here,
+	--- it would close a loop or join two differentials that can slip. Every engine counts as working here,
 	--- so a repair can't make a loop of links that were kept.
 	--- @param Source entity # The engine or gearbox it was made from
 	--- @param Target entity

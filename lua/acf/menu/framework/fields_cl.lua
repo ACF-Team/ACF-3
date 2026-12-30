@@ -157,7 +157,11 @@ end
 
 local function AddBoolean(Menu, Context, Field, Options, Title)
 	local Panel = Menu:AddCheckBox(Title)
-	Panel:SetValue(Context:Get(Field) and true or  Options.Default or false)
+	local Saved = Context:Get(Field)
+
+	if Saved == nil then Saved = Options.Default end
+
+	Panel:SetValue(Saved or false)
 
 	function Panel:OnChange(Value)
 		if self._Suppress then return end

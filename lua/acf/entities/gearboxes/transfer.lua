@@ -10,6 +10,8 @@ Classes.DefineClass("ACF.Gearboxes.Transfer", "ACF.Gearboxes.BaseGearbox", funct
 	-- Simple enough to stay cheap at any size
 	CLASS.Cost          = ACF.GearSetCost
 	CLASS.CreateMenu	= ACF.ManualGearboxMenu
+	CLASS.GearRatios	= { Min = 0.85, Max = 4.5 }
+	CLASS.FinalRatios	= { Min = 1, Max = 6 }
 	CLASS.Gears = {
 		Min	= 0,
 		Max	= 2,

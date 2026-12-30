@@ -42,7 +42,7 @@ do -- Spawn and Update functions -----------------------
 				ClientData["Gear" .. I] = nil
 			end
 
-			Gears[I] = math.Round(Gear, ACF.GearRatioDecimals)
+			Gears[I] = ACF.ClampGearRatio(Gear, Class.GearRatios)
 		end
 
 		for I = MaxGears + 1, #Gears do Gears[I] = nil end
@@ -55,7 +55,7 @@ do -- Spawn and Update functions -----------------------
 			ClientData.Gear0 = nil
 		end
 
-		ClientData.FinalDrive = math.Round(Final, ACF.GearRatioDecimals)
+		ClientData.FinalDrive = ACF.ClampGearRatio(Final, Class.FinalRatios)
 
 		-- Class-specific verification (automatic ShiftPoints/Reverse, CVT MinRPM/MaxRPM).
 		if Class.VerifyData then Class.VerifyData(ClientData, Class) end
@@ -247,16 +247,7 @@ do -- Spawn and Update functions -----------------------
 		CleanupData(self)
 
 		-- A reconfigure can invalidate existing links (no-op on a fresh spawn).
-		for _, Engine in ipairs(table.GetKeys(self.Engines)) do self:Unlink(Engine) self:Link(Engine) end
-		for _, Wheel in ipairs(table.GetKeys(self:ACF_GetUserVar("Wheels"))) do
-			self:Unlink(Wheel)
-			self:Link(Wheel)
-		end
-		for _, Box in ipairs(table.GetKeys(self.GearboxIn)) do Box:Unlink(self) Box:Link(self) end
-		for _, Box in ipairs(table.GetKeys(self:ACF_GetUserVar("GearboxOut"))) do
-			self:Unlink(Box)
-			self:Link(Box)
-		end
+		ACF.Mobility.Relink(self)
 
 		self:UpdateLinkHints()
 	end

@@ -7,6 +7,8 @@ Classes.DefineClass("ACF.Gearboxes.BaseGearbox", function(CLASS)
     CLASS.ShiftsItself  = false -- Whether its gearing changes without a gear input
     CLASS.CanLock       = false -- Whether its sides can be locked together
     CLASS.CanSteerSides = false -- Whether a Steer Rate input slows one side against the other
+    CLASS.GearRatios    = { Min = 0.1, Max = 100 } -- What each gear can be, in turns of the input for each of the output
+    CLASS.FinalRatios   = { Min = 0.1, Max = 100 } -- The same for its final drive
 
     --- The first gear that turns its outputs against gear 1, which is its forward. Nil without one.
     function CLASS:GetReverseGear(Gearbox)
@@ -35,8 +37,6 @@ Classes.DefineClass("ACF.Gearboxes.BaseGearbox", function(CLASS)
 
         local abs = math.abs
 
-        CLASS.LaunchClutch = false -- A plain gearbox engaged at idle can stall the engine
-
         --- Called once per build, for a kind that needs more than its input body.
         function CLASS:OnBuilt() end
 
@@ -56,6 +56,14 @@ Classes.DefineClass("ACF.Gearboxes.BaseGearbox", function(CLASS)
         --- @return number # Ratio from its input to the outputs of the side asked for, 0 left or 1 right
         function CLASS:GetSideRatio(EntTbl)
             return EntTbl.GearRatio
+        end
+
+        --- All its outputs turn together, so estimates share its torque evenly between them.
+        --- @param Gearbox entity
+        --- @param Side number # 0 left, 1 right. One that drives something
+        --- @return number # Share of its output torque that each thing it drives on that side gets
+        function CLASS:GetOutputShare(Gearbox)
+            return 1 / Gearbox:CountOutputs()
         end
 
         --- @param EntTbl table

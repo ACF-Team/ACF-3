@@ -307,6 +307,12 @@ function ENT:GetRatedEfficiency()
 	return 1
 end
 
+--- Whether it slips under a load that would stall it.
+--- @return boolean
+function ENT:HasLaunchClutch()
+	return self.TypeData.CanStall and self:ACF_GetUserVar("LaunchClutch")
+end
+
 --- What its positive torque turns a wheel about: its crank.
 --- @return vector
 function ENT:GetDriveDir()

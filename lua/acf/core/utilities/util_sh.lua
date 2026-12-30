@@ -233,10 +233,26 @@ do -- Mobility functions
 			* Density ^ ACF.EngineDensityExp
 	end
 
-	--- Returns the minimum and max gear ratio limits depending on whether realistic ratios are used.
-	function ACF.GetGearRatioLimits(UseRealisticRatios)
-		if UseRealisticRatios then return ACF.MinGearRatio, ACF.MaxGearRatio end
-		return ACF.MinGearRatioLegacy, ACF.MaxGearRatioLegacy
+	--- @param Limits table # GearRatios or FinalRatios of a gearbox class
+	--- @param UseRealisticRatios boolean
+	--- @return number # Lowest value for a slider, which is the highest in reverse
+	--- @return number # Highest
+	function ACF.GetGearRatioLimits(Limits, UseRealisticRatios)
+		local Most = UseRealisticRatios and Limits.Max or 1 / Limits.Min
+
+		return -Most, Most
+	end
+
+	--- Brings a stored (legacy) ratio within what a gearbox can have. 0 stays, as that is neutral.
+	--- @param Ratio number
+	--- @param Limits table # GearRatios or FinalRatios of a gearbox class
+	--- @return number
+	function ACF.ClampGearRatio(Ratio, Limits)
+		if Ratio == 0 then return 0 end
+
+		local Size = math.Clamp(math.abs(Ratio), 1 / Limits.Max, 1 / Limits.Min)
+
+		return math.Round(Ratio < 0 and -Size or Size, ACF.GearRatioDecimals)
 	end
 
 	--- Optionally converts a gear ratio to the realistic format of 1/x, and avoids converting 0. Storage

@@ -84,6 +84,8 @@ local function Build(Menu, Contexts)
 	local EngineList  = Menu:AddComboBox()
 	-- The chosen layout's own controls: engine type, size, gearing
 	local Options     = Menu:AddPanel("ACF_Panel")
+	local Clutch      = Menu:AddField(Engine, "LaunchClutch")
+	local ClutchHelp  = Menu:AddHelp("#acf.menu.engines.launch_clutch_desc")
 
 	local EngineBase    = Menu:AddCollapsible("#acf.menu.engines.engine_info", nil, "icon16/monitor_edit.png")
 	local EngineName    = EngineBase:AddTitle()
@@ -170,6 +172,12 @@ local function Build(Menu, Contexts)
 		EnginePreview:SetModelScale(Data.Scale, true)
 
 		UpdateEngineStats(EngineStats, Data)
+
+		local CanStall = GetEngineType(Data.Type).CanStall
+
+		Clutch:SetVisible(CanStall)
+		ClutchHelp:SetVisible(CanStall)
+		Menu:InvalidateLayout()
 
 		PowerGraph:SetXRange(0, Data.RPM.Limit)
 		PowerGraph:SetYRange(0, math.max(math.ceil(Data.PeakPower * ACF.KwToHp), Data.Torque) * 1.1)

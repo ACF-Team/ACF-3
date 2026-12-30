@@ -12,6 +12,8 @@ Classes.DefineClass("ACF.Gearboxes.Manual", "ACF.Gearboxes.BaseGearbox", functio
 	CLASS.Cost			= { Base = 0.5, PerGear = 0.1, PerKNm = 0.4, Exponent = 0.5 }
 	CLASS.CreateMenu	= ACF.ManualGearboxMenu
 	CLASS.CanSetGears	= true
+	CLASS.GearRatios	= { Min = 0.5, Max = 15 } -- From an overdrive to a crawler gear
+	CLASS.FinalRatios	= { Min = 1, Max = 6 }
 	CLASS.Gears = {
 		Min	= 0,
 		Max	= 10,

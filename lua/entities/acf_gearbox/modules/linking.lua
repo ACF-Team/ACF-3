@@ -280,6 +280,23 @@ do -- Link interface -------------------------------------
 		return self.ACF_LiveData.Effectors
 	end
 
+	local function CountSide(Links, Side)
+		local Count = 0
+
+		for _, Link in pairs(Links) do
+			if not Side or Link.Side == Side then Count = Count + 1 end
+		end
+
+		return Count
+	end
+
+	--- @param Side number? # 0 left or 1 right, both without it
+	--- @return number # How many wheels, gearboxes and effectors it drives there
+	function ENT:CountOutputs(Side)
+		return CountSide(self:GetDrivenWheels(), Side) + CountSide(self:GetDrivenGearboxes(), Side)
+			+ CountSide(self:GetDrivenEffectors(), Side)
+	end
+
 	--- What its positive torque turns a wheel about, which all its wheels share.
 	--- @return vector
 	function ENT:GetDriveDir()

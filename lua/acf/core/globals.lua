@@ -468,11 +468,7 @@ do -- ACF global vars
 	ACF.GearboxTorqueScale = 3 -- The exponent to determine the gearbox's torque in proportion to its scale
 	-- One gear set on a shaft, priced alike: clutches, differentials and transfer cases
 	ACF.GearSetCost        = { Base = 0.25, PerGear = 0, PerKNm = 0.05, Exponent = 0.5 }
-	ACF.MinGearRatio       = -10 -- The minimum value that a gear's ratio can be set to
-	ACF.MaxGearRatio       = 10 -- The maximum value that a gear's ratio can be set to
-	ACF.MinCVTRatio        = 1 -- The minimum value that a CVT's ratio can be set to (realistic)
-	ACF.MaxCVTRatio        = 100 -- The maximum value that a CVT's ratio can be set to (realistic)
-	ACF.MinCVTRatioLegacy  = 0.01 -- The minimum value that a CVT's ratio can be set to (legacy)
+	ACF.MinCVTRatioLegacy  = 0.1 -- The minimum value that a CVT's ratio can be set to (legacy)
 	ACF.MaxCVTRatioLegacy  = 1 -- The maximum value that a CVT's ratio can be set to (legacy)
 	ACF.MinGearRatioLegacy = -10 -- The minimum value that a gear's ratio can be set to (legacy), 1 / the smallest realistic ratio
 	ACF.MaxGearRatioLegacy = 10 -- The maximum value that a gear's ratio can be set to (legacy), 1 / the smallest realistic ratio

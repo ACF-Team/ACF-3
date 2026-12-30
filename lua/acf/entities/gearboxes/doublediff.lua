@@ -20,6 +20,8 @@ Classes.DefineClass("ACF.Gearboxes.DoubleDiff", "ACF.Gearboxes.BaseGearbox", fun
 	CLASS.Cost			= { Base = 1, PerGear = 0, PerKNm = 0.3, Exponent = 0.5 }
 	CLASS.CreateMenu	= ACF.ManualGearboxMenu
 	CLASS.CanSteerSides	= true
+	CLASS.GearRatios	= { Min = 1, Max = 4 }
+	CLASS.FinalRatios	= { Min = 1, Max = 6 }
 	CLASS.Gears = {
 		Min	= 0,
 		Max	= 1,

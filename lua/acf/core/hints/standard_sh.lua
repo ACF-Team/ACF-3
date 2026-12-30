@@ -116,9 +116,8 @@ do -- MARK: Mobility hints
 	Register("engine_stalled", {
 		Title  = "Stalled",
 		Detail = "Stalled under load.",
-		Help   = "Most gearboxes stall an engine under a heavy load, such as stopping in gear. A CVT or automatic " ..
-			"linked directly to the engine slips instead. With any other gearbox, open the clutch or shift to " ..
-			"neutral to stop.",
+		Help   = "A heavy load stalls an engine, such as stopping in gear. Give this engine a launch clutch in the " ..
+			"ACF menu, which slips instead. Without one, open the clutch or shift to neutral to stop.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
@@ -179,6 +178,22 @@ do -- MARK: Mobility hints
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
+	Register("cvt_wrong_target", {
+		Title  = "Wrong Target RPM",
+		Detail = function(Data)
+			local Held = (Data.Low or "?") .. " - " .. (Data.High or "?") .. " RPM"
+
+			if (Data.Speedup or 1) ~= 1 then
+				return "Input turns " .. Data.Speedup .. "x as fast as the engine, holding it at " .. Held .. "."
+			end
+
+			return "Holds the engine at " .. Held .. ", set the target to " .. (Data.PeakMin or "?") .. " - " .. (Data.PeakMax or "?") .. "."
+		end,
+		Help   = "Set this CVT's target RPM to the engine's powerband, and any gearboxes between them to a ratio of 1. " ..
+			"Put the reduction in the gearboxes after the CVT instead.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
 	Register("controller_no_baseplate", {
 		Title  = "No Baseplate",
 		Detail = "This controller is not linked to a baseplate.",
@@ -207,6 +222,20 @@ do -- MARK: Mobility hints
 		Detail = "No reverse gear.",
 		Help   = "Give the main gearbox a gear with a negative ratio, or put a gearbox with a negative second " ..
 			"gear, such as a transfer case, between it and the wheels.",
+		Ponder = "acf.tankbasics.baseplates",
+	})
+
+	Register("controller_backward", {
+		Title  = "Drives Backward",
+		Detail = function(Data)
+			local Gearbox = Data.Gearbox
+			local Which   = Data.Count == 1 and IsValid(Gearbox) and "Gearbox [" .. Gearbox:EntIndex() .. "] turns its"
+				or (Data.Count or "Some") .. " gearboxes turn their"
+
+			return Which .. " wheels backward when driving forward."
+		end,
+		Help   = "Change the sign of that gearbox's Final Drive, or turn the gearbox around. Fix My Drivetrain can do this " ..
+			"too, right click an engine or gearbox in the context menu.",
 		Ponder = "acf.tankbasics.baseplates",
 	})
 

@@ -95,6 +95,8 @@ Classes.DefineClass("ACF.EngineTypes.Electric", "ACF.EngineTypes.BaseEngineType"
 		Inputs[#Inputs + 1] = "Regen (On a range from 0 to 100, how hard the motor brakes by charging its battery.)"
 	end
 
+	CLASS.CanStall = false -- Full torque from standstill
+
 	if SERVER then -- MARK: Running
 		-- An electric motor runs whenever it is switched on. Its throttle is signed, so it drives either way,
 		-- and its friction clutch is also its regenerative brake.
@@ -104,8 +106,6 @@ Classes.DefineClass("ACF.EngineTypes.Electric", "ACF.EngineTypes.BaseEngineType"
 		local min         = math.min
 		local Clamp       = math.Clamp
 		local RPM_TO_RADS = ACF.RPMToRadS
-
-		CLASS.CanStall = false -- Full torque from standstill
 
 		function CLASS:InitState(EntTbl)
 			EntTbl.Regen       = EntTbl.Regen or 0

@@ -81,6 +81,8 @@ Classes.DefineClass("ACF.EngineTypes.BaseEngineType", function(CLASS)
 		return ACF.FuelRate * Entity.Efficiency * 3e-8
 	end
 
+	CLASS.CanStall = true -- So it can have a launch clutch
+
 	if SERVER then -- MARK: Running
 		-- How a piston engine runs, which other engine types inherit and override. Its running state is kept
 		-- on the engine's entity table, which its per-tick methods get, so it outlasts a drivetrain rebuild.
@@ -107,8 +109,6 @@ Classes.DefineClass("ACF.EngineTypes.BaseEngineType", function(CLASS)
 		local REST_OMEGA    = 0.1  -- rad/s below which a switched off engine counts as stopped
 		local CRANK_LEVEL   = 0.6  -- Loudness of an engine being turned over by its starter, against one firing
 		local RPM_TO_RADS   = ACF.RPMToRadS
-
-		CLASS.CanStall = true -- So its shaft gets a launch clutch
 
 		--- Gives an engine the fields this type keeps its running state in. Runs again on a reconfigure, so
 		--- what the engine already has is kept.

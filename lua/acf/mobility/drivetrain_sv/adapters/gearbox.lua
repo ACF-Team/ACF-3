@@ -8,6 +8,7 @@ Gearbox.__index  = Gearbox
 
 local abs         = math.abs
 local RPM_TO_RADS = ACF.RPMToRadS
+local EMPTY       = {}
 
 --- Binds a gearbox to its input and links. What kind of gearbox it is decides the rest, through its class. Its
 --- torque rating caps the clutches feeding it, so past its rating it slips at its input while its outputs stay
@@ -28,6 +29,8 @@ function Gearbox.New(Entity, Input, Train, System)
 		Links        = {},
 		Feeds        = {},
 		ShaftFeeds   = {},
+		Engines      = false, -- What feeds it, from AddFeed
+		Source       = false,
 		ShiftsItself = Class.ShiftsItself, -- Its gearing is then worked out every tick
 		Efficiency   = 1,
 		EffHealth    = false, -- Health the efficiency was worked out from. It only changes with damage
@@ -41,17 +44,39 @@ function Gearbox.New(Entity, Input, Train, System)
 end
 
 --- @param Clutch table
---- @param FromShaft boolean
-function Gearbox:AddFeed(Clutch, FromShaft)
+--- @param Engines table? # Those on the shaft it comes from
+--- @param Source table? # The gearbox it comes from, if not a shaft
+function Gearbox:AddFeed(Clutch, Engines, Source)
 	local Feeds = self.Feeds
 
 	Feeds[#Feeds + 1] = Clutch
 
-	if FromShaft then
+	self.Engines = self.Engines or Engines
+	self.Source  = self.Source or Source
+
+	if Engines then
 		local ShaftFeeds = self.ShaftFeeds
 
 		ShaftFeeds[#ShaftFeeds + 1] = Clutch
 	end
+end
+
+--- Which way its engines push its input, whichever way that turns now. Only a motor's throttle can be negative, and any
+--- gearbox before it may reverse it.
+--- @return number # 1 or -1, 0 while nothing pushes it
+function Gearbox:GetDriveSign()
+	for _, Engine in ipairs(self.Engines or EMPTY) do
+		local Throttle = Engine.Throttle
+
+		if Throttle and Throttle ~= 0 then return Throttle < 0 and -1 or 1 end
+	end
+
+	local Source = self.Source
+	local Ratio  = Source and Source.EntTbl.GearRatio or 0
+
+	if Ratio == 0 then return 0 end
+
+	return Source:GetDriveSign() * (Ratio < 0 and -1 or 1)
 end
 
 do -- MARK: As an output
@@ -87,6 +112,7 @@ end
 --- When every output slips they all count: they turn as slowly as the vehicle, which brings the ratio down to
 --- where they can pull.
 --- @return number? # nil with no output engaged
+--- @return boolean? # Whether any of them held locked
 function Gearbox:GetLockedRPM()
 	local Sum, Count         = 0, 0
 	local SlipSum, SlipCount = 0, 0
@@ -107,10 +133,12 @@ function Gearbox:GetLockedRPM()
 		end
 	end
 
-	if Count == 0 then Sum, Count = SlipSum, SlipCount end
+	local Held = Count > 0
+
+	if not Held then Sum, Count = SlipSum, SlipCount end
 	if Count == 0 then return end
 
-	return Sum / Count / RPM_TO_RADS
+	return Sum / Count / RPM_TO_RADS, Held
 end
 
 -- Reads its gearing, rating and clutch engagement, and sets them on its links

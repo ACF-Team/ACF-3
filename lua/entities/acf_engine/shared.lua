@@ -3,6 +3,8 @@ DEFINE_BASECLASS("acf_base_scalable")
 ACF.Entities.AutoRegister(2026121901, function(CLASS)
 	-- A layout of an engine family, with its own size and engine type, both clamped to what the layout offers
 	MENU_FIELD("ACF.Engines.BaseEngine", "Engine", {Title = "#acf.menu.fields.acf_engine.engine", OnlyAllowSubtypes = true, OnlyAllowLeafTypes = true, InstantiateTypeForDefault = "ACF.Engines.V8"})
+	-- On by default, as automatics and CVTs had one of their own on vehicles saved without it
+	MENU_FIELD("Boolean", "LaunchClutch", {Title = "#acf.menu.fields.acf_engine.launch_clutch", Default = true})
 	LINKED_ENTITY_ARRAY_FIELD("Gearboxes", {AcceptableClasses = {acf_gearbox = true}})
 	LINKED_ENTITY_ARRAY_FIELD("Cranks",    {AcceptableClasses = {acf_engine = true}})
 	LINKED_ENTITY_ARRAY_FIELD("Wheels")

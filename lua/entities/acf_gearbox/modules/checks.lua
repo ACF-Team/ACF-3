@@ -155,6 +155,13 @@ do -- Link, sizing and estimate checks ---------------------
 		ACF.Hints.Set(Entity, "gearbox_oversized", Over, Data)
 	end
 
+	-- On the timer as well, as it depends on every engine and gearbox before it
+	local function CheckTarget(Entity)
+		local Wrong = Estimates.GetWrongTarget(Entity)
+
+		ACF.Hints.Set(Entity, "cvt_wrong_target", Wrong ~= nil, Wrong)
+	end
+
 	-- On the timer for the same reason, and because mass changes don't notify it either
 	local function UpdateWheelEstimate(Entity)
 		local Estimate = Estimates.ForGearbox(Entity)
@@ -174,6 +181,7 @@ do -- Link, sizing and estimate checks ---------------------
 				CheckWheels(self)
 				CheckAngles(self)
 				CheckSizing(self)
+				CheckTarget(self)
 				UpdateWheelEstimate(self)
 				self:UpdateLinkHints()
 			else

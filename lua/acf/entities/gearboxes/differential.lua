@@ -12,12 +12,14 @@ local function InitGearbox(Gearbox)
 	Gearbox.DiffLocked = Lock and Lock.Value ~= 0 or false
 end
 
-Classes.DefineClass("ACF.Gearboxes.Differential", "ACF.Gearboxes.BaseGearbox", function(CLASS)
+Classes.DefineClass("ACF.Gearboxes.Differential", "ACF.Gearboxes.BaseGearbox", function(CLASS, BASE)
 	CLASS.Name			= "Differential"
 	-- Simple enough to stay cheap at any size
 	CLASS.Cost          = ACF.GearSetCost
 	CLASS.CreateMenu	= ACF.DifferentialGearboxMenu
 	CLASS.CanLock		= true
+	CLASS.GearRatios	= { Min = 1, Max = 7.5 } -- Its final drive stands for a hub reduction
+	CLASS.FinalRatios	= { Min = 1, Max = 4 }
 	CLASS.Gears = {
 		Min	= 0,
 		Max	= 1,
@@ -35,36 +37,36 @@ Classes.DefineClass("ACF.Gearboxes.Differential", "ACF.Gearboxes.BaseGearbox", f
 	if SERVER then -- MARK: Drivetrain
 		-- Each side's outputs hang off that side's own shaft. Open, a side with nothing engaged spins free and
 		-- takes the drive from the other. A clutch between the sides limits their slip in proportion to the
-		-- torque passing through, or locks them. With only one side linked they are always locked, or the
-		-- linked one would get no torque.
+		-- torque passing through, or locks them. With only one side linked it is always locked, or that side would
+		-- get no torque. One that can never slip is built as the plain gearbox it then is, which unlike two pairs of
+		-- sides can be joined with another.
 
 		local Round = math.Round
 		local abs   = math.abs
 		local huge  = math.huge
+		local Clamp = math.Clamp
 
 		local SIDE_INERTIA = 1e-4 -- kg*m^2. As light as a gearbox's own shaft, so the sides add no flywheel
 
 		local Drivetrain -- ACF.Mobility.Drivetrain, which loads after this file
 
-		local function HasSide(Links, Side)
-			for _, Link in pairs(Links) do
-				if Link.Side == Side then return true end
-			end
-
-			return false
-		end
-
-		local function DrivesSide(Gearbox, Side)
-			return HasSide(Gearbox:GetDrivenWheels(), Side) or HasSide(Gearbox:GetDrivenGearboxes(), Side)
-				or HasSide(Gearbox:GetDrivenEffectors(), Side)
-		end
-
 		local function HasOneSide(Gearbox)
-			return DrivesSide(Gearbox, 0) ~= DrivesSide(Gearbox, 1)
+			return (Gearbox:CountOutputs(0) == 0) ~= (Gearbox:CountOutputs(1) == 0)
+		end
+
+		-- The Lock input doesn't count, as it may let go. A changed setting or link rebuilds the adapter
+		local function NeverSlips(Gearbox, EntTbl)
+			return (EntTbl.DiffSlip or 0) <= 0 or HasOneSide(Gearbox)
 		end
 
 		function CLASS:OnBuilt(Adapter, System)
 			Drivetrain = ACF.Mobility.Drivetrain
+
+			if NeverSlips(Adapter.Entity, Adapter.EntTbl) then
+				Adapter.Class = BASE
+
+				return
+			end
 
 			local Input = Adapter.Input
 			local Left  = System:AddBody(Drivetrain.Body.New(SIDE_INERTIA))
@@ -97,10 +99,22 @@ Classes.DefineClass("ACF.Gearboxes.Differential", "ACF.Gearboxes.BaseGearbox", f
 			Clutch.Capacity   = Operational and Ratio > Drivetrain.MinRatio and Engagement * Rating / Ratio or 0
 		end
 
-		local function IsLocked(Adapter, EntTbl)
+		local function IsLocked(EntTbl)
 			local Slip = EntTbl.DiffSlip -- nil between its teardown and its next setup
 
-			return not Slip or Slip <= 0 or EntTbl.DiffLocked or Adapter.OneSided
+			return not Slip or Slip <= 0 or EntTbl.DiffLocked
+		end
+
+		--- Open, each side gets half, however much it drives. Limited slip evens that out as far as its bias goes.
+		function CLASS:GetOutputShare(Gearbox, Side)
+			local Even = BASE.GetOutputShare(self, Gearbox, Side)
+
+			if IsLocked(Gearbox:GetTable()) or HasOneSide(Gearbox) then return Even end
+
+			local Count = Gearbox:CountOutputs(Side)
+			local Least = Gearbox.DiffSlip * 0.5 -- Share of a side
+
+			return Clamp(Even * Count, Least, 1 - Least) / Count
 		end
 
 		function CLASS:PreStep(Adapter, Changed, DeltaTime)
@@ -110,10 +124,9 @@ Classes.DefineClass("ACF.Gearboxes.Differential", "ACF.Gearboxes.BaseGearbox", f
 			if Changed then
 				Carrier.Ratio    = EntTbl.GearRatio
 				Carrier.Capacity = Adapter.Operational and huge or 0 -- The rating already holds back what feeds it
-				Adapter.OneSided = HasOneSide(Adapter.Entity) -- A link change rebuilds the adapter
 			end
 
-			if IsLocked(Adapter, EntTbl) then
+			if IsLocked(EntTbl) then
 				Adapter.Locker.Capacity = huge
 			else
 				-- Torque sensing, like a real limited slip. It may move (1 - Slip) of each side's half of what
