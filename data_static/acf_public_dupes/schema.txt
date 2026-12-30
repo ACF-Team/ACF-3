@@ -14,6 +14,7 @@ CREATE TEMP TABLE DupeData (
     firepowercost REAL,
     mobilitycost REAL,
     armorcost REAL,
+    features TEXT,
     type TEXT,
     mobility TEXT,
     packid TEXT REFERENCES PackData(packid) ON DELETE SET NULL,

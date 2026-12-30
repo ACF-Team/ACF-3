@@ -22,7 +22,79 @@
 				},
 				"maxslope": 44,
 				"speed": 440,
-				"turntime": 3.5
+				"turntime": 3.5,
+				"features": {
+					"weapons": [
+						{
+							"name": "115C",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "APDS",
+									"count": 32,
+									"pen": 268,
+									"velocity": 782
+								},
+								{
+									"name": "HE",
+									"count": 24,
+									"pen": 30,
+									"blast": 11.3,
+									"velocity": 756
+								},
+								{
+									"name": "HEATFS",
+									"count": 32,
+									"pen": 346,
+									"blast": 7,
+									"velocity": 982
+								}
+							]
+						},
+						{
+							"name": "14.5MG",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "AP",
+									"count": 840,
+									"pen": 31,
+									"velocity": 964
+								}
+							]
+						}
+					],
+					"parts": [
+						{
+							"name": "50mm Smoke Launcher",
+							"model": "models/launcher/40mmsl.mdl",
+							"count": 6
+						},
+						{
+							"name": "Single Axis Turret Gyro",
+							"model": "models/bull/various/gyroscope.mdl",
+							"count": 1
+						}
+					],
+					"crew": [
+						{
+							"name": "Commander",
+							"count": 1
+						},
+						{
+							"name": "Driver",
+							"count": 2
+						},
+						{
+							"name": "Gunner",
+							"count": 1
+						},
+						{
+							"name": "Loader",
+							"count": 1
+						}
+					]
+				}
 			}
 		}
 	]

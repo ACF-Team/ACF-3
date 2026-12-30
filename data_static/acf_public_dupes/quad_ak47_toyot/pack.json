@@ -19,6 +19,37 @@
 				"armor": 11.51,
 				"travel": {
 					"ground": true
+				},
+				"features": {
+					"weapons": [
+						{
+							"name": "12.7MG",
+							"count": 4,
+							"ammo": [
+								{
+									"name": "AP",
+									"count": 1680,
+									"pen": 25,
+									"velocity": 1535
+								}
+							]
+						}
+					],
+					"parts": [],
+					"crew": [
+						{
+							"name": "Commander",
+							"count": 1
+						},
+						{
+							"name": "Driver",
+							"count": 1
+						},
+						{
+							"name": "Gunner",
+							"count": 1
+						}
+					]
 				}
 			}
 		}

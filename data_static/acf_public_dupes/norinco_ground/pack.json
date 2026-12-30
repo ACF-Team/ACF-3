@@ -22,7 +22,79 @@
 				},
 				"maxslope": 30,
 				"speed": 525,
-				"turntime": 3.7
+				"turntime": 3.7,
+				"features": {
+					"weapons": [
+						{
+							"name": "100HW",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "GLATGM",
+									"count": 8,
+									"pen": 458,
+									"blast": 8.2,
+									"velocity": 645
+								},
+								{
+									"name": "HE",
+									"count": 28,
+									"pen": 56,
+									"blast": 16,
+									"velocity": 270
+								}
+							]
+						},
+						{
+							"name": "30AC",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "APFSDS",
+									"count": 450,
+									"pen": 111,
+									"velocity": 1285
+								}
+							]
+						}
+					],
+					"parts": [
+						{
+							"name": "40mm Smoke Launcher",
+							"model": "models/launcher/40mmsl.mdl",
+							"count": 6
+						},
+						{
+							"name": "Autoloader",
+							"model": "models/acf/autoloader_tractorbeam.mdl",
+							"count": 1
+						},
+						{
+							"name": "Direct Ballistics Computer",
+							"model": "models/acf/core/t_computer.mdl",
+							"count": 1
+						},
+						{
+							"name": "Dual Axis Turret Gyro",
+							"model": "models/acf/core/t_gyro.mdl",
+							"count": 1
+						}
+					],
+					"crew": [
+						{
+							"name": "Commander",
+							"count": 1
+						},
+						{
+							"name": "Driver",
+							"count": 2
+						},
+						{
+							"name": "Gunner",
+							"count": 2
+						}
+					]
+				}
 			}
 		},
 		{
@@ -43,7 +115,73 @@
 				},
 				"maxslope": 31,
 				"speed": 555,
-				"turntime": 3.2
+				"turntime": 3.2,
+				"features": {
+					"weapons": [
+						{
+							"name": "35LAC",
+							"count": 2,
+							"ammo": [
+								{
+									"name": "APFSDS",
+									"count": 502,
+									"pen": 92,
+									"velocity": 1277
+								},
+								{
+									"name": "APHE",
+									"count": 1016,
+									"pen": 54,
+									"blast": 1.8,
+									"velocity": 761
+								}
+							]
+						},
+						{
+							"name": "FIM-92 SAM",
+							"count": 0,
+							"ammo": [
+								{
+									"name": "HE",
+									"count": 8,
+									"pen": 25,
+									"blast": 10.1
+								}
+							]
+						}
+					],
+					"parts": [
+						{
+							"name": "81mm Smoke Launcher",
+							"model": "models/launcher/40mmsl.mdl",
+							"count": 4
+						},
+						{
+							"name": "Dual Axis Turret Gyro",
+							"model": "models/acf/core/t_gyro.mdl",
+							"count": 1
+						},
+						{
+							"name": "Medium Directional Radar",
+							"model": "models/radar/radar_mid.mdl",
+							"count": 1
+						}
+					],
+					"crew": [
+						{
+							"name": "Commander",
+							"count": 1
+						},
+						{
+							"name": "Driver",
+							"count": 1
+						},
+						{
+							"name": "Gunner",
+							"count": 1
+						}
+					]
+				}
 			}
 		},
 		{
@@ -64,7 +202,66 @@
 				},
 				"maxslope": 31,
 				"speed": 545,
-				"turntime": 3.5
+				"turntime": 3.5,
+				"features": {
+					"weapons": [
+						{
+							"name": "170C",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "APFSDS",
+									"count": 20,
+									"pen": 845,
+									"velocity": 1478
+								}
+							]
+						},
+						{
+							"name": "12.7MG",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "AP",
+									"count": 1008,
+									"pen": 25,
+									"velocity": 965
+								}
+							]
+						}
+					],
+					"parts": [
+						{
+							"name": "81mm Smoke Launcher",
+							"model": "models/launcher/40mmsl.mdl",
+							"count": 8
+						},
+						{
+							"name": "Autoloader",
+							"model": "models/acf/autoloader_tractorbeam.mdl",
+							"count": 1
+						},
+						{
+							"name": "Direct Ballistics Computer",
+							"model": "models/acf/core/t_computer.mdl",
+							"count": 1
+						}
+					],
+					"crew": [
+						{
+							"name": "Commander",
+							"count": 1
+						},
+						{
+							"name": "Driver",
+							"count": 1
+						},
+						{
+							"name": "Gunner",
+							"count": 1
+						}
+					]
+				}
 			}
 		},
 		{
@@ -85,7 +282,77 @@
 				},
 				"maxslope": 32,
 				"speed": 670,
-				"turntime": 3.8
+				"turntime": 3.8,
+				"features": {
+					"weapons": [
+						{
+							"name": "105C",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "APFSDS",
+									"count": 12,
+									"pen": 521,
+									"velocity": 1438
+								},
+								{
+									"name": "APHE",
+									"count": 9,
+									"pen": 219,
+									"blast": 6.1,
+									"velocity": 899
+								}
+							]
+						},
+						{
+							"name": "12.7MG",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "AP",
+									"count": 880,
+									"pen": 25,
+									"velocity": 965
+								}
+							]
+						}
+					],
+					"parts": [
+						{
+							"name": "81mm Smoke Launcher",
+							"model": "models/launcher/40mmsl.mdl",
+							"count": 4
+						},
+						{
+							"name": "Direct Ballistics Computer",
+							"model": "models/acf/core/t_computer.mdl",
+							"count": 1
+						},
+						{
+							"name": "Dual Axis Turret Gyro",
+							"model": "models/acf/core/t_gyro.mdl",
+							"count": 1
+						}
+					],
+					"crew": [
+						{
+							"name": "Commander",
+							"count": 1
+						},
+						{
+							"name": "Driver",
+							"count": 1
+						},
+						{
+							"name": "Gunner",
+							"count": 1
+						},
+						{
+							"name": "Loader",
+							"count": 1
+						}
+					]
+				}
 			}
 		},
 		{
@@ -106,7 +373,68 @@
 				},
 				"maxslope": 37,
 				"speed": 590,
-				"turntime": 3.3
+				"turntime": 3.3,
+				"features": {
+					"weapons": [
+						{
+							"name": "25AC",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "APFSDS",
+									"count": 336,
+									"pen": 100,
+									"velocity": 1438
+								},
+								{
+									"name": "APHE",
+									"count": 240,
+									"pen": 54,
+									"blast": 1.2,
+									"velocity": 936
+								}
+							]
+						},
+						{
+							"name": "12.7MG",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "AP",
+									"count": 338,
+									"pen": 25,
+									"velocity": 965
+								}
+							]
+						}
+					],
+					"parts": [
+						{
+							"name": "81mm Smoke Launcher",
+							"model": "models/launcher/40mmsl.mdl",
+							"count": 4
+						},
+						{
+							"name": "Dual Axis Turret Gyro",
+							"model": "models/acf/core/t_gyro.mdl",
+							"count": 1
+						}
+					],
+					"crew": [
+						{
+							"name": "Commander",
+							"count": 1
+						},
+						{
+							"name": "Driver",
+							"count": 1
+						},
+						{
+							"name": "Gunner",
+							"count": 1
+						}
+					]
+				}
 			}
 		},
 		{
@@ -127,7 +455,38 @@
 				},
 				"maxslope": 37,
 				"speed": 615,
-				"turntime": 4.4
+				"turntime": 4.4,
+				"features": {
+					"weapons": [
+						{
+							"name": "12.7MG",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "AP",
+									"count": 1200,
+									"pen": 25,
+									"velocity": 965
+								}
+							]
+						}
+					],
+					"parts": [],
+					"crew": [
+						{
+							"name": "Commander",
+							"count": 1
+						},
+						{
+							"name": "Driver",
+							"count": 1
+						},
+						{
+							"name": "Gunner",
+							"count": 1
+						}
+					]
+				}
 			}
 		},
 		{
@@ -148,7 +507,38 @@
 				},
 				"maxslope": 43,
 				"speed": 485,
-				"turntime": 2.2
+				"turntime": 2.2,
+				"features": {
+					"weapons": [
+						{
+							"name": "12.7MG",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "AP",
+									"count": 1200,
+									"pen": 25,
+									"velocity": 965
+								}
+							]
+						}
+					],
+					"parts": [],
+					"crew": [
+						{
+							"name": "Commander",
+							"count": 1
+						},
+						{
+							"name": "Driver",
+							"count": 2
+						},
+						{
+							"name": "Gunner",
+							"count": 1
+						}
+					]
+				}
 			}
 		},
 		{
@@ -169,7 +559,42 @@
 				},
 				"maxslope": 31,
 				"speed": 455,
-				"turntime": 4.9
+				"turntime": 4.9,
+				"features": {
+					"weapons": [
+						{
+							"name": "15MG",
+							"count": 2,
+							"ammo": [
+								{
+									"name": "AP",
+									"count": 1250,
+									"pen": 33,
+									"velocity": 965
+								}
+							]
+						}
+					],
+					"parts": [],
+					"crew": [
+						{
+							"name": "Commander",
+							"count": 1
+						},
+						{
+							"name": "Driver",
+							"count": 1
+						},
+						{
+							"name": "Gunner",
+							"count": 1
+						},
+						{
+							"name": "Loader",
+							"count": 1
+						}
+					]
+				}
 			}
 		},
 		{
@@ -192,7 +617,61 @@
 				"maxslope": 31,
 				"swim": 2.2,
 				"speed": 320,
-				"turntime": 4.0
+				"turntime": 4.0,
+				"features": {
+					"weapons": [
+						{
+							"name": "85C",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "APDS",
+									"count": 8,
+									"pen": 358,
+									"velocity": 1156
+								},
+								{
+									"name": "APHE",
+									"count": 16,
+									"pen": 178,
+									"blast": 4.8,
+									"velocity": 897
+								}
+							]
+						},
+						{
+							"name": "7.62MG",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "AP",
+									"count": 1200,
+									"pen": 10,
+									"velocity": 965
+								}
+							]
+						}
+					],
+					"parts": [],
+					"crew": [
+						{
+							"name": "Commander",
+							"count": 1
+						},
+						{
+							"name": "Driver",
+							"count": 2
+						},
+						{
+							"name": "Gunner",
+							"count": 1
+						},
+						{
+							"name": "Loader",
+							"count": 1
+						}
+					]
+				}
 			}
 		},
 		{
@@ -213,7 +692,68 @@
 				},
 				"maxslope": 28,
 				"speed": 455,
-				"turntime": 3.3
+				"turntime": 3.3,
+				"features": {
+					"weapons": [
+						{
+							"name": "152HW",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "APHE",
+									"count": 8,
+									"pen": 159,
+									"blast": 10.1,
+									"velocity": 429
+								},
+								{
+									"name": "HE",
+									"count": 16,
+									"pen": 85,
+									"blast": 21.8,
+									"velocity": 492
+								}
+							]
+						},
+						{
+							"name": "12.7MG",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "AP",
+									"count": 1296,
+									"pen": 25,
+									"velocity": 965
+								}
+							]
+						}
+					],
+					"parts": [
+						{
+							"name": "Direct Ballistics Computer",
+							"model": "models/acf/core/t_computer.mdl",
+							"count": 1
+						}
+					],
+					"crew": [
+						{
+							"name": "Commander",
+							"count": 1
+						},
+						{
+							"name": "Driver",
+							"count": 1
+						},
+						{
+							"name": "Gunner",
+							"count": 1
+						},
+						{
+							"name": "Loader",
+							"count": 2
+						}
+					]
+				}
 			}
 		}
 	]

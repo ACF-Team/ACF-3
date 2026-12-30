@@ -14,9 +14,42 @@
 			"measured": {
 				"cost": 39.41,
 				"weight": 2408,
-				"firepower": 13.0,
+				"firepower": 13,
 				"mobility": 13.15,
-				"armor": 10.27
+				"armor": 10.27,
+				"features": {
+					"weapons": [
+						{
+							"name": "7.62MG",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "AP",
+									"count": 600,
+									"pen": 10,
+									"velocity": 965
+								}
+							]
+						}
+					],
+					"parts": [
+						{
+							"name": "Gen 0 Optic",
+							"model": "models/acf/optics/optic_gen0.mdl",
+							"count": 1
+						}
+					],
+					"crew": [
+						{
+							"name": "Commander",
+							"count": 1
+						},
+						{
+							"name": "Driver",
+							"count": 1
+						}
+					]
+				}
 			}
 		},
 		{
@@ -31,7 +64,48 @@
 				"weight": 36188,
 				"firepower": 138.34,
 				"mobility": 37.96,
-				"armor": 114.42
+				"armor": 114.42,
+				"features": {
+					"weapons": [
+						{
+							"name": "60AC",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "APFSDS",
+									"count": 160,
+									"pen": 310,
+									"velocity": 1312
+								}
+							]
+						}
+					],
+					"parts": [
+						{
+							"name": "Gen 2 Optic",
+							"model": "models/acf/optics/optic_gen2.mdl",
+							"count": 1
+						}
+					],
+					"crew": [
+						{
+							"name": "Commander",
+							"count": 1
+						},
+						{
+							"name": "Driver",
+							"count": 1
+						},
+						{
+							"name": "Gunner",
+							"count": 1
+						},
+						{
+							"name": "Loader",
+							"count": 1
+						}
+					]
+				}
 			}
 		},
 		{
@@ -46,7 +120,72 @@
 				"weight": 34838,
 				"firepower": 123.02,
 				"mobility": 38.19,
-				"armor": 164.06
+				"armor": 164.06,
+				"features": {
+					"weapons": [
+						{
+							"name": "105C",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "APFSDS",
+									"count": 21,
+									"pen": 510,
+									"velocity": 1380
+								},
+								{
+									"name": "HE",
+									"count": 7,
+									"pen": 55,
+									"blast": 16.4,
+									"velocity": 523
+								}
+							]
+						},
+						{
+							"name": "7.62MG",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "AP",
+									"count": 900,
+									"pen": 10,
+									"velocity": 965
+								}
+							]
+						}
+					],
+					"parts": [
+						{
+							"name": "60mm Smoke Launcher",
+							"model": "models/launcher/40mmsl.mdl",
+							"count": 3
+						},
+						{
+							"name": "Gen 1 Optic",
+							"model": "models/acf/optics/optic_gen1.mdl",
+							"count": 1
+						}
+					],
+					"crew": [
+						{
+							"name": "Commander",
+							"count": 1
+						},
+						{
+							"name": "Driver",
+							"count": 2
+						},
+						{
+							"name": "Gunner",
+							"count": 1
+						},
+						{
+							"name": "Loader",
+							"count": 2
+						}
+					]
+				}
 			}
 		},
 		{
@@ -61,7 +200,60 @@
 				"weight": 39181,
 				"firepower": 116.87,
 				"mobility": 51.01,
-				"armor": 168.32
+				"armor": 168.32,
+				"features": {
+					"weapons": [
+						{
+							"name": "120C",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "APFSDS",
+									"count": 15,
+									"pen": 599,
+									"velocity": 1463
+								}
+							]
+						},
+						{
+							"name": "7.62MG",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "AP",
+									"count": 600,
+									"pen": 10,
+									"velocity": 965
+								}
+							]
+						}
+					],
+					"parts": [
+						{
+							"name": "Gen 1 Optic",
+							"model": "models/acf/optics/optic_gen1.mdl",
+							"count": 1
+						}
+					],
+					"crew": [
+						{
+							"name": "Commander",
+							"count": 1
+						},
+						{
+							"name": "Driver",
+							"count": 2
+						},
+						{
+							"name": "Gunner",
+							"count": 1
+						},
+						{
+							"name": "Loader",
+							"count": 2
+						}
+					]
+				}
 			}
 		},
 		{
@@ -76,7 +268,67 @@
 				"weight": 40845,
 				"firepower": 132.69,
 				"mobility": 43.38,
-				"armor": 174.22
+				"armor": 174.22,
+				"features": {
+					"weapons": [
+						{
+							"name": "125C",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "APFSDS",
+									"count": 12,
+									"pen": 608,
+									"velocity": 1379
+								},
+								{
+									"name": "HE",
+									"count": 6,
+									"pen": 43,
+									"blast": 14.4,
+									"velocity": 1142
+								}
+							]
+						},
+						{
+							"name": "7.62MG",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "AP",
+									"count": 600,
+									"pen": 10,
+									"velocity": 965
+								}
+							]
+						}
+					],
+					"parts": [
+						{
+							"name": "Gen 2 Optic",
+							"model": "models/acf/optics/optic_gen2.mdl",
+							"count": 1
+						}
+					],
+					"crew": [
+						{
+							"name": "Commander",
+							"count": 1
+						},
+						{
+							"name": "Driver",
+							"count": 1
+						},
+						{
+							"name": "Gunner",
+							"count": 1
+						},
+						{
+							"name": "Loader",
+							"count": 2
+						}
+					]
+				}
 			}
 		},
 		{
@@ -91,7 +343,63 @@
 				"weight": 11653,
 				"firepower": 75.63,
 				"mobility": 23.24,
-				"armor": 64.23
+				"armor": 64.23,
+				"features": {
+					"weapons": [
+						{
+							"name": "75C",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "APFSDS",
+									"count": 22,
+									"pen": 346,
+									"velocity": 1324
+								},
+								{
+									"name": "HE",
+									"count": 8,
+									"pen": 33,
+									"blast": 11.5,
+									"velocity": 502
+								}
+							]
+						},
+						{
+							"name": "7.62MG",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "AP",
+									"count": 600,
+									"pen": 10,
+									"velocity": 965
+								}
+							]
+						}
+					],
+					"parts": [
+						{
+							"name": "Gen 0 Optic",
+							"model": "models/acf/optics/optic_gen0.mdl",
+							"count": 1
+						}
+					],
+					"crew": [
+						{
+							"name": "Commander",
+							"count": 1
+						},
+						{
+							"name": "Driver",
+							"count": 2
+						},
+						{
+							"name": "Gunner",
+							"count": 1
+						}
+					]
+				}
 			}
 		},
 		{
@@ -106,7 +414,61 @@
 				"weight": 18583,
 				"firepower": 203.69,
 				"mobility": 26.84,
-				"armor": 72.42
+				"armor": 72.42,
+				"features": {
+					"weapons": [
+						{
+							"name": "203HW",
+							"count": 1,
+							"ammo": [
+								{
+									"name": "HE",
+									"count": 5,
+									"pen": 152,
+									"blast": 31.9,
+									"velocity": 355
+								},
+								{
+									"name": "HEATFS",
+									"count": 10,
+									"pen": 1114,
+									"blast": 16.7,
+									"velocity": 577
+								}
+							]
+						}
+					],
+					"parts": [
+						{
+							"name": "Gen 1 Optic",
+							"model": "models/acf/optics/optic_gen1.mdl",
+							"count": 1
+						},
+						{
+							"name": "Indirect Ballistics Computer",
+							"model": "models/acf/core/t_computer.mdl",
+							"count": 1
+						}
+					],
+					"crew": [
+						{
+							"name": "Commander",
+							"count": 1
+						},
+						{
+							"name": "Driver",
+							"count": 1
+						},
+						{
+							"name": "Gunner",
+							"count": 1
+						},
+						{
+							"name": "Loader",
+							"count": 2
+						}
+					]
+				}
 			}
 		}
 	]
