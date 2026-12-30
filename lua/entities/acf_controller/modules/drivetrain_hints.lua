@@ -46,6 +46,14 @@ do
 		})
 	end
 
+	local function UpdateDirection(Controller, Analyzed)
+		local Backward = Analyzed and ACF.Mobility.Estimates.GetBackward(Controller)
+		local Gearbox  = Backward and Backward[1]
+
+		ACF.Hints.Set(Controller, "controller_backward", IsValid(Gearbox),
+			Gearbox and { Gearbox = Gearbox, Count = #Backward })
+	end
+
 	function ENT:UpdateDrivetrainHints()
 		local Gearbox      = self:ACF_GetUserVar("Gearbox")
 		local HasBaseplate = IsValid(self:ACF_GetUserVar("Baseplate"))
@@ -66,5 +74,6 @@ do
 		ACF.Hints.Set(self, "controller_no_reverse", Analyzed and not next(self.Reversers))
 
 		UpdateWheelSides(self, Analyzed)
+		UpdateDirection(self, Analyzed)
 	end
 end

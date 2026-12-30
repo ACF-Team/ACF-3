@@ -43,6 +43,10 @@ do -- Clientside settings
 		Rounds:SetConVar("acf_maxroundsdrawn")
 
 		Base:AddHelp("#acf.menu.settings.max_rounds_desc")
+
+		local OldDrivetrain = Base:AddCheckBox("#acf.menu.settings.old_drivetrain")
+		OldDrivetrain:SetConVar("acf_notify_old_drivetrain")
+		Base:AddHelp("#acf.menu.settings.old_drivetrain_desc")
 	end)
 
 	ACF.AddClientSettings(100, "#acf.menu.settings.sound_volume", function(Base)

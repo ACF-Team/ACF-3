@@ -349,6 +349,15 @@ end, function(Env)
     Env.Baseplate:SetAngles(Angle(0, 90, 0))
 end, "The smile paint / sprays face north")
 
+RegisterTest("Mobility", "Drivetrain Setup", "Mobility/DrivetrainSetup", Severity.Optimizational, function(Env)
+    local Tuning  = ACF.Mobility.Tuning
+    local Vehicle = Tuning.GetVehicle(Env.Baseplate)
+    if not Vehicle then return true, "No drivetrain that Fix My Drivetrain works on" end
+
+    local Faults = Tuning.GetProblems(Vehicle)
+    return #Faults == 0, Faults
+end, nil, "Right click an engine or gearbox in the Context Menu, and select Fix My Drivetrain")
+
 RegisterTest("AIO", "Drivetrain Discovery", "AIO/DrivetrainDiscovery", Severity.Functional, function(Env)
     local AIO = next(Env.Contraption.entsbyclass.acf_controller or {})
     if not AIO then return true, "No AIO controller found" end
