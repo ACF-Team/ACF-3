@@ -15,6 +15,7 @@ local MinInterval = 0.2 -- Seconds between puffs at the least, however fast the 
 local Refresh     = 3 -- Seconds between puffs of an exhaust that stays put, keeping its cloud topped up
 local ThinkDelay  = 0.1
 local IdleDelay   = 1
+local Diesel      = "ACF.FuelTypes.Diesel" -- The only fuel that fogs in a hot exhaust, petrol would ignite
 local Spacing     = ACF.GetSmokeCloudStats(PuffMass, "Exhaust") * 0.5 -- A puff per half a bloomed cloud radius travelled, so the puffs overlap into a solid trail
 
 --===============================================================================================--
@@ -37,7 +38,7 @@ local function GetFuelSource(Entity)
 		local Tank = Engine.FuelTank
 
 		if IsValid(Tank) then
-			if Tank.IsElectric then continue end -- A battery has no fuel to spray
+			if Tank.FuelType ~= Diesel then continue end
 			if Tank:CanConsume() then return Engine, Tank end
 		end
 
@@ -49,6 +50,7 @@ ACF.RegisterClassLink("acf_exhaust", "acf_engine", function(Exhaust, Engine)
 	local Engines = Exhaust:ACF_GetUserVar("Engines")
 
 	if Engines[Engine] then return false, "This exhaust is already linked to this engine." end
+	if not Engine.FuelTypes[Diesel] then return false, "Only an engine that can burn diesel can feed an exhaust." end
 	if Exhaust:GetPos():DistToSqr(Engine:GetPos()) > MaxDistance then return false, "This engine is too far away from this exhaust." end
 
 	Engines[Engine] = true
@@ -165,7 +167,7 @@ function ENT:ACF_UpdateOverlayState(State)
 	if self.Smoking then
 		State:AddSuccess("Laying smoke")
 	elseif self.ESS then
-		State:AddWarning("Needs a running linked engine with fuel")
+		State:AddWarning("Needs a running linked engine with diesel")
 	end
 
 	State:AddNumber("Engines", table.Count(self:ACF_GetUserVar("Engines")))
