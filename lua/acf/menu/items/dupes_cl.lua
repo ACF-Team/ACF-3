@@ -168,7 +168,7 @@ local function BuildBrowser()
 	InfoPanel:Dock(TOP)
 
 	-- What the tiles don't show
-	local InfoContent, InfoCat = InfoPanel:AddCollapsible("Extra Information", true)
+	local InfoContent, InfoCat = InfoPanel:AddCollapsible("Extra Information", false)
 	InfoCat.Header:SetFont("ACF_Dupe_Title")
 	InfoCat.Header:SetTall(CollH)
 	local Labels = {}
@@ -322,7 +322,10 @@ local function BuildBrowser()
 			Name = Name .. "..."
 		end
 
-		local Preview = dupe.preview ~= "" and markup.Parse("<font=ACF_Dupe_Label><colour=255,255,255>" .. markup.Escape(dupe.preview) .. "</colour></font>", sz - 10)
+		-- The preview, then the controls. Packs only describe controls that differ from the AIO controller's
+		local Controls = dupe.description ~= "" and dupe.description or "Uses your AIO keybinds"
+		local Text = (dupe.preview ~= "" and dupe.preview .. "\n\n" or "") .. Controls
+		local Preview = markup.Parse("<font=ACF_Dupe_Label><colour=255,255,255>" .. markup.Escape(Text) .. "</colour></font>", sz - 10)
 		local Fade = 0
 
 		local Bars, LabelW, ValueW = {}, 0, 0
@@ -338,10 +341,10 @@ local function BuildBrowser()
 		end
 		Icon.m_Image.PaintOver = function(_, w, h) -- On the image, as selecting replaces the button's PaintOver
 			Fade = math.Approach(Fade, Icon:IsHovered() and 1 or 0, RealFrameTime() * 5) -- Takes 0.2 s each way
-			if (Preview or Bars[1]) and Fade > 0 then
+			if Fade > 0 then
 				surface.SetDrawColor(0, 0, 0, 180 * Fade)
 				surface.DrawRect(0, StripH, w, h - StripH * 2)
-				if Preview then Preview:Draw(5, StripH + 4, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 255 * Fade) end
+				Preview:Draw(5, StripH + 4, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 255 * Fade)
 
 				-- Stacked against the bottom strip
 				local Alpha = 255 * Fade

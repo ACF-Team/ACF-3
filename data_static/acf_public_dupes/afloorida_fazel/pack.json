@@ -27,7 +27,7 @@
 			"name": "Boomba Randee LT1",
 			"type": "SPG",
 			"mobility": "Stationary",
-			"description": "Mouse 1 to fire\nCTRL to change view",
+			"description": "",
 			"preview": "A makeshift mortar emplacement.",
 			"measured": {
 				"cost": 202.96,
@@ -43,7 +43,7 @@
 			"name": "BandidiSonikGynaeBoombaLT2",
 			"type": "MBT",
 			"mobility": "Rotary Wing",
-			"description": "H to enable mouse aim mode\nSpace/Shift to increase/decrease collective\nALT A/D for Yaw\nW/S Pitch\nMouse 1 for guns\nMouse 2 for rockets",
+			"description": "H to enable mouse aim mode\nSpace/Shift for collective\nW/S for pitch, ALT A/D for yaw\nMouse 1 guns, Mouse 2 rockets",
 			"preview": "A scrap-built helicopter with guns and rockets.",
 			"measured": {
 				"cost": 76.91,
@@ -61,7 +61,7 @@
 			"name": "didikruppididldoboombarolla LT2",
 			"type": "SPG",
 			"mobility": "Tracked",
-			"description": "WASD movement.\nMouse 1 main gun.\nMouse 2 for mg.",
+			"description": "",
 			"preview": "A scrap-built tracked gun with a machine gun and hydraulic suspension.",
 			"measured": {
 				"cost": 128.24,
