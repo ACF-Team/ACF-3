@@ -24,44 +24,12 @@ function ACF.GetGunValue(BulletData, Value)
 	end
 end
 
-local function CanLoadCaliber(RackData, WeaponData)
-	local RackCaliber = RackData.Caliber
-	local Caliber     = WeaponData.Caliber
-	local RackName    = RackData.Name
-
-	if RackCaliber then
-		if RackCaliber == Caliber then return true end
-
-		return false, "Only " .. RackCaliber .. "mm rounds can be loaded on " .. RackName
-	end
-
-	local MinCaliber = RackData.MinCaliber
-
-	if MinCaliber and Caliber < MinCaliber then
-		return false, "Rounds must be at least " .. MinCaliber .. "mm to be loaded into " .. RackName
-	end
-
-	local MaxCaliber = RackData.MaxCaliber
-
-	if MaxCaliber and Caliber > MaxCaliber then
-		return false, "Rounds cannot be more than " .. MaxCaliber .. "mm to be loaded into " .. RackName
-	end
-
-	return true
-end
-
 --- Whether a rack can be loaded with a missile, with a message if it can't
---- @param RackData table The rack class
+--- @param Rack table The rack instance
 --- @param Weapon table The missile instance of a crate
-function ACF.CanLinkRack(RackData, Weapon)
+function ACF.CanLinkRack(Rack, Weapon)
 	-- A non-missile crate (e.g. a gun ammo crate) has something else here
-	if not (Weapon and Weapon.FitsRack) then
-		return false, "This crate doesn't hold missiles compatible with " .. RackData.Name .. "!"
-	end
+	if not (Weapon and Weapon.GetBodySize) then return false, "This crate doesn't hold missiles!" end
 
-	local Fits, Message = Weapon:FitsRack(RackData)
-
-	if not Fits then return Fits, Message end
-
-	return CanLoadCaliber(RackData, Weapon)
+	return Rack:CanHold(Weapon)
 end

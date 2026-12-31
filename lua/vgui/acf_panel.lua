@@ -1109,7 +1109,7 @@ function PANEL:AddModelPreview(Model, Rotate, GhostEntClass)
 
 		if GhostEntClass == "Primary" or GhostEntClass == "Secondary" then
 			local GhostData = {
-				[GhostEntClass] = {Model = Path, Material = Material or "", Weapon = false, Scale = self.ModelScale or Vector(1, 1, 1), PosOffset = self.GhostPosOffset, AngOffset = self.GhostAngOffset}
+				[GhostEntClass] = {Model = Path, Material = Material or "", Weapon = false, Shape = false, Scale = self.ModelScale or Vector(1, 1, 1), PosOffset = self.GhostPosOffset, AngOffset = self.GhostAngOffset}
 			}
 
 			ACF.UpdateGhostEntity(GhostData)
@@ -1129,8 +1129,10 @@ function PANEL:AddModelPreview(Model, Rotate, GhostEntClass)
 
 		self.Shape       = Key
 		self.CamCenter   = Vector()
-		self.CamDistance = 1.2 * Size.x
+		self.CamDistance = 1.2 * math.max(Size.x, Size.y)
 		self.BoxSize     = Size
+
+		if GhostEntClass then ACF.UpdateGhostEntity({ [GhostEntClass] = { Shape = Key } }) end
 	end
 
 	function Panel:PreDrawModel()

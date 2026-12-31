@@ -61,3 +61,13 @@ ACF.Entities.RegisterCompatPatch("acf_rack", 2026111801, function(Data)
 	Move(Data, "ACFRadar", "Radar", true)
 	Move(Data, "ACFComputer", "Computer", true)
 end)
+
+-- Fixed racks became settings of the procedural ones
+ACF.Entities.RegisterCompatPatch("acf_rack", 2026123101, function(Data)
+	local UserData = Data.ACF_UserData
+	local Rack     = istable(UserData) and UserData.Rack
+	local Type     = istable(Rack) and Rack.Type or Rack
+	local Design   = isstring(Type) and ACF.Launchers.RackDesigns[Type:gsub("^ACF%.Racks%.", "")]
+
+	if Design then UserData.Rack = ACF.Launchers.GetConvertedRack(Design) end
+end)

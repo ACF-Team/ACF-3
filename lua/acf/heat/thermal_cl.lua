@@ -157,6 +157,7 @@ do -- Glow of hot entities on the surfaces around them, drawn with the shaders i
 		local Transform = Ent:GetBoneMatrix(0) or Ent:GetWorldTransformMatrix() -- The engine draws render meshes on the root bone, which a baseplate's cube model turns 90 degrees
 
 		if isvector(Ent.scale) then Transform:SetScale(Ent.scale) end
+		if Shape.Matrix then Transform = Transform * Shape.Matrix end
 
 		cam.PushModelMatrix(Transform)
 		Shape.Mesh:Draw()

@@ -63,7 +63,6 @@ return {
 
                 local Cases = {
                     { "acf_computer", { Computer = "ACF.Components.LaserGuidanceComputer" }, "ACF.Components.LaserGuidanceComputer" },
-                    { "acf_rack", { Rack = "ACF.Racks.2xRK" }, "ACF.Racks.2xRK" },
                     { "acf_turret_gyro", { Gyro = "ACF.Turrets.Gyro.Dual" }, "ACF.Turrets.Gyro.Dual" },
                 }
 
@@ -86,7 +85,7 @@ return {
             func = function( State )
                 WaitForContraption()
 
-                local Ent, Mass = Spawn( "acf_rack", { Rack = "ACF.Racks.2xRK" } )
+                local Ent, Mass = Spawn( "acf_rack", { Rack = "ACF.Racks.Rail" } )
                 State.Ents[1] = Ent
 
                 duplicator.StoreEntityModifier( Ent, "mass", { Mass = 1 } )

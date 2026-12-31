@@ -74,8 +74,11 @@ return {
         {
             name = "Fits racks by size",
             func = function()
-                local Small = ACF.Classes.GetTypeByName( "ACF.Racks.1xAT3RK" )
-                local Pod   = ACF.Classes.GetTypeByName( "ACF.Racks.70mm7xPOD" )
+                local Small = ACF.Classes.GetTypeByName( "ACF.Racks.Rail" )()
+                local Pod   = ACF.Classes.GetTypeByName( "ACF.Racks.Pod" )()
+
+                Small.Caliber, Small.Length = 125, 86
+                Pod.Caliber, Pod.Length     = 70, 106
 
                 expect( ACF.CanLinkRack( Small, Create( { Caliber = 100 }, "Dumb", { RoundLength = 80 } ).Weapon ) ).to.beTrue()
                 expect( ACF.CanLinkRack( Small, Create( { Caliber = 100 }, "Dumb", { RoundLength = 200 } ).Weapon ) ).to.beFalse()
@@ -87,15 +90,14 @@ return {
         {
             name = "Every design fits a rack and keeps its guidance",
             func = function()
-                local Racks = ACF.Classes.GetSubtypesAsList( "ACF.Racks.BaseRack" )
+                local Rack = ACF.Classes.GetTypeByName( "ACF.Racks.Rail" )()
+
+                Rack.Caliber, Rack.Length = 500, 434
 
                 for ID, Design in pairs( ACF.Missiles.Designs ) do
                     local Spec = ACF.Missiles.CreateSpec( { Missile = ID, AmmoType = Design.AmmoType, Guidance = Design.Guidance and { Type = Design.Guidance } } )
-                    local Fits = false
 
-                    for _, Rack in ipairs( Racks ) do Fits = Fits or ACF.CanLinkRack( Rack, Spec.Weapon ) end
-
-                    expect( Fits ).to.beTrue()
+                    expect( ACF.CanLinkRack( Rack, Spec.Weapon ) ).to.beTrue()
                     expect( ACF.Classes.GetTypeName( Spec.Guidance:GetType() ) ).to.equal( Design.Guidance or "ACF.Missiles.Guidance.Dumb" )
                     expect( Spec.BulletData.MuzzleVel > 0 ).to.equal( Design.Propellant > 0 )
                 end

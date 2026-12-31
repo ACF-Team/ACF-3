@@ -54,6 +54,18 @@ function GeoPrim:SetOffset(Offset)
 	return self
 end
 
+-- Moves this primitive and its children off the axis
+function GeoPrim:SetPlace(Y, Z)
+	self.Place = Vector(0, Y, Z)
+	return self
+end
+
+-- Leaves this primitive out of the collision hull, for details that don't change its outline
+function GeoPrim:SetNoHull()
+	self.NoHull = true
+	return self
+end
+
 function GeoPrim:SetMaterial(Material)
 	self.Material = Material
 	return self
@@ -142,10 +154,16 @@ function GeoPrim:BuildMesh(Triangles, GetUV, X, Look)
 	X    = (X or 0) + self.Offset
 	Look = self.Look or Look
 
+	local First = #Triangles + 1
+
 	self:AddTriangles(Triangles, X, GetUV(Look))
 
 	for _, Child in ipairs(self.Children) do
 		Child:BuildMesh(Triangles, GetUV, X, Look)
+	end
+
+	if self.Place then
+		for Index = First, #Triangles do Triangles[Index].pos = Triangles[Index].pos + self.Place end -- Triangles share their points
 	end
 
 	return Triangles
@@ -155,14 +173,20 @@ end
 function GeoPrim:GetHull(Points, X)
 	Points = Points or {}
 
-	if self.IsVoid then return Points end
+	if self.IsVoid or self.NoHull then return Points end
 
 	X = (X or 0) + self.Offset
+
+	local First = #Points + 1
 
 	self:AddHullPoints(Points, X)
 
 	for _, Child in ipairs(self.Children) do
 		Child:GetHull(Points, X)
+	end
+
+	if self.Place then
+		for Index = First, #Points do Points[Index] = Points[Index] + self.Place end
 	end
 
 	return Points
@@ -309,7 +333,7 @@ function Group:GetRadius()
 	local Radius = 0
 
 	for _, Child in ipairs(self.Children) do
-		Radius = math.max(Radius, Child:GetRadius())
+		Radius = math.max(Radius, Child:GetRadius() + (Child.Place and Child.Place:Length() or 0))
 	end
 
 	return Radius

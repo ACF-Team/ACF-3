@@ -17,17 +17,8 @@ local Sounds      = Utilities.Sounds
 local MaxDistance = ACF.LinkDistance * ACF.LinkDistance
 local UnlinkSound = "physics/metal/metal_box_impact_bullet%s.wav"
 
--- Racks (ACF.Racks.*) and missiles (ACF.Missiles.*) are V2 classes addressed by short id (FQN suffix,
--- or CLASS.ID for missile groups). Resolve them from the registry.
-local function GetRackClass(ID)
-	local Direct = Classes.GetSubtypeByName("ACF.Racks.BaseRack", ID)
-	if Direct then return Direct end
-
-	for _, Class in ipairs(Classes.GetSubtypesAsList("ACF.Racks.BaseRack")) do
-		if Classes.GetTypeName(Class):match("[^.]+$") == ID then return Class end
-	end
-end
-
+-- Missiles (ACF.Missiles.*) are V2 classes addressed by short id (FQN suffix, or CLASS.ID for missile
+-- groups). Resolve them from the registry.
 local function GetMissileClass(ID)
 	local Direct = Classes.GetSubtypeByName("ACF.Missiles.BaseMissile", ID)
 	if Direct then return Direct end
@@ -35,11 +26,6 @@ local function GetMissileClass(ID)
 	for _, Class in ipairs(Classes.GetSubtypesAsList("ACF.Missiles.BaseMissile")) do
 		if Class.ID == ID or Classes.GetTypeName(Class):match("[^.]+$") == ID then return Class end
 	end
-end
-
-local function ShortName(Class, Prefix)
-	local Name = Classes.GetTypeName(Class):gsub("^" .. Prefix, "")
-	return Name
 end
 
 -- Force unregisters an entity from the Count/Limit system in Sandbox
@@ -148,37 +134,34 @@ do -- Spawning and Updating --------------------
 	ENT.ACF_StaticWireInputs  = Inputs
 	ENT.ACF_StaticWireOutputs = Outputs
 
-	-- Resolve the rack class and run its class-level verify (runs on raw client/dupe data).
-	function ENT.ACF_OnVerifyClientData(ClientData)
-		local ID = ClientData.Rack
-		if istable(ID) then ID = ID.Type end
-
-		local Rack = GetRackClass(ID) or Classes.GetTypeByName("ACF.Racks.1xRK")
-		if Rack and Rack.VerifyData then Rack.VerifyData(ClientData, Rack) end
-	end
-
 	function ENT.ACF_CheckSpawnLimit(Player)
 		return Player:CheckLimit("_acf_rack")
+	end
+
+	local function UpdateShape(Entity, Rack)
+		local Path = Launchers.GetRackPath(Rack)
+
+		Contraption.SetModel(Entity, Entity.ShapeModel)
+
+		if Entity.ScaleData.Path == Path then return end
+
+		Entity:SetScaleData("Rack", Path)
+		Entity.Scale = nil -- The same scale would be skipped otherwise
+		Entity:SetScale(1)
 	end
 
 	local function UpdateRack(Entity, Rack)
 		Entity.ACF = Entity.ACF or {}
 
-		Contraption.SetModel(Entity, Rack.Model)
-
-		Entity:PhysicsInit(SOLID_VPHYSICS)
-		Entity:SetMoveType(MOVETYPE_VPHYSICS)
-
-		local RackID = ShortName(Rack, "ACF%.Racks%.")
+		UpdateShape(Entity, Rack)
 
 		Entity.Name           = Rack.Name
-		Entity.ShortName      = RackID
+		Entity.ShortName      = Rack.Name
 		Entity.EntType        = Rack.EntType
-		Entity.Class          = RackID
+		Entity.Class          = Classes.GetTypeName(Rack:GetType())
 		Entity.ClassData      = Rack
-		Entity.Caliber        = Rack.Caliber or 0
-		Entity.RackCaliber	  = Rack.Caliber or 0
-		Entity.MagSize        = Rack.MagSize or 1
+		Entity.Caliber        = Rack.Caliber
+		Entity.MagSize        = Rack.MagSize
 		Entity.ForcedIndex    = Entity.ForcedIndex and math.max(Entity.ForcedIndex, Entity.MagSize)
 		Entity.PointIndex     = 1
 		Entity.SoundPath      = Rack.Sound
@@ -186,14 +169,12 @@ do -- Spawning and Updating --------------------
 		Entity.CanDropMissile = Rack.CanDropMissile
 		Entity.HideMissile    = Rack.HideMissile
 		Entity.ProtectMissile = Rack.ProtectMissile
-		Entity.MissileModel   = Rack.RackModel
 		Entity.ReloadTime     = 1
 		Entity.CurrentShot    = 0
-		Entity.Spread         = Rack.Spread or 1
+		Entity.Spread         = Rack.Spread
 		Entity.InAirMissiles  = {}
 
 		Entity:ACF_SetEntityName("ACF " .. Entity.Name)
-		Entity:SetNWString("ACF_Class", Entity.Class)
 
 		-- ACF.Activate(Entity, true) is invoked automatically by ACF_UpdateEntityData after this.
 		Contraption.SetMass(Entity, Rack.Mass)
@@ -210,13 +191,15 @@ do -- Spawning and Updating --------------------
 			for K in pairs(Points) do
 				Points[K].Removed = true
 				Points[K] = nil
+
+				Entity:SetNW2String("Round" .. K, "")
 			end
 
 			for K, V in pairs(Rack.MountPoints) do
 				Points[K] = {
 					Index = K,
 					Position = V.Position,
-					Angle = V.Angle or Angle(),
+					Angle = V.Angle,
 					Direction = V.Direction,
 					BulletData = EMPTY,
 					State = "Empty",
@@ -228,18 +211,13 @@ do -- Spawning and Updating --------------------
 
 		-- Breech information
 		Entity.BreechIndex  = Entity:ACF_GetUserVar("BreechIndex") or 1
-		local BreechConfigs = Rack.BreechConfigs
-		local BreechConfig  = BreechConfigs and BreechConfigs.Locations[Entity.BreechIndex]
-		if BreechConfig and BreechConfig.LPos then
-			local MountPos = Entity.MountPoints[1].Position
-			Entity.BreechPos = Vector(Entity:OBBCenter().x, MountPos.y, MountPos.z) + BreechConfig.LPos * (Entity:OBBMaxs() - Entity:OBBMins()) / 2
-			Entity.BreechAng = BreechConfig.LAng
-			Entity.BreechDir = BreechConfig.Direction or 1
-		else
-			Entity.BreechPos = Vector(Entity:OBBMins().x, 0, 0)
-			Entity.BreechAng = Angle(0, 0, 0)
-			Entity.BreechDir = 1
-		end
+		local Locations    = Rack.BreechConfigs.Locations
+		local BreechConfig = Locations[Entity.BreechIndex] or Locations[1]
+		local MountPos     = Entity.MountPoints[1].Position
+
+		Entity.BreechPos = Vector(Entity:OBBCenter().x, MountPos.y, MountPos.z) + BreechConfig.LPos * (Entity:OBBMaxs() - Entity:OBBMins()) / 2
+		Entity.BreechAng = BreechConfig.LAng
+		Entity.BreechDir = BreechConfig.Direction
 
 		UpdateTotalAmmo(Entity)
 	end
@@ -268,6 +246,8 @@ do -- Spawning and Updating --------------------
 
 	function ENT:ACF_PostUpdateEntityData()
 		local Rack = self:GetRack()
+
+		Rack:VerifyData()
 
 		UpdateRack(self, Rack)
 
@@ -628,7 +608,6 @@ do -- Missile spawning -------------------------
 			Parent    = Rack,
 			Protected = Rack.ProtectMissile,
 			Color     = Color,
-			Model     = Rack.MissileModel,
 		})
 	end
 end ---------------------------------------------
@@ -947,12 +926,7 @@ do -- Misc -------------------------------------
 	end
 
 	function ENT:GetCost()
-		local selftbl = self:GetTable()
-		local Class   = selftbl.ClassData
-
-		if Class.Cost then return Class.Cost end -- Flat override for outliers
-
-		return selftbl.MagSize * (Class.CostPerSlot or 1.8)
+		return self.ClassData.Cost
 	end
 
 	function ENT:Enable()
@@ -1042,7 +1016,10 @@ do -- Misc -------------------------------------
 
 			WireLib.TriggerOutput(self, "Shots Left", self.CurrentShot)
 
-			if self.HideMissile then self:UpdateMass() end
+			if self.HideMissile then
+				self:UpdateMass()
+				self:SetNW2String("Round" .. Index, Round and Round.Spec.Ammo:GetLook("Round").Shape or "")
+			end
 		end
 
 		Point.BulletData = Round and Round.BulletData or EMPTY

@@ -89,8 +89,18 @@ do -- Ghost entity handling
 		return ModelSize, Scale
 	end
 
+	-- Client props can't have a GetRenderMesh
+	local function DrawGhostShape(GhostEnt)
+		ACF.Projectiles.StartLighting(GhostEnt:GetPos())
+		ACF.Projectiles.DrawShape(GhostEnt.Shape, GhostEnt:GetWorldTransformMatrix())
+		ACF.Projectiles.EndLighting()
+	end
+
 	local function ApplyGhostLook(GhostEnt, EntKey)
 		local EntData = GhostData[EntKey]
+
+		GhostEnt.Shape          = EntData.Shape
+		GhostEnt.RenderOverride = EntData.Shape and DrawGhostShape or nil
 
 		if GhostEnt:GetModel() ~= EntData.Model then GhostEnt:SetModel(EntData.Model) end
 
@@ -110,6 +120,11 @@ do -- Ghost entity handling
 				Maxs.x = Maxs.x + Launchers.GetBarrelExtra(EntData.Weapon, EntData.BarrelLength)
 			end
 
+			if EntData.Shape then
+				Maxs = ACF.Projectiles.GetSize(EntData.Shape) * 0.5
+				Mins = -Maxs
+			end
+
 			GhostEnt:SetRenderBounds(Mins * Scale, Maxs * Scale)
 			GhostEnt:DrawShadow(false)
 		end
@@ -124,7 +139,7 @@ do -- Ghost entity handling
 		if not Scale then return end
 
 		local EntData   = GhostData[EntKey]
-		local ModelMesh = EntData.Weapon and Launchers.GetBarrelMesh(EntData.Weapon, EntData.BarrelLength, EntData.BreechLength, Scale) or ModelData.GetModelMesh(EntData.Model, Scale)
+		local ModelMesh = EntData.Shape and ACF.Projectiles.GetHulls(EntData.Shape) or EntData.Weapon and Launchers.GetBarrelMesh(EntData.Weapon, EntData.BarrelLength, EntData.BreechLength, Scale) or ModelData.GetModelMesh(EntData.Model, Scale)
 		GhostEnt.ModelMesh = ModelMesh
 
 		if not ModelMesh then return end

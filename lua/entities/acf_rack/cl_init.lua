@@ -1,15 +1,5 @@
 local Clock		= ACF.Utilities.Clock
-local Classes     = ACF.Classes
-
--- Racks/missiles are V2 classes addressed by short id (FQN suffix, or CLASS.ID for missile groups).
-local function GetRackClass(ID)
-	local Direct = Classes.GetSubtypeByName("ACF.Racks.BaseRack", ID)
-	if Direct then return Direct end
-	for _, Class in ipairs(Classes.GetSubtypesAsList("ACF.Racks.BaseRack")) do
-		if Classes.GetTypeName(Class):match("[^.]+$") == ID then return Class end
-	end
-end
-
+local Projectiles = ACF.Projectiles
 local Queued	= {}
 
 include("shared.lua")
@@ -17,6 +7,53 @@ include("shared.lua")
 language.Add("Cleanup_acf_rack", "ACF Racks")
 language.Add("Cleaned_acf_rack", "Cleaned up all ACF Racks")
 language.Add("SBoxLimit__acf_rack", "You've hit the ACF Rack limit!")
+
+do -- Drawing the rack and what's inside its tubes
+	function ENT:OnResized()
+		local Key, Offset = ACF.Launchers.ReadRackPath(self.ScaleData.Path)
+
+		self.Shape      = Key
+		self.ShapePlace = Matrix()
+		self.ShapePlace:SetTranslation(Offset)
+		self.Mounts     = ACF.Launchers.GetRackMounts(self.ScaleData.Path)
+	end
+
+	function ENT:GetRenderMesh()
+		if not self.Shape then return end
+
+		local Entry = Projectiles.GetRenderMesh(self.Shape)
+
+		return { Mesh = Entry.Mesh, Material = Entry.Material, Matrix = self.ShapePlace }
+	end
+
+	local function DrawRounds(Entity)
+		local Lit = false
+
+		for Index, Mount in ipairs(Entity.Mounts) do
+			local Key = Entity:GetNW2String("Round" .. Index, "")
+			if Key == "" then continue end
+
+			if not Lit then
+				Lit = true
+				Projectiles.StartLighting(Entity:GetPos())
+			end
+
+			local Transform = Matrix()
+			Transform:SetTranslation(Entity:LocalToWorld(Mount.Position))
+			Transform:SetAngles(Entity:GetAngles())
+
+			Projectiles.DrawShape(Key, Transform)
+		end
+
+		if Lit then Projectiles.EndLighting() end
+	end
+
+	function ENT:Draw(...)
+		self.BaseClass.Draw(self, ...)
+
+		if self.Mounts then DrawRounds(self) end
+	end
+end
 
 do	-- Overlay/networking
 	function ENT:RequestRackInfo()
@@ -164,27 +201,22 @@ do	-- Overlay/networking
 			p1, p1 + (-dir + right) * 5)
 
 		-- Visualize breech location
-		local RackClassData = GetRackClass(self:GetNWString("ACF_Class"))
-		if not RackClassData then return end
-
 		local MissileSize = self:GetNW2Vector("MissileSize")
 		if MissileSize.x <= 0 then return end
 
-		if RackClassData.BreechConfigs then
-			local BreechIndex = self:GetNW2Int("BreechIndex", 1)
-			local Caliber = MissileSize.y / 2
-			local Depth = -MissileSize.x / 2
+		local BreechIndex = self:GetNW2Int("BreechIndex", 1)
+		local Caliber = MissileSize.y / 2
+		local Depth = -MissileSize.x / 2
 
-			for Index, Config in ipairs(RackClassData.BreechConfigs.Locations) do
-				local MountPos = self.MountPoints[1].Pos
-				local Pos = self:LocalToWorld(Vector(self:OBBCenter().x, MountPos.y, MountPos.z) + Config.LPos * (self:OBBMaxs() - self:OBBMins()) / 2)
-				local Ang = self:LocalToWorldAngles(Config.LAng)
-				local MinBox = Vector(Depth, -Caliber, -Caliber)
-				local MaxBox = Vector(0, Caliber, Caliber)
+		for Index, Config in ipairs(ACF.Classes.GetTypeByName("ACF.Racks.BaseRack").BreechConfigs.Locations) do
+			local MountPos = self.MountPoints[1].Pos
+			local Pos = self:LocalToWorld(Vector(self:OBBCenter().x, MountPos.y, MountPos.z) + Config.LPos * (self:OBBMaxs() - self:OBBMins()) / 2)
+			local Ang = self:LocalToWorldAngles(Config.LAng)
+			local MinBox = Vector(Depth, -Caliber, -Caliber)
+			local MaxBox = Vector(0, Caliber, Caliber)
 
-				render.DrawWireframeBox(Pos, Ang, MinBox, MaxBox, Index == BreechIndex and Purple or Cyan, true)
-				if Index == BreechIndex then render.DrawWireframeSphere(Pos, 2, 10, 10, Purple, true) end -- Draw the location of the breech
-			end
+			render.DrawWireframeBox(Pos, Ang, MinBox, MaxBox, Index == BreechIndex and Purple or Cyan, true)
+			if Index == BreechIndex then render.DrawWireframeSphere(Pos, 2, 10, 10, Purple, true) end -- Draw the location of the breech
 		end
 	end
 end

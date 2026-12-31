@@ -17,20 +17,30 @@ function Projectiles.GetKey(Class, Part, ...)
 	return table.concat(Key, ";")
 end
 
+--- Splits a key into what GetKey was given
+--- @return table Class The type that builds the shape
+--- @return string Part Which of its parts it is
+--- @return table Sizes
+function Projectiles.ReadKey(Key)
+	local Values = string.Explode(";", Key)
+	local Sizes  = {}
+
+	for Index = 3, #Values do Sizes[Index - 2] = tonumber(Values[Index]) end
+
+	return Classes.GetTypeByName(Values[1]), Values[2], Sizes
+end
+
 --- Returns the shape of a key, centered on its middle, or nil if nothing can build it
 function Projectiles.GetShape(Key)
 	local Shape = Shapes[Key]
 	if Shape then return Shape end
 
-	local Values = string.Explode(";", Key)
-	local Class  = Classes.GetTypeByName(Values[1])
-	local Build  = Class and Values[2] and Class["Build" .. Values[2]]
+	local Class, Part, Sizes = Projectiles.ReadKey(Key)
+	local Build = Class and Part and Class["Build" .. Part]
 
 	if not Build then return end
 
-	for Index = 3, #Values do Values[Index] = tonumber(Values[Index]) end
-
-	Shape = Build(Class, unpack(Values, 3))
+	Shape = Build(Class, unpack(Sizes))
 	Shape:SetOffset(Shape:GetLength() * -0.5)
 
 	Shapes[Key] = Shape
@@ -53,4 +63,20 @@ function Projectiles.GetHull(Key)
 	for _, Point in ipairs(Points) do Point:Div(ACF.InchToCm) end
 
 	return Points
+end
+
+--- Like GetHull with a hull for each of the shape's pieces, for PhysicsInitMultiConvex
+function Projectiles.GetHulls(Key)
+	local Shape = Projectiles.GetShape(Key)
+	local Hulls = {}
+
+	for _, Piece in ipairs(Shape.Children) do
+		local Points = Piece:GetHull({}, Shape.Offset)
+
+		for _, Point in ipairs(Points) do Point:Div(ACF.InchToCm) end
+
+		if Points[1] then Hulls[#Hulls + 1] = Points end
+	end
+
+	return Hulls
 end

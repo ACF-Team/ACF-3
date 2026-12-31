@@ -522,7 +522,7 @@ do -- Spawn/Update/Remove
 				for W in pairs(self.Weapons) do
 					local Gun = W:ACF_GetUserVar("Weapon")
 
-					if Blacklist[W.Weapon] or WeaponInst.FitsRack and not ACF.CanLinkRack(W:ACF_GetUserVar("Rack"), WeaponInst) then
+					if Blacklist[W.Weapon] or WeaponInst.GetBodySize and not ACF.CanLinkRack(W:ACF_GetUserVar("Rack"), WeaponInst) then
 						self:Unlink(W)
 						W:Unload()
 					elseif Gun and not Launchers.FitsBreech(Gun, self.SlotBulletData.RoundLength) then

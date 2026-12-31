@@ -79,22 +79,6 @@ Classes.DefineClass("ACF.Missiles.Procedural.Missile", "ACF.Missiles.Procedural"
 		return BASE.WeaponEquals(self, Other) and self.Caliber == Other.Caliber
 	end
 
-	--- Whether it's no bigger than what the rack was made for
-	function CLASS:FitsRack(Rack)
-		if not (Rack.MaxLength and Rack.MaxDiameter) then return false, "Custom missiles are not compatible with " .. Rack.Name .. "!" end
-
-		if self.Length > Rack.MaxLength then
-			return false, ("Missiles can't be longer than %s cm to be loaded into %s"):format(Rack.MaxLength, Rack.Name)
-		end
-
-		-- Tubes ask for their exact caliber instead
-		if not Rack.Caliber and self.Caliber > Rack.MaxDiameter then
-			return false, ("Missiles can't be wider than %s mm to be loaded into %s"):format(Rack.MaxDiameter, Rack.Name)
-		end
-
-		return true
-	end
-
 	function CLASS:GetBodySize()
 		return self.Length / ACF.InchToCm, self.Caliber * ACF.MmToInch
 	end

@@ -3,18 +3,6 @@ local Classes = ACF.Classes
 local PAGE    = "acf_rack"
 
 local MISSILE_BASE = "ACF.Missiles.BaseMissile"
-local RACK_BASE    = "ACF.Racks.BaseRack"
-
--- Racks the missile can go on, by name
-local function GetRackList(Weapon)
-	local Result = {}
-
-	for _, Rack in ipairs(Classes.GetSubtypesAsList(RACK_BASE)) do
-		if ACF.CanLinkRack(Rack, Weapon) then Result[Classes.GetTypeName(Rack)] = Rack end
-	end
-
-	return Result
-end
 
 -- MenuHidden classes are spawned by other code (e.g. SWEPs), not mounted on racks
 local function GetListed(List)
@@ -27,9 +15,7 @@ local function GetListed(List)
 	return Result
 end
 
-local BaseText    = "Caliber : %s\nMass : %s"
-local RackText    = BaseText .. "\nCost : %s\nMunitions : %s%s\n"
-local MissileText = BaseText .. "\nArming Delay : %ss%s%s"
+local MissileText = "Caliber : %s\nMass : %s\nArming Delay : %ss%s%s"
 
 local function GetMissileText(Data)
 	local Seek = Data.SeekCone and ("\nSeek Cone : " .. Data.SeekCone * 2 .. " degrees") or ""
@@ -47,13 +33,11 @@ local function GetDesignText(Weapon, BulletData)
 	return Text:format(math.Round(Weapon.Length, 1), math.Round(BulletData.MuzzleVel), math.Round(Thrust, 2), ACF.FormatMass(BulletData.PropMass), ACF.FormatMass(Round.InertMass))
 end
 
-local function GetRackText(Data)
-	local Caliber = Data.Caliber and (Data.Caliber .. "mm") or "Any caliber"
-	local Protect = Data.ProtectMissile and "\n\nThis rack will protect its payload from getting destroyed." or ""
+local function GetRackText(Rack)
+	local Spread = math.Round(Rack.Spread * ACF.GunInaccuracyScale, 2)
+	local Text   = language.GetPhrase("acf.menu.racks.stats"):format(ACF.FormatMass(Rack.Mass), ACF.FormatCost(Rack.Cost), Rack.MagSize, Spread)
 
-	local Cost = Data.Cost or Data.MagSize * (Data.CostPerSlot or 1.8) -- Mirrors acf_rack's GetCost
-
-	return RackText:format(Caliber, ACF.FormatMass(Data.Mass or 0), ACF.FormatCost(Cost), Data.MagSize, Protect)
+	return Rack.ProtectMissile and Text .. "\n\n" .. language.GetPhrase("acf.menu.racks.protects") or Text
 end
 
 local function Build(Menu, Contexts)
@@ -78,7 +62,8 @@ local function Build(Menu, Contexts)
 	Menu:AddTitle("Rack Settings")
 	Menu:AddPresets(Rack)
 
-	local RackList = Menu:AddComboBox()
+	local RackDesigns = Menu:AddComboBox()
+	local RackMenu    = Menu:AddPanel("ACF_Panel")
 
 	local RackBase    = Menu:AddCollapsible("Rack Information")
 	local RackTitle   = RackBase:AddTitle()
@@ -86,6 +71,51 @@ local function Build(Menu, Contexts)
 	local RackPreview = RackBase:AddModelPreview(nil, true, "Primary")
 	local RackInfo    = RackBase:AddLabel()
 	local BreechIndex = RackBase:AddComboBox()
+
+	-- Picking one fills in the sliders, the rack doesn't remember which it was
+	RackDesigns:SetValue("#acf.menu.racks.pick_design")
+
+	for _, Design in SortedPairsByMemberValue(ACF.Launchers.RackDesigns, "Name") do RackDesigns:AddChoice(Design.Name, Design) end
+
+	function RackDesigns:OnSelect(_, _, Design)
+		ACF.Menu.Copy.ToMenu("acf_rack", { Rack = ACF.Launchers.GetRackData(Design) })
+	end
+
+	RackMenu:AddField(Rack, "Rack")
+
+	local FitWarning = RackMenu:AddLabel()
+	local FitButton  = RackMenu:AddButton("#acf.menu.racks.fit")
+
+	-- Runs on every change of the rack or the missile
+	local function UpdateFit()
+		local Fits, Message = ACF.CanLinkRack(Rack:Get("Rack"), Ammo:Get("Weapon"))
+
+		FitWarning:SetText(Fits and "" or Message)
+		FitButton:SetEnabled(not Fits)
+	end
+
+	local function UpdateRack()
+		local Type = Rack:Get("Rack")
+
+		Type:VerifyData()
+
+		RackTitle:SetText(Type.Name)
+		RackDesc:SetText(Type.Description)
+		RackInfo:SetText(GetRackText(Type))
+		RackPreview:UpdateShape(Type:GetShapeKey())
+
+		UpdateFit()
+	end
+
+	function FitButton:DoClick()
+		local Data   = Rack:Serialize().Rack
+		local Weapon = Ammo:Get("Weapon")
+
+		Data.Data.Caliber = Weapon.Caliber
+		Data.Data.Length  = math.ceil(Weapon:GetBodySize() * ACF.InchToCm * 10) / 10
+
+		ACF.Menu.Copy.ToMenu("acf_rack", { Rack = Data })
+	end
 
 	local AmmoList = ACF.CreateAmmoMenu(Menu, Ammo)
 
@@ -133,14 +163,12 @@ local function Build(Menu, Contexts)
 		MissileDesign:AddHelp("#acf.menu.missiles.design_help")
 	end
 
-	local RackNames
-
 	-- Runs on every change of the round, which custom missiles take their stats from
 	local function UpdateMissile()
 		local Weapon = Ammo:Get("Weapon")
 		local Round  = Ammo:Get("AmmoType")
 
-		if not (Weapon and Weapon.FitsRack and Round.Weapon == Weapon) then return end
+		if not (Weapon and Weapon.GetBodySize and Round.Weapon == Weapon) then return end
 
 		Round:UpdateRoundData()
 
@@ -154,21 +182,7 @@ local function Build(Menu, Contexts)
 
 		MissileInfo:SetText(Text)
 
-		-- Only when the racks it fits change, so the selected one stays
-		local Racks = GetRackList(Weapon)
-		local Names = table.GetKeys(Racks)
-
-		table.sort(Names)
-
-		Names = table.concat(Names, ";")
-
-		if Names == RackNames then return end
-
-		RackNames = Names
-
-		ACF.Menu.LoadClassCombo(RackList, Racks, "MagSize", "Model", PAGE, "rack")
-
-		if Names == "" then RackList:SetValue(language.GetPhrase("acf.menu.missiles.no_racks")) end
+		UpdateFit()
 	end
 
 	Ammo:OnChange(MissileInfo, nil, UpdateMissile)
@@ -215,38 +229,17 @@ local function Build(Menu, Contexts)
 		UpdateMissile()
 	end
 
-	function RackList:OnSelect(Index, _, Data)
-		if self.Selected == Data then return end
-		self.ListData.Index = Index
-		self.Selected = Data
-		ACF.Menu.SaveClassCombo(PAGE, "rack", Data)
+	for Index, Config in ipairs(Rack:Get("Rack").BreechConfigs.Locations) do BreechIndex:AddChoice("Loaded At: " .. Config.Name, Index) end
 
-		Rack:Set("Rack", Classes.GetTypeName(Data))
+	function BreechIndex:OnSelect(_, _, Value) Rack:Set("BreechIndex", Value) end
 
-		RackTitle:SetText(Data.Name)
-		RackDesc:SetText(Data.Description)
-		RackInfo:SetText(GetRackText(Data))
-		RackPreview:UpdateModel(Data.Model)
-		RackPreview:UpdateSettings(Data.Preview)
-
-		BreechIndex:Clear()
-		if Data.BreechConfigs then
-			for Idx, Config in ipairs(Data.BreechConfigs.Locations) do
-				BreechIndex:AddChoice("Loaded At: " .. Config.Name, Idx)
-			end
-
-			BreechIndex:SetVisible(true)
-			function BreechIndex:OnSelect(_, _, Value)
-				Rack:Set("BreechIndex", Value)
-			end
-			BreechIndex:ChooseOptionID(Data.BreechIndex or 1)
-		else
-			BreechIndex:SetVisible(false)
-			Rack:Set("BreechIndex", 1)
-		end
-	end
+	BreechIndex:ChooseOptionID(Rack:Get("BreechIndex"))
 
 	ACF.Menu.LoadClassCombo(MissileTypes, Entries, "ID", "Model", PAGE, "group")
+
+	Rack:OnChange(RackInfo, nil, UpdateRack)
+
+	UpdateRack()
 end
 
 --- Whether serialized ammo crate data is for a missile
