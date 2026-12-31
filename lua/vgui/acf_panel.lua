@@ -1043,6 +1043,8 @@ function PANEL:AddModelPreview(Model, Rotate, GhostEntClass)
 	end
 
 	function Panel:UpdateModel(Path, Material)
+		self.Shape = nil
+
 		if not isstring(Path) then
 			return self:DrawEntity(false)
 		end
@@ -1102,6 +1104,31 @@ function PANEL:AddModelPreview(Model, Rotate, GhostEntClass)
 		end
 	end
 
+	--- Shows a shape from ACF.Projectiles instead of a model, call again when its key changes
+	function Panel:UpdateShape(Key)
+		if not self.Shape then
+			self:UpdateModel("models/hunter/blocks/cube025x025x025.mdl")
+
+			self.DefaultFOV = 60 -- The one it got fits the cube
+			self:SetFOV(self.DefaultFOV)
+		end
+
+		local Size = ACF.Projectiles.GetSize(Key)
+
+		self.Shape       = Key
+		self.CamCenter   = Vector()
+		self.CamDistance = 1.2 * Size.x
+		self.BoxSize     = Size
+	end
+
+	function Panel:PreDrawModel()
+		if not self.Shape then return end
+
+		ACF.Projectiles.DrawShape(self.Shape, Matrix())
+
+		return false
+	end
+
 	function Panel:UpdateSettings(Data)
 		if not istable(Data) then Data = nil end
 
@@ -1109,14 +1136,6 @@ function PANEL:AddModelPreview(Model, Rotate, GhostEntClass)
 		self:SetFOV(Data and Data.FOV or self.DefaultFOV)
 		self.GhostPosOffset = Data and Data.PosOffset
 		self.GhostAngOffset = Data and Data.AngOffset
-
-		-- Apply bodygroup if specified (group 0 for all munition models)
-		if Data and Data.Bodygroup ~= nil then
-			local Entity = self:GetEntity()
-			if IsValid(Entity) then
-				Entity:SetBodygroup(0, Data.Bodygroup)
-			end
-		end
 	end
 
 	function Panel:OnMousePressed(Button)

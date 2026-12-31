@@ -8,7 +8,7 @@ local Clock 	= ACF.Utilities.Clock
 Classes.DefineClass("ACF.Ammunition.APHE", "ACF.Ammunition.AP", function(CLASS, BASE)
 	CLASS.Name		 = "Armor Piercing High Explosive"
 	CLASS.SpawnIcon   = "acf/icons/shell_aphe.png"
-	CLASS.Bodygroup   = 1 -- APHE bodygroup index
+	CLASS.ShellStyle  = { Look = "Dark", Nose = 1.2, Tip = 0.2, Stripe = "Red" }
 	CLASS.Description = "#acf.descs.ammo.aphe"
 	CLASS.HasDelayFuze = true -- Can be given a penetration triggered delay fuze
 	CLASS.Blacklist = {

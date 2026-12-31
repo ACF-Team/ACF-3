@@ -16,6 +16,22 @@ Classes.DefineClass("ACF.Missiles.BaseMissile", "ACF.Weapons.BaseWeapon", functi
         end
     end
 
+    --- Whether a rack can hold it, with a message if it can't
+    function CLASS:FitsRack(Rack)
+        if self.Racks and self.Racks[Classes.GetTypeName(Rack:GetType())] then return true end
+
+        return false, (self.ID or "These") .. " rounds are not compatible with " .. Rack.Name .. "!"
+    end
+
+    --- Length and width of the whole missile in inches
+    function CLASS:GetBodySize()
+        return self.Round.ActualLength, self.Round.ActualWidth
+    end
+
+    --- Runs each time the round changes, for missiles that depend on it
+    --- @param Data table The bullet data
+    function CLASS:UpdateStats() end
+
     function CLASS:WeaponEquals(Other)
         if not BASE.WeaponEquals(self, Other) then return false end
         -- We may need these later?

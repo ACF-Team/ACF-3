@@ -671,7 +671,21 @@ local function AddPreview(Base, ToolData)
 
 	hook.Run("ACF_OnCreateAmmoPreview", Preview, Setup, ToolData, Ammo, BulletData)
 
-	Preview:UpdateModel(Setup.Model)
+	if Setup.Shape then
+		Preview:UpdateShape(Setup.Shape)
+
+		-- The shape follows the sliders
+		AmmoCtx:OnChange(Preview, nil, function()
+			if not IsValid(Preview) then return end
+
+			Ammo:UpdateRoundData()
+			Preview:UpdateShape(Ammo:GetShapeKey("Round"))
+		end)
+		BindCleanup(Preview, AmmoCtx)
+	else
+		Preview:UpdateModel(Setup.Model)
+	end
+
 	Preview:UpdateSettings(Setup)
 end
 

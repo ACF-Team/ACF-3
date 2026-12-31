@@ -1,6 +1,7 @@
 local Classes = ACF.Classes
 Classes.DefineClass("ACF.Missiles.Guidance.WireSACLOS", "ACF.Missiles.Guidance.WireMCLOS", function(CLASS)
 	CLASS.Name = "Wire (SACLOS)"
+	CLASS.Volume = 1
 	-- Shared so the ammo menu can price missile rounds clientside.
 	function CLASS:GetCost()
 		return 5

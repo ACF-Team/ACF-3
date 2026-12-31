@@ -1,6 +1,7 @@
 local Classes 	= ACF.Classes
 Classes.DefineClass("ACF.Missiles.Guidance.RadioMCLOS", "ACF.Missiles.Guidance.Dumb", function(CLASS)
 	CLASS.Name = "Radio (MCLOS)"
+	CLASS.Volume = 0.6
 	-- Also runs on the crate holding the round, which has no launcher
 	function CLASS:Configure(Missile)
 		self.Source = ACF.Missiles.GetLauncherEntity(Missile)

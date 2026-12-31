@@ -10,13 +10,6 @@ local function GetRackClass(ID)
 	end
 end
 
-local function GetMissileClass(ID)
-	local Direct = Classes.GetSubtypeByName("ACF.Missiles.BaseMissile", ID)
-	if Direct then return Direct end
-	for _, Class in ipairs(Classes.GetSubtypesAsList("ACF.Missiles.BaseMissile")) do
-		if Class.ID == ID or Classes.GetTypeName(Class):match("[^.]+$") == ID then return Class end
-	end
-end
 local Queued	= {}
 
 include("shared.lua")
@@ -174,15 +167,13 @@ do	-- Overlay/networking
 		local RackClassData = GetRackClass(self:GetNWString("ACF_Class"))
 		if not RackClassData then return end
 
-		local IdName	  		= self:GetNWString("ACF_MissileClass")
-		if not IdName or IdName == "" then return end
-		local MissileClassData  = GetMissileClass(IdName)
-		if not MissileClassData then return end
+		local MissileSize = self:GetNW2Vector("MissileSize")
+		if MissileSize.x <= 0 then return end
 
 		if RackClassData.BreechConfigs then
 			local BreechIndex = self:GetNW2Int("BreechIndex", 1)
-			local Caliber = MissileClassData.Round.ActualWidth / 2
-			local Depth = -MissileClassData.Round.ActualLength / 2
+			local Caliber = MissileSize.y / 2
+			local Depth = -MissileSize.x / 2
 
 			for Index, Config in ipairs(RackClassData.BreechConfigs.Locations) do
 				local MountPos = self.MountPoints[1].Pos

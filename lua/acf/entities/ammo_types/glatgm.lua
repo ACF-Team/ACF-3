@@ -33,22 +33,10 @@ Classes.DefineClass("ACF.Ammunition.GLATGM", "ACF.Ammunition.HEATFS", function(C
 		return Caliber >= 14 and 150 or 125
 	end
 
-	function CLASS:ResolveModel(Context, Class, Weapon, TwoPiece)
-		if Context == "Crate" and self.BulletData then
-			local ModelPath = GetFlightModel(self.BulletData.Caliber)
-			local ModelData = ACF.ModelData.GetModelData(ModelPath)
-			local Offset    = ModelData and ModelData.Center and Vector(-ModelData.Center.x, 0, 0) or Vector()
+	function CLASS:GetLook(Part)
+		if Part == "Flight" then return BASE.GetLook(self, Part) end
 
-			return {
-				Model         = ModelPath,
-				Offset        = Offset,
-				Bodygroup     = self.Bodygroup,
-				NeedsRotation = false,
-				FOV           = self.MenuFOV,
-			}
-		end
-
-		return BASE.ResolveModel(self, Context, Class, Weapon, TwoPiece)
+		return ACF.GetModelLook(GetFlightModel(self.BulletData.Caliber))
 	end
 
 	function CLASS:BaseConvert()
@@ -92,7 +80,7 @@ Classes.DefineClass("ACF.Ammunition.GLATGM", "ACF.Ammunition.HEATFS", function(C
 
 			local Missile = ACF.Missiles.FireRound(Gun, BulletData, {
 				Motion   = "BeamRider",
-				Model    = GetFlightModel(BulletData.Caliber),
+				Look     = { Model = GetFlightModel(BulletData.Caliber) },
 				Scale    = Caliber / GetModelCaliber(BulletData.Caliber),
 				Guidance = Guidance,
 				Fuze     = Fuze,
@@ -176,6 +164,7 @@ Classes.DefineClass("ACF.Ammunition.GLATGM", "ACF.Ammunition.HEATFS", function(C
 			if not Detonated then
 				Bullet.Detonated = true
 
+				Effect.Shape = nil
 				Effect:SetModel("models/Gibs/wood_gib01e.mdl")
 			end
 		end
@@ -199,7 +188,6 @@ Classes.DefineClass("ACF.Ammunition.GLATGM", "ACF.Ammunition.HEATFS", function(C
 				FOV = 80
 			end
 
-			Setup.Model  = GetFlightModel(Caliber)
 			Setup.FOV    = FOV
 			Setup.Height = Height or Setup.Height
 		end

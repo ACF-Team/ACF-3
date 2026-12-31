@@ -4,7 +4,6 @@ local Classes   = ACF.Classes
 Classes.DefineClass("ACF.Ammunition.HEATFS", "ACF.Ammunition.HEAT", function(CLASS, BASE)
 	CLASS.Name		 = "High Explosive Anti-Tank Fin Stabilized"
 	CLASS.SpawnIcon   = "acf/icons/shell_heatfs.png"
-	CLASS.Bodygroup   = 9 -- HEATFS bodygroup index
 	CLASS.Description = "#acf.descs.ammo.heatfs"
 	CLASS.Blacklist = ACF.GetWeaponBlacklist({
 		["ACF.Guns.Cannon"] = true,
@@ -128,6 +127,26 @@ Classes.DefineClass("ACF.Ammunition.HEATFS", "ACF.Ammunition.HEAT", function(CLA
 		for K, V in pairs(self:GetDisplayData(Data)) do
 			GUIData[K] = V
 		end
+	end
+
+	-- A warhead between a spike and a finned tail
+	function CLASS:BuildProjectile(Bore, Length)
+		local AddPiece = ACF.Projectiles.AddPiece
+		local Shell    = ACF.GeoPrim.New("Group")
+		local Boom     = Length * 0.35
+		local Taper    = math.min(Bore * 0.4, Length * 0.1)
+		local Spike    = Length * 0.25
+		local Body     = Length - Boom - Taper - Spike
+
+		AddPiece(Shell, 0, "Aluminum", "Cylinder", { Radius = Bore * 0.16, Height = Boom })
+		AddPiece(Shell, 0, "Aluminum", "Fins", { Radius = Bore * 0.15, Span = Bore * 0.34, Chord = Boom * 0.5, TipChord = Boom * 0.3, Thickness = Bore * 0.03, Count = 6 })
+		AddPiece(Shell, Boom, "Dark", "Cone", { Radius = Bore * 0.2, TipRadius = Bore * 0.49, Height = Taper })
+		AddPiece(Shell, Boom + Taper, "Dark", "Cylinder", { Radius = Bore * 0.49, Height = Body })
+		AddPiece(Shell, Boom + Taper + Body * 0.7, "Yellow", "Cylinder", { Radius = Bore * 0.493, Height = Body * 0.1 })
+		AddPiece(Shell, Length - Spike, "Steel", "Cone", { Radius = Bore * 0.3, TipRadius = Bore * 0.14, Height = Spike * 0.2 })
+		AddPiece(Shell, Length - Spike * 0.8, "Steel", "Cylinder", { Radius = Bore * 0.12, Height = Spike * 0.8 })
+
+		return Shell
 	end
 
 	-- Shared with the client so the spawn menu can price a crate without spawning it.

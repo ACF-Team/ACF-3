@@ -3,6 +3,8 @@ ACF.Classes.DefineClass("ACF.Guns.BaseFieldGun", "ACF.Guns.BaseScalableGun", fun
 	MENU_FIELD("ACF.Missiles.Guidance", "Guidance", {Title = "#acf.menu.fields.missiles.guidance", OnlyAllowSubtypes = true, InstantiateTypeForDefault = "ACF.Missiles.Guidance.Dumb"})
 	MENU_FIELD("ACF.Missiles.Fuze",     "Fuze",     {Title = "#acf.menu.fields.missiles.fuze", OnlyAllowSubtypes = true, InstantiateTypeForDefault = "ACF.Missiles.Fuze.Contact"})
 
+	CLASS.GuidanceTakesSpace = true -- Its volume comes out of the round's length
+
 	CLASS.Guidances   = { ["ACF.Missiles.Guidance.Dumb"] = true, ["ACF.Missiles.Guidance.Laser"] = true, ["ACF.Missiles.Guidance.GPSGuided"] = true }
 	CLASS.Fuzes       = { ["ACF.Missiles.Fuze.Contact"] = true, ["ACF.Missiles.Fuze.Timed"] = true, ["ACF.Missiles.Fuze.Optical"] = true }
 	CLASS.GuidedRound = { -- How a round steers when it has guidance

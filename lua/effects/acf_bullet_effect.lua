@@ -1,8 +1,9 @@
 
-local ACF       = ACF
-local Classes   = ACF.Classes
-local Bullets   = ACF.BulletEffect
-local Clock     = ACF.Utilities.Clock
+local ACF         = ACF
+local Classes     = ACF.Classes
+local Bullets     = ACF.BulletEffect
+local Clock       = ACF.Utilities.Clock
+local Projectiles = ACF.Projectiles
 
 local MIN_BOUNDS = MIN_COORD_FLOAT or -math.pow(2, 14)
 local MAX_BOUNDS = MAX_COORD_FLOAT or math.pow(2, 14)
@@ -279,11 +280,13 @@ function EFFECT:Init(Data)
 		Bullets[self.Index] = BulletData
 		self.Bullet = BulletData
 
-		-- Set model and bodygroup based on ammo type
+		-- A missile that broke up flies on as a gib instead of its round's shape
 		local FlightModel = Crate:GetNW2String("FlightModel" .. Suffix, "")
+
 		if FlightModel ~= "" then
 			self:SetModel(FlightModel)
-			self:SetBodygroup(0, Crate:GetNW2Int("FlightBodygroup" .. Suffix, 0))
+		else
+			self:SetShape(Crate:GetNW2String("FlightShape" .. Suffix, ""))
 		end
 
 		self:SetPos(Origin)
@@ -294,6 +297,13 @@ function EFFECT:Init(Data)
 
 		hook.Run("ACF_OnCreateBulletEffect", self, BulletData)
 	end
+end
+
+function EFFECT:SetShape(Key)
+	if Key == "" then return end -- The entity it was fired from isn't networked yet, the default model will do
+
+	self.Shape       = Key
+	self.ShapeLength = Projectiles.GetSize(Key).x
 end
 
 function EFFECT:Think()
@@ -341,8 +351,25 @@ function EFFECT:ApplyMovement(Bullet)
 	end
 end
 
+local MIN_SIZE = 0.0005 -- Length over distance from which a round is drawn, any smaller is under a pixel
+
 function EFFECT:Render()
 	if not self.DrawEffect then return end
 
-	self:DrawModel()
+	local Shape = self.Shape
+
+	if not Shape then return self:DrawModel() end
+
+	local Pos = self:GetPos()
+
+	if self.ShapeLength < Pos:Distance(EyePos()) * MIN_SIZE then return end
+
+	local Transform = Matrix()
+
+	Transform:SetTranslation(Pos)
+	Transform:SetAngles(self:GetAngles())
+
+	Projectiles.StartLighting(Pos)
+	Projectiles.DrawShape(Shape, Transform)
+	Projectiles.EndLighting()
 end

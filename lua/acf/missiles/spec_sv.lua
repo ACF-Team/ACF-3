@@ -92,6 +92,7 @@ end
 local function NewSpec(MissileClass, Ammo, Weapon, Navigation, Crate)
 	return {
 		Class      = MissileClass,
+		Weapon     = Weapon, -- The instance, for custom missiles it has their stats
 		Ammo       = Ammo,
 		BulletData = Ammo:ServerConvert(),
 		Guidance   = Weapon.Guidance,
@@ -102,7 +103,7 @@ local function NewSpec(MissileClass, Ammo, Weapon, Navigation, Crate)
 end
 
 --- Describes a missile without a crate. Returns the Spec, or nil and an error string.
---- @param Params table { Missile, AmmoType, Ammo?, Guidance?, Fuze?, Navigation? }
+--- @param Params table { Missile, MissileData?, AmmoType, Ammo?, Guidance?, Fuze?, Navigation? }
 function Missiles.CreateSpec(Params)
 	if not istable(Params) then return nil, "Params must be a table" end
 
@@ -116,7 +117,7 @@ function Missiles.CreateSpec(Params)
 		return nil, ("Ammo type '%s' can't be used on '%s'"):format(Params.AmmoType, Classes.GetTypeName(MissileClass))
 	end
 
-	local Weapon = MissileClass()
+	local Weapon = Classes.Serialization.DeserializePartial(MissileClass, Params.MissileData)
 	local Err
 
 	Weapon.Guidance, Err = ResolveSubInstance(Params.Guidance, GuidanceBase, DefaultGuide, MissileClass.Guidances, "Guidance")
@@ -125,6 +126,7 @@ function Missiles.CreateSpec(Params)
 	Weapon.Fuze, Err = ResolveSubInstance(Params.Fuze, FuzeBase, DefaultFuze, MissileClass.Fuzes, "Fuze")
 	if not Weapon.Fuze then return nil, Err end
 
+	if Weapon.VerifyData then Weapon:VerifyData() end
 	if Weapon.Guidance.VerifyData then Weapon.Guidance:VerifyData(Weapon) end
 	if Weapon.Fuze.VerifyData then Weapon.Fuze:VerifyData(Weapon) end
 
@@ -147,9 +149,9 @@ function Missiles.CreateSpec(Params)
 
 	-- Lengths can also come as Projectile/Propellant; with neither, the class' own round lengths are used.
 	if not (isnumber(Input.RoundLength) and Input.RoundLength > 0) then
-		Ammo.RoundLength = nil
-		Ammo.Projectile  = isnumber(Input.Projectile) and Input.Projectile or Round.ProjLength
-		Ammo.Propellant  = isnumber(Input.Propellant) and Input.Propellant or Round.PropLength
+		Ammo.RoundLength = 0
+		Ammo.Projectile  = isnumber(Input.Projectile) and Input.Projectile or Round.ProjLength or 0
+		Ammo.Propellant  = isnumber(Input.Propellant) and Input.Propellant or Round.ProjLength and Round.PropLength or 0
 	end
 
 	return NewSpec(MissileClass, Ammo, Weapon, Navigation)

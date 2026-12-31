@@ -11,13 +11,8 @@ Classes.DefineClass("ACF.Ammunition.AP", "ACF.Ammunition.BaseAmmo", function(CLA
 		["ACF.Guns.SmokeLauncher"] = true,
 	}
 
-	-- Model definitions (FlightModel defaults to MenuModel, MenuModel defaults to CrateModel)
-	CLASS.CrateModel  = "models/acf/munitions/cartridge.mdl"
-	-- Two piece rounds stow their propellant as a separate charge, so the shell is the cased half
-	CLASS.TwoPieceCrateModel = "models/acf/munitions/cartridge_half.mdl"
-	CLASS.MenuModel   = "models/acf/munitions/projectile.mdl"
-	CLASS.Bodygroup   = 0 -- Bodygroup index for crate and menu models
-	CLASS.MenuFOV     = 60 -- Default FOV for menu preview
+	-- What its shell looks like, see ACF.Projectiles.BuildShell
+	CLASS.ShellStyle = { Look = "Dark", Nose = 1.4 }
 
 	MENU_FIELD("Number",  "RoundLength", {Title = "#acf.menu.fields.ammunition.round_length", Default = 0})
 	MENU_FIELD("Number",  "PropRatio",   {Title = "#acf.menu.fields.ammunition.prop_ratio", Default = 0})
@@ -35,118 +30,54 @@ Classes.DefineClass("ACF.Ammunition.AP", "ACF.Ammunition.BaseAmmo", function(CLA
 	-- instance (self.Weapon) is assigned by the crate/menu before convert; it is intentionally
 	-- NOT a declared field (it's a live class instance, not serialized).
 
-	--- Default crate model path - used to detect ammo types with custom models
-	local DefaultCrateModel = "models/acf/munitions/cartridge.mdl"
+	--- What part of the round to show: the model of the weapon's Round if it has one, otherwise the key of its own shape
+	--- @param Part string "Round", "Projectile" or "Charge" for the halves of a two piece round, "Flight" for what comes out
+	--- of the gun or "Missile" for one in flight
+	--- @return table Look Table with either Model and Offset or Shape
+	function CLASS:GetLook(Part)
+		local Round = Part ~= "Flight" and self.Weapon and self.Weapon.Round
+		local Model = Round and (not Round.IgnoreRackModel and Round.RackModel or Round.Model)
 
-	--- The stock crate models, whose length runs along their own Z and so need the -90 pitch correction
-	local StockCrateModels = {
-		["models/acf/munitions/cartridge.mdl"]      = true,
-		["models/acf/munitions/cartridge_half.mdl"] = true,
-	}
+		if Model then return ACF.GetModelLook(Model) end
 
-	--- Resolves the model to use for a given context.
-	--- Precedence: Weapon Round definition > Ammo type custom model > Mortar override > Default ammo model
-	--- @param Context string The context: "Crate", "Menu", or "Flight"
-	--- @param Class table|nil The weapon class
-	--- @param Weapon table|nil The specific weapon entry
-	--- @param TwoPiece boolean|nil Crate context only: swaps the stock cartridge for its cased half
-	--- @return table|nil ModelInfo Table with Model, Offset, Bodygroup, NeedsRotation, FOV
-	function CLASS:ResolveModel(Context, Class, Weapon, TwoPiece)
-		local Round = Weapon and Weapon.Round or (Class and Class.Round)
-
-		-- Priority 1: Weapon's Round definition (missiles, bombs, etc.)
-		if Round and (Round.Model or Round.RackModel) then
-			local ModelPath = (not Round.IgnoreRackModel and Round.RackModel) or Round.Model
-
-			if ModelPath then
-				local ModelData = ACF.ModelData.GetModelData(ModelPath)
-				local Offset = ModelData and ModelData.Center and Vector(-ModelData.Center.x, 0, 0) or Vector()
-
-				return {
-					Model         = ModelPath,
-					Offset        = Offset,
-					Bodygroup     = 0,
-					NeedsRotation = false,
-					FOV           = 60,
-				}
-			end
-		end
-
-		-- Priority 2: Ammo type's custom model (e.g., GLATGM missiles)
-		-- If the ammo type defines a non-default CrateModel, use it instead of mortar override
-		local HasCustomModel = self.CrateModel and self.CrateModel ~= DefaultCrateModel
-
-		if HasCustomModel then
-			-- Ammo type has a custom CrateModel (e.g., GLATGM missile)
-			-- Use the custom model for all contexts, ignoring inherited MenuModel
-			local ModelPath, Bodygroup
-			if Context == "Flight" then
-				ModelPath = self.FlightModel or self.CrateModel
-				Bodygroup = self.FlightBodygroup or self.Bodygroup
-			else -- "Menu" or "Crate"
-				ModelPath = self.CrateModel
-				Bodygroup = self.Bodygroup
-			end
-
-			local ModelData = ACF.ModelData.GetModelData(ModelPath)
-			local Offset    = ModelData and ModelData.Center and Vector(-ModelData.Center.x, 0, 0) or Vector()
-
-			return {
-				Model         = ModelPath,
-				Offset        = Offset,
-				Bodygroup     = Bodygroup,
-				NeedsRotation = false,
-				FOV           = self.MenuFOV,
-			}
-		end
-
-		-- Priority 3: Mortars have a different model
-		local IsMortar = Class and Classes.GetTypeName(Class) == "ACF.Guns.Mortar"
-		local MortarBodygroup = self.MortarBodygroup
-
-		if IsMortar and MortarBodygroup then
-			local ModelPath = "models/acf/munitions/projectile_mortar.mdl"
-			local ModelData = ACF.ModelData.GetModelData(ModelPath)
-			local Offset    = ModelData and ModelData.Center and Vector(-ModelData.Center.x, 0, 0) or Vector()
-
-			return {
-				Model         = ModelPath,
-				Offset        = Offset,
-				Bodygroup     = MortarBodygroup,
-				NeedsRotation = false,
-				FOV           = 105,
-			}
-		end
-
-		-- Priority 4: Default ammo type model based on context
-		local ModelPath, Bodygroup
-		if Context == "Menu" then
-			ModelPath = self.MenuModel or self.CrateModel
-			Bodygroup = self.Bodygroup
-		elseif Context == "Flight" then
-			ModelPath = self.FlightModel or self.MenuModel or self.CrateModel
-			Bodygroup = self.FlightBodygroup or self.Bodygroup
-		else -- "Crate" or default
-			-- Only the stock cartridge has a half variant; ammo types with their own crate model
-			-- never reach here, having been handled as a custom model above
-			ModelPath = TwoPiece and self.TwoPieceCrateModel or self.CrateModel
-			Bodygroup = self.Bodygroup
-		end
-
-		if not ModelPath then return nil end
-
-		local ModelData = ACF.ModelData.GetModelData(ModelPath)
-		local Offset = ModelData and ModelData.Center and Vector(-ModelData.Center.x, 0, 0) or Vector()
-		local NeedsRotation = StockCrateModels[ModelPath] or false
-
-		return {
-			Model         = ModelPath,
-			Offset        = Offset,
-			Bodygroup     = Bodygroup,
-			NeedsRotation = NeedsRotation,
-			FOV           = self.MenuFOV,
-		}
+		return { Shape = self:GetShapeKey(Part) }
 	end
+
+	function CLASS:GetShapeKey(Part)
+		local Data   = self.BulletData
+		local Weapon = self.Weapon
+
+		if Part ~= "Flight" and Weapon and Weapon.GetBodyKey then return Weapon:GetBodyKey(Data, Part) end
+
+		local ProjLength = Data.ProjLength + Data.GuidanceLength
+		local Length     = Part == "Flight" and ProjLength or Data.RoundLength
+		local GetKey     = ACF.Projectiles.GetKey
+
+		-- Each half gets half the space of the round
+		if Part == "Charge" or Part == "Projectile" then Length = Length * 0.5 end
+		if Part == "Charge" then return GetKey(self, Part, Data.CaseDiameter, Length) end
+		if Weapon and Weapon.FiresBombs then return GetKey(self, "Bomb", Data.Caliber, Length) end
+		if Part == "Round" then return GetKey(self, Part, Data.Caliber, Length, ProjLength, Data.CaseDiameter, Data.PropLength, self:GetShapeDetails(Data)) end
+
+		return GetKey(self, Part, Data.Caliber, Length, self:GetShapeDetails(Data))
+	end
+
+	--- Sizes in cm that Build functions get after the usual ones, for ammo types whose shape depends on more than those
+	function CLASS:GetShapeDetails() end
+
+	function CLASS:BuildRound(Bore, Length, ProjLength, CaseDiameter, CaseLength, ...)
+		local Round = ACF.GeoPrim.New("Group")
+
+		Round:AddChild(ACF.Projectiles.BuildCase(Bore, CaseDiameter, CaseLength))
+		Round:AddChild(self:BuildProjectile(Bore, ProjLength, ...), Length - ProjLength)
+
+		return Round
+	end
+
+	function CLASS:BuildProjectile(Bore, Length) return ACF.Projectiles.BuildShell(self.ShellStyle, Bore, Length) end
+	function CLASS:BuildFlight(...) return self:BuildProjectile(...) end
+	function CLASS:BuildBomb(Bore, Length) return ACF.Projectiles.BuildBomb(self.ShellStyle, Bore, Length) end
+	function CLASS:BuildCharge(Diameter, Length) return ACF.Projectiles.BuildCharge(Diameter, Length) end
 
 	CLASS.PenFactor    = 1 -- Penetration over ACF.Penetration, approached by large penetrators
 	CLASS.PenSizeScale = ACF.SteelPenSizeScale -- Penetrator diameter in cm the factor scales with, as tanh(diameter / this)
@@ -272,12 +203,7 @@ Classes.DefineClass("ACF.Ammunition.AP", "ACF.Ammunition.BaseAmmo", function(CLA
 			Entity:SetNW2Float("DragCoef", BulletData.DragCoef)
 			Entity:SetNW2Float("Tracer", BulletData.Tracer)
 
-			-- Network flight model info for bullet effects
-			local FlightInfo = self:ResolveModel("Flight")
-			if FlightInfo then
-				Entity:SetNW2String("FlightModel", FlightInfo.Model)
-				Entity:SetNW2Int("FlightBodygroup", FlightInfo.Bodygroup)
-			end
+			Entity:SetNW2String("FlightShape", self:GetShapeKey("Flight"))
 		end
 
 		function CLASS:GetCrateName()
@@ -417,16 +343,11 @@ Classes.DefineClass("ACF.Ammunition.AP", "ACF.Ammunition.BaseAmmo", function(CLA
 		end
 
 		function CLASS:OnCreateAmmoPreview(_, Setup)
-			local Weapon = self.Weapon
-			local Class  = Weapon and Weapon:GetType()
+			local Look = self:GetLook("Round")
 
-			local Info = self:ResolveModel("Menu", Class, Class and not Class.IsScalable and Weapon or nil)
-
-			if Info then
-				Setup.Model     = Info.Model
-				Setup.Bodygroup = Info.Bodygroup
-				Setup.FOV       = Info.FOV
-			end
+			Setup.Model = Look.Model
+			Setup.Shape = Look.Shape
+			Setup.FOV   = 60
 		end
 
 		function CLASS:ImpactEffect(_, Bullet)

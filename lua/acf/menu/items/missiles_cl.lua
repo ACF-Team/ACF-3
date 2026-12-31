@@ -5,23 +5,12 @@ local PAGE    = "acf_rack"
 local MISSILE_BASE = "ACF.Missiles.BaseMissile"
 local RACK_BASE    = "ACF.Racks.BaseRack"
 
-local function GetRackClass(ID)
-	local Direct = Classes.GetSubtypeByName(RACK_BASE, ID)
-	if Direct then return Direct end
-
-	for _, Class in ipairs(Classes.GetSubtypesAsList(RACK_BASE)) do
-		if Classes.GetTypeName(Class):match("[^.]+$") == ID then return Class end
-	end
-end
-
-local function GetRackList(Data)
+-- Racks the missile can go on, by name
+local function GetRackList(Weapon)
 	local Result = {}
 
-	if Data then
-		for Rack in pairs(Data.Racks) do
-			local Info = GetRackClass(Rack)
-			if Info then Result[Rack] = Info end
-		end
+	for _, Rack in ipairs(Classes.GetSubtypesAsList(RACK_BASE)) do
+		if ACF.CanLinkRack(Rack, Weapon) then Result[Classes.GetTypeName(Rack)] = Rack end
 	end
 
 	return Result
@@ -49,6 +38,15 @@ local function GetMissileText(Data)
 	return MissileText:format(Data.Caliber .. "mm", ACF.FormatMass(Data.Mass or 10), Data.ArmDelay, Seek, View)
 end
 
+-- What a custom missile's sliders add up to, the fixed ones don't show theirs
+local function GetDesignText(Weapon, BulletData)
+	local Round  = Weapon.Round
+	local Thrust = Round.Thrust * ACF.InchToMeter * 0.001 -- in kN
+	local Text   = language.GetPhrase("acf.menu.missiles.design_stats")
+
+	return Text:format(math.Round(Weapon.Length, 1), math.Round(BulletData.MuzzleVel), math.Round(Thrust, 2), ACF.FormatMass(BulletData.PropMass), ACF.FormatMass(Round.InertMass))
+end
+
 local function GetRackText(Data)
 	local Caliber = Data.Caliber and (Data.Caliber .. "mm") or "Any caliber"
 	local Protect = Data.ProtectMissile and "\n\nThis rack will protect its payload from getting destroyed." or ""
@@ -74,6 +72,7 @@ local function Build(Menu, Contexts)
 	local MissileClass   = MissileBase:AddLabel()
 	local MissileDesc    = MissileBase:AddLabel()
 	local MissilePreview = MissileBase:AddModelPreview(nil, true)
+	local MissileDesign  = MissileBase:AddPanel("ACF_Panel")
 	local MissileInfo    = MissileBase:AddLabel()
 
 	Menu:AddTitle("Rack Settings")
@@ -89,6 +88,71 @@ local function Build(Menu, Contexts)
 	local BreechIndex = RackBase:AddComboBox()
 
 	local AmmoList = ACF.CreateAmmoMenu(Menu, Ammo)
+
+	-- Length and the split between warhead and motor are with the rest of the round's sliders
+	local function AddDesignControls(Class)
+		local Weapon = ACF.Menu.SubContext(Ammo, "Weapon")
+		local Limits = Class.CaliberLimits
+		local Burn   = Weapon:FieldDef("BurnTime").Options
+
+		local Caliber = MissileDesign:AddSlider("#acf.menu.caliber", Limits.Min, Limits.Max, 2)
+		Caliber:SetValue(Weapon:Get("Caliber"))
+
+		function Caliber:OnValueChanged(Value)
+			Weapon:Set("Caliber", math.Round(Value, 2), true)
+
+			ACF.UpdateAmmoMenu(Menu) -- The round's limits have to be worked out again before anything reads them
+
+			Weapon:Set("Caliber", math.Round(Value, 2))
+		end
+
+		local BurnTime = MissileDesign:AddSlider("#acf.menu.missiles.burn_time", Burn.Min, Burn.Max, 2)
+		BurnTime:SetValue(Weapon:Get("BurnTime"))
+
+		function BurnTime:OnValueChanged(Value) Weapon:Set("BurnTime", Value) end
+
+		MissileDesign:AddHelp("#acf.menu.missiles.design_help")
+	end
+
+	local RackNames
+
+	-- Runs on every change of the round, which custom missiles take their stats from
+	local function UpdateMissile()
+		local Weapon = Ammo:Get("Weapon")
+		local Round  = Ammo:Get("AmmoType")
+
+		if not (Weapon and Weapon.FitsRack and Round.Weapon == Weapon) then return end
+
+		Round:UpdateRoundData()
+
+		local Text = GetMissileText(Weapon)
+
+		if Weapon.IsScalable then
+			Text = Text .. "\n" .. GetDesignText(Weapon, Round.BulletData)
+
+			MissilePreview:UpdateShape(Weapon:GetBodyKey(Round.BulletData, "Missile"))
+		end
+
+		MissileInfo:SetText(Text)
+
+		-- Only when the racks it fits change, so the selected one stays
+		local Racks = GetRackList(Weapon)
+		local Names = table.GetKeys(Racks)
+
+		table.sort(Names)
+
+		Names = table.concat(Names, ";")
+
+		if Names == RackNames then return end
+
+		RackNames = Names
+
+		ACF.Menu.LoadClassCombo(RackList, Racks, "MagSize", "Model", PAGE, "rack")
+
+		if Names == "" then RackList:SetValue(language.GetPhrase("acf.menu.missiles.no_racks")) end
+	end
+
+	Ammo:OnChange(MissileInfo, nil, UpdateMissile)
 
 	function MissileTypes:OnSelect(Index, _, Data)
 		if self.Selected == Data then return end
@@ -117,15 +181,19 @@ local function Build(Menu, Contexts)
 			Ammo:Set("Weapon", { Type = Classes.GetTypeName(Data), Data = {} })
 		end
 
-		ACF.Menu.LoadClassCombo(RackList, GetRackList(Data), "MagSize", "Model", PAGE, "rack")
-
 		MissileTitle:SetText(Data.Name)
 		MissileDesc:SetText(Data.Description)
 		MissilePreview:UpdateModel(Data.Model)
 		MissilePreview:UpdateSettings(Data.Preview)
-		MissileInfo:SetText(GetMissileText(Data))
+
+		MissileDesign:ClearTemporal()
+		MissileDesign:StartTemporal()
+		if Data.IsScalable then AddDesignControls(Data) end
+		MissileDesign:EndTemporal()
 
 		ACF.UpdateAmmoMenu(Menu)
+
+		UpdateMissile()
 	end
 
 	function RackList:OnSelect(Index, _, Data)

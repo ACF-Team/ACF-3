@@ -32,10 +32,12 @@ local function GetClassWeaponSpecs(Class, Caliber)
 
 	return {
 		Caliber    = Caliber,
-		MaxLength  = Round.MaxLength * Scale,
+		MaxLength  = math.min(Round.MaxLength * Scale, Round.LengthLimit or math.huge),
 		PropLength = Round.PropLength * Scale,
 		ProjLength = Round.ProjLength and Round.ProjLength * Scale,
 		Efficiency = Round.Efficiency,
+		DefaultLength = Round.DefaultLength and Round.DefaultLength * Scale,
+		DefaultPropellant = Round.DefaultPropellant,
 		MaxCaseScale = ACF.GetMaxCaseScale(Class),
 	}
 end
@@ -83,6 +85,12 @@ function ACF.RoundBaseGunpowder(Ammo)
 	GUIData.MinCaseScale   = 1
 	GUIData.MaxCaseScale   = Data.MaxCaseScale
 
+	-- Without a length a round is as short as it can be, unless its class has a better start
+	if Specs.DefaultLength and (Ammo.RoundLength or 0) <= 0 then
+		Ammo.RoundLength     = Specs.DefaultLength
+		Ammo.PropellantScale = Specs.DefaultPropellant
+	end
+
 	ACF.UpdateRoundSpecs(Ammo)
 
 	return Data, GUIData
@@ -103,6 +111,36 @@ function ACF.VerifyRoundLengthData(ToolData)
 
 	ToolData.RoundLength = Total
 	ToolData.PropRatio   = Total > 0 and (Propellant / Total) or 0
+end
+
+--- How much of a round's length a guidance takes up, for weapons where it isn't already part of the body
+--- @param Ammo table The ammo type instance, with its bullet data
+--- @param Guidance table A guidance or its class
+--- @return number Length Length in cm
+--- @return boolean Fits Whether the longest round has room for it
+function ACF.GetGuidanceLength(Ammo, Guidance)
+	local Weapon = Ammo.Weapon
+
+	if Ammo.NoGuidance or not (Weapon and Weapon.GuidanceTakesSpace) then return 0, true end
+
+	local GUIData = Ammo.GUIData
+	local Area    = math.pi * (Ammo.BulletData.Caliber * 0.5) ^ 2
+	local Length  = math.Round(Guidance.Volume * 1000 / Area, 2) -- From litres to cm3
+
+	return Length, Length + GUIData.MinProjLength + GUIData.MinPropLength <= GUIData.MaxRoundLength
+end
+
+-- Guidance that is too big for the round is swapped for none
+local function TakeGuidanceLength(Ammo)
+	local Weapon = Ammo.Weapon
+	if not (Weapon and Weapon.Guidance) then return 0 end
+
+	local Length, Fits = ACF.GetGuidanceLength(Ammo, Weapon.Guidance)
+	if Fits then return Length end
+
+	Weapon.Guidance = Classes.GetTypeByName("ACF.Missiles.Guidance.Dumb")()
+
+	return 0
 end
 
 --- RoundLength and PropellantScale are stored, PropRatio, ProjLength and PropLength are derived from them.
@@ -134,12 +172,14 @@ function ACF.UpdateRoundSpecs(Ammo)
 		Data.PropArea = Data.PropAreaBase * (1 + (CaseScale * CaseScale - 1) * ACF.AmmoCaseFill)
 	end
 
-	local MinLength   = GUIData.MinProjLength + GUIData.MinPropLength
-	local RoundLength = math.Clamp(Ammo.RoundLength or 0, MinLength, GUIData.MaxRoundLength)
+	local GuidanceLength = TakeGuidanceLength(Ammo)
+	local MinLength      = GUIData.MinProjLength + GUIData.MinPropLength + GuidanceLength
+	local RoundLength    = math.Clamp(Ammo.RoundLength or 0, MinLength, GUIData.MaxRoundLength)
+	local FreeLength     = RoundLength - GuidanceLength -- Left for the projectile and propellant
 
 	-- MinProjLength keeps ProjMass above zero
-	local RatioMin = math.max(0, 1 - GUIData.MaxProjLength / RoundLength)
-	local RatioMax = math.min(1, GUIData.MaxPropLength / RoundLength, 1 - GUIData.MinProjLength / RoundLength)
+	local RatioMin = math.max(0, 1 - GUIData.MaxProjLength / FreeLength)
+	local RatioMax = math.min(1, GUIData.MaxPropLength / FreeLength, 1 - GUIData.MinProjLength / FreeLength)
 	-- PropellantScale runs 0 to 1 over what this length allows, negative on old rounds until derived from PropRatio
 	if (Ammo.PropellantScale or -1) < 0 then
 		local Span = RatioMax - RatioMin
@@ -151,7 +191,7 @@ function ACF.UpdateRoundSpecs(Ammo)
 
 	Ammo.PropRatio = PropRatio -- Kept for readers of the real share
 
-	local PropLength = math.Round(RoundLength * PropRatio, 2)
+	local PropLength = math.Round(FreeLength * PropRatio, 2)
 
 	-- TelescopeRatio lets the projectile bore into the propellant. Only types that opt in via
 	-- CanTelescope have the field, so anything else reads as 0.
@@ -169,11 +209,12 @@ function ACF.UpdateRoundSpecs(Ammo)
 		Ammo.TelescopeRatio = TelescopeRatio -- Kept for readers of the real ratio
 	end
 
-	local BaseProjLength  = RoundLength * (1 - PropRatio)
+	local BaseProjLength  = FreeLength * (1 - PropRatio)
 	local TelescopeLength = math.Round(math.min(PropLength * TelescopeRatio, GUIData.MaxProjLength - BaseProjLength), 2)
 	local ProjLength      = math.Round(BaseProjLength + TelescopeLength, 2)
 
 	Data.RoundLength     = RoundLength
+	Data.GuidanceLength  = GuidanceLength
 	Data.PropRatio       = PropRatio
 	Data.TelescopeRatio  = TelescopeRatio
 	Data.TelescopeLength = TelescopeLength
@@ -230,7 +271,9 @@ end
 
 -- Estimates a rocket motor's burnout speed via the rocket equation, drag ignored, in m/s.
 function ACF.MissileMuzzleVel(NoThrust, Round, ProjMass, PropMass)
-	if NoThrust then return 0, 0 end
+	if NoThrust or PropMass <= 0 then return 0, 0 end
+
+	ProjMass = ProjMass + (Round.InertMass or 0) -- Mass of its body, for missiles that count it
 
 	local FuelConsumption = Round.FuelConsumption * 0.001
 	local TotalLength     = PropMass / (FuelConsumption * Round.Thrust)
@@ -595,30 +638,27 @@ do -- MARK: Ammo capacity
 	local pi    = math.pi
 
 	local function GetModelDimensions(Round)
-		local ModelPath = (not Round.IgnoreRackModel and Round.RackModel) or Round.Model
-
 		-- Use ActualLength and ActualWidth if provided
-		if Round.ActualLength and Round.ActualWidth then
-			local ModelData = ACF.ModelData.GetModelData(ModelPath)
-			local Offset    = ModelData and ModelData.Center and Vector(-ModelData.Center.x, 0, 0) or Vector()
-
-			return Round.ActualLength, Round.ActualWidth, ModelPath, Offset
-		end
+		if Round.ActualLength and Round.ActualWidth then return Round.ActualLength, Round.ActualWidth end
 
 		-- Use the dimensions of the actual model otherwise
+		local ModelPath = (not Round.IgnoreRackModel and Round.RackModel) or Round.Model
 		local ModelData = ACF.ModelData.GetModelData(ModelPath)
 
 		if not ModelData or not ModelData.Size then
 			return nil
 		end
 
-		local Size     = ModelData.Size
-		local Center   = ModelData.Center
-		local Length   = Size.x
-		local Diameter = max(Size.y, Size.z)
-		local Offset   = Vector(-Center.x, 0, 0)
+		local Size = ModelData.Size
 
-		return Length, Diameter, ModelPath, Offset
+		return Size.x, max(Size.y, Size.z)
+	end
+
+	--- What a crate or menu shows for a round that has a model, see CLASS:GetLook in ap.lua
+	function ACF.GetModelLook(Model)
+		local ModelData = ACF.ModelData.GetModelData(Model)
+
+		return { Model = Model, Offset = ModelData and ModelData.Center and Vector(-ModelData.Center.x, 0, 0) or Vector() }
 	end
 
 	ACF.GetModelDimensions = GetModelDimensions
@@ -758,13 +798,12 @@ do -- MARK: Ammo capacity
 		--   GetPerDisk(primary)   -- rounds in one disk, which is NOT always the primary
 		--   GetDimensions(primary, numStacks, roundSize, hexPack)
 		--   GetRoundOffset(index, primary, numStacks, roundSize, hexPack)
-		--   GetRenderTransform(localPos, ringAngle, modelAngle, boxAngle, roundSize, needsRotation)
+		--   GetRoundAngle(ringAngle) -- which way a round placed by GetRoundOffset points, its length along X
 		--
 		-- Capacity is always GetPerDisk(primary) * numStacks.
 		---------------------------------------------------------------------------
 
 		local MIN_ROUNDS_PER_RING = 6
-		local AXIS_Z              = Vector(0, 0, 1)
 
 		-- Calculate inner radius from rounds per ring and round diameter
 		local function GetInnerRadius(roundsPerRing, roundDiameter)
@@ -847,21 +886,8 @@ do -- MARK: Ammo capacity
 			return Vector(x, y, z), Angle(0, angle + 180, 0)
 		end
 
-		function Horizontal.GetRenderTransform(localPos, ringAngle, modelAngle, boxAngle, roundSize, needsRotation)
-			local outModel = Angle(modelAngle)
-			local outBox   = Angle(boxAngle)
-
-			outModel:RotateAroundAxis(AXIS_Z, ringAngle)
-			outBox:RotateAroundAxis(AXIS_Z, ringAngle)
-
-			-- Base-origin models extend along their forward (inward), so push out half a length to centre them
-			local modelPos = localPos
-
-			if needsRotation then
-				modelPos = localPos + Vector(localPos.x, localPos.y, 0):GetNormalized() * roundSize.x * 0.5
-			end
-
-			return modelPos, outModel, outBox
+		function Horizontal.GetRoundAngle(ringAngle)
+			return Angle(0, ringAngle, 0)
 		end
 
 		---------------------------------------------------------------------------
@@ -967,31 +993,8 @@ do -- MARK: Ammo capacity
 			return Vector(x, y, z), Angle(0, angle, 0)
 		end
 
-		function Vertical.GetRenderTransform(localPos, ringAngle, _, boxAngle, roundSize, needsRotation)
-			-- Cartridge models run along their own Z, which is already this drum's stacking axis, so
-			-- they need no pitch correction here -- the reverse of the horizontal drum. Models whose
-			-- length runs along X still have to be stood up.
-			local outModel = Angle(boxAngle)
-
-			if not needsRotation then
-				outModel:RotateAroundAxis(outModel:Right(), -90)
-			end
-
-			-- The box is in crate space (x = length), so it always stands up to match the round
-			local outBox = Angle(boxAngle)
-			outBox:RotateAroundAxis(outBox:Right(), -90)
-
-			outModel:RotateAroundAxis(AXIS_Z, ringAngle)
-			outBox:RotateAroundAxis(AXIS_Z, ringAngle)
-
-			-- Base-origin models grow up the stacking axis from their origin, so drop half a length to centre them
-			local modelPos = localPos
-
-			if needsRotation then
-				modelPos = localPos - Vector(0, 0, roundSize.x * 0.5)
-			end
-
-			return modelPos, outModel, outBox
+		function Vertical.GetRoundAngle(ringAngle)
+			return Angle(-90, ringAngle, 0)
 		end
 
 		--- Drum layouts, keyed by the container shape that uses them.

@@ -3,6 +3,7 @@ local Sounds    = ACF.Utilities.Sounds
 local Classes 	= ACF.Classes
 Classes.DefineClass("ACF.Missiles.Guidance.WireMCLOS", "ACF.Missiles.Guidance.RadioMCLOS", function(CLASS, BASE)
 	CLASS.Name = "Wire (MCLOS)"
+	CLASS.Volume = 1
 
 	function CLASS:Configure(Missile)
 		BASE.Configure(self, Missile)

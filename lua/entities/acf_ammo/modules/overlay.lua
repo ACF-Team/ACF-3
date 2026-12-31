@@ -1,5 +1,4 @@
-local ACF     = ACF
-local Classes = ACF.Classes
+local ACF = ACF
 
 do -- MARK: Overlay
 	-- Bullet and ammo info of one kind of round, a page of the crate's ammo info
@@ -12,14 +11,7 @@ do -- MARK: Overlay
 		local ShellDiameter = math.Round(BulletData.CaseDiameter * 10, 2)
 		local Length        = math.Round(BulletData.RoundLength or (BulletData.ProjLength + BulletData.PropLength), 2)
 
-		if Entity.IsMissileAmmo then
-			local MissileClass = Classes.GetSubtypeByName("ACF.Missiles.BaseMissile", BulletData.WeaponType)
-			local Round        = MissileClass and MissileClass.Round
-
-			if Round and Round.ActualLength then
-				Length = Round.ActualLength * ACF.InchToCm
-			end
-		end
+		if BulletData.BodyLength then Length = math.Round(BulletData.BodyLength * ACF.InchToCm, 2) end -- Missiles
 
 		State:AddKeyValue("Shell dimensions", ShellDiameter .. "mm x " .. Length .. "cm")
 

@@ -4,8 +4,7 @@ local Classes   = ACF.Classes
 Classes.DefineClass("ACF.Ammunition.FL", "ACF.Ammunition.AP", function(CLASS, BASE)
 	CLASS.Name		     = "Flechette"
 	CLASS.SpawnIcon       = "acf/icons/shell_fl.png"
-	CLASS.Bodygroup       = 10 -- CANISTER bodygroup index for crate/menu
-	CLASS.FlightBodygroup = 4 -- APFSDS bodygroup for flight (dart-shaped flechettes)
+	CLASS.ShellStyle      = { Look = "Aluminum", Nose = 0.15, Tip = 0.85 }
 	CLASS.Description     = "#acf.descs.ammo.fl"
 	CLASS.NoGuidance      = true -- Flechettes are too small for any
 	CLASS.Blacklist = {
@@ -70,6 +69,12 @@ Classes.DefineClass("ACF.Ammunition.FL", "ACF.Ammunition.AP", function(CLASS, BA
 		for K, V in pairs(self:GetDisplayData(Data)) do
 			GUIData[K] = V
 		end
+	end
+
+	function CLASS:GetShapeDetails(Data) return Data.FlechetteCaliber end
+
+	function CLASS:BuildFlight(_, Length, FlechetteCaliber)
+		return ACF.Projectiles.BuildDart(FlechetteCaliber, Length)
 	end
 
 	function CLASS:BaseConvert()

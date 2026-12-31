@@ -1,6 +1,7 @@
 local Classes 	= ACF.Classes
 Classes.DefineClass("ACF.Missiles.Guidance.Dumb", "ACF.Missiles.Guidance", function(CLASS)
 	CLASS.Name = "Dumb"
+	CLASS.Volume = 0 -- Litres of the round it takes up, where the weapon has GuidanceTakesSpace
 
 	function CLASS:Configure() end
 

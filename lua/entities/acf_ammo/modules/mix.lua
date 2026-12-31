@@ -3,12 +3,6 @@ local Classes   = ACF.Classes
 local Launchers = ACF.Launchers
 local Empty     = {}
 
-local function GetCrateModel(Entity, Ammo, BulletData)
-	local Weapon = not Entity.ClassData.IsScalable and Entity.WeaponData or nil
-
-	return Ammo:ResolveModel("Crate", Entity.ClassData, Weapon, BulletData.TwoPiece)
-end
-
 do -- MARK: Validation
 	--- Missile crates hold only the round they were spawned with
 	function ENT:CanMixRounds()
@@ -135,8 +129,9 @@ do -- MARK: Building
 			BulletData.Crate        = Entity:EntIndex()
 			BulletData.CrateProfile = Index - 1
 
-			Kind.Bodygroup = GetCrateModel(Entity, Ammo, BulletData).Bodygroup or 0
-			Kind.Count     = 0 -- The rounds are dealt out again, so a new mix applies straight away
+			Kind.Look   = Ammo:GetLook(BulletData.TwoPiece and "Projectile" or "Round")
+			Kind.Charge = BulletData.TwoPiece and Ammo:GetLook("Charge") or nil
+			Kind.Count  = 0 -- The rounds are dealt out again, so a new mix applies straight away
 
 			Launchers.NetworkRound(Entity, Ammo, BulletData, Index - 1)
 			NetworkKindColor(Entity, Index, Ammo)

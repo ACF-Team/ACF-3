@@ -115,11 +115,7 @@ ACF.RegisterClassLinkCheck("acf_autoloader", "acf_ammo", function(This, Ammo)
 	local BulletData = Ammo.SlotBulletData or Ammo.BulletData -- The biggest kind of round in the crate
 	local Caliber = BulletData.CaseDiameter -- Necked cases are wider than their bore, so the case is what has to fit
 	local Length = BulletData.RoundLength or (BulletData.ProjLength + BulletData.PropLength)
-	if Ammo.IsMissileAmmo then
-		local Weapon    = Classes.GetSubtypeByName("ACF.Missiles.BaseMissile", BulletData.WeaponType)
-		local Round 	= Weapon and Weapon.Round
-		if Round then Length = Round.ActualLength * ACF.InchToCm end
-	end
+	if BulletData.BodyLength then Length = BulletData.BodyLength * ACF.InchToCm end -- Missiles
 
 	if BulletData and (Caliber - 0.01) > This:ACF_GetUserVar("AutoloaderCaliber") / 10 then return false, "Ammo is too wide for this autoloader." end
 

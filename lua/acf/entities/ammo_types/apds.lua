@@ -4,7 +4,7 @@ local Classes   = ACF.Classes
 Classes.DefineClass("ACF.Ammunition.APDS", "ACF.Ammunition.AP", function(CLASS, BASE)
 	CLASS.Name		 = "Armor Piercing Discarding Sabot"
 	CLASS.SpawnIcon   = "acf/icons/shell_apds.png"
-	CLASS.Bodygroup   = 3 -- APDS bodygroup index
+	CLASS.ShellStyle  = { Look = "Steel", Nose = 2 } -- The shot, without its sabot
 	CLASS.Description = "#acf.descs.ammo.apds"
 	CLASS.Blacklist = ACF.GetWeaponBlacklist({
 		["ACF.Guns.Cannon"] = true,
@@ -68,6 +68,26 @@ Classes.DefineClass("ACF.Ammunition.APDS", "ACF.Ammunition.AP", function(CLASS, 
 		for K, V in pairs(self:GetDisplayData(Data)) do
 			GUIData[K] = V
 		end
+	end
+
+	function CLASS:GetShapeDetails(Data) return Data.ShotDiameter, Data.CoreLength end
+
+	function CLASS:BuildFlight(_, _, ShotDiameter, CoreLength)
+		return ACF.Projectiles.BuildShell(self.ShellStyle, ShotDiameter, CoreLength)
+	end
+
+	-- The shot sticks out of a sabot, behind a cap
+	function CLASS:BuildProjectile(Bore, Length, ShotDiameter)
+		local AddPiece = ACF.Projectiles.AddPiece
+		local Shell    = ACF.GeoPrim.New("Group")
+		local Sabot    = Length * 0.6
+
+		AddPiece(Shell, 0, "Aluminum", "Cylinder", { Radius = Bore * 0.49, Height = Sabot })
+		AddPiece(Shell, Length * 0.05, "Copper", "Cylinder", { Radius = Bore * 0.5, Height = Bore * 0.15 })
+		AddPiece(Shell, Sabot, "Aluminum", "Cone", { Radius = Bore * 0.49, TipRadius = ShotDiameter * 0.5, Height = Length * 0.12 })
+		AddPiece(Shell, Sabot, "Dark", "Ogive", { Radius = ShotDiameter * 0.5, Height = Length - Sabot })
+
+		return Shell
 	end
 
 	function CLASS:BaseConvert()

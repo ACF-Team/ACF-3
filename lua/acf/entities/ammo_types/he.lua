@@ -3,8 +3,7 @@ local Classes   = ACF.Classes
 Classes.DefineClass("ACF.Ammunition.HE", "ACF.Ammunition.APHE", function(CLASS, BASE)
 	CLASS.Name		 = "High Explosive"
 	CLASS.SpawnIcon   = "acf/icons/shell_he.png"
-	CLASS.Bodygroup   = 5 -- HE bodygroup index
-	CLASS.MortarBodygroup = 0 -- HE mortar submodel
+	CLASS.ShellStyle  = { Look = "Olive", Nose = 2, Tip = 0.35, FuzeLook = "Steel", Stripe = "Yellow" }
 	CLASS.Description = "#acf.descs.ammo.he"
 	CLASS.HasDelayFuze = false -- Inherited from APHE, but HE has no penetration to fuze on
 	CLASS.Blacklist = {

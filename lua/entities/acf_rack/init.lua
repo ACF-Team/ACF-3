@@ -92,14 +92,14 @@ do -- Crew loading ----------------------------
 	--- @return boolean # Whether the rack currently can't load at all, which stalls the reload
 	function ENT:UpdateLoadMod()
 		local LoadMod, IsAutoloaded = Launchers.RateLoaders(self, table.Count(self.MountPoints) == 1)
-		local Missile               = self.ClassData.BreechConfigs and GetMissileClass(self.BulletData.WeaponType)
-		local Width                 = Missile and Missile.Round.ActualWidth
+		local Length                = self.ClassData.BreechConfigs and self.BulletData.BodyLength
+		local Width                 = self.BulletData.BodyWidth
 
 		self.LoadCrewMod       = self.LoadCrewModOverride or LoadMod
 		self.AutoloaderFeeding = IsAutoloaded
 
 		-- Assuming it's loaded in 2 pieces for now
-		Launchers.CheckBreechRoom(self, Missile and Missile.Round.ActualLength * 0.5, Width, Width)
+		Launchers.CheckBreechRoom(self, Length and Length * 0.5, Width, Width)
 
 		-- A ground crew loading the rack works around whatever is in the way
 		self.LoadBlocked = not self.LoadCrewModOverride and not self:RequirementsMet()
@@ -617,7 +617,7 @@ do -- Missile spawning -------------------------
 	end
 
 	function SpawnMissile(Rack, Point, Spec, Color)
-		local Pos, Ang  = GetMissileAngPos(Spec.Class, Point)
+		local Pos, Ang  = GetMissileAngPos(Spec.Weapon, Point)
 		local RackOwner = Rack:CPPIGetOwner()
 
 		return Missiles.Create(Spec, {
@@ -793,9 +793,12 @@ do -- Loading ----------------------------------
 
 		local LimitConVar, Owner
 		if IsValid(Crate) and Crate.BulletData then
-			local IdName      = Crate.BulletData.WeaponType
-			local IdClass     = GetMissileClass(IdName)
-			self:SetNWString("ACF_MissileClass", IdName)
+			local Length  = Crate.BulletData.BodyLength
+			local Width   = Crate.BulletData.BodyWidth
+			local IdClass = GetMissileClass(Crate.BulletData.WeaponType)
+
+			if Length then self:SetNW2Vector("MissileSize", Vector(Length, Width, Width)) end
+
 			LimitConVar = IdClass and IdClass.LimitConVar
 
 			if LimitConVar then
@@ -1054,7 +1057,7 @@ do -- Misc -------------------------------------
 		local Mass = self.ClassData.Mass
 
 		for _, Point in pairs(self.MountPoints) do
-			if Point.Round then Mass = Mass + (Point.Round.Spec.Class.Mass or 10) end
+			if Point.Round then Mass = Mass + (Point.Round.Spec.Weapon.Mass or 10) end
 		end
 
 		Contraption.SetMass(self, Mass)

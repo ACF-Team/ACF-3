@@ -106,10 +106,22 @@ function ENT:GetLauncherEntity()
 	return Missiles.GetLauncherEntity(self)
 end
 
-function ENT:UpdateModel(Model)
-	self:SetModel(Model)
+--- Sets what the missile looks like and collides as, either a model or a shape from ACF.Projectiles
+--- @param Look table Table with either Model or Shape
+function ENT:UpdateLook(Look)
+	local Shape = Look.Shape
 
-	self:PhysicsInit(SOLID_VPHYSICS)
+	self:SetModel(Shape and self.ShapeModel or Look.Model)
+	self:SetNW2String("Shape", Shape or "")
+
+	if Shape then
+		self:PhysicsInitConvex(ACF.Projectiles.GetHull(Shape))
+		self:EnableCustomCollisions(true)
+		self:SetSolid(SOLID_VPHYSICS)
+	else
+		self:PhysicsInit(SOLID_VPHYSICS)
+	end
+
 	self:SetMoveType(MOVETYPE_VPHYSICS)
 	self:SetCollisionGroup(COLLISION_GROUP_WORLD)
 end

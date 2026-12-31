@@ -1,6 +1,7 @@
 local Classes 	= ACF.Classes
 Classes.DefineClass("ACF.Missiles.Guidance.RadioSACLOS", "ACF.Missiles.Guidance.RadioMCLOS", function(CLASS)
 	CLASS.Name = "Radio (SACLOS)"
+	CLASS.Volume = 0.6
 	-- Shared so the ammo menu can price missile rounds clientside.
 	function CLASS:GetCost()
 		return 5

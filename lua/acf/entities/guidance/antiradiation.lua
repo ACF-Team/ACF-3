@@ -2,6 +2,7 @@ local ACF       = ACF
 local Classes 	= ACF.Classes
 Classes.DefineClass("ACF.Missiles.Guidance.AntiRadiation", "ACF.Missiles.Guidance.Laser", function(CLASS, BASE)
 	CLASS.Name = "Anti-radiation"
+	CLASS.Volume = 3
 	function CLASS:Configure(Missile)
 		BASE.Configure(self, Missile)
 

@@ -2,6 +2,7 @@ local ACF       = ACF
 local Classes 	= ACF.Classes
 Classes.DefineClass("ACF.Missiles.Guidance.AntiMissile", "ACF.Missiles.Guidance.AntiRadiation", function(CLASS, BASE)
 	CLASS.Name = "Anti-missile"
+	CLASS.Volume = 3
 	-- Shared so the ammo menu can price missile rounds clientside.
 	function CLASS:GetCost()
 		return 3

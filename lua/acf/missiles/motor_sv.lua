@@ -17,7 +17,7 @@ function Missiles.InitMotor(Missile)
 		Missile.SpeedBoost     = Missile.StarterPercent * TotalLength * Missile.MaxThrust / (Missile.ProjMass + Missile.PropMass * 0.5)
 	end
 
-	Missile.BulletData.MuzzleVel = ACF.MissileMuzzleVel(Missile.NoThrust, Round, Missile.ProjMass, Missile.PropMass)
+	Missile.BulletData.MuzzleVel = ACF.MissileMuzzleVel(Missile.NoThrust, Round, Missile.BulletData.ProjMass, Missile.PropMass)
 end
 
 function Missiles.SetMotorState(Missile, Enabled)
@@ -37,12 +37,16 @@ function Missiles.SetMotorState(Missile, Enabled)
 				if not IsValid(Missile) then return end
 				if not Missile.MotorEnabled then return end
 
+				-- Shapes have no attachment to put it on, clients place it at their tail
+				if not Missile.RealModel then return Missile:SetNW2String("MotorEffect", Missile.Effect) end
+
 				ParticleEffectAttach(Missile.Effect, PATTACH_POINT_FOLLOW, Missile, Missile:LookupAttachment("exhaust") or 0)
 			end)
 		end
 	else
 		Missile.Thrust = 0
 		Missile:StopParticles()
+		Missile:SetNW2String("MotorEffect", "")
 		Missile:SetNW2Float("LightSize", 0)
 	end
 

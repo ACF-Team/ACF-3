@@ -14,14 +14,22 @@ end
 -- the shared warhead math (e.g. HEAT) sees the boosted filler/liner/standoff. New hook signature:
 -- (Ammo, Ammo, BulletData, GUIData).
 hook.Add("ACF_OnUpdateRound", "ACF Missile Ammo", function(Ammo, _, Data)
-	local Class = GetMissileClass(Ammo and Ammo.Weapon)
-	local Round = Class and Class.Round
-	if not Round then return end
+	local Weapon = Ammo and Ammo.Weapon
+	if not (GetMissileClass(Weapon) and Weapon.Round) then return end
+
+	Weapon:UpdateStats(Data)
+
+	local Round = Weapon.Round
 
 	Data.PenMul          = Round.PenMul
 	Data.MissileStandoff = Round.Standoff
 	Data.FillerMul       = Round.FillerMul
 	Data.LinerMassMul    = Round.LinerMassMul
+
+	Data.BodyLength, Data.BodyWidth = Weapon:GetBodySize()
+
+	-- The speed its motor gets it to, not the gun formula's
+	Data.MuzzleVel = ACF.MissileMuzzleVel(Weapon.NoThrust, Round, Data.ProjMass, Data.PropMass)
 end)
 
 if CLIENT then
@@ -50,12 +58,12 @@ if CLIENT then
 		return Classes.GetTypeByName(Key)
 	end
 
-	local function GetTypeList(Set)
+	local function GetTypeList(Set, Filter)
 		local Result = {}
 		if Set then
 			for Key in pairs(Set) do
 				local Info = ResolveType(Key)
-				if Info then Result[Classes.GetTypeName(Info)] = Info end
+				if Info and (not Filter or Filter(Info)) then Result[Classes.GetTypeName(Info)] = Info end
 			end
 		end
 		return Result
@@ -114,6 +122,13 @@ if CLIENT then
 			GuidanceBase:StartTemporal()
 			if Guidance.AddMenuControls then Guidance:AddMenuControls(GuidanceBase, ToolData, Ammo, BulletData) end
 			GuidanceBase:AddHelp(Guidance.Description)
+
+			if WeaponSub.Class.GuidanceTakesSpace then
+				ACF.AmmoMenu.Reactive(GuidanceBase:AddLabel(), function(Label)
+					Label:SetText(language.GetPhrase("acf.menu.missiles.guidance_length"):format((ACF.GetGuidanceLength(Ammo, Guidance))))
+				end)
+			end
+
 			GuidanceBase:EndTemporal()
 
 			BulletData.Guidance = Guidance
@@ -144,7 +159,9 @@ if CLIENT then
 			BulletData.Fuze = Fuze
 		end
 
-		RestoreTypeCombo(GuidanceList, GetTypeList(WeaponSub.Class.Guidances), WeaponSub:Get("Guidance"))
+		local function FitsRound(Guidance) return select(2, ACF.GetGuidanceLength(Ammo, Guidance)) end
+
+		RestoreTypeCombo(GuidanceList, GetTypeList(WeaponSub.Class.Guidances, FitsRound), WeaponSub:Get("Guidance"))
 		RestoreTypeCombo(FuzeList, GetTypeList(WeaponSub.Class.Fuzes), WeaponSub:Get("Fuze"))
 	end)
 else
@@ -170,13 +187,6 @@ else
 		Entity.IsMissileAmmo = Class ~= nil or nil
 		Entity.GuidanceData  = Guidance
 		Entity.FuzeData      = Fuze
-
-		local Round      = Class and Class.Round
-		local BulletData = Entity.BulletData
-
-		if Round then -- The crate reports the estimated launch speed, not the gun formula's
-			BulletData.MuzzleVel = ACF.MissileMuzzleVel(Class.NoThrust, Round, BulletData.ProjMass, BulletData.PropMass)
-		end
 	end)
 
 	hook.Add("ACF_OnAmmoLast", "ACF Missile Ammo", function(_, Entity)

@@ -29,6 +29,47 @@ local function RenderFlare(Entity)
 	render.DrawSprite(Exhaust.Pos, Size, Size, color_white)
 end
 
+-- The motor of missiles that have a shape, whose tail is as far back as the shape is long
+local function UpdateMotorEffect(Entity)
+	local Effect = Entity:GetNW2String("MotorEffect", "")
+
+	if Effect == (Entity.MotorEffect or "") then return end
+
+	if IsValid(Entity.Motor) then Entity.Motor:StopEmission() end
+
+	Entity.MotorEffect = Effect
+	Entity.Motor       = nil
+
+	if Effect == "" or not Entity.Shape then return end
+
+	local Tail = Vector(ACF.Projectiles.GetSize(Entity.Shape).x * -0.5)
+
+	Entity.Motor = CreateParticleSystem(Entity, Effect, PATTACH_ABSORIGIN_FOLLOW, 0, Tail)
+end
+
+local function UpdateShape(Entity)
+	local Shape = Entity:GetNW2String("Shape", "")
+
+	if Shape == (Entity.Shape or "") then return end
+
+	Entity.Shape = Shape ~= "" and Shape or nil
+
+	if not Entity.Shape then return end
+
+	local Half = ACF.Projectiles.GetSize(Shape) * 0.5
+
+	Entity:SetRenderBounds(-Half, Half)
+end
+
+function ENT:Think()
+	UpdateShape(self)
+	UpdateMotorEffect(self)
+end
+
+function ENT:GetRenderMesh()
+	if self.Shape then return ACF.Projectiles.GetRenderMesh(self.Shape) end
+end
+
 function ENT:Draw()
 	self:DrawModel()
 

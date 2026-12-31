@@ -5,10 +5,7 @@ include( "modules/tool_picker.lua" )
 
 killicon.Add( "acf_ammo", "HUD/killicons/acf_ammo", ACF.KillIconColor )
 
-local ChargeModelPath    = "models/acf/munitions/charge.mdl"    -- propellant bag model, alternated in for two-piece rounds
--- charge.mdl's casing bodygroup: 0 full, 1 half, 2 combustible, 3 mortar
-local ChargeBodygroup    = 0
-local CartridgeModelPath = "models/acf/munitions/cartridge.mdl" -- last-resort fallback; the server normally names the model
+local Projectiles = ACF.Projectiles
 
 do --MARK: Cookoff
 	-- The server only flips the crate's "Cookoff" value on and off, everything else is a particle system
@@ -156,22 +153,18 @@ do --MARK: Cookoff
 	end
 end
 
-local function removeModels( models )
-	for _, model in ipairs( models ) do
-		if IsValid( model ) then model:Remove() end
+local function removeRound( round )
+	for _, piece in ipairs( round and round.Pieces or {} ) do
+		if IsValid( piece.Model ) then piece.Model:Remove() end
 	end
 end
 
-local function cleanupRoundModels( entity )
-	if not entity._RoundModels then return end
-
-	for _, models in pairs( entity._RoundModels ) do
-		removeModels( models )
+local function cleanupRounds( entity )
+	for _, round in pairs( entity._Rounds or {} ) do
+		removeRound( round )
 	end
 
-	entity._RoundModels = nil
-	entity._RoundBoxes  = nil
-	entity._RoundKinds  = nil
+	entity._Rounds = nil
 end
 
 do --MARK: Networking
@@ -186,10 +179,10 @@ do --MARK: Networking
 		local pieces    = entity.IsTwoPiece and 2 or 1
 		local roundSize = entity.RoundSize
 
-		local function addPiece( round, pos, ang, modelPos, modelAng )
+		local function addPiece( round, pos, ang )
 			local list = rounds[round] or {}
 
-			list[#list + 1] = { Pos = pos, Ang = ang, ModelPos = modelPos, ModelAng = modelAng, Charge = pieces == 2 and #list == 0 }
+			list[#list + 1] = { Pos = pos, Ang = ang, Charge = pieces == 2 and #list == 0 }
 			rounds[round]   = list
 		end
 
@@ -206,11 +199,8 @@ do --MARK: Networking
 				for piece = 1, pieces do
 					local index    = ( layer * pieces + piece - 1 ) * perDisk + spot + 1
 					local pos, ang = layout.GetRoundOffset( index, primary, entity.DrumStacks, roundSize, entity.IsHexPacked )
-					local modelPos, modelAng, boxAng = layout.GetRenderTransform(
-						pos, ang.yaw, entity.CachedLocalAngle, entity.LocalAng, roundSize, entity.CachedNeedsRotation
-					)
 
-					addPiece( round, pos, boxAng, modelPos, modelAng )
+					addPiece( round, pos, layout.GetRoundAngle( ang.yaw ) )
 				end
 			end
 
@@ -240,7 +230,7 @@ do --MARK: Networking
 
 							local pos = entity.CachedLocalStartPos + ACF.GetRoundOffset( cell.x, cell.y, cell.z, roundSize, entity.IsHexPacked )
 
-							addPiece( round, pos, entity.LocalAng, pos + entity.CachedModelOffset, entity.CachedLocalAngle )
+							addPiece( round, pos, entity.LocalAng )
 						end
 					end
 				end
@@ -273,6 +263,15 @@ do --MARK: Networking
 		entity.TargetDisplayAmmo = math.min( newAmmo, maxDisplayRounds )
 	end
 
+	-- See WriteLook in modules/spawning.lua
+	local function readLook()
+		local model = net.ReadString()
+
+		if model ~= "" then return { Model = model, Offset = net.ReadVector() } end
+
+		return { Shape = net.ReadString() }
+	end
+
 	net.Receive( "ACF_RequestAmmoData", function()
 		local entity = ACF.ReadEntity()
 		if not entity then return end
@@ -290,7 +289,6 @@ do --MARK: Networking
 		entity.MagSize          = net.ReadUInt( 10 )
 		entity.AmmoStage        = net.ReadUInt( 5 )
 		entity.IsBelted         = net.ReadBool()
-		entity.RoundBodygroup   = net.ReadUInt( 4 ) -- Bodygroup index (0-15)
 
 		entity.IsDrum = net.ReadBool()
 
@@ -299,16 +297,6 @@ do --MARK: Networking
 			entity.DrumPrimary = net.ReadUInt( 8 )
 			entity.DrumStacks  = net.ReadUInt( 8 )
 		end
-
-		local hasCustomModel = net.ReadBool()
-
-		if hasCustomModel then
-			entity.RoundModel  = net.ReadString()
-			entity.RoundOffset = net.ReadVector()
-		end
-
-		-- Read rotation flag (cartridge models need -90 degree rotation)
-		local needsRotation = net.ReadBool()
 
 		entity.IsTwoPiece  = net.ReadBool()
 		entity.IsHexPacked = net.ReadBool()
@@ -327,76 +315,14 @@ do --MARK: Networking
 
 		for index = 1, net.ReadUInt( ACF.ProfileBits ) + 1 do
 			kinds[index] = {
-				Bodygroup = net.ReadUInt( 4 ),
-				Name      = net.ReadString(),
-				Icon      = net.ReadString(),
+				Look   = readLook(),
+				Charge = readLook(),
+				Name   = net.ReadString(),
+				Icon   = net.ReadString(),
 			}
 		end
 
 		entity.RoundKinds = kinds
-
-		-- Resolve model path - use cartridge model with bodygroups for ammo visualization
-		local modelPath = entity.RoundModel
-
-		if not modelPath then
-			-- Use the unified cartridge model with bodygroups
-			modelPath = CartridgeModelPath
-		end
-
-		-- Calculate a scale matrix that fits a given model's bounding box into the round's cell size
-		local function getScaleMatrix( path )
-			local size  = ACF.ModelData.GetModelSize( path )
-			local scale = Vector( 1, 1, 1 )
-
-			if size then
-				if needsRotation then
-					-- Cartridge model needs axis swap due to rotation
-					scale = Vector(
-						entity.RoundSize.y / size.x,
-						entity.RoundSize.z / size.y,
-						entity.RoundSize.x / size.z
-					)
-				else
-					scale = Vector(
-						entity.RoundSize.x / size.x,
-						entity.RoundSize.y / size.y,
-						entity.RoundSize.z / size.z
-					)
-				end
-			end
-
-			local matrix = Matrix()
-			matrix:SetScale( scale )
-			return matrix
-		end
-
-		-- Calculate projectile angle
-		local localAngle = Angle( entity.LocalAng )
-		if needsRotation then
-			localAngle:RotateAroundAxis( entity.LocalAng:Right(), -90 )
-		end
-
-		-- Cache data for model creation
-		entity.CachedModelPath      = modelPath
-		entity.CachedLocalAngle     = localAngle
-		entity.CachedNeedsRotation  = needsRotation
-		entity.CachedScaleMatrix    = getScaleMatrix( modelPath )
-
-		-- Two-piece rounds alternate in a propellant bag model between projectiles; cache its scale too
-		if entity.IsTwoPiece then
-			entity.CachedChargeScaleMatrix = getScaleMatrix( ChargeModelPath )
-		end
-
-		-- Cache model offset for box positioning (base-origin models need centering)
-		local modelOffset = Vector( 0, 0, 0 )
-
-		if needsRotation then
-			modelOffset = -Vector( entity.RoundSize.x * 0.5, 0, 0 )
-		elseif entity.RoundOffset then
-			modelOffset = entity.RoundOffset
-		end
-
-		entity.CachedModelOffset = modelOffset
 
 		-- Cache crate start position for box crates
 		if not entity.IsDrum then
@@ -410,8 +336,7 @@ do --MARK: Networking
 
 		entity.CachedRounds = buildRoundPieces( entity )
 
-		-- Reset model state
-		cleanupRoundModels( entity )
+		cleanupRounds( entity )
 
 		entity.TargetDisplayAmmo = nil
 		entity.Ammo              = nil -- Forces a recount, the data can change without the ammo count changing
@@ -493,61 +418,90 @@ do --MARK: Ammo rendering
 		return drawn
 	end
 
-	-- Rebuilds the models of every drawn round whose kind changed, the rest are kept
+	-- Models are stretched to fill the round's space, shapes already have the right size
+	local function createModel( entity, look, pos, ang )
+		local model = ClientsideModel( look.Model, RENDERGROUP_OPAQUE )
+		if not IsValid( model ) then return end
+
+		local size   = ACF.ModelData.GetModelSize( look.Model )
+		local room   = entity.RoundSize
+		local matrix = Matrix()
+
+		if size then matrix:SetScale( Vector( room.x / size.x, room.y / size.y, room.z / size.z ) ) end
+
+		pos = LocalToWorld( look.Offset, angle_zero, pos, ang )
+
+		model:SetParent( entity )
+		model:SetPos( entity:LocalToWorld( pos ) )
+		model:SetAngles( entity:LocalToWorldAngles( ang ) )
+		model:SetNoDraw( true )
+		model:DrawShadow( false )
+		model:EnableMatrix( "RenderMultiply", matrix )
+
+		return model
+	end
+
+	local function createRound( entity, index, kind )
+		local data   = entity.RoundKinds[kind]
+		local pieces = {}
+
+		for _, piece in ipairs( entity.CachedRounds[index] or {} ) do
+			local look  = piece.Charge and data.Charge or data.Look
+			local shape = look.Shape
+			local place = Matrix()
+
+			place:SetTranslation( piece.Pos )
+			place:SetAngles( piece.Ang )
+
+			pieces[#pieces + 1] = {
+				Pos   = piece.Pos,
+				Ang   = piece.Ang,
+				Place = place,
+				Shape = shape,
+				Model = not shape and createModel( entity, look, piece.Pos, piece.Ang ) or nil,
+			}
+		end
+
+		return { Kind = kind, Pieces = pieces }
+	end
+
+	-- Rebuilds every drawn round whose kind changed, the rest are kept
 	function ENT:SetRounds( kinds )
 		if not self.HasData then return end
 
-		if not self._RoundModels then
-			self._RoundModels = {}
-			self._RoundBoxes  = {}
-			self._RoundKinds  = {}
+		local rounds = self._Rounds or {}
+
+		self._Rounds = rounds
+
+		for index = 1, math.max( #rounds, #kinds ) do
+			local round = rounds[index]
+			local kind  = kinds[index]
+
+			if not round or round.Kind ~= kind then
+				removeRound( round )
+
+				rounds[index] = kind and createRound( self, index, kind ) or nil
+			end
+		end
+	end
+
+	-- Every round is lit the same, as the crate is
+	local function drawRounds( entity, rounds )
+		local world = entity:GetWorldTransformMatrix()
+
+		Projectiles.StartLighting( entity:WorldSpaceCenter() )
+
+		for _, round in ipairs( rounds ) do
+			for _, piece in ipairs( round.Pieces ) do
+				if piece.Shape then Projectiles.DrawShape( piece.Shape, world * piece.Place ) end
+			end
 		end
 
-		local models  = self._RoundModels
-		local boxes   = self._RoundBoxes
-		local current = self._RoundKinds
+		Projectiles.EndLighting()
 
-		local modelPath         = self.CachedModelPath
-		local scaleMatrix       = self.CachedScaleMatrix
-		local chargeScaleMatrix = self.CachedChargeScaleMatrix
-		local roundSize         = self.RoundSize
-
-		for round = 1, math.max( #current, #kinds ) do
-			local kind = kinds[round]
-
-			if current[round] ~= kind then
-				removeModels( models[round] or {} )
-
-				models[round], boxes[round], current[round] = nil, nil, kind
-			end
-
-			if kind and not models[round] then
-				local roundModels, roundBoxes = {}, {}
-
-				for _, piece in ipairs( self.CachedRounds[round] or {} ) do
-					local path, scale, group = modelPath, scaleMatrix, self.RoundKinds[kind].Bodygroup
-
-					if piece.Charge then
-						path, scale, group = ChargeModelPath, chargeScaleMatrix, ChargeBodygroup
-					end
-
-					local model = ClientsideModel( path, RENDERGROUP_OPAQUE )
-					if IsValid( model ) then
-						model:SetParent( self )
-						model:SetPos( self:LocalToWorld( piece.ModelPos ) )
-						model:SetAngles( self:LocalToWorldAngles( piece.ModelAng ) )
-						model:SetNoDraw( true )
-						model:DrawShadow( false )
-						model:EnableMatrix( "RenderMultiply", scale )
-						model:SetBodygroup( 0, group ) -- Apply ammo type bodygroup
-						roundModels[#roundModels + 1] = model
-					end
-
-					roundBoxes[#roundBoxes + 1] = { Pos = piece.Pos, Ang = piece.Ang, Size = roundSize }
-				end
-
-				models[round] = roundModels
-				boxes[round]  = roundBoxes
+		for _, round in ipairs( rounds ) do
+			for _, piece in ipairs( round.Pieces ) do
+				if IsValid( piece.Model ) then piece.Model:DrawModel() end
 			end
 		end
 	end
@@ -558,7 +512,7 @@ do --MARK: Ammo rendering
 
 		-- Not looking at the crate or ammo drawing is disabled
 		if not LookedAt or not drawBoxes:GetBool() or not self.HasData then
-			cleanupRoundModels( self )
+			cleanupRounds( self )
 
 			local BaseClass = self.BaseClass
 
@@ -579,25 +533,16 @@ do --MARK: Ammo rendering
 		-- Sync models with the rounds left (only when looking at crate)
 		self:SetRounds( self:GetDrawnKinds( self.TargetDisplayAmmo or 0 ) )
 
-		-- Draw models
-		if self._RoundModels then
-			for _, models in pairs( self._RoundModels ) do
-				for _, model in ipairs( models ) do
-					if IsValid( model ) then model:DrawModel() end
-				end
-			end
-		end
+		drawRounds( self, self._Rounds )
 
 		-- Draw a wireframe box around each piece showing the true space it occupies, colored by its round
-		if self._RoundBoxes then
-			for round, boxes in pairs( self._RoundBoxes ) do
-				local color = self.GetRoundKindColor( self._RoundKinds[round] )
+		local half = self.RoundSize * 0.5
 
-				for _, box in ipairs( boxes ) do
-					local Half = box.Size * 0.5
+		for _, round in ipairs( self._Rounds ) do
+			local color = self.GetRoundKindColor( round.Kind )
 
-					render.DrawWireframeBox( self:LocalToWorld( box.Pos ), self:LocalToWorldAngles( box.Ang ), -Half, Half, color, true )
-				end
+			for _, piece in ipairs( round.Pieces ) do
+				render.DrawWireframeBox( self:LocalToWorld( piece.Pos ), self:LocalToWorldAngles( piece.Ang ), -half, half, color, true )
 			end
 		end
 
@@ -612,11 +557,11 @@ do --MARK: Ammo rendering
 
 	-- Ammo data doesn't depend on the crate's size, only the models placed for the old size are stale
 	function ENT:OnResized( _ )
-		cleanupRoundModels(self)
+		cleanupRounds( self )
 	end
 
 	function ENT:OnRemove()
-		cleanupRoundModels( self )
+		cleanupRounds( self )
 		self:RemoveFires()
 		cvars.RemoveChangeCallback( "acf_maxroundsdrawn", "Ammo Crate " .. self:EntIndex() )
 	end

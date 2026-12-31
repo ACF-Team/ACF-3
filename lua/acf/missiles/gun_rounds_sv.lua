@@ -14,7 +14,7 @@ function GunLauncher:GetEntity()
 end
 
 --- Fires a gun's round with a body, an acf_missile that is in flight from the start. Returns it, or nil if it couldn't be made
---- @param Params table { Motion, Model, Bodygroup?, Scale, Guidance, Fuze, Navigation?, Fields } Fields go on the entity, for the motion to use
+--- @param Params table { Motion, Look, Scale?, Guidance, Fuze, Navigation?, Fields } Fields go on the entity, for the motion to use
 function Missiles.FireRound(Gun, BulletData, Params)
 	local Owner = Gun:CPPIGetOwner()
 
@@ -30,9 +30,8 @@ function Missiles.FireRound(Gun, BulletData, Params)
 	Missile:CPPISetOwner(Owner)
 	Missile:SetPlayer(Owner)
 	Missile:Spawn()
-	Missile:SetModelScale(Params.Scale, 0)
-	Missile:UpdateModel(Params.Model)
-	Missile:SetBodygroup(0, Params.Bodygroup or 0)
+	Missile:SetModelScale(Params.Scale or 1, 0)
+	Missile:UpdateLook(Params.Look)
 
 	local Data = table.Merge({}, BulletData) -- The gun's other rounds share this table
 
@@ -106,15 +105,12 @@ end
 function Missiles.FireGuidedRound(Gun, BulletData, Ammo)
 	local Weapon  = Ammo.Weapon
 	local Round   = Weapon.GuidedRound
-	local Looks   = Ammo:ResolveModel("Flight", Weapon:GetType())
 	local Caliber = BulletData.Caliber * 10
 	local Name    = math.Round(Caliber, 2) .. "mm Guided Shell"
 
 	return Missiles.FireRound(Gun, BulletData, {
 		Motion     = "GuidedShell",
-		Model      = Looks.Model,
-		Bodygroup  = Looks.Bodygroup,
-		Scale      = Caliber / 100,
+		Look       = Ammo:GetLook("Flight"),
 		Guidance   = Weapon.Guidance,
 		Fuze       = Weapon.Fuze,
 		Navigation = Classes.GetTypeByName(Round.Navigation)(),

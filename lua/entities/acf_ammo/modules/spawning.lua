@@ -171,14 +171,6 @@ do -- Spawn/Update/Remove
 			local BulletData = Entity.BulletData
 			local Caliber = Entity.Caliber
 			local BeltFed = ACF.GetWeaponValue("IsBelted", Caliber, Class, Weapon) or false
-			local AmmoType = Entity.RoundData
-
-			-- Get model info from ammo type's unified resolver
-			local ModelInfo   = AmmoType:ResolveModel("Crate", Class, Weapon, BulletData.TwoPiece)
-			local RoundModel  = ModelInfo.Model
-			local RoundOffset = ModelInfo.Offset
-			local Bodygroup   = ModelInfo.Bodygroup
-			local NeedsRotation = ModelInfo.NeedsRotation
 
 			-- Get dimensions from weapon's round definition
 			local Round = Weapon and Weapon.Round or Class.Round
@@ -207,10 +199,6 @@ do -- Spawn/Update/Remove
 			ExtraData.Spacing = 0
 			ExtraData.MagSize = Entity.MagSize
 			ExtraData.IsBelted = BeltFed
-			ExtraData.RoundModel = RoundModel
-			ExtraData.RoundOffset = RoundOffset
-			ExtraData.Bodygroup = Bodygroup
-			ExtraData.NeedsRotation = NeedsRotation
 			ExtraData.TwoPiece = BulletData.TwoPiece or false
 
 			local ShapeClass = Entity:ACF_GetUserVar("Shape")
@@ -229,6 +217,19 @@ do -- Spawn/Update/Remove
 		end
 
 		return ExtraData
+	end
+
+	-- Either a model or a shape, neither for the charge of a one piece round
+	local function WriteLook(Look)
+		local Model = Look and Look.Model
+
+		net.WriteString(Model or "")
+
+		if Model then
+			net.WriteVector(Look.Offset)
+		else
+			net.WriteString(Look and Look.Shape or "")
+		end
 	end
 
 	local function NetworkAmmoData(Entity, Player)
@@ -256,7 +257,6 @@ do -- Spawn/Update/Remove
 					net.WriteUInt(ExtraData.MagSize, 10)
 					net.WriteUInt(ExtraData.AmmoStage, 5)
 					net.WriteBool(ExtraData.IsBelted)
-					net.WriteUInt(ExtraData.Bodygroup, 4) -- Bodygroup index (0-15)
 
 					-- Send drum-specific data
 					local IsDrum = ExtraData.IsDrum
@@ -268,18 +268,6 @@ do -- Spawn/Update/Remove
 						net.WriteUInt(ExtraData.DrumStacks, 8)
 					end
 
-					local HasModel = ExtraData.RoundModel ~= nil
-
-					net.WriteBool(HasModel)
-
-					if HasModel then
-						net.WriteString(ExtraData.RoundModel)
-						net.WriteVector(ExtraData.RoundOffset)
-					end
-
-					-- Send rotation flag (true = needs -90 degree rotation for cartridge models)
-					net.WriteBool(ExtraData.NeedsRotation)
-
 					net.WriteBool(ExtraData.TwoPiece)
 					net.WriteBool(ExtraData.HexPacking)
 					net.WriteBool(ExtraData.IsCassette)
@@ -288,7 +276,8 @@ do -- Spawn/Update/Remove
 					net.WriteUInt(#Entity.RoundKinds - 1, ACF.ProfileBits)
 
 					for _, Kind in ipairs(Entity.RoundKinds) do
-						net.WriteUInt(Kind.Bodygroup, 4)
+						WriteLook(Kind.Look)
+						WriteLook(Kind.Charge)
 						net.WriteString(Kind.Name)
 						net.WriteString(Kind.Ammo.SpawnIcon or "")
 					end
@@ -530,7 +519,7 @@ do -- Spawn/Update/Remove
 			else
 				local Blacklist = Ammo.Blacklist
 				for W in pairs(self.Weapons) do
-					if Blacklist[W.Weapon] then
+					if Blacklist[W.Weapon] or WeaponInst.FitsRack and not ACF.CanLinkRack(W:ACF_GetUserVar("Rack"), WeaponInst) then
 						self:Unlink(W)
 						W:Unload()
 					end

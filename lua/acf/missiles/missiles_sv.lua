@@ -63,11 +63,23 @@ end
 
 --- How long a missile takes to load at an efficiency of 1, in seconds
 function Missiles.GetReloadTime(Spec)
-	local Data       = Spec.Class
+	local Data       = Spec.Weapon
 	local BulletData = Spec.BulletData
 	local Percent    = (BulletData.ProjLength + BulletData.PropLength) / Data.Round.MaxLength
 
 	return (Data.ReloadTime or 10) * math.max(0.5, Percent)
+end
+
+local function UpdateLook(Missile, Look)
+	Missile:UpdateLook(Look)
+
+	local PhysObj = Missile:GetPhysicsObject()
+
+	if IsValid(PhysObj) then
+		PhysObj:SetMass(Missile.ForcedMass)
+		PhysObj:EnableGravity(false)
+		PhysObj:EnableMotion(false)
+	end
 end
 
 --- Spawns an unlaunched missile from a spec. Returns the missile, or nil/false and an error string.
@@ -82,8 +94,8 @@ function Missiles.Create(Spec, Options)
 	if not isvector(Options.Pos) then return nil, "Options.Pos must be a vector" end
 	if not isangle(Options.Ang) then return nil, "Options.Ang must be an angle" end
 
-	local Data       = Spec.Class
-	local Class      = Classes.GetBaseClass(Data)
+	local Data       = Spec.Weapon
+	local Class      = Classes.GetBaseClass(Spec.Class)
 	local Round      = Data.Round
 	local Length     = Data.Length
 	local Caliber    = Data.Caliber
@@ -126,7 +138,7 @@ function Missiles.Create(Spec, Options)
 	Missile.SeekCone        = Data.SeekCone
 	Missile.ViewCone        = Data.ViewCone
 	Missile.SkinIndex       = Data.SkinIndex
-	Missile.NoThrust        = Data.NoThrust or Class.NoThrust
+	Missile.NoThrust        = Data.NoThrust or Class.NoThrust or BulletData.PropMass <= 0
 	Missile.Sound           = Data.Sound or Class.Sound or DefaultSound
 	Missile.ReloadTime      = Missiles.GetReloadTime(Spec)
 	Missile.ForcedMass      = Data.Mass or 10
@@ -138,7 +150,7 @@ function Missiles.Create(Spec, Options)
 	Missile.Bodygroups      = Data.Bodygroups
 	Missile.RoundDef        = Round
 	Missile.RackModel       = Options.Model or Round.RackModel
-	Missile.RealModel       = Round.Model
+	Missile.RealModel       = Round.Model -- Missiles without one have a shape
 	Missile.DragCoef        = Round.DragCoef
 	Missile.MaxThrust       = Round.Thrust
 	Missile.FuelConsumption = Round.FuelConsumption * 0.001
@@ -148,7 +160,7 @@ function Missiles.Create(Spec, Options)
 	Missile.CanDelay        = Round.CanDelayLaunch
 	Missile.MaxLength       = Round.MaxLength
 	Missile.Agility         = (Data.Agility or 1) * 1e10
-	Missile.ProjMass        = BulletData.ProjMass
+	Missile.ProjMass        = BulletData.ProjMass + (Round.InertMass or 0)
 	Missile.PropMass        = BulletData.PropMass
 	Missile.Mass            = Missile.ProjMass + Missile.PropMass
 	Missile.AreaOfInertia   = (3 * Caliber ^ 2 + Length ^ 2) / 12
@@ -168,7 +180,9 @@ function Missiles.Create(Spec, Options)
 
 	WireLib.TriggerOutput(Missile, "Entity", Missile)
 
-	Missile:UpdateModel(Missile.RackModel or Missile.RealModel)
+	local Model = Missile.RackModel or Missile.RealModel
+
+	UpdateLook(Missile, Model and { Model = Model } or Spec.Ammo:GetLook("Round"))
 
 	SetupRound(Missile, Spec)
 
@@ -182,14 +196,6 @@ function Missiles.Create(Spec, Options)
 	if Missile.NoDamage then
 		Missile.ACF_InvisibleToBallistics = true
 		Missile.ACF_InvisibleToTrace = true
-	end
-
-	local PhysObj = Missile:GetPhysicsObject()
-
-	if IsValid(PhysObj) then
-		PhysObj:SetMass(Missile.ForcedMass)
-		PhysObj:EnableGravity(false)
-		PhysObj:EnableMotion(false)
 	end
 
 	Missile:UpdateBodygroups("OnRack")
@@ -254,8 +260,10 @@ function Missiles.Launch(Missile, Options)
 	Missile.ACF_InvisibleToBallistics = false
 	Missile.ACF_InvisibleToTrace = false
 
-	if Missile.RackModel then
-		Missile:UpdateModel(Missile.RealModel)
+	if not Missile.RealModel then
+		UpdateLook(Missile, Missile.RoundData:GetLook("Missile")) -- Unfolds its fins
+	elseif Missile.RackModel then
+		UpdateLook(Missile, { Model = Missile.RealModel })
 	end
 
 	-- Filtering is mutual, so in-flight missiles from the same launcher don't hit this one either

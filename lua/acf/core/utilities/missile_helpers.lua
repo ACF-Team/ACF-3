@@ -50,22 +50,41 @@ local function CanLoadCaliber(RackData, WeaponData)
 	return true
 end
 
-function ACF.CanLinkRack(RackData, WeaponData)
-	-- A non-missile crate (e.g. a gun ammo crate) has no missile weapon data here.
-	if not WeaponData then
+local RackLimits = {}
+
+--- Length in cm and diameter in mm of the biggest missiles made for a rack, nil if there are none
+function ACF.GetRackLimits(Rack)
+	local Name   = Classes.GetTypeName(Rack:GetType())
+	local Limits = RackLimits[Name]
+
+	if Limits then return Limits end
+
+	for _, Class in ipairs(Classes.GetSubtypesAsList("ACF.Missiles.BaseMissile")) do
+		if Class.Racks and Class.Racks[Name] then
+			Limits = Limits or { Length = 0, Diameter = 0 }
+
+			Limits.Length   = math.max(Limits.Length, Class.Length)
+			Limits.Diameter = math.max(Limits.Diameter, Class.Diameter or Class.Caliber)
+		end
+	end
+
+	RackLimits[Name] = Limits
+
+	return Limits
+end
+
+--- Whether a rack can be loaded with a missile, with a message if it can't
+--- @param RackData table The rack class
+--- @param Weapon table The missile instance of a crate
+function ACF.CanLinkRack(RackData, Weapon)
+	-- A non-missile crate (e.g. a gun ammo crate) has something else here
+	if not (Weapon and Weapon.FitsRack) then
 		return false, "This crate doesn't hold missiles compatible with " .. RackData.Name .. "!"
 	end
 
-	local Allowed = WeaponData.Racks
-	if not (Allowed and Allowed[Classes.GetTypeName(RackData:GetType())]) then
-		return false, (WeaponData.ID or "These") .. " rounds are not compatible with " .. RackData.Name .. "!"
-	end
+	local Fits, Message = Weapon:FitsRack(RackData)
 
-	local Bool, Message = CanLoadCaliber(RackData, WeaponData)
+	if not Fits then return Fits, Message end
 
-	if not Bool then
-		return Bool, Message
-	end
-
-	return true
+	return CanLoadCaliber(RackData, Weapon)
 end

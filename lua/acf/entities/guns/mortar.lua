@@ -33,6 +33,7 @@ ACF.Classes.DefineClass("ACF.Guns.Mortar", "ACF.Guns.BaseFieldGun", function(CLA
 		}
 	}
 	CLASS.CostScalar	= 0.348
+	CLASS.FiresBombs	= true -- Its rounds have fins and no case
 end)
 
 ACF.SetCustomAttachment("models/mortar/mortar_120mm.mdl", "muzzle", Vector(24.02), Angle(0, 0, 90))

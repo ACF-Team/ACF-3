@@ -4,7 +4,6 @@ local Classes   = ACF.Classes
 Classes.DefineClass("ACF.Ammunition.APFSDS", "ACF.Ammunition.AP", function(CLASS, BASE)
 	CLASS.Name		 = "Armor Piercing Fin Stabilized"
 	CLASS.SpawnIcon   = "acf/icons/shell_apfsds.png"
-	CLASS.Bodygroup   = 4 -- APFSDS bodygroup index
 	CLASS.Description = "#acf.descs.ammo.apfsds"
 	-- Only this type lets the rod bore back into the propellant, gating TelescopeRatio in UpdateRoundSpecs
 	CLASS.CanTelescope = true
@@ -119,6 +118,28 @@ Classes.DefineClass("ACF.Ammunition.APFSDS", "ACF.Ammunition.AP", function(CLASS
 		for K, V in pairs(self:GetDisplayData(Data)) do
 			GUIData[K] = V
 		end
+	end
+
+	function CLASS:GetShapeDetails(Data) return Data.Diameter end
+
+	function CLASS:BuildFlight(_, Length, RodDiameter)
+		return ACF.Projectiles.BuildDart(RodDiameter, Length)
+	end
+
+	-- The rod with its sabot around the middle, a saddle wide at both ends
+	function CLASS:BuildProjectile(Bore, Length, RodDiameter)
+		local AddPiece = ACF.Projectiles.AddPiece
+		local Shell    = ACF.Projectiles.BuildDart(RodDiameter, Length)
+		local Sabot    = math.min(Bore * 1.6, Length * 0.4)
+		local Start    = Length * 0.4
+		local Waist    = (Bore + RodDiameter) * 0.3
+
+		AddPiece(Shell, Start, "Aluminum", "Cylinder", { Radius = Bore * 0.5, Height = Sabot * 0.2 })
+		AddPiece(Shell, Start + Sabot * 0.2, "Aluminum", "Cone", { Radius = Waist, TipRadius = Waist * 0.8, Height = Sabot * 0.55 })
+		AddPiece(Shell, Start + Sabot * 0.75, "Aluminum", "Cylinder", { Radius = Bore * 0.49, Height = Sabot * 0.1 })
+		AddPiece(Shell, Start + Sabot * 0.85, "Aluminum", "Cone", { Radius = Bore * 0.35, TipRadius = RodDiameter * 0.5, Height = Sabot * 0.15 })
+
+		return Shell
 	end
 
 	function CLASS:VerifyData()
