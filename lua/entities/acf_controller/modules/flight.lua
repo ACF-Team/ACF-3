@@ -20,7 +20,12 @@ local GroundMask   = bit.bor(MASK_SOLID_BRUSHONLY, MASK_WATER)
 local Natural  = { 5, 3.5, 2.5 }
 local Damping  = 0.8
 local YawShare = 0.3 -- the instructor banks to turn, the rudder only helps
-local Coordinate = 1 -- rudder against sideslip
+local MaxYawAim  = rad(4) -- and never holds the nose further into a sideslip than this to get there
+local Coordinate = 1 -- rudder against sideslip, as much as the fin doesn't do on its own
+local Authority  = 0.7 -- of what the surfaces can do, the instructor plans with. The rest is for gusts and trim
+local FullError  = rad(20) -- an axis can be this far off before its surfaces run out of travel
+local SlewShare  = 0.5 -- how much of the surfaces' own speed it counts on to get them there
+local PitchShare = 0.8 -- of a surface's travel pitch may take, if it's also needed for the roll or yaw
 local MinorShare = 0.35 -- a surface's effects smaller than this against its main one are left out of the mix
 local StallMargin = 0.9 -- of the main wing's stall angle
 local MaxBankHold = rad(33) -- hands off in manual holds the flight path in banks up to this
@@ -38,9 +43,119 @@ local function Init(Entity)
 	Entity.FlightGearboxes = {}
 end
 
+-- The least effort mix of the free surfaces for any wanted moment: deflections = D^T (D D^T)^-1 M, a gain per axis on each
+local function MixFor(Surfaces, Locked)
+	-- D D^T, with a little added so an axis nothing controls doesn't blow up
+	local A = { 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+
+	for _, S in ipairs(Surfaces) do
+		if not (Locked and Locked[S]) then
+			local D = S.Used
+
+			for I = 1, 3 do
+				for J = 1, 3 do A[(I - 1) * 3 + J] = A[(I - 1) * 3 + J] + D[I] * D[J] end
+			end
+		end
+	end
+
+	local Ridge = (A[1] + A[5] + A[9]) * 1e-4 + 1e-9
+	A[1], A[5], A[9] = A[1] + Ridge, A[5] + Ridge, A[9] + Ridge
+
+	local C11, C12, C13 = A[5] * A[9] - A[6] * A[8], A[3] * A[8] - A[2] * A[9], A[2] * A[6] - A[3] * A[5]
+	local C21, C22, C23 = A[6] * A[7] - A[4] * A[9], A[1] * A[9] - A[3] * A[7], A[3] * A[4] - A[1] * A[6]
+	local C31, C32, C33 = A[4] * A[8] - A[5] * A[7], A[2] * A[7] - A[1] * A[8], A[1] * A[5] - A[2] * A[4]
+	local Det = A[1] * C11 + A[2] * C21 + A[3] * C31
+	local Inv = { C11 / Det, C12 / Det, C13 / Det, C21 / Det, C22 / Det, C23 / Det, C31 / Det, C32 / Det, C33 / Det }
+
+	for _, S in ipairs(Surfaces) do
+		local D = S.Used
+		local G = { 0, 0, 0 }
+
+		if not (Locked and Locked[S]) then
+			for I = 1, 3 do G[I] = D[1] * Inv[I] + D[2] * Inv[3 + I] + D[3] * Inv[6 + I] end
+		end
+
+		if Locked then S.Spare = G else S.G = G end
+	end
+end
+
+-- Adds a moment about one axis to what the surfaces already do, S.X, as far as their travel goes.
+-- One that runs out, or a flap that only goes one way, stops there and the others make up for it.
+-- All of them scale back together, so what can't be done is left out instead of turning into another axis
+local function AddMoment(Surfaces, Axis, Moment, Share)
+	if Moment == 0 then return 0 end
+
+	local Locked, Left = nil, 1
+
+	for _ = 1, min(#Surfaces, 8) do
+		local Step, Hit = 1, nil
+		local Get = { 0, 0, 0 }
+
+		for _, S in ipairs(Surfaces) do
+			local Add = (Locked and S.Spare or S.G)[Axis] * Moment * Left
+
+			if Add ~= 0 then
+				local Use  = Share and S.Shared and Share or 1
+				local Room = max((Add > 0 and S.Hi * Use - S.X or S.X - S.Lo * Use) / abs(Add), 0)
+
+				if Room < Step then Step, Hit = Room, S end
+
+				for I = 1, 3 do Get[I] = Get[I] + S.Used[I] * Add end
+			end
+
+			S.Add = Add
+		end
+
+		-- With some of them stuck the rest may not be able to do it without turning it some other way as well
+		local Want = Moment * Left
+
+		if Get[Axis] / Want < 0.5 then break end
+
+		if Locked then
+			local Other = abs(Get[1]) + abs(Get[2]) + abs(Get[3]) - abs(Get[Axis])
+
+			if Other > abs(Get[Axis]) * 0.1 then break end
+		end
+
+		for _, S in ipairs(Surfaces) do S.X = S.X + S.Add * Step end
+
+		Left = Left * (1 - Step)
+		if not Hit or Left < 0.01 then break end
+
+		Locked = Locked or {}
+		Locked[Hit] = true
+		MixFor(Surfaces, Locked)
+	end
+
+	return Moment * (1 - Left)
+end
+
+-- The most the surfaces can turn it about an axis at RefSpeed, the weaker way round, and how quick they get there in rad/s
+local function AxisLimits(Surfaces, Axis)
+	local Most, Pace, Weight = math.huge, 0, 0
+
+	for Way = -1, 1, 2 do
+		local Huge = 0
+
+		for _, S in ipairs(Surfaces) do
+			S.X, S.Lo, S.Hi = 0, S.Min, S.Max
+			Huge = Huge + abs(S.Used[Axis]) * max(S.Max, -S.Min)
+		end
+
+		Most = min(Most, abs(AddMoment(Surfaces, Axis, Huge * Way)))
+	end
+
+	for _, S in ipairs(Surfaces) do
+		local Bite = abs(S.Used[Axis] * S.G[Axis])
+
+		Pace, Weight = Pace + Bite * S.Pace, Weight + Bite
+	end
+
+	return { Most = Most, Pace = Weight > 0 and Pace / Weight or 1 }
+end
+
 -- Every control surface on the aircraft and what it does to roll, pitch and yaw per radian, measured straight ahead at RefSpeed
--- Then the least effort mix of all of them for any wanted moment: deflections = D^T (D D^T)^-1 M
--- Elevons, ruddervators, canards and stabilators all come out of it on their own
+-- Elevons, ruddervators, canards, flaps and stabilators all come out of the mix on their own
 local function MeasureSurfaces(State, Extra)
 	local Aero, MP = State.Aero, State.MassProperties
 	local Wings, Real = Aero.Wings, MP.Real
@@ -99,6 +214,20 @@ local function MeasureSurfaces(State, Extra)
 	-- Autogyro rotor heads tilt like any other control
 	for _, C in ipairs(Extra or {}) do Surfaces[#Surfaces + 1] = C end
 
+	-- How far each can go either way and how quick
+	for _, S in ipairs(Surfaces) do
+		if S.Kind == "Puffer" then
+			S.Min, S.Max, S.Pace = S.Ent.TwoWay and -1 or 0, 1, 10
+		elseif S.Kind then
+			local Most = rad(S.Ent.CyclicLimit)
+
+			S.Min, S.Max, S.Pace = -Most, Most, 10
+		else
+			S.Min, S.Max = -rad(S.Ent:ACF_GetUserVar("MaxUp")), rad(S.Ent:ACF_GetUserVar("MaxDown"))
+			S.Pace = rad(S.Ent:ACF_GetUserVar("Rate")) / max(S.Max - S.Min, rad(1)) * 2
+		end
+	end
+
 	if not Surfaces[1] then return Surfaces, Own end
 
 	-- Each surface only works its main axes. Ailerons nudge the pitch too, but mixing them in for it
@@ -112,35 +241,13 @@ local function MeasureSurfaces(State, Extra)
 		for I = 1, 3 do
 			if abs(D[I]) < MinorShare * Main then S.Used[I] = 0 end
 		end
+
+		S.Shared = S.Used[2] ~= 0 and (S.Used[1] ~= 0 or S.Used[3] ~= 0)
 	end
 
-	-- D D^T, with a little added so an axis nothing controls doesn't blow up
-	local A = { 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+	MixFor(Surfaces)
 
-	for _, S in ipairs(Surfaces) do
-		local D = S.Used
-
-		for I = 1, 3 do
-			for J = 1, 3 do A[(I - 1) * 3 + J] = A[(I - 1) * 3 + J] + D[I] * D[J] end
-		end
-	end
-
-	local Ridge = (A[1] + A[5] + A[9]) * 1e-4 + 1e-9
-	A[1], A[5], A[9] = A[1] + Ridge, A[5] + Ridge, A[9] + Ridge
-
-	local C11, C12, C13 = A[5] * A[9] - A[6] * A[8], A[3] * A[8] - A[2] * A[9], A[2] * A[6] - A[3] * A[5]
-	local C21, C22, C23 = A[6] * A[7] - A[4] * A[9], A[1] * A[9] - A[3] * A[7], A[3] * A[4] - A[1] * A[6]
-	local C31, C32, C33 = A[4] * A[8] - A[5] * A[7], A[2] * A[7] - A[1] * A[8], A[1] * A[5] - A[2] * A[4]
-	local Det = A[1] * C11 + A[2] * C21 + A[3] * C31
-	local Inv = { C11 / Det, C12 / Det, C13 / Det, C21 / Det, C22 / Det, C23 / Det, C31 / Det, C32 / Det, C33 / Det }
-
-	for _, S in ipairs(Surfaces) do
-		local D = S.Used
-
-		S.Gx = D[1] * Inv[1] + D[2] * Inv[4] + D[3] * Inv[7]
-		S.Gy = D[1] * Inv[2] + D[2] * Inv[5] + D[3] * Inv[8]
-		S.Gz = D[1] * Inv[3] + D[2] * Inv[6] + D[3] * Inv[9]
-	end
+	for I = 1, 3 do Own[I] = AxisLimits(Surfaces, I) end
 
 	return Surfaces, Own
 end
@@ -511,13 +618,19 @@ function ENT:ProcessFlight(SelfTbl)
 
 		Errors[1] = -atan2(T.y / Side * Pull + Up.y, T.z / Side * Pull + Up.z)
 		Errors[2] = min(-T.z / Side * Off, MaxPush)
-		Errors[3] = T.y / Side * Off * YawShare
+		Errors[3] = Clamp(T.y / Side * Off * YawShare, -MaxYawAim, MaxYawAim)
 	end
 
-	Errors[3] = Errors[3] + Beta * Coordinate
+	-- Surfaces bite harder the faster it goes. Slow, or with small ones, the instructor can't ask for as much:
+	-- running them from stop to stop only sets it swinging
+	local Q     = (Speed * Speed) / (RefSpeed * RefSpeed)
+	local K     = Flight.GetGravityScale()
+	local Mixer = SelfTbl.Mixer or {}
+	local Own   = SelfTbl.MixerNatural
 
 	local Agility = SelfTbl.FlightPace or 1
-	local Wanted = { 0, 0, 0 }
+	local Wanted, Pace = { 0, 0, 0 }, {}
+	local Inertia = { Real.XX, Real.YY, Real.ZZ }
 	local Manual = {
 		ManualAxis(SelfTbl, "RollLeft", "RollRight", "Roll", 1),
 		ManualAxis(SelfTbl, "PitchUp", "PitchDown", "Pitch", -1),
@@ -525,13 +638,34 @@ function ENT:ProcessFlight(SelfTbl)
 	}
 
 	for I = 1, 3 do
-		local N = Natural[I] * Agility
+		local N     = Natural[I] * Agility
+		local Error = Errors[I]
+
+		if Mixer[1] then
+			-- A rotor head or puffer doesn't need the airspeed, those keep their own pace
+			local Most = Authority * Own[I].Most * (Agility < 1 and max(Q, 1) or Q) * K / Inertia[I]
+
+			-- As quick as the travel allows, and as the surfaces can move that travel
+			N = max(min(N, sqrt(Most / FullError), (Most / FullError * SlewShare * Own[I].Pace) ^ (1 / 3)), 0.3)
+
+			if I == 3 then
+				-- A strong fin does this by itself and more rudder on top only swings it, one that pulls it round needs more
+				Error = Error + Beta * Clamp(Coordinate - Own.Slip[3] * Q * K / (Inertia[3] * N * N), 0, 3)
+			end
+
+			-- Far off it turns no faster than it can stop again
+			local Reach = 2 * Damping / N * sqrt(Most * abs(Error))
+
+			Error = Clamp(Error, -Reach, Reach)
+		end
+
+		Pace[I] = N
 
 		if Manual[I] then
 			-- Keys and Wire ask for a turn rate, nothing holds them back
 			Wanted[I] = (Manual[I] * MaxRate[I] - Rates[I]) * 2 * N
 		else
-			Wanted[I] = N * N * Errors[I] - 2 * Damping * N * Rates[I]
+			Wanted[I] = N * N * Error - 2 * Damping * N * Rates[I]
 		end
 	end
 
@@ -548,7 +682,7 @@ function ENT:ProcessFlight(SelfTbl)
 			Hold = Alpha * (sqrt(1 - Climb * Climb) - Climb * LevelOff) / math.cos(Bank) / G
 		end
 
-		local N = Natural[2] * Agility
+		local N = Pace[2]
 
 		Wanted[2] = N * N * (Alpha - Clamp(Hold, -Push, Limit)) + 2 * Damping * N * AlphaRate
 	end
@@ -556,33 +690,25 @@ function ENT:ProcessFlight(SelfTbl)
 	-- The instructor won't pull the wings off or stall them, the keys and Wire can.
 	-- Lift goes with the wing's angle, so it flies the angle up to the limit and no further. Nose up is negative
 	if not Manual[2] and Wing then
-		local N = Natural[2] * Agility
+		local N = Pace[2]
 		local Lead = 2 * Damping * N * AlphaRate
 
 		Wanted[2] = Clamp(Wanted[2], N * N * (Alpha - Limit) + Lead, N * N * (Alpha + Push) + Lead)
 	end
 
 	-- Moment that turns it that fast, with every flight force scaled to game gravity
-	local K  = Flight.GetGravityScale()
 	local Mx = (Real.XX * Wanted[1] + Real.XY * Wanted[2] + Real.XZ * Wanted[3]) / K
 	local My = (Real.XY * Wanted[1] + Real.YY * Wanted[2] + Real.YZ * Wanted[3]) / K
 	local Mz = (Real.XZ * Wanted[1] + Real.YZ * Wanted[2] + Real.ZZ * Wanted[3]) / K
-
-	-- Surfaces bite harder the faster it goes
-	local Q     = (Speed * Speed) / (RefSpeed * RefSpeed)
-	local Scale = 1 / max(Q, 0.02)
-	local Mixer = SelfTbl.Mixer or {}
 
 	-- Cancel whatever else turns it, the aircraft's own trim, propeller torque, a shot off wing:
 	-- last tick's moment minus what the surfaces were adding to it.
 	-- What the aircraft does against sideslip and turning in roll and yaw is left alone, it keeps it flying straight
 	-- and damps the wallowing. Pitch is all the instructor's, its own damping would only fight a turn
-	local Own = SelfTbl.MixerNatural
-
 	if State.MomentX and Own then
 		local Slip, RX, RY, RZ = Own.Slip, Own.RateX, Own.RateY, Own.RateZ
-		local SlipQ, Pace = Beta * Q, Speed / RefSpeed
-		local P, R, Y = Rates[1] * Pace, Rates[2] * Pace, Rates[3] * Pace
+		local SlipQ, Air = Beta * Q, Speed / RefSpeed
+		local P, R, Y = Rates[1] * Air, Rates[2] * Air, Rates[3] * Air
 		local Bx = State.MomentX - Slip[1] * SlipQ - RX[1] * P - RY[1] * R - RZ[1] * Y
 		local By = State.MomentY
 		local Bz = State.MomentZ - Slip[3] * SlipQ - RX[3] * P - RY[3] * R - RZ[3] * Y
@@ -601,15 +727,16 @@ function ENT:ProcessFlight(SelfTbl)
 					Delta = rad(Ent:GetDeflection()) * Q
 				end
 
-				Bx, By, Bz = Bx - S.D[1] * Delta, By - S.D[2] * Delta, Bz - S.D[3] * Delta
+				-- What it does on the side isn't in the mix, so that stays in here to be cancelled
+				Bx, By, Bz = Bx - S.Used[1] * Delta, By - S.Used[2] * Delta, Bz - S.Used[3] * Delta
 			end
 		end
 
 		Mx, My, Mz = Mx - Bx, My - By, Mz - Bz
 
 		-- Keys and Wire get the rate they ask for, so its own damping at that rate is made up for
-		local CmdP = Manual[1] and Manual[1] * MaxRate[1] * Pace or 0
-		local CmdY = Manual[3] and Manual[3] * MaxRate[3] * Pace or 0
+		local CmdP = Manual[1] and Manual[1] * MaxRate[1] * Air or 0
+		local CmdY = Manual[3] and Manual[3] * MaxRate[3] * Air or 0
 
 		Mx, Mz = Mx - RX[1] * CmdP - RZ[1] * CmdY, Mz - RX[3] * CmdP - RZ[3] * CmdY
 	end
@@ -617,29 +744,46 @@ function ENT:ProcessFlight(SelfTbl)
 	-- Ailerons only dig a stalled wing in deeper, leave them be until it flies again
 	if Stalled and not Manual[1] then Mx = 0 end
 
+	-- A surface's bite grows with the speed, a rotor head tilts its thrust, which was measured as the aircraft's weight,
+	-- and a puffer has as much as its engines can spare right now
+	local Weight = Real.Mass * 9.81
+
+	for I = #Mixer, 1, -1 do
+		local S = Mixer[I]
+		local Ent = S.Ent
+
+		if not IsValid(Ent) then
+			table.remove(Mixer, I)
+			SelfTbl.MixerAero = nil
+		else
+			if S.Kind == "Puffer" then
+				S.Bite = max(Ent:MaxThrust() / max(S.Ref, 1), 0.05)
+			elseif S.Kind then
+				S.Bite = max((Ent.Thrust or Weight) / Weight, 0.2)
+			else
+				S.Bite = max(Q, 0.02)
+			end
+
+			S.X, S.Lo, S.Hi = 0, S.Min * S.Bite, S.Max * S.Bite
+		end
+	end
+
+	-- Holding the nose up and out of a stall comes first, then keeping it straight, and what's left rolls it
+	AddMoment(Mixer, 2, My, PitchShare)
+	AddMoment(Mixer, 3, Mz)
+	AddMoment(Mixer, 1, Mx)
+
 	local Heads = {}
 
 	for _, S in ipairs(Mixer) do
 		local Ent = S.Ent
 
-		if IsValid(Ent) then
-			-- A rotor head tilts its thrust, which was measured as the aircraft's weight. A surface's bite grows with the speed
-			local Gain = Scale
+		if S.Kind == "Puffer" then
+			Ent:SetPuff(S.X / S.Bite)
+		else
+			local Target = math.Round(deg(S.X / S.Bite), 1)
 
-			if S.Kind == "Puffer" then
-				-- As much as its engines can spare right now
-				Ent:SetPuff((S.Gx * Mx + S.Gy * My + S.Gz * Mz) * S.Ref / max(Ent:MaxThrust(), 0.05 * S.Ref))
-			elseif S.Kind then
-				local Weight = Real.Mass * 9.81
-
-				Gain = Weight / max(Ent.Thrust or Weight, 0.2 * Weight)
-			end
-
-			local Target = math.Round(deg(Clamp((S.Gx * Mx + S.Gy * My + S.Gz * Mz) * Gain, -1, 1)), 1)
-
-			if S.Kind == "Puffer" then
-				Target = nil
-			elseif S.Kind then
+			if S.Kind then
 				Heads[Ent] = Heads[Ent] or { 0, 0 }
 				Heads[Ent][S.Kind == "CyclicX" and 1 or 2] = Target
 			elseif Target ~= S.Sent then
