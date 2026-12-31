@@ -10,6 +10,8 @@ local RealGravity  = 386.0886 -- in/s^2
 local InchToMeter  = 0.0254
 local RadToDeg     = 180 / math.pi
 local DegToRad     = math.pi / 180
+local abs, huge     = math.abs, math.huge
+local SpinStep     = 0.1 -- radians a tick. Turning faster than this, the turning forces below overshoot and spin it up by themselves
 
 --- How much stronger game gravity is than real gravity. Every flight force gets multiplied by this.
 function Flight.GetGravityScale()
@@ -276,13 +278,17 @@ local function Flush(State, Base, Phys, MP, Dt)
 
 	local Inv = Real.Inv
 
+	-- Fades our turning forces out in a wild spin, physics has its own that hold up
+	local Spin = (Wx * Wx + Wy * Wy + Wz * Wz) * Dt * Dt
+	local Gyro = Spin > SpinStep * SpinStep and SpinStep * SpinStep / Spin or 1
+
 	-- Real angular acceleration: I a = T - w x (I w)
 	local Lx = Real.XX * Wx + Real.XY * Wy + Real.XZ * Wz
 	local Ly = Real.XY * Wx + Real.YY * Wy + Real.YZ * Wz
 	local Lz = Real.XZ * Wx + Real.YZ * Wy + Real.ZZ * Wz
-	local Qx = Tx - (Wy * Lz - Wz * Ly)
-	local Qy = Ty - (Wz * Lx - Wx * Lz)
-	local Qz = Tz - (Wx * Ly - Wy * Lx)
+	local Qx = Tx - (Wy * Lz - Wz * Ly) * Gyro
+	local Qy = Ty - (Wz * Lx - Wx * Lz) * Gyro
+	local Qz = Tz - (Wx * Ly - Wy * Lx) * Gyro
 	local Ax = Inv.XX * Qx + Inv.XY * Qy + Inv.XZ * Qz
 	local Ay = Inv.XY * Qx + Inv.YY * Qy + Inv.YZ * Qz
 	local Az = Inv.XZ * Qx + Inv.YZ * Qy + Inv.ZZ * Qz
@@ -298,9 +304,9 @@ local function Flush(State, Base, Phys, MP, Dt)
 		local My = PhysMP.XY * Wx + PhysMP.YY * Wy + PhysMP.YZ * Wz
 		local Mz = PhysMP.XZ * Wx + PhysMP.YZ * Wy + PhysMP.ZZ * Wz
 
-		Px = Px + (Wy * Mz - Wz * My)
-		Py = Py + (Wz * Mx - Wx * Mz)
-		Pz = Pz + (Wx * My - Wy * Mx)
+		Px = Px + (Wy * Mz - Wz * My) * Gyro
+		Py = Py + (Wz * Mx - Wx * Mz) * Gyro
+		Pz = Pz + (Wx * My - Wy * Mx) * Gyro
 	end
 
 	-- The physical body spins about its own COM, move it so the real COM follows F / M instead
@@ -310,9 +316,9 @@ local function Flush(State, Base, Phys, MP, Dt)
 	local WDz = Wx * Dy - Wy * Dx
 	local Mr, Mp = Real.Mass, PhysMP.Mass
 
-	local Gx = Mp * (Fx / Mr - (Ay * Dz - Az * Dy) - (Wy * WDz - Wz * WDy))
-	local Gy = Mp * (Fy / Mr - (Az * Dx - Ax * Dz) - (Wz * WDx - Wx * WDz))
-	local Gz = Mp * (Fz / Mr - (Ax * Dy - Ay * Dx) - (Wx * WDy - Wy * WDx))
+	local Gx = Mp * (Fx / Mr - (Ay * Dz - Az * Dy) - (Wy * WDz - Wz * WDy) * Gyro)
+	local Gy = Mp * (Fy / Mr - (Az * Dx - Ax * Dz) - (Wz * WDx - Wx * WDz) * Gyro)
+	local Gz = Mp * (Fz / Mr - (Ax * Dy - Ay * Dx) - (Wx * WDy - Wy * WDx) * Gyro)
 
 	-- ApplyForceCenter pushes at the baseplate's own mass center, not the physical COM
 	local Ex, Ey, Ez = PhysMP.Cx - MP.BaseCx, PhysMP.Cy - MP.BaseCy, PhysMP.Cz - MP.BaseCz
@@ -320,6 +326,10 @@ local function Flush(State, Base, Phys, MP, Dt)
 	Px = Px + (Ey * Gz - Ez * Gy)
 	Py = Py + (Ez * Gx - Ex * Gz)
 	Pz = Pz + (Ex * Gy - Ey * Gx)
+
+	-- A NaN or infinity in a body hangs vphysics for good, and the whole server with it
+	local Sum = abs(Gx) + abs(Gy) + abs(Gz) + abs(Px) + abs(Py) + abs(Pz)
+	if not (Sum < huge) then return end
 
 	-- ApplyForceOffset uses a stale pose, at speed that's a huge lever arm error. Center force + torque only
 	Phys:ApplyForceCenter(ToWorld(Phys, Gx, Gy, Gz, Dt / InchToMeter))
@@ -348,26 +358,33 @@ hook.Add("Tick", "ACF_Flight", function()
 				State.Queue[Base] = true
 			end
 
-			local Con = Base:CFW_GetContraption()
+			local Con  = Base:CFW_GetContraption()
+			local Held = Con and Con.IsPickedUp or Base:IsPlayerHolding()
 
-			if Con ~= State.Contraption or not State.Initialized then
-				State.Contraption = Con
-				State.Initialized = true
-				Flight.InitBodies(State)
+			-- The physgun makes what it holds 45678 kg without telling anyone, and takes it back the same way
+			-- Remembering that mass would throw a light baseplate into orbit once let go, so masses wait until then
+			if not Held then
+				if Con ~= State.Contraption or not State.Initialized then
+					State.Contraption = Con
+					State.Initialized = true
+					Flight.InitBodies(State)
+				end
+
+				local BaseMass  = Phys:GetMass()
+				local TotalMass = Con and Con.totalMass or BaseMass
+
+				if TotalMass ~= State.TotalMass or BaseMass ~= State.BaseMass then
+					State.TotalMass = TotalMass
+					State.BaseMass  = BaseMass
+					Flight.SweepMasses(State)
+				end
+
+				if next(State.Queue) then Flight.ProcessQueue(State, 64, QueueDeadline) end
+				if State.SumsDirty then Flight.RebuildMassProperties(State) end
 			end
-
-			local TotalMass = Con and Con.totalMass or Phys:GetMass()
-
-			if TotalMass ~= State.TotalMass then
-				State.TotalMass = TotalMass
-				Flight.SweepMasses(State)
-			end
-
-			if next(State.Queue) then Flight.ProcessQueue(State, 64, QueueDeadline) end
-			if State.SumsDirty then Flight.RebuildMassProperties(State) end
 
 			-- First bake as soon as every body is known
-			if not State.Aero and not State.AeroJob and not next(State.Queue) then Flight.StartAeroBake(State) end
+			if State.Initialized and not State.Aero and not State.AeroJob and not next(State.Queue) then Flight.StartAeroBake(State) end
 
 			if State.MassProperties then
 				State.AirDensity = Flight.GetAirDensity(Base:GetPos())
@@ -378,7 +395,7 @@ hook.Add("Tick", "ACF_Flight", function()
 
 				Flight.ApplyBuoyancy(State, Dt)
 
-				if Phys:IsMotionEnabled() and not (Con and Con.IsPickedUp) then
+				if Phys:IsMotionEnabled() and not Held then
 					Flush(State, Base, Phys, State.MassProperties, Dt)
 				end
 

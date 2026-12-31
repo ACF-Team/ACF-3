@@ -1,6 +1,6 @@
 include("shared.lua")
 
--- The wheel is a sphere to the physics. It draws as a tyre, turned by the steering and rolling along, with the piston going up into the leg
+-- The wheel is a sphere to traces. It draws as a tyre, turned by the steering and rolling along, with the piston going up into the leg
 function ENT:Draw()
 	local Gear = self:GetNW2Entity("ACF_Gear")
 	local D = self:GetNW2Float("ACF_GearDiameter", 16)
@@ -14,8 +14,14 @@ function ENT:Draw()
 	local Turn = math.rad(-Steer)
 	local Heading = Forward * math.cos(Turn) - self:GetRight() * math.sin(Turn)
 
-	self.ACF_Roll = ((self.ACF_Roll or 0) + self:GetVelocity():Dot(Heading) * (Now - Last) / (D * 0.5) * 57.3) % 360
-	self.ACF_RollTime = Now
+	-- It's parented, so its own velocity says nothing. Drawing twice in a frame moves it nowhere the second time
+	local Pos = self:GetPos()
+	local Moved = Pos - (self.ACF_RollPos or Pos)
+
+	if Now - Last > 0.25 then Moved = vector_origin end -- wasn't drawn for a while
+
+	self.ACF_Roll = ((self.ACF_Roll or 0) + Moved:Dot(Heading) / (D * 0.5) * 57.3) % 360
+	self.ACF_RollTime, self.ACF_RollPos = Now, Pos
 
 	local M = Matrix()
 	M:Rotate(Angle(0, -Steer, 0))
