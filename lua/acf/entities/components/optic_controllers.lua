@@ -7,7 +7,7 @@ Classes.DefineClass("ACF.Components.OpticController", "ACF.Components.BaseCompon
 	CLASS.Name        = "Optic Controller"
 	CLASS.Description = "#acf.descs.components.opticcontroller"
 	CLASS.Icon        = "icon16/monitor.png"
-	CLASS.Model       = "models/props_lab/reciever01d.mdl"
+	CLASS.Model       = "models/hunter/plates/plate025x025.mdl"
 	CLASS.Entity      = "acf_optic_controller"
 
 	function CLASS.CreateMenu(_, Menu)

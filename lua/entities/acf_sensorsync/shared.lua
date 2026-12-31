@@ -6,6 +6,7 @@ ENT.WireDebugName   = "ACF Sensor Synchronizer"
 ENT.PluralName      = "ACF Sensor Synchronizers"
 ENT.IsACFSensorSync = true
 ENT.ACF_Limit       = 2
+ENT.ACF_InvisibleToBallistics = true -- Like the AIO controller, shells and explosions pass through it
 
 -- Sensor entities a Synchronizer can link to. Each must implement the sensor interface used in init.lua:
 -- Scanning, ThinkTicks, Damage, SyncSource, DetectContraptions/DetectMissiles/DetectPlayers,
