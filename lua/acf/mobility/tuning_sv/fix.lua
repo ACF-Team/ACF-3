@@ -106,7 +106,7 @@ function Tuning.Fix(Entity, Speed, Resizes)
 
 	local Done = GetDone(Old, New, Speed, WasBackward)
 
-	Tuning.FixControllers(Vehicle, Done)
+	Tuning.FixControllers(Vehicle, Done, Speed)
 
 	local Todo = GetTodo(Vehicle, New, Resizes)
 

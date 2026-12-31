@@ -4,7 +4,6 @@ local Contraption = ACF.Contraption
 
 local min, max       = math.min, math.max
 local Round          = math.Round
-local GRAVITY        = 9.81
 local RPM_TO_RADS    = ACF.RPMToRadS
 local MS_TO_KMH      = 3.6
 local MAX_GRIP_CLIMB = 45 -- degrees, the steepest slope tire friction holds, as it is capped at 1
@@ -34,7 +33,7 @@ function Estimates.ForVehicle(Baseplate)
 	Contraption.UpdateMassRatio(Baseplate)
 
 	local Mass    = Con.ACF_TotalMass or 0
-	local Rolling = ACF.RollingResistance * Mass * GRAVITY -- Parented parts included, as the drivetrain moves them too
+	local Rolling = Estimates.GetRolling(Mass) -- Parented parts included, as the drivetrain moves them too
 	local Result  = {
 		Mass         = Round(Mass, -1), -- To 10 kg, so burning fuel doesn't keep refreshing the overlay
 		PhysicalMass = Round(Con.ACF_PhysicalMass or 0, -1),
@@ -81,7 +80,8 @@ function Estimates.ForVehicle(Baseplate)
 	local Speed     = Rolling > 0 and min(Power / Rolling, GearSpeed) or GearSpeed
 
 	-- What's left of the push once rolling resistance is overcome lifts the vehicle up the slope
-	local Spare = Mass > 0 and Force / (Mass * GRAVITY) - ACF.RollingResistance or 0
+	local Weight = Mass * Estimates.GetGravity()
+	local Spare  = Weight > 0 and (Force - Rolling) / Weight or 0
 
 	local Climb = math.deg(math.asin(math.Clamp(Spare, 0, 1)))
 
@@ -89,7 +89,7 @@ function Estimates.ForVehicle(Baseplate)
 	Result.GripCaps = Climb > MAX_GRIP_CLIMB
 	Result.TopSpeed = Round(Speed * MS_TO_KMH)
 	Result.Gearing  = Speed >= GearSpeed
-	Result.Times    = Estimates.GetTimes(Mass, min(Force, Drive.Grip * Mass * GRAVITY), Power, Rolling,
+	Result.Times    = Estimates.GetTimes(Mass, min(Force, Drive.Grip * Weight), Power, Rolling,
 		Speed, Result.Gearing)
 
 	return Result

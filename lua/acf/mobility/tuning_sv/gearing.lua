@@ -8,7 +8,6 @@ local abs, min, max = math.abs, math.min, math.max
 local Round         = math.Round
 
 local RPM_TO_RADS  = ACF.RPMToRadS
-local GRAVITY      = 9.81
 local PAST_TOP     = 1.05 -- Top gear reaches this much more than the speed asked for, to still pull there
 local NEAR_REDLINE = 0.97 -- Share of the redline to count on, as an engine makes nothing past it
 local CLIMB        = math.sin(math.rad(45)) -- Steepest slope the lowest gear is for. Tires hold on nothing steeper
@@ -68,9 +67,11 @@ do -- MARK: One gearbox
 		Settings.Gears[2] = -Round(math.Clamp(Low * 2, 0.1, 0.5), 2)
 	end
 
-	-- Gives one that shifts its gears, from Low times its highest ratio up to that
+	-- Gives one that shifts its gears, from Low times its highest ratio up to that. Gears are kept to two decimals, as the
+	-- menu shows them, so the final drive takes as much as leaves the top gear at its largest, where those cost the least
 	local function SetShifter(Settings, Limits, Highest, Low)
-		local Final = ACF.ClampGearRatio(Settings.IsCVT and Highest or RoundUp(Highest), Settings.FinalRatios) -- Its top gear makes up for the rest
+		local Top   = Settings.IsCVT and 1 or 1 / Settings.GearRatios.Min
+		local Final = ACF.ClampGearRatio(Settings.IsCVT and Highest or RoundUp(Highest / Top), Settings.FinalRatios) -- Its top gear makes up for the rest
 
 		Settings.FinalDrive = GetSign(Settings.FinalDrive) * Final
 
@@ -157,7 +158,7 @@ do -- MARK: A drivetrain
 	end
 
 	--- @return number # Ratio from engine to wheels that reaches the speed in top gear
-	--- @return number # Lowest ratio worth having as a share of that. It spins the wheels, or climbs the steepest slope
+	--- @return number # Lowest ratio worth having as a share of that. It spins the wheels, or climbs the steepest slope and turns in place
 	local function GetEnds(Vehicle, Train, Settings, Main, Speed)
 		local Limits     = Train.Limits
 		local TopRPM     = Main and Main.IsCVT and Limits.PeakMax or Limits.Limit * NEAR_REDLINE
@@ -165,10 +166,11 @@ do -- MARK: A drivetrain
 		local Torque     = 0
 		local Efficiency = 1
 
-		for _, Other in ipairs(Vehicle.Trains) do Torque = Torque + Other.Limits.Torque end
+		for _, Other in ipairs(Vehicle.Trains) do Torque = Torque + Other.Limits.Launch end
 		for _, Level in ipairs(Train.Levels) do Efficiency = Efficiency * Settings[Level[1]].Efficiency end
 
-		local Push = min(Vehicle.Grip, Vehicle.Mass * GRAVITY * CLIMB + Vehicle.Rolling)
+		local Climb = Vehicle.Mass * Mobility.Estimates.GetGravity() * CLIMB
+		local Push  = min(Vehicle.Grip, max(Climb, Vehicle.Pivot) + Vehicle.Rolling)
 
 		return Top, math.Clamp(Torque * Efficiency / (Push * Train.Radius) / Top, 1 / MAX_SPREAD, 1 / MIN_SPREAD)
 	end

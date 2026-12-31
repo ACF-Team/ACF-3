@@ -7,6 +7,21 @@ local SAMPLES  = 16 -- Even speed steps up to the top speed, each with its time 
 local SUBSTEPS = 8
 local REACHED  = 0.99 -- A power-limited top speed is only ever approached, so the last step stops at this share
 
+local STANDARD_GRAVITY = 9.81 -- m/s^2 the drivetrain counts rolling resistance with
+
+--- m/s^2 that physics pulls with, so what tires press on the ground with and slopes hold back with. The default
+--- sv_gravity is about 1.55 times Earth's.
+--- @return number
+function Estimates.GetGravity()
+	return physenv.GetGravity():Length() * ACF.InchToMeter
+end
+
+--- @param Mass number # kg
+--- @return number # N of rolling resistance, as the drivetrain applies it
+function Estimates.GetRolling(Mass)
+	return ACF.RollingResistance * Mass * STANDARD_GRAVITY
+end
+
 --- On flat ground, pushed by the least of what the lowest gear, the best tire grip and the power allow, less
 --- rolling resistance.
 --- @param Mass number # kg

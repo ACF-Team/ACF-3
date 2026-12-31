@@ -4,8 +4,7 @@ local Tuning   = Mobility.Tuning or {}
 
 Mobility.Tuning = Tuning
 
-local Layout  = Mobility.Drivetrain.Layout
-local GRAVITY = 9.81
+local Layout = Mobility.Drivetrain.Layout
 
 local function Refuse(Text, Title) return { Title = Title or "Can't fix this vehicle", Text = Text } end
 
@@ -69,12 +68,24 @@ do -- MARK: Drivetrains
 		return Levels, nil, Seen
 	end
 
+	-- Nm it pulls away with. A launch clutch holds it at its bite speed, below its peak, until the vehicle moves
+	local function GetLaunchTorque(Engine, BiteRPM)
+		if not Engine:HasLaunchClutch() then return Engine.PeakTorque end
+
+		return Engine.TypeData:GetDrive(Engine:GetTable(), 1, BiteRPM * ACF.RPMToRadS)
+	end
+
 	-- What all of a shaft's engines can do
 	local function GetLimits(Engines)
-		local Limits = { Torque = 0, Limit = math.huge, PeakMin = 0, PeakMax = math.huge }
+		local Limits = { Launch = 0, Limit = math.huge, PeakMin = 0, PeakMax = math.huge }
+		local Idle   = 0
+
+		for _, Engine in ipairs(Engines) do Idle = math.max(Idle, Engine.IdleRPM) end
+
+		local BiteRPM = Mobility.Drivetrain.Limits.LaunchClutch.GetBiteRPM(Idle)
 
 		for _, Engine in ipairs(Engines) do
-			Limits.Torque  = Limits.Torque + Engine.PeakTorque
+			Limits.Launch  = Limits.Launch + GetLaunchTorque(Engine, BiteRPM)
 			Limits.Limit   = math.min(Limits.Limit, Engine.LimitRPM)
 			Limits.PeakMin = math.max(Limits.PeakMin, Engine.PeakMinRPM)
 			Limits.PeakMax = math.min(Limits.PeakMax, Engine.PeakMaxRPM)
@@ -92,7 +103,7 @@ do -- MARK: Drivetrains
 
 	--- @param Found table # A Layout
 	--- @param Settings table # Filled with those of its gearboxes
-	--- @return table? # Engines, Levels of gearboxes, Main (index of the one that shifts), Radius of its wheels (m) and Limits of its engines
+	--- @return table? # Engines, Levels of gearboxes, Main (index of the one that shifts), its Wheels, their Radius (m) and Limits of its engines
 	--- @return table? # Why it can't be tuned
 	function Tuning.GetTrain(Found, Settings)
 		local Levels, Refusal, Leading = GetLevels(Found)
@@ -112,6 +123,7 @@ do -- MARK: Drivetrains
 			Engines = Found.Engines,
 			Levels  = Levels,
 			Main    = GetMain(Levels, Settings),
+			Wheels  = Found.Wheels,
 			Radius  = Radius,
 			Grip    = Grip,
 			Limits  = GetLimits(Found.Engines),
@@ -122,7 +134,7 @@ end
 do -- MARK: Vehicle
 	local function AddTrain(Vehicle, Train)
 		Vehicle.Trains[#Vehicle.Trains + 1] = Train
-		Vehicle.Grip                        = math.max(Vehicle.Grip, math.min(Train.Grip, 1) * Vehicle.Mass * GRAVITY) -- Tire friction is capped at 1
+		Vehicle.Grip                        = math.max(Vehicle.Grip, math.min(Train.Grip, 1) * Vehicle.Mass * Mobility.Estimates.GetGravity()) -- Tire friction is capped at 1
 
 		for _, Engine in ipairs(Train.Engines) do
 			Vehicle.Power = Vehicle.Power + Engine.PeakPower * 1000 * Mobility.Estimates.GetPathEfficiency(Engine)
@@ -131,7 +143,7 @@ do -- MARK: Vehicle
 
 	--- Reads the vehicle that an engine or gearbox is on.
 	--- @param Entity entity
-	--- @return table? # Baseplate, Controllers, Mass (kg), Rolling (N), Grip (N its wheels can push with), Power (W at the wheels), Trains and Settings by gearbox
+	--- @return table? # Baseplate, Controllers, Mass (kg), Rolling (N), Grip (N its wheels can push with), Pivot (N its tracks push with to turn in place), Power (W at the wheels), Trains and Settings by gearbox
 	--- @return table? # Why it can't be tuned: Title and Text
 	function Tuning.GetVehicle(Entity)
 		local Con       = Entity:CFW_GetContraption()
@@ -147,7 +159,7 @@ do -- MARK: Vehicle
 			Baseplate   = Baseplate,
 			Controllers = Mobility.Drivetrain.SortEntities(table.GetKeys(Parts.acf_controller or {})),
 			Mass        = Mass,
-			Rolling     = ACF.RollingResistance * Mass * GRAVITY,
+			Rolling     = Mobility.Estimates.GetRolling(Mass),
 			Grip        = 0,
 			Power       = 0,
 			Trains      = {},
@@ -169,6 +181,8 @@ do -- MARK: Vehicle
 		end
 
 		if not Vehicle.Trains[1] then return nil, UNLINKED end
+
+		Vehicle.Pivot = Tuning.GetPivot(Vehicle)
 
 		return Vehicle
 	end

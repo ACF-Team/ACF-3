@@ -31,6 +31,12 @@ function LaunchClutch.New(Shaft, Clutches, BiteOmega)
 	return setmetatable(Object, LaunchClutch)
 end
 
+--- @param IdleRPM number # The highest idle among the engines on its shaft
+--- @return number # RPM it holds them at until what they drive gets moving
+function LaunchClutch.GetBiteRPM(IdleRPM)
+	return BITE_SHARE * IdleRPM
+end
+
 --- Bites above the highest idle among the given engines that are switched on. With all of them off there is
 --- no limit, so a motor driving alone, as in a hybrid with its engine off, pulls away from standstill.
 --- @param Shaft table
