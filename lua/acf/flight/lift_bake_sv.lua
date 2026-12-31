@@ -13,6 +13,7 @@ local Parallel    = math.cos(math.rad(5))
 local Touching    = 1    -- inches
 local StripLength = 0.5  -- meters
 local MaxStrips   = 8
+local Slender     = 2    -- a baseplate this many times longer than it's wide is a fuselage floor, not part of a wing
 
 local sqrt, abs, min, max, floor = math.sqrt, math.abs, math.min, math.max, math.floor
 local acos, sin, cos, pi = math.acos, math.sin, math.cos, math.pi
@@ -622,6 +623,12 @@ function Flight.BakeLifting(Convexes, Real, Base, OverBudget, Yield)
 	local Wings = {}
 	if #Panels == 0 or not Real then return Wings end
 
+	-- A long baseplate runs under the wing and the tail alike. Grouped with them it would make them one wing
+	-- with a chord as long as the aircraft and its lift way up front, so it lifts on its own
+	local function IsFloor(P)
+		return P.Ent == Base and P.Chord > Slender * P.Span
+	end
+
 	-- Group touching coplanar panels
 	local Parent = {}
 	for I = 1, #Panels do Parent[I] = I end
@@ -630,7 +637,7 @@ function Flight.BakeLifting(Convexes, Real, Base, OverBudget, Yield)
 		if OverBudget() then Yield() end
 
 		for J = I + 1, #Panels do
-			if SamePlaneAndTouching(Panels[I], Panels[J]) then
+			if not IsFloor(Panels[I]) and not IsFloor(Panels[J]) and SamePlaneAndTouching(Panels[I], Panels[J]) then
 				local A, B = Find(Parent, I), Find(Parent, J)
 				if A ~= B then Parent[A] = B end
 			end
