@@ -3,7 +3,7 @@ AddCSLuaFile("shared.lua")
 
 include("shared.lua")
 
--- Size is set by the gear before Spawn. A frictionless sphere: it holds the aircraft up, the gear works out the tyre's grip
+-- Size is set by the gear before Spawn. Something to see and shoot at, the gear holds the aircraft up
 function ENT:Initialize()
 	self:SetModel(ACF.AircraftModels.gear_wheel)
 
@@ -17,8 +17,8 @@ function ENT:Initialize()
 	local Phys = self:GetPhysicsObject()
 
 	if IsValid(Phys) then
-		Phys:SetDamping(0, 0)
-		Phys:Wake()
+		Phys:SetMass(1) -- the gear has its weight
+		Phys:EnableMotion(false)
 	end
 
 	self:SetNW2String("ACF_GearPart", "Wheel")

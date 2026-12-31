@@ -13,8 +13,21 @@ local DETACHED = 3
 
 local abs = math.abs
 
+-- Parented parts still have a body of their own. Nothing feels it, unless it's also welded or otherwise constrained:
+-- then physics hangs its weight on the aircraft like any other body. Common on chips, and a light baseplate notices
+local function IsConstrained(Ent)
+	local Constraints = Ent.Constraints
+	if not Constraints then return false end
+
+	for _, Constraint in pairs(Constraints) do
+		if IsValid(Constraint) and Constraint.Type ~= "NoCollide" then return true end
+	end
+
+	return false
+end
+
 local function Classify(Ent)
-	if IsValid(Ent:GetParent()) then return PARENTED end
+	if IsValid(Ent:GetParent()) then return IsConstrained(Ent) and PHYSICAL or PARENTED end
 	if ACF.IsEntityEligiblePhysmass(Ent) then return PHYSICAL end
 
 	return DETACHED
@@ -104,6 +117,12 @@ end
 local function UpdatePose(State, Ent, Entry)
 	-- A rebuilt physics object leaves the old one NULL, and comparing against that throws
 	if not IsValid(Ent) or not IsValid(Entry.Phys) or Ent:GetPhysicsObject() ~= Entry.Phys then
+		State.Queue[Ent] = true
+		return
+	end
+
+	-- Welded or cut loose since
+	if Classify(Ent) ~= Entry.Kind then
 		State.Queue[Ent] = true
 		return
 	end

@@ -83,7 +83,6 @@ function ACF.LandingGearSpecs(Diameter, Length, Stroke, Kind, Reach)
 			Area   = Reach * 22 * Girth,
 
 			HousingMass = Mass * 0.7,
-			WheelMass   = Mass * 0.3,
 		}
 	end
 
@@ -108,10 +107,6 @@ function ACF.LandingGearSpecs(Diameter, Length, Stroke, Kind, Reach)
 		Hub    = Vector(0, 0, Housing * 0.5 - Length),
 		DragAt = Vector(0, 0, Housing * 0.5 - Length),
 		Area   = Diameter * math.max(Diameter * 0.32, 1.5) + Leg * Length,
-
-		-- The leg stays on the airframe, the wheel with its piston moves on its own
-		HousingMass = Mass * 0.4,
-		WheelMass   = Mass * 0.6,
 	}
 end
 
