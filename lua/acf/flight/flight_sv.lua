@@ -353,7 +353,8 @@ hook.Add("Tick", "ACF_Flight", function()
 		local Phys = Base:GetPhysicsObject()
 
 		if IsValid(Phys) then
-			if Phys ~= State.Phys then
+			-- Resizing the baseplate replaces its physics object, and just comparing with the dead one is an error
+			if not IsValid(State.Phys) or Phys ~= State.Phys then
 				SetupPhys(State, Phys)
 				State.Queue[Base] = true
 			end
