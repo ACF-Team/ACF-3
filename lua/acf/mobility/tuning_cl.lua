@@ -9,11 +9,12 @@ local YELLOW  = Color(230, 185, 50)
 local Window -- The open one
 
 --- @param Speed number # Top speed to set it up for, km/h. 0 only asks whether it can be, which opens the window
-local function Ask(Target, Speed, Resizes)
+local function Ask(Target, Speed, Resizes, Upgrades)
 	net.Start(MESSAGE)
 	net.WriteEntity(Target)
 	net.WriteFloat(Speed)
 	net.WriteBool(Resizes)
+	net.WriteBool(Upgrades)
 	net.SendToServer()
 end
 
@@ -67,7 +68,11 @@ do -- MARK: Window
 		local Resizes = Panel:AddCheckBox("Change gearbox sizes")
 		Panel:AddHelp("This is the most efficient, but may not work for all vehicles. Changes mass and cost of the gearboxes, and may lead to parts clipping. An error should tell you what's wrong if this doesn't work.")
 
-		Panel:AddButton("Fix It!", function() Ask(Frame.Target, math.Round(Speed:GetValue()), Resizes:GetChecked()) end)
+		local Upgrades = Panel:AddCheckBox("Upgrade engines to the biggest that fits")
+
+		Frame.Speed = Speed
+
+		Panel:AddButton("Fix It!", function() Ask(Frame.Target, math.Round(Speed:GetValue()), Resizes:GetChecked(), Upgrades:GetChecked()) end)
 		Panel:AddHelp("This feature is experimental! Any changes made cannot be undone.")
 	end
 
@@ -110,6 +115,8 @@ do -- MARK: Window
 
 		if Data.Speed or not IsValid(Window) or Window.Target ~= Target then return Open(Target, Data) end
 
+		if Data.Most and IsValid(Window.Speed) then Window.Speed:SetMax(Data.Most) end -- Engines that grew can go faster
+
 		ShowAnswer(Window.List, Data)
 	end)
 
@@ -122,6 +129,6 @@ do -- MARK: Window
 
 			return Entity:CPPIGetOwner() == Player
 		end,
-		Action    = function(_, Entity) Ask(Entity, 0, false) end,
+		Action    = function(_, Entity) Ask(Entity, 0, false, false) end,
 	})
 end

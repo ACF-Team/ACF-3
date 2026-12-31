@@ -83,12 +83,18 @@ end
 --- @param Entity entity
 --- @param Speed number # Top speed to gear for, km/h
 --- @param Resizes boolean # Whether gearboxes may change their scale
+--- @param Upgrades boolean # Whether engines may grow into the room around them
 --- @return table? # Lists of what was Done and what is left Todo
 --- @return table? # Why nothing was, see GetVehicle
-function Tuning.Fix(Entity, Speed, Resizes)
+function Tuning.Fix(Entity, Speed, Resizes, Upgrades)
 	local Vehicle, Refusal = Tuning.GetVehicle(Entity)
 
 	if not Vehicle then return nil, Refusal end
+
+	local Upgraded, Blocked = {}, {}
+	local Sizes             = Upgrades and Tuning.GrowEngines(Vehicle, Upgraded, Blocked) or {}
+
+	if next(Sizes) then Vehicle = Tuning.GetVehicle(Entity) end
 
 	local Old = Vehicle.Settings
 
@@ -102,13 +108,17 @@ function Tuning.Fix(Entity, Speed, Resizes)
 
 	local Problem = Tuning.Apply(Old, New)
 
-	if Problem then return nil, Problem end
+	if Problem then
+		Tuning.RestoreEngines(Sizes)
 
-	local Done = GetDone(Old, New, Speed, WasBackward)
+		return nil, Problem
+	end
+
+	local Done = table.Add(Upgraded, GetDone(Old, New, Speed, WasBackward))
 
 	Tuning.FixControllers(Vehicle, Done, Speed)
 
-	local Todo = GetTodo(Vehicle, New, Resizes)
+	local Todo = table.Add(Blocked, GetTodo(Vehicle, New, Resizes))
 
 	if not Suffices then table.insert(Todo, 1, SHORT) end
 
