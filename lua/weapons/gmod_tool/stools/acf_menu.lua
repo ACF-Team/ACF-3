@@ -157,11 +157,15 @@ if CLIENT then
 			DrawWheelAxis(Entity, Player:GetAimVector(), Player:KeyDown(IN_WALK))
 		end
 
+		-- The cursor moves the eye trace while the context menu is open
+		local Kept = ACF.RenderContext.KeepsLookAt
+		if Kept then Entity = ACF.RenderContext.LookAt end
+
 		if not IsValid(Entity) then return end
 		if not Entity.DrawOverlay then return end
 		if Entity.CanDrawOverlay and not Entity:CanDrawOverlay() then return end
 
-		if Distance <= 65536 then
+		if Kept or Distance <= 65536 then
 			cam.Start3D()
 			render.SetColorMaterial()
 

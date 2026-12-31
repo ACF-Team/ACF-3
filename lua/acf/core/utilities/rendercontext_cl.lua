@@ -2,20 +2,18 @@
 ACF.RenderContext = {}
 local RenderContext = ACF.RenderContext
 
-local STICKY_CVAR = CreateClientConVar("acf_overlay_contextmenu_sticky", 1, true, false, "ACF Overlay; keeps the overlay while the context menu cursor is off the entity.", 0, 1)
+local STICKY_CVAR = CreateClientConVar("acf_overlay_contextmenu_sticky", 1, true, false, "ACF Overlay; keeps the overlay on the same entity while the context menu is open.", 0, 1)
 
 local function InRange(Entity, Origin)
     return Entity:GetPos():Distance(Origin) < (Entity.MaxWorldTipDistance or 256)
 end
 
 -- The context menu's world clicker moves the aim vector with the cursor, so the eye trace follows the mouse
-local function KeepLastLookAt(Lookat, LastLookAt, Origin)
+local function KeepLastLookAt(LastLookAt, Origin)
     if not IsValid(LastLookAt) or not LastLookAt.ACF_HasOverlay or not InRange(LastLookAt, Origin) then return false end
     if not STICKY_CVAR:GetBool() then return false end
-    if not IsValid(g_ContextMenu) or not g_ContextMenu:IsVisible() then return false end
-    if ACF.Overlay.GetUnderCursor() == LastLookAt then return true end -- Whatever is behind it isn't pointed at
 
-    return not (IsValid(Lookat) and Lookat.ACF_HasOverlay and InRange(Lookat, Origin))
+    return IsValid(g_ContextMenu) and g_ContextMenu:IsVisible()
 end
 
 timer.Create("ACF_RenderContextPopulate_HighFreq", 0.1, 0, function()
@@ -34,7 +32,8 @@ timer.Create("ACF_RenderContextPopulate_HighFreq", 0.1, 0, function()
 
     local Lookat = EyeTrace.Entity
     local Origin = RenderContext.ViewSetup.origin
-    if KeepLastLookAt(Lookat, LastLookAt, Origin) then
+    RenderContext.KeepsLookAt = KeepLastLookAt(LastLookAt, Origin)
+    if RenderContext.KeepsLookAt then
         RenderContext.LookAt = LastLookAt
     elseif IsValid(Lookat) and InRange(Lookat, Origin) then
         RenderContext.LookAt = Lookat

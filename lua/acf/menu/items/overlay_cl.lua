@@ -70,7 +70,7 @@ ACF.AddClientSettings(501, "Overlay", function(Base)
 
     local Sticky = Base:AddCheckBox("Keep overlay in context menu")
     Sticky:SetConVar("acf_overlay_contextmenu_sticky")
-    Base:AddHelp("While the context menu is open, the overlay stays on the last ACF entity until the cursor moves onto another one.")
+    Base:AddHelp("While the context menu is open, the overlay stays on the entity you were looking at.")
 
     hook.Add("PostRenderVGUI", Base, function()
         local Parent = Base:GetParent()

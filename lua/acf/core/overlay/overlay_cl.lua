@@ -580,6 +580,55 @@ do
     -- Hack...
     local LookAtTarget = ACF.RenderContext and ACF.RenderContext.LookAt or NULL
 
+    local SCREEN_MARGIN = 32
+
+    --- Puts an entity's overlay to the left of a point on the screen, until the entity is looked at again.
+    --- @param X number? # In pixels. Leave both out to go back beside the crosshair
+    --- @param Y number? # In pixels
+    function Overlay.SetPosition(Entity, X, Y)
+        Entity.ACF_OverlayX = X
+        Entity.ACF_OverlayY = Y
+        if not X then
+            Entity.ACF_OverlaySmoothX = nil
+            Entity.ACF_OverlayNextMeasure = nil
+        end
+    end
+
+    --- Puts an entity's overlay to the left of a group of entities. Needs a 3D context
+    --- @param Entities table<entity, boolean>
+    function Overlay.SetBeside(Entity, Entities)
+        if (Entity.ACF_OverlayNextMeasure or 0) > RealTime() then return end
+        Entity.ACF_OverlayNextMeasure = RealTime() + 0.05
+
+        local Width, Height = ScrW(), ScrH()
+        local Left = Width / 2
+
+        for Other in pairs(Entities) do
+            if not IsValid(Other) then continue end
+
+            -- The OBB is the collision model's, which can be smaller than what's visible
+            local Mins, Maxs = Other:GetModelBounds()
+            local Scale = Other.GetScale and Other:GetScale() or Other:GetModelScale()
+            Mins, Maxs = Mins * Scale, Maxs * Scale
+
+            for I = 0, 7 do
+                local Corner = Vector(
+                    bit.band(I, 1) == 0 and Mins.x or Maxs.x,
+                    bit.band(I, 2) == 0 and Mins.y or Maxs.y,
+                    bit.band(I, 4) == 0 and Mins.z or Maxs.z
+                )
+                local Pos = Other:LocalToWorld(Corner):ToScreen()
+
+                -- Parts out of view would drag it to the edge of the screen
+                if Pos.visible and Pos.x >= 0 and Pos.x < Left and Pos.y >= 0 and Pos.y <= Height then
+                    Left = Pos.x
+                end
+            end
+        end
+
+        Overlay.SetPosition(Entity, Left)
+    end
+
     local OverlayMatrix = Matrix()
     local OverlayScale  = Vector(0, 0, 0)
     local OverlayOffset = Vector(0, 0, 0)
@@ -661,9 +710,19 @@ do
         TotalY = TotalH
         CanAccessOverlaySize = false
 
+        local PositionX = IsValid(Target) and Target.ACF_OverlayX
+        if PositionX then
+            -- Corners going in and out of view make it jump
+            TargetX = Lerp(1 - math.exp(-15 * RealFrameTime()), Target.ACF_OverlaySmoothX or PositionX, PositionX)
+            TargetY = Target.ACF_OverlayY or TargetY
+            Target.ACF_OverlaySmoothX = TargetX
+        end
+
         -- Move TargetX, TargetY to be on the left side
         TargetX = TargetX - (TotalW / 2) - 32
         TargetY = TargetY - (TotalH / 2) - 32
+
+        if PositionX then TargetX = math.max(TargetX, SCREEN_MARGIN + TotalW / 2) end
 
         -- Set up scaling
         OverlayMatrix:Identity()
@@ -764,6 +823,7 @@ do
             Overlays[New] = true
             New.ACF_OverlayStartTime = RealTime()
             New.ACF_OverlayStopTime  = nil
+            Overlay.SetPosition(New)
             Overlay.StartOverlay(New, true)
         else
             Overlay.EndOverlay(true)

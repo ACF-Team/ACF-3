@@ -247,7 +247,9 @@ do	-- Overlay
 
 		render.SetColorMaterial()
 
-		self:DrawLinks({self = true}, true)
+		local Drawn = {}
+		self:DrawLinks(Drawn)
+		ACF.Overlay.SetBeside(self, Drawn)
 
 		local InTextPos = self:LocalToWorld(SelfTbl.In):ToScreen()
 		local OutLTextPos = self:LocalToWorld(SelfTbl.OutL):ToScreen()

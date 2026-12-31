@@ -143,7 +143,9 @@ do	-- Overlay
 			end
 		end
 
-		self:DrawLinks({self = true}, true)
+		local Drawn = {}
+		self:DrawLinks(Drawn)
+		ACF.Overlay.SetBeside(self, Drawn)
 
 		local OutTextPos = self:LocalToWorld(SelfTbl.Driveshaft):ToScreen()
 		cam.Start2D()
