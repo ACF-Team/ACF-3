@@ -3,7 +3,8 @@ local Optics = ACF.Optics
 
 return function(State)
     State.CamAng = angle_zero
-    State.FOV = 90
+    State.FOVs = { 90, 90, 90 } -- Zoom of each camera slot, an optic keeps its own
+    State.Slot = 1
     State.Mode = 1
     State.CamOffset = vector_origin
     State.CamOrbit = 0
@@ -49,13 +50,14 @@ return function(State)
 
         local Slot = State.Mode == OpticCam and 1 or State.Mode -- The first camera shows while the optic controller has no working optic
 
+        State.Slot = Slot
         State.CamOffset = State.MyController["GetCam" .. Slot .. "Offset"]()
         State.CamOrbit = State.MyController["GetCam" .. Slot .. "Orbit"]()
         State.CamParent = State.MyController["GetCam" .. Slot .. "Parent"]()
         if not IsValid(State.CamParent) then State.CamParent = State.MyController end
 
         -- The optic controller's view comes after the cameras and replaces all of their settings with its optic's, without waiting on the server
-        State.OpticView = State.Mode == OpticCam and Optics.NewView(OpticController, State.CamAng, State.FOV) or nil
+        State.OpticView = State.Mode == OpticCam and Optics.NewView(OpticController, State.CamAng) or nil
         if State.OpticView then State.OpticView:SetFilter(State.MyFilter) end -- Its traces pass through what the controller's own do
 
         Camera.Pick("AIO") -- Entering or cycling the controller's camera is the most recent input
@@ -106,12 +108,10 @@ return function(State)
         net.SendToServer()
     end)
 
-    local LastFOV = State.FOV
+    local LastFOV = 90
 
-    -- Zooms to FOV, telling the server when it changed
-    local function SetFOV(FOV)
-        State.FOV = FOV
-
+    -- Tells the server the FOV shown when it changed
+    local function SendFOV(FOV)
         if FOV == LastFOV then return end
 
         LastFOV = FOV
@@ -129,7 +129,7 @@ return function(State)
             if OpticView then return OpticView:Slew(x, y) end
 
             local Controller = State.MyController
-            local Slew = Camera.GetSlew(State.FOV, Controller:GetZoomMin(), Controller:GetZoomMax(), Controller:GetSlewMin(), Controller:GetSlewMax())
+            local Slew = Camera.GetSlew(State.FOVs[State.Slot], Controller:GetZoomMin(), Controller:GetZoomMax(), Controller:GetSlewMin(), Controller:GetSlewMax())
 
             State.CamAng = Camera.SlewAngle(State.CamAng, x, y, Slew)
         end,
@@ -141,12 +141,12 @@ return function(State)
             local MinFOV = State.MyController:GetZoomMin()
             local MaxFOV = State.MyController:GetZoomMax()
             local SpeedFOV = State.MyController:GetZoomSpeed()
-            SetFOV(math.Clamp(State.FOV + delta * SpeedFOV, MinFOV, MaxFOV))
+            State.FOVs[State.Slot] = math.Clamp(State.FOVs[State.Slot] + delta * SpeedFOV, MinFOV, MaxFOV)
         end,
 
         Transmit = function()
             local OpticView = GetOpticView()
-            if OpticView then SetFOV(OpticView.FOV) end -- An optic's view zooms on its own, the server hears of it here
+            SendFOV(OpticView and OpticView.FOV or State.FOVs[State.Slot])
 
             net.Start("ACF_Controller_CamData", true)
             net.WriteUInt(State.MyController:EntIndex(), MAX_EDICT_BITS)
@@ -185,12 +185,14 @@ return function(State)
             local PreOrbit = State.CamParent:LocalToWorld(State.CamOffset)
             local PostOrbit = PreOrbit - State.CamAng:Forward() * State.CamOrbit
 
+            local FOV = State.FOVs[State.Slot]
+
             return {
                 origin = WorldUnclip(PreOrbit, PostOrbit),
                 angles = State.CamAng,
-                fov = State.FOV,
+                fov = FOV,
                 drawviewer = true,
-                znear = Camera.GetZNear(State.FOV)
+                znear = Camera.GetZNear(FOV)
             }
         end,
     })

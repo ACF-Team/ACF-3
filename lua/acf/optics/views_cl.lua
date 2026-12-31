@@ -29,15 +29,15 @@ do -- MARK: Optic views
 
 	VIEW.__index = VIEW
 
-	--- @return table # A view through the optic the controller uses, starting from the world angle Ang and FOV, or where the optic points zoomed out without them
-	function Optics.NewView(Controller, Ang, FOV)
+	--- @return table # A view through the optic the controller uses, starting from the world angle Ang, or where the optic points without it
+	function Optics.NewView(Controller, Ang)
 		local View = setmetatable({
 			Controller = Controller,
 			Optic      = nil, -- Looked through, set by GetOptic
 			AimAng     = Ang, -- World angle the mouse slews, held still while the vehicle moves
 			LookDir    = nil, -- Local direction shown, within the gimbal
 			Angle      = Ang, -- World angle shown, refreshed by Update
-			FOV        = FOV, -- Zoom picked with the scroll wheel
+			FOV        = nil, -- Zoom picked with the scroll wheel, kept on each optic
 			Filter     = nil, -- Entities its traces pass through instead of the controller's Filter input, set by SetFilter
 			LastSlew   = RealTime(),
 			Settled    = false, -- Whether point tracking has tried to start since the mouse stopped
@@ -63,7 +63,7 @@ do -- MARK: Optic views
 		self.AimAng  = self.AimAng or DirToAngle(Optic:LocalToWorldDir(self.LookDir)) -- Without an angle to start from, where the optic points
 		self.Angle   = self.Angle or self.AimAng
 		self.ShownFOV = nil -- Starts from the new optic's own zoom range
-		self:SetFOV(self.FOV or self:Setting("ZoomMax"))
+		self:SetFOV(Optic.ViewFOV or self:Setting("ZoomMax")) -- Where this optic was left zoomed
 
 		return Optic
 	end
@@ -75,6 +75,7 @@ do -- MARK: Optic views
 	--- Zooms to FOV, within the optic's settings
 	function VIEW:SetFOV(FOV)
 		self.FOV = math.Clamp(FOV, self:Setting("ZoomMin"), self:Setting("ZoomMax"))
+		self.Optic.ViewFOV = self.FOV
 	end
 
 	--- Zooms by a scroll of Delta notches
