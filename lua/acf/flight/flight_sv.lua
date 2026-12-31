@@ -329,7 +329,7 @@ local function Flush(State, Base, Phys, MP, Dt)
 
 	-- A NaN or infinity in a body hangs vphysics for good, and the whole server with it
 	local Sum = abs(Gx) + abs(Gy) + abs(Gz) + abs(Px) + abs(Py) + abs(Pz)
-	if not (Sum < huge) then return end
+	if Sum ~= Sum or Sum == huge then return end -- only NaN differs from itself
 
 	-- ApplyForceOffset uses a stale pose, at speed that's a huge lever arm error. Center force + torque only
 	Phys:ApplyForceCenter(ToWorld(Phys, Gx, Gy, Gz, Dt / InchToMeter))
