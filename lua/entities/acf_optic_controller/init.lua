@@ -5,7 +5,6 @@ include("shared.lua")
 
 local ACF         = ACF
 local Contraption = ACF.Contraption
-local ClampToCone = ACF.ClampToCone
 local Heat        = ACF.Heat
 local Modes       = ACF.Optics.Modes
 local Class       = ACF.Classes.GetTypeByName("ACF.Components.OpticController")
@@ -298,7 +297,7 @@ end)
 --===============================================================================================--
 
 local function AimAlong(Optic, Dir)
-	Optic.LookDir = ClampToCone(Optic:WorldToLocalDir(Dir), Optic.GimbalCone)
+	Optic.LookDir = Optic:ClampLook(Optic:WorldToLocalDir(Dir))
 end
 
 local function AimTowards(Optic, Pos)

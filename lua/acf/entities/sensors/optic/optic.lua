@@ -19,7 +19,7 @@ Classes.DefineClass("ACF.Sensors.Optic.Camera", "ACF.Sensors.Optic", function(CL
 	function CLASS.CreateMenu(Item, Menu, Ctx)
 		local Zoom = { Min = Item.MinFOV } -- The zoom sliders stop at the generation's narrowest view
 
-		for _, Name in ipairs({ "ZoomMin", "ZoomMax", "ZoomSpeed", "SlewMin", "SlewMax", "GimbalCone", "Priority" }) do
+		for _, Name in ipairs({ "ZoomMin", "ZoomMax", "ZoomSpeed", "SlewMin", "SlewMax", "GimbalCone", "MinElevation", "MaxElevation", "MinAzimuth", "MaxAzimuth", "Priority" }) do
 			ACF.Menu.AddField(Menu, Ctx, Name, (Name == "ZoomMin" or Name == "ZoomMax") and Zoom or nil)
 		end
 	end

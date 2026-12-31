@@ -56,7 +56,6 @@ do -- Updating
 		ZoomMin = math.max(ZoomMin, Sensor.MinFOV or 0) -- No narrower than the generation's sensor allows
 		ZoomMax = math.max(ZoomMax, ZoomMin)
 
-		self.GimbalCone = self:ACF_GetUserVar("GimbalCone")
 		self.ZoomMin    = ZoomMin
 		self.ZoomMax    = ZoomMax
 		self.Priority   = self:ACF_GetUserVar("Priority")
@@ -68,7 +67,11 @@ do -- Updating
 		self:SetNW2Float("ACF_OpticZoomSmoothing", self:ACF_GetUserVar("ZoomSmoothing"))
 		self:SetNW2Float("ACF_OpticSlewMin", self:ACF_GetUserVar("SlewMin"))
 		self:SetNW2Float("ACF_OpticSlewMax", self:ACF_GetUserVar("SlewMax"))
-		self:SetNW2Float("ACF_OpticGimbal", self.GimbalCone)
+		self:SetNW2Float("ACF_OpticGimbal", self:ACF_GetUserVar("GimbalCone"))
+
+		for _, Name in ipairs({ "MinElevation", "MaxElevation", "MinAzimuth", "MaxAzimuth" }) do
+			self:SetNW2Float("ACF_Optic" .. Name, self:ACF_GetUserVar(Name))
+		end
 
 		if IsValid(self.Controller) then self.Controller:SortOptics() end
 

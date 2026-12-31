@@ -115,14 +115,14 @@ do -- MARK: Optic views
 	function VIEW:SetAim(Aim)
 		local Optic = self.Optic
 		local Local = Optic:WorldToLocalDir(Aim:Forward())
-		local Clamp = ACF.ClampToCone(Local, self:Setting("Gimbal"))
+		local Clamp = Optic:ClampLook(Local)
 
 		self.Target   = nil
 		self.LockPos  = nil
 		self.LastSlew = RealTime()
 		self.Settled  = false
 
-		-- So turning past the gimbal's limit doesn't wind the aim further out
+		-- So turning past the optic's limits doesn't wind the aim further out
 		self.AimAng = rawequal(Clamp, Local) and Aim or DirToAngle(Optic:LocalToWorldDir(Clamp))
 	end
 
@@ -211,9 +211,9 @@ do -- MARK: Optic views
 		local Dir   = Point and (Point - Optic:GetPivot()):GetNormalized() or self.AimAng:Forward()
 		local Local = Optic:WorldToLocalDir(Dir)
 
-		self.LookDir = ACF.ClampToCone(Local, self:Setting("Gimbal"))
+		self.LookDir = Optic:ClampLook(Local)
 
-		-- Within the gimbal the mouse's own angle is shown, as the AIO camera does
+		-- Within the limits the mouse's own angle is shown, as the AIO camera does
 		if not Point and rawequal(self.LookDir, Local) then
 			self.Angle = self.AimAng
 		else
