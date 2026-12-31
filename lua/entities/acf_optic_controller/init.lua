@@ -422,7 +422,7 @@ hook.Add("ACF_OnTick", "ACF Optic Aim", function()
 
 		local Dir = Optic:LocalToWorldDir(Optic.LookDir)
 
-		Trace.start  = Optic:GetLensPos(Dir)
+		Trace.start  = Optic:GetPivot()
 		Trace.endpos = Trace.start + Dir * MaxRange
 		Trace.filter = IsAIOAiming(Entity) and Entity.AIOFilter or Entity.Filter
 

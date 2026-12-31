@@ -162,7 +162,7 @@ do -- MARK: Optic views
 
 		self.Settled = true
 		LockTrace.filter = self.Filter or Filters[self.Controller:EntIndex()] or { self.Optic } -- The optic alone until the controller's arrive
-		LockTrace.start  = self.Optic:GetLensPos(Dir)
+		LockTrace.start  = self.Optic:GetPivot()
 		LockTrace.endpos = LockTrace.start + Dir * MaxTraceLength
 
 		local Result = util.TraceLine(LockTrace)
@@ -228,7 +228,7 @@ do -- MARK: Optic views
 		local ViewFOV = self:GetFOV()
 
 		return {
-			origin     = self.Optic:GetLensPos(self.Angle:Forward()),
+			origin     = self.Optic:GetPivot(),
 			angles     = self.Angle,
 			fov        = ViewFOV,
 			drawviewer = true,

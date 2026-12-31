@@ -108,9 +108,9 @@ do
 		local CamPos = CamParent:LocalToWorld(CamOffset)
 		local Optics = IsValid(SelfTbl.CamOptics) and SelfTbl.CamOptics or nil
 
-		-- A camera looking through an optic controller starts at its optic's lens and turns its gimbal along the angle its view shows
+		-- A camera looking through an optic controller starts at its optic's viewpoint and turns its gimbal along the angle its view shows
 		if Optics then
-			if IsValid(Optics.Optic) then CamPos = Optics.Optic:GetLensPos(CamDir) end
+			if IsValid(Optics.Optic) then CamPos = Optics.Optic:GetPivot() end
 
 			Optics:SetAIOAim(SelfTbl.Driver, CamDir, SelfTbl.CamLocked, SelfTbl.FOV, SelfTbl.Filter)
 		end

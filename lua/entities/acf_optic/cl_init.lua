@@ -35,13 +35,16 @@ function ENT:PoseHead()
 	end
 
 	if Sensor then
-		Turn:SetUnpacked(math.Clamp(math.NormalizeAngle(Pose.p), self.TiltMin, self.TiltMax), 0, 0)
+		Turn:SetUnpacked(math.Clamp(math.NormalizeAngle(Pose.p), -60, 35), 0, 0) -- Any further and it hits the turntable
 		self:ManipulateBoneAngles(Sensor, Turn)
 	end
 end
 
 function ENT:Draw()
 	self:PoseHead()
+
+	-- A camera looking through this optic sits inside its head
+	if EyePos():DistToSqr(self:GetPivot()) < 16 then return end
 
 	BaseClass.Draw(self)
 end
