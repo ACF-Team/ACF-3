@@ -4,6 +4,7 @@ ACF.Classes.DefineClass("ACF.Guns.FlareLauncher", "ACF.Guns.BaseGun", function(C
 	CLASS.Name        	= "Flare Launcher"
 	CLASS.ID          	= "FGL"
 	CLASS.IsWeapon		= true
+	CLASS.IsCountermeasure = true
 	CLASS.Model       	= "models/missiles/blackjellypod.mdl"
 	CLASS.Description 	= "#acf.descs.guns.flarelauncher"
 	CLASS.MuzzleFlash 	= "gl_muzzleflash_noscale"

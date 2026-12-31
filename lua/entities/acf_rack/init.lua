@@ -9,13 +9,13 @@ local EMPTY       = { AmmoType = "Empty", PropMass = 0, ProjMass = 0, Tracer = 0
 local ACF         = ACF
 local Contraption = ACF.Contraption
 local Classes     = ACF.Classes
+local Launchers   = ACF.Launchers
 local Missiles    = ACF.Missiles
 local Utilities   = ACF.Utilities
 local Clock       = Utilities.Clock
 local Sounds      = Utilities.Sounds
 local MaxDistance = ACF.LinkDistance * ACF.LinkDistance
 local UnlinkSound = "physics/metal/metal_box_impact_bullet%s.wav"
-local TraceLine = util.TraceLine
 
 -- Racks (ACF.Racks.*) and missiles (ACF.Missiles.*) are V2 classes addressed by short id (FQN suffix,
 -- or CLASS.ID for missile groups). Resolve them from the registry.
@@ -86,143 +86,26 @@ local function CheckDistantLink(Entity, Crate, EntPos)
 	return CrateUnlinked
 end
 
-do
-	local Red = Color(255, 0, 0)
-	local Green = Color(0, 255, 0)
-
-	local TraceConfig = {start = Vector(), endpos = Vector(), filter = nil}
-
-	-- Crew that lost sight of the breech during the last UpdateLoadMod
-	local BlockedCrew = 0
-	-- Calculates the reload efficiency between a Crew, one of it's racks and an ammo crate
-	local function GetReloadEff(Crew, Rack, Ammo)
-		local BreechPos = Rack:LocalToWorld(Rack.BreechPos)
-		local CrewPos = Crew:LocalToWorld(Crew.CrewModel.ScanOffsetL)
-		local AmmoPos = Ammo:GetPos()
-		local D1 = CrewPos:Distance(BreechPos)
-		local D2 = CrewPos:Distance(AmmoPos)
-
-		TraceConfig.start = CrewPos
-		TraceConfig.endpos = BreechPos
-		TraceConfig.filter = function(x) return not (x == Rack or x == Crew or x.noradius or not ACF.SharesContraptionOrOwner(Rack, x) or x:IsPlayer() or x:GetClass() == "acf_missile" or ACF.GlobalFilter[x:GetClass()]) end
-		local tr = util.TraceLine(TraceConfig)
-
-		if ACF.Debug.SetDeveloperLevel(2) then
-			ACF.Debug.SetTarget(Rack:CPPIGetOwner())
-			ACF.Debug.Line(CrewPos, tr.HitPos, 1, Green, true)
-			ACF.Debug.Line(tr.HitPos, BreechPos, 1, Red, true)
-		end
-
-		ACF.Hints.Set(Crew, "crew_breech_los", tr.Hit, tr.Hit and { Gun = Rack, Blocker = tr.Entity } or nil)
-		Crew:UpdateOverlay()
-		-- A crew member who can't reach the breech contributes nothing
-		if tr.Hit then
-			BlockedCrew = BlockedCrew + 1
-			return 0
-		end
-
-		return Crew.TotalEff * ACF.Normalize(D1 + D2, ACF.LoaderWorstDist, ACF.LoaderBestDist)
-	end
-
+do -- Crew loading ----------------------------
 	--- Recalculates the load modifier of the rack
 	--- @return number # The load modifier, always a usable value
 	--- @return boolean # Whether the rack currently can't load at all, which stalls the reload
 	function ENT:UpdateLoadMod()
-		self.CrewsByType = self.CrewsByType or {}
+		local LoadMod, IsAutoloaded = Launchers.RateLoaders(self, table.Count(self.MountPoints) == 1)
+		local Missile               = self.ClassData.BreechConfigs and GetMissileClass(self.BulletData.WeaponType)
+		local Width                 = Missile and Missile.Round.ActualWidth
 
-		if IsValid(self.Autoloader) and not ACF.IsDestroyed(self.Autoloader) and table.Count(self.MountPoints) == 1 then
-			local Sum1, AutoBlocked = self.Autoloader:GetReloadEffAuto(self, self.CurrentCrate)
-			self.LoadCrewMod = self.LoadCrewModOverride or math.Clamp(Sum1, ACF.AutoloaderFallbackCoef, ACF.AutoloaderMaxBonus)
-			self.AutoloaderFeeding = true
+		self.LoadCrewMod       = self.LoadCrewModOverride or LoadMod
+		self.AutoloaderFeeding = IsAutoloaded
 
-			self:SetRequirement("weapon_autoloader_ready", not AutoBlocked, { Autoloader = self.Autoloader })
-			self:SetRequirement("weapon_loader_sight", true)
-		else
-			self.AutoloaderFeeding = false
-			BlockedCrew = 0
-			local Sum1, Count1 = ACF.WeightedLinkSum(self.CrewsByType.Loader or {}, GetReloadEff, self, self.CurrentCrate or self)
-			local Sum2, Count2 = ACF.WeightedLinkSum(self.CrewsByType.Commander or {}, GetReloadEff, self, self.CurrentCrate or self)
-			local Sum3, Count3 = ACF.WeightedLinkSum(self.CrewsByType.Gunner or {}, GetReloadEff, self, self.CurrentCrate or self)
-			self.LoadCrewMod = self.LoadCrewModOverride or math.Clamp(Sum1 + Sum2 + Sum3, ACF.CrewFallbackCoef, ACF.LoaderMaxBonus)
-			-- A crewed rack only stalls once every last crew member has lost sight of the breech
-			local CrewCount = Count1 + Count2 + Count3
-
-			self:SetRequirement("weapon_autoloader_ready", true)
-			self:SetRequirement("weapon_loader_sight", BlockedCrew < CrewCount or CrewCount == 0)
-		end
-
-		-- Check space behind breech
-		local IsBlocked, Room = false, nil
-
-		if ACF.LegalChecks and self.BulletData --[[ useless? and self.BulletData.AmmoType ~= "Empty"]] and self.ClassData.BreechConfigs then
-			local IdName      = self.BulletData.WeaponType
-			local IdClass     = GetMissileClass(IdName)
-			if not IdClass then return end
-
-			-- Check assuming 2 piece for now.
-			local ShellLength = IdClass.Round.ActualLength * 0.5
-			local p1 = self.BreechPos
-			local p2 = p1 - Vector(self.BreechDir * ShellLength, 0, 0)
-			local wp1, wp2 = self:LocalToWorld(p1), self:LocalToWorld(p2)
-
-			TraceConfig.start = wp1
-			TraceConfig.endpos = wp2
-			TraceConfig.filter = function(x) return not (x == self or x.noradius or x.IsACFAutoloader or not ACF.SharesContraptionOrOwner(self, x) or x:IsPlayer() or x:GetClass() == "acf_missile" or ACF.GlobalFilter[x:GetClass()]) end
-			local tr = TraceLine(TraceConfig)
-
-			if ACF.Debug.SetDeveloperLevel(2) then
-				ACF.Debug.SetTarget(self:CPPIGetOwner())
-				ACF.Debug.Line(wp1, tr.HitPos, 1, Green, true)
-				ACF.Debug.Line(tr.HitPos, wp2, 1, Red, true)
-			end
-
-			-- Additional Randomized check just in case
-			local tr2
-			local rp1, rp2
-			if not tr.Hit then
-				local Width = IdClass.Round.ActualWidth
-				local rb = Vector(0, Width, Width) / 2 * VectorRand()
-				rp1 = p1 + rb
-				rp2 = p2 + rb
-				local wrp1, wrp2 = self:LocalToWorld(rp1), self:LocalToWorld(rp2)
-
-				TraceConfig.start = wrp1
-				TraceConfig.endpos = wrp2
-				tr2 = TraceLine(TraceConfig)
-
-				if ACF.Debug.SetDeveloperLevel(2) then
-					ACF.Debug.SetTarget(self:CPPIGetOwner())
-					ACF.Debug.Line(wrp1, tr2.HitPos, 1, Green, true)
-					ACF.Debug.Line(tr2.HitPos, wrp2, 1, Red, true)
-				end
-			end
-
-			IsBlocked = tr.Hit or (tr2 and tr2.Hit)
-
-			-- The blocking trace, local to the rack so the drawing follows it
-			if IsBlocked then
-				local First = tr.Hit
-				local Hit   = First and tr or tr2
-
-				Room = {
-					Blocker = Hit.Entity,
-					From    = First and p1 or rp1,
-					To      = First and p2 or rp2,
-					HitPos  = self:WorldToLocal(Hit.HitPos),
-				}
-			end
-		end
-
-		self:SetRequirement("weapon_breech_room", not IsBlocked, Room)
+		-- Assuming it's loaded in 2 pieces for now
+		Launchers.CheckBreechRoom(self, Missile and Missile.Round.ActualLength * 0.5, Width, Width)
 
 		-- A ground crew loading the rack works around whatever is in the way
-		local Blocked = not self.LoadCrewModOverride and not self:RequirementsMet()
+		self.LoadBlocked = not self.LoadCrewModOverride and not self:RequirementsMet()
 
-		self.LoadBlocked = Blocked
-
-		return self.LoadCrewMod, Blocked
+		return self.LoadCrewMod, self.LoadBlocked
 	end
-
 
 	function ENT:SetLoadModOverride(Efficiency)
 		self.LoadCrewModOverride = Efficiency
@@ -494,9 +377,9 @@ do -- Custom ACF damage ------------------------
 
 			-- Missile dropping
 			if not self.ProtectMissile then
-				local Missile = Point.Missile
+				local Missile = Point.Round
 
-				if Missile and math.random() > 0.9 * Ratio then
+				if IsValid(Missile) and math.random() > 0.9 * Ratio then
 					Missiles.Launch(Missile, { Velocity = self.ACF_Velocity, Misfire = true })
 
 					self:UpdateLoad(Point)
@@ -713,6 +596,43 @@ do -- Entity Overlay ----------------------------
 	end
 end ---------------------------------------------
 
+local SpawnMissile
+
+do -- Missile spawning -------------------------
+	local NO_OFFSET = Vector()
+
+	local function GetMissileAngPos(Data, Point)
+		local Offset   = Data.Offset or NO_OFFSET
+		local Position = Point.Position
+
+		if Point.Direction then -- If no Direction is given then the point is centered
+			local Radius = (Data.Diameter or Data.Caliber) * ACF.MmToInch * 0.5 -- Getting the radius in inches
+
+			Position = Position + Point.Direction * Radius
+		end
+
+		Position = Position + Offset
+
+		return Position, Point.Angle
+	end
+
+	function SpawnMissile(Rack, Point, Spec, Color)
+		local Pos, Ang  = GetMissileAngPos(Spec.Class, Point)
+		local RackOwner = Rack:CPPIGetOwner()
+
+		return Missiles.Create(Spec, {
+			Owner     = IsValid(RackOwner) and RackOwner or game.GetWorld(),
+			Pos       = Rack:LocalToWorld(Pos),
+			Ang       = Rack:LocalToWorldAngles(Ang),
+			Launcher  = Missiles.RackLauncher(Rack, Point),
+			Parent    = Rack,
+			Protected = Rack.ProtectMissile,
+			Color     = Color,
+			Model     = Rack.MissileModel,
+		})
+	end
+end ---------------------------------------------
+
 do -- Firing -----------------------------------
 	local function ShootMissile(Rack, Point)
 		local Ang = Rack:LocalToWorldAngles(Point.Angle)
@@ -721,7 +641,9 @@ do -- Firing -----------------------------------
 		local Spread = Cone * RandDir * (math.random() ^ (1 / ACF.GunInaccuracyBias))
 		local ShootDir = (Ang:Forward() + Spread):GetNormalized()
 
-		local Missile = Point.Missile
+		local Round   = Point.Round
+		local Missile = isentity(Round) and Round or SpawnMissile(Rack, Point, Round.Spec, Round.Color)
+		if not Missile then return end
 
 		Missiles.Launch(Missile, {
 			Velocity   = Rack.ACF_Velocity,
@@ -808,24 +730,6 @@ do -- Firing -----------------------------------
 end ---------------------------------------------
 
 do -- Loading ----------------------------------
-	local NO_OFFSET = Vector()
-
-	local function GetMissileAngPos(BulletData, Point)
-		local Data     = GetMissileClass(BulletData.WeaponType)
-		local Offset   = Data and Data.Offset or NO_OFFSET
-		local Position = Point.Position
-
-		if Data and Point.Direction then -- If no Direction is given then the point is centered
-			local Radius = (Data.Diameter or Data.Caliber) * ACF.MmToInch * 0.5 -- Getting the radius in inches
-
-			Position = Position + Point.Direction * Radius
-		end
-
-		Position = Position + Offset
-
-		return Position, Point.Angle
-	end
-
 	local function GetNextCrate(Rack)
 		local Crates = Rack:ACF_GetUserVar("Crates")
 
@@ -841,34 +745,30 @@ do -- Loading ----------------------------------
 		until Select == Start -- If we've looped back around to the start then there's nothing to use
 	end
 
-	local function AddMissile(Rack, Point, Crate, LimitConVar, Owner)
+	-- What goes on a mount point. Racks that hide their missiles get a stand-in, which becomes one when it's fired
+	local function CreateRound(Rack, Point, Crate, LimitConVar, Owner)
 		local Spec = Missiles.SpecFromCrate(Crate)
 		if not Spec then return end
 
-		local Pos, Ang = GetMissileAngPos(Crate.BulletData, Point)
-		local RackOwner = Rack:CPPIGetOwner()
-		local Missile = Missiles.Create(Spec, {
-			Owner     = IsValid(RackOwner) and RackOwner or game.GetWorld(),
-			Pos       = Rack:LocalToWorld(Pos),
-			Ang       = Rack:LocalToWorldAngles(Ang),
-			Launcher  = Missiles.RackLauncher(Rack, Point),
-			Parent    = Rack,
-			Hidden    = Rack.HideMissile,
-			Protected = Rack.ProtectMissile,
-			Color     = ACF.GetTracerColor(Crate, 0), -- Missile crates hold one kind of round
-			Model     = Rack.MissileModel,
-		})
-		if not Missile then return end
+		local Color = ACF.GetTracerColor(Crate, 0) -- Missile crates hold one kind of round
+		local Round
+
+		if Rack.HideMissile then
+			Round = { Spec = Spec, BulletData = Spec.BulletData, ReloadTime = Missiles.GetReloadTime(Spec), Color = Color }
+		else
+			Round = SpawnMissile(Rack, Point, Spec, Color)
+			if not Round then return end
+
+			if LimitConVar and IsValid(Owner) then
+				Round.LimitConVar = LimitConVar
+				Round.LimitOwner  = Owner
+				Owner:AddCount(LimitConVar.Name, Round)
+			end
+		end
 
 		Sounds.SendSound(Rack, "acf_missiles/fx/bomb_reload.mp3", 70, math.random(99, 101), 1)
 
-		if LimitConVar and IsValid(Owner) then
-			Missile.LimitConVar = LimitConVar
-			Missile.LimitOwner  = Owner
-			Owner:AddCount(LimitConVar.Name, Missile)
-		end
-
-		return Missile
+		return Round
 	end
 
 	-------------------------------------------------------------------------------
@@ -905,16 +805,16 @@ do -- Loading ----------------------------------
 		end
 
 		if not self.Firing and Index and Crate and not CheckDistantLink(self, Crate, self:GetPos()) then
-			local Missile    = AddMissile(self, Point, Crate, LimitConVar, Owner)
-			if not Missile then return end
+			local Round = CreateRound(self, Point, Crate, LimitConVar, Owner)
+			if not Round then return end
 
-			local IdealTime  = Missile.ReloadTime
+			local IdealTime  = Round.ReloadTime
 			local ReloadTime = IdealTime / self.LoadCrewMod
 
 			Point.NextFire = Clock.CurTime + ReloadTime
 			Point.State    = "Loading"
 
-			self:UpdateLoad(Point, Missile)
+			self:UpdateLoad(Point, Round)
 			ACF.RefreshLinkedCrews(self) -- Before the reload samples their efficiency
 
 			self.CurrentCrate = Crate
@@ -952,16 +852,16 @@ do -- Loading ----------------------------------
 					return
 				end
 
-				if not IsValid(Missile) then
-					Missile = nil
-				else
+				self.HasCompletedInitialLoad = true
+
+				if Point.Round == Round then -- The missile can be destroyed while it's being loaded
 					Sounds.SendSound(self, "acf_missiles/fx/weapon_select.mp3", 70, math.random(99, 101), 1)
 					Point.State = "Loaded"
 					Point.NextFire = nil
-				end
-				self.HasCompletedInitialLoad = true
 
-				self:UpdateLoad(Point, Missile)
+					self:UpdatePoint()
+				end
+
 				ACF.RefreshLinkedCrews(self)
 			end
 
@@ -1110,8 +1010,7 @@ do -- Misc -------------------------------------
 		local Index      = self.ForcedIndex or self.PointIndex
 		local Point      = self.MountPoints[Index]
 		local BulletData = Point.BulletData
-		local Missile    = Point.Missile
-		local Reload     = IsValid(Missile) and Missile.ReloadTime or 1
+		local Round      = Point.Round
 
 		self.BulletData = BulletData
 		self.Caliber    = BulletData.Caliber and BulletData.Caliber * 10 or self.Caliber -- mm like guns, kept while reloading
@@ -1122,28 +1021,43 @@ do -- Misc -------------------------------------
 
 		WireLib.TriggerOutput(self, "Ammo Type", BulletData.AmmoType)
 		WireLib.TriggerOutput(self, "Current Index", Index)
-		WireLib.TriggerOutput(self, "Reload Time", Reload)
-		WireLib.TriggerOutput(self, "Missile", Missile)
+		WireLib.TriggerOutput(self, "Reload Time", Round and Round.ReloadTime or 1)
+		WireLib.TriggerOutput(self, "Missile", IsValid(Round) and Round or nil)
 	end
 
-	function ENT:UpdateLoad(Point, Missile)
+	function ENT:UpdateLoad(Point, Round)
 		if Point.Removed then return end
 
 		local Index = Point.Index
 
-		Point.BulletData = Missile and Missile.BulletData or EMPTY
-		Point.NextFire = Missile and Point.NextFire or nil
-		Point.State = Missile and Point.State or "Empty"
-		Point.Missile = Missile
+		if Point.Round ~= Round then
+			local Added = (Round and 1 or 0) - (Point.Round and 1 or 0)
 
-		if self.Missiles[Index] ~= Missile then
-			self.CurrentShot = self.CurrentShot + (Missile and 1 or -1)
-			self.Missiles[Index] = Missile
+			Point.Round          = Round
+			self.Missiles[Index] = IsValid(Round) and Round or nil
+			self.CurrentShot     = self.CurrentShot + Added
 
 			WireLib.TriggerOutput(self, "Shots Left", self.CurrentShot)
+
+			if self.HideMissile then self:UpdateMass() end
 		end
 
+		Point.BulletData = Round and Round.BulletData or EMPTY
+		Point.NextFire   = Round and Point.NextFire or nil
+		Point.State      = Round and Point.State or "Empty"
+
 		self:UpdatePoint()
+	end
+
+	-- Hidden rounds aren't entities, so the rack weighs as much as both
+	function ENT:UpdateMass()
+		local Mass = self.ClassData.Mass
+
+		for _, Point in pairs(self.MountPoints) do
+			if Point.Round then Mass = Mass + (Point.Round.Spec.Class.Mass or 10) end
+		end
+
+		Contraption.SetMass(self, Mass)
 	end
 
 	function ENT:Think()
@@ -1176,10 +1090,8 @@ do -- Misc -------------------------------------
 		if IsFullUpdate then return end
 
 		for _, Point in pairs(self.MountPoints) do
-			local Missile = Point.Missile
-
-			if IsValid(Missile) then
-				Missile:Remove()
+			if IsValid(Point.Round) then
+				Point.Round:Remove()
 			end
 
 			Point.Removed = true

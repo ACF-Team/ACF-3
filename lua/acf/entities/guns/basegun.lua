@@ -9,6 +9,8 @@ Classes.DefineClass("ACF.Guns.BaseGun", "ACF.Weapons.BaseWeapon", function(CLASS
 	-- 40mm Flare Launcher under the Flare Launcher category). The weapon menu lists IsWeapon classes
 	-- and, for non-scalable ones, their IsWeaponOption subtypes (see menu/items_cl/weapons.lua).
 	CLASS.IsWeaponOption	= false
+	-- IsCountermeasure marks weapons that vehicle controllers fire with their own key and that don't need a loader.
+	CLASS.IsCountermeasure	= false
 
 	function CLASS.__inherited(NewClass)
 		if not NewClass.LimitConVar then

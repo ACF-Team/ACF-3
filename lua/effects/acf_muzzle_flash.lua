@@ -1,4 +1,5 @@
 local Classes     = ACF.Classes
+local Clock       = ACF.Utilities.Clock
 local Sounds      = ACF.Utilities.Sounds
 local Effects     = ACF.Utilities.Effects
 local Colors      = Effects.MaterialColors
@@ -96,6 +97,7 @@ function EFFECT:Init(Data)
 	if not ClassData then return end
 	local Attachment = "muzzle"
 	local LongBarrel = ClassData.LongBarrel
+	local Tube       = ClassData.Tubes and ClassData.Tubes[Data:GetHitBox()]
 
 	if LongBarrel and Gun:GetBodygroup(LongBarrel.Index) == LongBarrel.Submodel then
 		Attachment = LongBarrel.NewPos
@@ -108,7 +110,8 @@ function EFFECT:Init(Data)
 	if Propellant > 0 then
 		local GunPos = Gun:GetPos()
 
-		if Sound ~= "" then
+		-- A salvo sounds like a single shot, or it would be deafening
+		if Sound ~= "" and not (Tube and Gun.LastFire == Clock.CurTime) then
 			local SoundPressure = (Propellant * 1000) ^ 0.5
 			Pitch = math.Clamp(Pitch * 100, 1, 255)
 
@@ -130,16 +133,19 @@ function EFFECT:Init(Data)
 		local Life    = math.Clamp(Size ^ 0.5, 0.75, 2) -- Small arms flashes still need to last a frame or two
 		local Count   = math.Clamp(Size ^ 0.5, 0.5, 1.6)
 
-		local AttachID = Gun:LookupAttachment(Attachment)
+		local AttachID = Tube and 0 or Gun:LookupAttachment(Attachment)
 		local Muzzle   = AttachID > 0 and Gun:GetAttachment(AttachID)
 		local MuzzlePos, Forward = GunPos, Gun:GetForward()
 
 		if Muzzle then
 			MuzzlePos, Forward = Muzzle.Pos, Muzzle.Ang:Forward()
+		elseif Tube then
+			MuzzlePos = Gun:LocalToWorld(Tube.Position * Gun:GetScale())
+			Forward   = Gun:LocalToWorldAngles(Tube.Angle or angle_zero):Forward()
 		end
 
 		local Effect = Muzzle and CreateParticleSystem(Gun, ClassData.MuzzleFlash, PATTACH_POINT_FOLLOW, AttachID)
-			or CreateParticleSystem(Gun, ClassData.MuzzleFlash, PATTACH_ABSORIGIN_FOLLOW)
+			or CreateParticleSystem(Gun, ClassData.MuzzleFlash, PATTACH_ABSORIGIN_FOLLOW, 0, MuzzlePos - GunPos)
 
 		if Effect then
 			SetControlPoints(Effect, Size, Life, Count, Opacity, GetLitColor(SmokeTint, MuzzlePos), GetVelocity(Gun))

@@ -78,157 +78,23 @@ local ENT_UpdateLoadMod
 local ENT_FindPropagator
 
 do -- Random timer crew stuff
-	local FilterGun, FilterCrew, FilterParent, FilterFn
-	function FilterFn(x)
-		return not (
-			x == FilterGun
-			or x.noradius
-			or x == FilterCrew
-			or x == FilterParent
-			or not ACF.SharesContraptionOrOwner(FilterGun, x)
-			or x:IsPlayer()
-			or ACF.GlobalFilter[ENTITY.GetClass(x)]
-		)
-	end
-
-	local TraceResult  = {}
-	local TraceResult2 = {}
-	local TraceConfig = {start = Vector(), endpos = Vector(), filter = nil, output = TraceResult}
-	-- Crew that lost sight of the breech during the last UpdateLoadMod
-	local BlockedCrew = 0
-	-- Calculates the reload efficiency between a Crew, one of it's guns and an ammo crate
-	local function GetReloadEff(Crew, Gun, Ammo)
-		local GunTable  = ENTITY.GetTable(Gun)
-		local CrewTable = ENTITY.GetTable(Crew)
-		local BreechPos = ENTITY.LocalToWorld(Gun, GunTable.BreechPos)
-		local CrewPos   = ENTITY.LocalToWorld(Crew, CrewTable.CrewModel.ScanOffsetL)
-		local AmmoPos   = ENTITY.GetPos(Ammo)
-		local D1 = VECTOR.Distance(CrewPos, BreechPos)
-		local D2 = VECTOR.Distance(CrewPos, AmmoPos)
-
-		TraceConfig.start = CrewPos
-		TraceConfig.endpos = BreechPos
-		TraceConfig.filter = FilterFn
-		FilterGun = Gun
-		FilterCrew = Crew
-		FilterParent = ENTITY.GetParent(Gun)
-		TraceLine(TraceConfig)
-
-		if Debug.SetDeveloperLevel(2) then
-			Debug.SetTarget(Gun:CPPIGetOwner())
-			Debug.Line(CrewPos, TraceResult.HitPos, 1, COLOR_GREEN, true)
-			Debug.Line(TraceResult.HitPos, BreechPos, 1, COLOR_RED, true)
-		end
-
-		local LOSBlocked = ACF.LegalChecks and TraceResult.Hit
-
-		ACF.Hints.Set(Crew, "crew_breech_los", LOSBlocked, LOSBlocked and { Gun = Gun, Blocker = TraceResult.Entity } or nil)
-		Crew:UpdateOverlay()
-		-- A crew member who can't reach the breech contributes nothing
-		if TraceResult.Hit then
-			BlockedCrew = BlockedCrew + 1
-			return 0
-		end
-
-		return Crew.TotalEff * ACF.Normalize(D1 + D2, ACF.LoaderWorstDist, ACF.LoaderBestDist)
-	end
-
 	--- Recalculates the load modifier of the gun
 	--- @return number # The load modifier, always a usable value
 	--- @return boolean # Whether the gun currently can't load at all, which stalls the reload
 	function ENT_UpdateLoadMod(self)
 		local SelfTbl = ENTITY.GetTable(self)
+		local Bullet  = SelfTbl.BulletData
 
-		SelfTbl.CrewsByType = SelfTbl.CrewsByType or {}
-		if IsValid(SelfTbl.Autoloader) and not ACF.IsDestroyed(SelfTbl.Autoloader) then
-			local Sum1, AutoBlocked = SelfTbl.Autoloader:GetReloadEffAuto(self, SelfTbl.CurrentCrate)
-			SelfTbl.LoadCrewMod = math.Clamp(Sum1, ACF.AutoloaderFallbackCoef, ACF.AutoloaderMaxBonus)
-			SelfTbl.AutoloaderFeeding = true
+		SelfTbl.LoadCrewMod, SelfTbl.AutoloaderFeeding = Launchers.RateLoaders(self, true)
 
-			self:SetRequirement("weapon_autoloader_ready", not AutoBlocked, { Autoloader = SelfTbl.Autoloader })
-			self:SetRequirement("weapon_loader_sight", true)
-		else
-			SelfTbl.AutoloaderFeeding = false
-			BlockedCrew = 0
-			local Sum1, Count1 = ACF.WeightedLinkSum(SelfTbl.CrewsByType.Loader or {}, GetReloadEff, self, SelfTbl.CurrentCrate or self)
-			local Sum2, Count2 = ACF.WeightedLinkSum(SelfTbl.CrewsByType.Commander or {}, GetReloadEff, self, SelfTbl.CurrentCrate or self)
-			local Sum3, Count3 = ACF.WeightedLinkSum(SelfTbl.CrewsByType.Gunner or {}, GetReloadEff, self, SelfTbl.CurrentCrate or self)
-			SelfTbl.LoadCrewMod = math.Clamp(Sum1 + Sum2 + Sum3, ACF.CrewFallbackCoef, ACF.LoaderMaxBonus)
-			-- A crewed gun only stalls once every last crew member has lost sight of the breech
-			local CrewCount = Count1 + Count2 + Count3
+		-- Assuming 2 piece ammo for now
+		local Length = SelfTbl.ClassData.BreechConfigs and (Bullet.RoundLength or (Bullet.PropLength or 0) + (Bullet.ProjLength or 0)) / ACF.InchToCm / 2
 
-			self:SetRequirement("weapon_autoloader_ready", true)
-			self:SetRequirement("weapon_loader_sight", BlockedCrew < CrewCount or CrewCount == 0)
-		end
+		Launchers.CheckBreechRoom(self, Length, SelfTbl.BreechWidth, SelfTbl.BreechHeight)
 
-		-- Check space behind breech
-		local IsBlocked, Room = false, nil
+		SelfTbl.LoadBlocked = not self:RequirementsMet()
 
-		if ACF.LegalChecks and SelfTbl.BulletData and SelfTbl.ClassData.BreechConfigs then
-			-- Check assuming 2 piece for now.
-			local ShellLength = (SelfTbl.BulletData.RoundLength or ((SelfTbl.BulletData.PropLength or 0) + (SelfTbl.BulletData.ProjLength or 0))) / ACF.InchToCm / 2
-			local p1 = SelfTbl.BreechPos
-			local p2 = p1 - SelfTbl.BreechAng:Forward() * ShellLength
-			local wp1, wp2 = ENTITY.LocalToWorld(self, p1), ENTITY.LocalToWorld(self, p2)
-
-			TraceConfig.start = wp1
-			TraceConfig.endpos = wp2
-			TraceConfig.filter = function(x) return not (x == self or x == ENTITY.GetParent(self) or x.noradius or x.IsACFAutoloader or not ACF.SharesContraptionOrOwner(self, x) or x:IsPlayer() or ACF.GlobalFilter[ENTITY.GetClass(x)]) end
-			TraceLine(TraceConfig)
-
-			if Debug.SetDeveloperLevel(2) then
-				Debug.SetTarget(self:CPPIGetOwner())
-				Debug.Line(wp1, TraceResult.HitPos, 1, COLOR_GREEN, true)
-				Debug.Line(TraceResult.HitPos, wp2, 1, COLOR_RED, true)
-			end
-
-			-- Additional Randomized check just in case
-			local tr2
-			local rp1, rp2
-			if not TraceResult.Hit then
-				local rb = Vector(0, SelfTbl.BreechWidth or 0, SelfTbl.BreechHeight or 0) / 2 * VectorRand()
-				rp1 = p1 + rb
-				rp2 = p2 + rb
-				local wrp1, wrp2 = ENTITY.LocalToWorld(self, rp1), ENTITY.LocalToWorld(self, rp2)
-
-				TraceConfig.start = wrp1
-				TraceConfig.endpos = wrp2
-				-- A temporary switch of output...
-				TraceConfig.output = TraceResult2
-				TraceLine(TraceConfig)
-				TraceConfig.output = TraceResult
-				tr2 = TraceResult2
-
-				if Debug.SetDeveloperLevel(2) then
-					Debug.SetTarget(self:CPPIGetOwner())
-					Debug.Line(wrp1, tr2.HitPos, 1, COLOR_GREEN, true)
-					Debug.Line(tr2.HitPos, wrp2, 1, COLOR_RED, true)
-				end
-			end
-
-			IsBlocked = TraceResult.Hit or (tr2 and tr2.Hit)
-
-			-- The blocking trace, local to the gun so the drawing follows it
-			if IsBlocked then
-				local First = TraceResult.Hit
-				local Hit   = First and TraceResult or tr2
-
-				Room = {
-					Blocker = Hit.Entity,
-					From    = First and p1 or rp1,
-					To      = First and p2 or rp2,
-					HitPos  = ENTITY.WorldToLocal(self, Hit.HitPos),
-				}
-			end
-		end
-
-		self:SetRequirement("weapon_breech_room", not IsBlocked, Room)
-
-		local Blocked = not self:RequirementsMet()
-
-		SelfTbl.LoadBlocked = Blocked
-
-		return SelfTbl.LoadCrewMod, Blocked
+		return SelfTbl.LoadCrewMod, SelfTbl.LoadBlocked
 	end
 	ENT.UpdateLoadMod = ENT_UpdateLoadMod
 
@@ -284,6 +150,9 @@ do -- Random timer crew stuff
 		SelfTbl.RotationFilter[Vertical] = true
 	end
 
+	local TraceResult = {}
+	local TraceConfig = {start = Vector(), endpos = Vector(), filter = nil, ignoreworld = true, output = TraceResult}
+
 	-- Run by the breech_clipping legality restriction, returns false and the trace when the breech is obstructed
 	function ENT:CheckBreechClipping()
 		local SelfTbl  = ENTITY.GetTable(self)
@@ -301,9 +170,7 @@ do -- Random timer crew stuff
 		TraceConfig.start = ReferenceBreechPos
 		TraceConfig.endpos = CurrentBreechPos
 		TraceConfig.filter = function(x) return not (x == self or x == ENTITY.GetParent(self) or x.noradius or not ACF.SharesContraptionOrOwner(self, x) or x:IsPlayer() or ACF.GlobalFilter[ENTITY.GetClass(x)] or SelfTbl.RotationFilter[x] or ACF.IsPrimitivePending(x)) end
-		TraceConfig.ignoreworld = true -- The config is shared with crew traces that must hit the world
 		TraceLine(TraceConfig)
-		TraceConfig.ignoreworld = false
 
 		if Debug.SetDeveloperLevel(2) then
 			Debug.SetTarget(self:CPPIGetOwner())
@@ -332,6 +199,10 @@ do -- Spawn and Update functions --------------------------------
 		end
 
 		Inputs[#Inputs + 1] = "Rate of Fire (Sets the rate of fire of the weapon in rounds per minute)"
+
+		if self:ACF_GetUserVar("Weapon").Tubes then
+			Inputs[#Inputs + 1] = "Salvo (While this is on, firing empties every tube at once.)"
+		end
 	end
 
 	-- Field-level sanitisation happens in the serializer; legacy/dupe format conversion happens in the
@@ -389,6 +260,7 @@ do -- Spawn and Update functions --------------------------------
 		Entity.Caliber      = Caliber
 		Entity.MagReload    = ACF.GetWeaponValue("MagReload", Caliber, Class, Weapon)
 		Entity.IsBelted		= ACF.GetWeaponValue("IsBelted", Caliber, Class, Weapon)
+		Entity.Feed         = Launchers.GetFeed(Entity.IsBelted)
 		Entity.MagSize      = MagSize and math.floor(MagSize)
 		Entity.BaseCyclic   = Cyclic and Cyclic
 		Entity.Cyclic       = Entity.BaseCyclic
@@ -400,8 +272,14 @@ do -- Spawn and Update functions --------------------------------
 		Entity.SoundVolume  = Entity.SoundVolume or 1
 		Entity.HitBoxes     = ACF.GetHitboxes(Model, Scale)
 		Entity.Long         = Class.LongBarrel
-		Entity.NormalMuzzle = Entity:WorldToLocal(Entity:GetAttachment(Entity:LookupAttachment("muzzle")).Pos)
-		Entity.Muzzle       = Entity.NormalMuzzle
+
+		if Class.Tubes then
+			Entity.Tubes  = Launchers.CreateTubes(Class.Tubes, Scale)
+			Entity.Muzzle = Entity.Tubes:GetCenter()
+		else
+			Entity.NormalMuzzle = Entity:WorldToLocal(Entity:GetAttachment(Entity:LookupAttachment("muzzle")).Pos)
+			Entity:SetMuzzle(Entity.NormalMuzzle)
+		end
 
 		-- Breech information
 		Entity.BreechIndex  = Data.BreechIndex or 1
@@ -755,6 +633,10 @@ do -- Metamethods --------------------------------
 			Entity.SetFuze = tobool(Value) and math.abs(Value)
 		end)
 
+		ACF.AddInputAction("acf_gun", "Salvo", function(Entity, Value)
+			Entity.Salvo = tobool(Value)
+		end)
+
 		ACF.AddInputAction("acf_gun", "Rate of Fire", function(Entity, Value)
 			if Entity.BaseCyclic then
 				Entity.Cyclic     = math.Clamp(Value, 30, Entity.BaseCyclic)
@@ -800,12 +682,10 @@ do -- Metamethods --------------------------------
 		local TraceData = { start = true, endpos = true, filter = true, mask = MASK_SOLID, output = TraceRes }
 		-- local TraceRes2 = {} -- Cached result of blocking trace
 
-		function ENT:BarrelCheck(filter)
-			local SelfTbl = ENTITY.GetTable(self)
-
+		function ENT:BarrelCheck(filter, Muzzle)
 			-- Determine location to start bullet (first non contraption entity hit)
 			TraceData.start	 = ENTITY.GetPos(self)
-			TraceData.endpos = ENTITY.LocalToWorld(self, SelfTbl.Muzzle)
+			TraceData.endpos = ENTITY.LocalToWorld(self, Muzzle)
 			TraceData.filter = filter
 			TraceData.output = TraceRes
 			TraceData.whitelist = false -- We want to ignore the contraption and only hit other players' props
@@ -878,9 +758,9 @@ do -- Metamethods --------------------------------
 			return SelfTbl.Spread * ACF.GunInaccuracyScale * IaccMult
 		end
 
-		function ENT:Shoot()
-			local SelfTbl = ENTITY.GetTable(self)
-
+		-- Fires the round in the breech out of the next tube
+		local function FireTube(self, SelfTbl)
+			local Tube = SelfTbl.Tubes:Next()
 			local Cone = math.tan(math.rad(self:GetSpread()))
 
 			local Spread = ENTITY.GetUp(self)
@@ -893,7 +773,7 @@ do -- Metamethods --------------------------------
 			VECTOR.Normalize(Spread)
 			VECTOR.Mul(Spread, Cone * (math.random() ^ (1 / ACF.GunInaccuracyBias)))
 
-			local Dir = ENTITY.GetForward(self)
+			local Dir = ANGLE.Forward(ENTITY.LocalToWorldAngles(self, Tube.Angle))
 			VECTOR.Add(Dir, Spread)
 			VECTOR.Normalize(Dir)
 
@@ -916,7 +796,7 @@ do -- Metamethods --------------------------------
 			BulletData.Filter 			= Contraption and Contraption.BulletFilter or { self }
 			BulletData.Owner  			= SelfTbl.CurrentUser
 			BulletData.Gun	   			= self -- because other guns share this table
-			BulletData.Pos, IsBlocked   = self:BarrelCheck(Contraption and Contraption.BarrelFilter or { self })
+			BulletData.Pos, IsBlocked   = self:BarrelCheck(Contraption and Contraption.BarrelFilter or { self }, Tube.Position)
 			BulletData.Flight 			= Dir * BulletData.MuzzleVel * ACF.MeterToInch + Velocity
 			BulletData.Fuze   			= SelfTbl.Fuze -- Must be set when firing as the table is shared
 
@@ -934,7 +814,7 @@ do -- Metamethods --------------------------------
 
 			-- Call muzzle effect BEFORE creating bullets to avoid effect throttling
 			-- (FL ammo can create 64+ bullet effects which may saturate the effect queue)
-			self:MuzzleEffect()
+			self:MuzzleEffect(Tube)
 			self:Recoil()
 
 			-- Only rounds with a body return it
@@ -952,11 +832,27 @@ do -- Metamethods --------------------------------
 			end
 
 			if Energy > 50 then -- Why yes, this is completely arbitrary! 20mm AC AP puts out about 115, 40mm GL HE puts out about 20
-				ACF.Overpressure(ENTITY.LocalToWorld(self, SelfTbl.Muzzle) - ENTITY.GetForward(self) * 5, Energy, BulletData.Owner, self, ENTITY.GetForward(self), 30)
+				ACF.Overpressure(ENTITY.LocalToWorld(self, Tube.Position) - ENTITY.GetForward(self) * 5, Energy, BulletData.Owner, self, ENTITY.GetForward(self), 30)
+			end
+		end
+
+		function ENT:Shoot()
+			local SelfTbl = ENTITY.GetTable(self)
+
+			FireTube(self, SelfTbl)
+
+			if SelfTbl.Salvo then
+				for _ = 2, SelfTbl.Tubes:Count() do
+					local Round = SelfTbl.Magazine:Peek()
+					if not Round then break end
+
+					SelfTbl.BulletData = Round.BulletData
+
+					FireTube(self, SelfTbl)
+				end
 			end
 
-			-- Belt feds have no magazine, UpdateTotalAmmo tracks their CurrentShot
-			if not SelfTbl.IsBelted then SelfTbl.CurrentShot = SelfTbl.Magazine:Count() end
+			SelfTbl.CurrentShot = SelfTbl.Feed.GetShotsLeft(self)
 
 			if SelfTbl.MagSize and SelfTbl.CurrentShot == 0 then -- Reload the magazine
 				self:Load()
@@ -965,7 +861,7 @@ do -- Metamethods --------------------------------
 			end
 		end
 
-		function ENT:MuzzleEffect()
+		function ENT:MuzzleEffect(Tube)
 			if not ACF.GunsCanSmoke then return end
 			local SelfTbl = ENTITY.GetTable(self)
 
@@ -975,6 +871,7 @@ do -- Metamethods --------------------------------
 				Scale     = SelfTbl.BulletData.PropMass,
 				Radius    = SelfTbl.BulletData.Caliber,
 				Magnitude = SelfTbl.ReloadTime,
+				HitBox    = SelfTbl.ClassData.Tubes and Tube.Index or 0, -- Clients look its position up on the class
 			}
 
 			Effects.CreateEffect("ACF_Muzzle_Flash", EffectTable, true, true)
@@ -1054,57 +951,25 @@ do -- Metamethods --------------------------------
 			return Crate
 		end
 
-		-- Fills the magazine from the linked crates, a gun without one holds a single round
-		local function FillMagazine(Entity, SelfTbl)
-			local Magazine = SelfTbl.Magazine
-			local Pos      = ENTITY.GetPos(Entity)
+		--- The crate the next round comes from, nil if none of them has any left. See feeds_sv.lua
+		function ENT:FindSupplyCrate()
+			local SelfTbl = ENTITY.GetTable(self)
+			local Crate   = self:FindNextCrate(SelfTbl.CurrentCrate, CheckConsumable, self)
 
-			for _ = Magazine:Count() + 1, SelfTbl.MagSize or 1 do
-				local Crate = Entity:FindNextCrate(SelfTbl.CurrentCrate, CheckConsumable, Entity)
-
-				if not IsValid(Crate) or CheckCrate(Entity, Crate, Pos) then break end
-
-				SelfTbl.CurrentCrate = Crate
-
-				Magazine:Add(Launchers.OwnRound(Entity, Crate, Crate:TakeRound(SelfTbl.MagSize ~= nil)))
-			end
-		end
-
-		-- Puts the rounds in the magazine back into the linked crates, the ones that don't fit are lost
-		local function ReturnMagazine(Entity, SelfTbl)
-			local Groups = SelfTbl.Magazine:Clear()
-
-			for Index = #Groups, 1, -1 do -- The next round to fire goes last, as crates give out the last one returned first
-				local Source = Groups[Index].Round.Source
-				local Count  = Groups[Index].Count
-
-				while Count > 0 do
-					SelfTbl.FreeCrate = Entity:FindNextCrate(SelfTbl.FreeCrate, CheckUnloadable, Entity, Source)
-
-					if not IsValid(SelfTbl.FreeCrate) then break end
-
-					Count = Count - SelfTbl.FreeCrate:ReturnRounds(Source, Count)
-				end
-			end
-		end
-
-		-- The next round to load, nil if there is none left
-		local function TakeNextRound(Entity, SelfTbl)
-			if not SelfTbl.IsBelted then
-				if not SelfTbl.Magazine:Peek() then FillMagazine(Entity, SelfTbl) end
-
-				local Round = SelfTbl.Magazine:Peek()
-
-				return Round and Round.BulletData
-			end
-
-			local Crate = Entity:FindNextCrate(SelfTbl.CurrentCrate, CheckConsumable, Entity)
-
-			if not IsValid(Crate) or CheckCrate(Entity, Crate, ENTITY.GetPos(Entity)) then return end
+			if not IsValid(Crate) or CheckCrate(self, Crate, ENTITY.GetPos(self)) then return end
 
 			SelfTbl.CurrentCrate = Crate
 
-			return (Crate:TakeRound(true))
+			return Crate
+		end
+
+		--- A crate with room for a round this gun holds, nil if there is none
+		function ENT:FindReturnCrate(Round)
+			local SelfTbl = ENTITY.GetTable(self)
+
+			SelfTbl.FreeCrate = self:FindNextCrate(SelfTbl.FreeCrate, CheckUnloadable, self, Round)
+
+			return SelfTbl.FreeCrate
 		end
 
 		local function SetEmpty(Entity, SelfTbl)
@@ -1126,7 +991,7 @@ do -- Metamethods --------------------------------
 			if SelfTbl.State == "Unloading" then return end -- Don't unload while unloading
 			if SelfTbl.BulletData == EMPTY then return end -- If it's empty, we're already unloading, or something went wrong
 
-			ReturnMagazine(self, SelfTbl)
+			SelfTbl.Feed.Return(self)
 
 			local IdealTime, Manual = ACF.CalcReloadTimeMag(SelfTbl.Caliber, SelfTbl.ClassData, SelfTbl.WeaponData, SelfTbl.BulletData, self)
 			if SelfTbl.TargetReloadTime then IdealTime = math.max(IdealTime, SelfTbl.TargetReloadTime) end
@@ -1166,7 +1031,7 @@ do -- Metamethods --------------------------------
 			if SelfTbl.State == "Unloading" then return end -- Don't chamber while unloading
 
 			-- A disabled gun goes empty rather than staying mid-load, firing retries the load once it is enabled
-			local BulletData = not SelfTbl.Disabled and TakeNextRound(self, SelfTbl)
+			local BulletData = not SelfTbl.Disabled and SelfTbl.Feed.TakeNext(self)
 
 			if BulletData then -- Have a round, start loading
 				self:SetState("Loading") -- Set our state to loading
@@ -1215,10 +1080,9 @@ do -- Metamethods --------------------------------
 						local SelfTbl = ENTITY.GetTable(self)
 						if SelfTbl.BulletData then
 							if SelfTbl.State ~= "Loading" then return end -- Unloaded in the meantime
-							-- Belt feds have no magazine; UpdateTotalAmmo owns their CurrentShot
-							if not SelfTbl.IsBelted then SelfTbl.CurrentShot = SelfTbl.Magazine:Count() end
 
-							SelfTbl.NextFire = nil
+							SelfTbl.CurrentShot = SelfTbl.Feed.GetShotsLeft(self)
+							SelfTbl.NextFire    = nil
 
 							WireLib.TriggerOutput(self, "Shots Left", SelfTbl.CurrentShot)
 							WireLib.TriggerOutput(self, "Projectile Mass", math.Round((SelfTbl.BulletData.ProjMass or 0) * 1000, 2))
@@ -1248,11 +1112,10 @@ do -- Metamethods --------------------------------
 
 		function ENT:Load(Instant)
 			local SelfTbl = ENTITY.GetTable(self)
-
-			local Crate = self:FindNextCrate(SelfTbl.CurrentCrate, CheckConsumable, self)
+			local Crate   = self:FindSupplyCrate()
 
 			-- Can't load while disabled or without having ammo being provided
-			if SelfTbl.Disabled or not IsValid(Crate) or CheckCrate(self, Crate, ENTITY.GetPos(self)) then
+			if SelfTbl.Disabled or not Crate then
 				SetEmpty(self, SelfTbl)
 
 				return false
@@ -1260,7 +1123,8 @@ do -- Metamethods --------------------------------
 
 			SelfTbl.BulletData = Crate:PeekRound(SelfTbl.MagSize ~= nil or SelfTbl.IsBelted)
 
-			SelfTbl.CurrentCrate = Crate
+			SelfTbl.Tubes:Reset()
+
 			ENTITY.SetNW2Int(self, "Length", SelfTbl.BulletData.RoundLength or (SelfTbl.BulletData.PropLength + SelfTbl.BulletData.ProjLength))
 			ENTITY.SetNW2Float(self, "BreechCaliber", SelfTbl.BulletData.Caliber)
 			ENTITY.SetNW2Int(self, "BreechIndex", SelfTbl.BreechIndex or 1)
@@ -1455,11 +1319,17 @@ do -- Metamethods --------------------------------
 					local Long = self.Long
 					local IsLong = self:GetBodygroup(Long.Index) == Long.Submodel
 
-					self.Muzzle = IsLong and self.LongMuzzle or self.NormalMuzzle
+					self:SetMuzzle(IsLong and self.LongMuzzle or self.NormalMuzzle)
 				end)
 			end
 
 			return true
+		end
+
+		-- For weapons with a single tube, the others get theirs from the class
+		function ENT:SetMuzzle(Position)
+			self.Muzzle = Position
+			self.Tubes  = Launchers.CreateTubes({ { Position = Position } })
 		end
 
 		function ENT:GetCost()

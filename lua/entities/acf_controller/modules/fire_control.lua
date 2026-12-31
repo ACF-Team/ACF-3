@@ -86,7 +86,7 @@ do
 	end
 
 	local function IsSmoke(Gun)
-		return Gun.Weapon == "ACF.Guns.SmokeLauncher" or Gun.Weapon == "ACF.Guns.40mmFlareLauncher"
+		return Gun.ClassData.IsCountermeasure == true
 	end
 
 	function ENT:AnalyzeGuns(Gun)

@@ -61,6 +61,15 @@ function Missiles.SetupSeeker(Missile, Guidance, Fuze, Navigation)
 	Missile.NavigationData = Navigation
 end
 
+--- How long a missile takes to load at an efficiency of 1, in seconds
+function Missiles.GetReloadTime(Spec)
+	local Data       = Spec.Class
+	local BulletData = Spec.BulletData
+	local Percent    = (BulletData.ProjLength + BulletData.PropLength) / Data.Round.MaxLength
+
+	return (Data.ReloadTime or 10) * math.max(0.5, Percent)
+end
+
 --- Spawns an unlaunched missile from a spec. Returns the missile, or nil/false and an error string.
 --- @param Spec table From Missiles.CreateSpec or Missiles.SpecFromCrate
 --- @param Options table { Owner, Pos, Ang, Launcher?, Parent?, Hidden?, Protected?, Filter?, Color?, Model? }
@@ -79,7 +88,6 @@ function Missiles.Create(Spec, Options)
 	local Length     = Data.Length
 	local Caliber    = Data.Caliber
 	local BulletData = Spec.BulletData
-	local Percent    = math.max(0.5, (BulletData.ProjLength + BulletData.PropLength) / Round.MaxLength)
 
 	local CanSpawn = hook.Run("ACF_PreSpawnEntity", "acf_missile", Owner, Spec)
 	if CanSpawn == false then return false, "Blocked by ACF_PreSpawnEntity" end
@@ -120,7 +128,7 @@ function Missiles.Create(Spec, Options)
 	Missile.SkinIndex       = Data.SkinIndex
 	Missile.NoThrust        = Data.NoThrust or Class.NoThrust
 	Missile.Sound           = Data.Sound or Class.Sound or DefaultSound
-	Missile.ReloadTime      = (Data.ReloadTime or 10) * Percent
+	Missile.ReloadTime      = Missiles.GetReloadTime(Spec)
 	Missile.ForcedMass      = Data.Mass or 10
 	Missile.ForcedArmor     = Round.Armor
 	Missile.Effect          = Data.Effect or Class.Effect

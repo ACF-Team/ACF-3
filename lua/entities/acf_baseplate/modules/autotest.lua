@@ -281,9 +281,9 @@ RegisterTest("Links", "Guns, Racks and Ammo", "Links/Ammo", Severity.Functional,
     for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_rack, {"Crates"})) do table.insert(Faults, {Ent = e, Msg = "Rack needs link to ammo crate"}) end
     for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_ammo, {"Weapons"})) do table.insert(Faults, {Ent = e, Msg = "Ammo needs link to weapons"}) end
 
-    -- Don't have to have a loader for belt fed or smoke launchers
+    -- Don't have to have a loader for belt feds or countermeasures
     for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_gun, {"Crews", "Autoloader"})) do
-        if not e.IsBelted and e.Weapon ~= "ACF.Guns.SmokeLauncher" and e.Weapon ~= "40mmFGL" then
+        if not e.IsBelted and not e.ClassData.IsCountermeasure then
             table.insert(Faults, {Ent = e, Msg = "Gun needs link to loader/autoloader"})
         end
     end
@@ -295,7 +295,7 @@ end, function(Env)
     LinkAll(Env, "acf_rack", "acf_ammo")
     local Loaders = Env.Contraption.CrewsByType and Env.Contraption.CrewsByType.Loader or {}
     for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_gun, {"Crews", "Autoloader"})) do
-        if not e.IsBelted and e.Weapon ~= "ACF.Guns.SmokeLauncher" and e.Weapon ~= "40mmFGL" then
+        if not e.IsBelted and not e.ClassData.IsCountermeasure then
             for Crew in pairs(Loaders) do e:Link(Crew) end
         end
     end
