@@ -21,6 +21,8 @@ local atan2 = math.atan2
 --- Lift and drag coefficients of a wing at an angle of attack (radians, any range) and Mach number.
 --- Straight up to 80% of the max lift, rounds over into it, then drops into a flat plate within a few degrees.
 --- Boost raises the max lift on its side, flaps do that.
+--- Also returns how far behind the quarter chord it all acts, as a share of the chord. None until it stalls, then it
+--- slides back past the middle, which is what drops the nose in a stall
 function Flight.WingCoefficients(Wing, Alpha, Mach, Boost)
 	local Slope = (Wing.GroundSlope or Wing.Slope) / sqrt(1 - min(Mach, 0.7) ^ 2)
 	local MaxCL = Wing.MaxCL
@@ -54,7 +56,10 @@ function Flight.WingCoefficients(Wing, Alpha, Mach, Boost)
 	local CL = (1 - Stalled) * Attached + Stalled * 0.6 * sin(2 * Alpha)
 	local CD = (1 - Stalled) * Attached * Attached * (Wing.Ground or 1) / (pi * Oswald * Wing.AspectRatio) + Stalled * 1.2 * sin(Alpha) ^ 2
 
-	return CL, CD
+	-- Center of pressure of a flat plate: a third of the chord back at small angles, the middle side on, two thirds flying backwards
+	local Shift = Stalled > 0 and Stalled * (0.25 - 0.175 * (1 - 2 * min(Angle, pi) / pi)) or 0
+
+	return CL, CD, Shift
 end
 
 local Coefficients = Flight.WingCoefficients
@@ -364,7 +369,7 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 					local V     = sqrt(V2)
 					local Alpha = atan2(-VN, VC) - Eps + Shift + Flat[K + 5]
 					local Mach  = sqrt(Px * Px + Py * Py + Pz * Pz) / SpeedOfSound
-					local CL, CD = Coefficients(W, Alpha, Mach, Boost)
+					local CL, CD, Aft = Coefficients(W, Alpha, Mach, Boost)
 					local Q = HalfRho * V2 * Area * Carry
 
 					CD = CD + FlapCD
@@ -383,8 +388,9 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 					Tz = Tz + Rx * Gy - Ry * Gx
 
 					-- A flap's extra lift sits behind the quarter chord, trailing edge down pitches the nose down
-					if FlapCm ~= 0 then
-						local M = Q * Flat[K + 6] * FlapCm
+					-- So does all of a stalled wing's
+					if FlapCm ~= 0 or Aft ~= 0 then
+						local M = Flat[K + 6] * (Q * FlapCm + FN * Aft)
 						Tx, Ty, Tz = Tx + M * W.Sx, Ty + M * W.Sy, Tz + M * W.Sz
 					end
 
