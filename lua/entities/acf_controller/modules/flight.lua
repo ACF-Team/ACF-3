@@ -332,21 +332,57 @@ local function StructureLoad(Wings)
 	return Worst
 end
 
+-- Whether most of a wing is control surface: stabilators and all moving canards. Their angle follows the stick, not the aircraft's
+local function IsAllMoving(Wing)
+	local Moving, Total = 0, 0
+
+	for _, P in ipairs(Wing.Panels) do
+		Total = Total + P.Area
+		if P.IsControl then Moving = Moving + P.Area end
+	end
+
+	return Moving > Total * 0.5
+end
+
+-- The other half of a wing that's split down the middle, mirrored about the baseplate
+local function MirroredHalf(Wing, Wings)
+	local Reach = Wing.Span * 0.25
+	if abs(Wing.MidY) < Reach then return end
+
+	for _, W in ipairs(Wings) do
+		if W ~= Wing and abs(W.MidY + Wing.MidY) < Reach and abs(W.MidX - Wing.MidX) < Reach and abs(W.MidZ - Wing.MidZ) < Reach
+			and min(W.Area, Wing.Area) > max(W.Area, Wing.Area) * 0.7 then
+			return W
+		end
+	end
+end
+
 -- The flat lying wing that lifts the most, the one the instructor keeps from stalling, and every wing about as good as it
 -- A wide flat fuselage can have more area than the wing and still lift far less
+-- Both halves of a split wing count together, or a one piece tail can beat either of them
 local function MainWings(State)
-	local Best, Lift = nil, 0
+	local Flat = {}
 
 	for _, W in ipairs(State.Aero.Wings) do
-		local L = W.Area * (W.Slope or 1)
+		if abs(W.Nz) > 0.7 then Flat[#Flat + 1] = W end
+	end
 
-		if L > Lift and abs(W.Nz) > 0.7 then Best, Lift = W, L end
+	local function LiftOf(W) return W.Area * (W.Slope or 1) end
+
+	local Best, Half, Most = nil, nil, 0
+
+	for _, W in ipairs(Flat) do
+		local Other = MirroredHalf(W, Flat)
+		local Lift  = LiftOf(W) + (Other and LiftOf(Other) or 0)
+
+		if Lift > Most then Best, Half, Most = W, Other, Lift end
 	end
 
 	local All = {}
 
-	for _, W in ipairs(State.Aero.Wings) do
-		if W.Area * (W.Slope or 1) > Lift * 0.5 and abs(W.Nz) > 0.7 then All[#All + 1] = W end
+	-- A stabilator's angle is mostly its own deflection, it says nothing about a stall unless it is the main wing
+	for _, W in ipairs(Flat) do
+		if W == Best or W == Half or LiftOf(W) > LiftOf(Best) * 0.5 and not IsAllMoving(W) then All[#All + 1] = W end
 	end
 
 	return Best, All
@@ -431,10 +467,16 @@ function ENT:ProcessFlight(SelfTbl)
 	-- How much the wing may still pull before it stalls or the weakest joint gets close to tearing, as an angle of attack
 	local Wing  = SelfTbl.MainWing
 	local Alpha = Wing and Wing.Alpha or 0
-	local Limit = Wing and Wing.StallAngle * StallMargin or 0
+	-- Flaps move it, and only on one side
+	local Limit = Wing and (Wing.StallUp or Wing.StallAngle) * StallMargin or 0
+	local Push  = Wing and (Wing.StallDown or Wing.StallAngle) * StallMargin or 0
 	local Load  = Wing and StructureLoad(SelfTbl.MainWings or State.Aero.Wings) or 0
 
-	if Load > 0.25 then Limit = min(Limit, abs(Alpha) * LoadMargin / Load) end
+	if Load > 0.25 then
+		local Most = abs(Alpha) * LoadMargin / Load
+
+		Limit, Push = min(Limit, Most), min(Push, Most)
+	end
 
 	-- How fast the wing's angle changes, smoothed: tick to tick it's mostly noise
 	local RawRate   = (Alpha - (SelfTbl.FlightLastAlpha or Alpha)) / engine.TickInterval()
@@ -446,7 +488,9 @@ function ENT:ProcessFlight(SelfTbl)
 	local Stalled = false
 
 	for _, Main in ipairs(SelfTbl.MainWings or {}) do
-		if Main.Alpha and abs(Main.Alpha) > Main.StallAngle then Stalled = true end
+		local Angle = Main.Alpha
+
+		if Angle and (Angle > (Main.StallUp or Main.StallAngle) or -Angle > (Main.StallDown or Main.StallAngle)) then Stalled = true end
 	end
 
 	-- 1 stall, 2 overload, for the HUD
@@ -506,7 +550,7 @@ function ENT:ProcessFlight(SelfTbl)
 
 		local N = Natural[2] * Agility
 
-		Wanted[2] = N * N * (Alpha - Clamp(Hold, -Limit, Limit)) + 2 * Damping * N * AlphaRate
+		Wanted[2] = N * N * (Alpha - Clamp(Hold, -Push, Limit)) + 2 * Damping * N * AlphaRate
 	end
 
 	-- The instructor won't pull the wings off or stall them, the keys and Wire can.
@@ -515,7 +559,7 @@ function ENT:ProcessFlight(SelfTbl)
 		local N = Natural[2] * Agility
 		local Lead = 2 * Damping * N * AlphaRate
 
-		Wanted[2] = Clamp(Wanted[2], N * N * (Alpha - Limit) + Lead, N * N * (Alpha + Limit) + Lead)
+		Wanted[2] = Clamp(Wanted[2], N * N * (Alpha - Limit) + Lead, N * N * (Alpha + Push) + Lead)
 	end
 
 	-- Moment that turns it that fast, with every flight force scaled to game gravity

@@ -335,7 +335,7 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 		end
 
 		local Nx, Ny, Nz, Ux, Uy, Uz = W.Nx, W.Ny, W.Nz, W.Cx, W.Cy, W.Cz
-		local CLSum, AlphaSum, AreaSum = 0, 0, 0
+		local CLSum, AlphaSum, BoostSum, AreaSum = 0, 0, 0, 0
 
 		-- What the body between the roots lifts goes on with the wing, but only the wing's own share bends it
 		local Carry = W.Carry or 1
@@ -395,13 +395,20 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 					end
 
 					Flat[K + 8] = FN * Bends
-					CLSum, AlphaSum, AreaSum = CLSum + CL * Area, AlphaSum + Alpha * Area, AreaSum + Area
+					CLSum, AlphaSum, BoostSum, AreaSum = CLSum + CL * Area, AlphaSum + Alpha * Area, BoostSum + Boost * Area, AreaSum + Area
 				end
 			end
 		end
 
 		W.CL    = AreaSum > 0 and CLSum / AreaSum or 0
 		W.Alpha = AreaSum > 0 and AlphaSum / AreaSum or 0
+
+		-- The flaps' own angle is in Alpha, so the stall it's held against has to move with them too. Only on the side they help,
+		-- and ailerons working against each other cancel out
+		local Raised = AreaSum > 0 and BoostSum / AreaSum / W.Slope or 0
+
+		W.StallUp   = W.StallAngle + max(Raised, 0)
+		W.StallDown = W.StallAngle + max(-Raised, 0)
 
 		-- Bending at each joint from everything outboard of it
 		for _, J in ipairs(W.Joints) do
