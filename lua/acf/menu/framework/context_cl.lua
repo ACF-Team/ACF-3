@@ -161,6 +161,20 @@ function ACF.Menu.Context(ClassName, PersistKey)
 	return New
 end
 
+-- Loading settings into the parent replaces the nested instance, controls made before that have to edit the new one
+local SubMeta = {
+	__index = function(Self, Key)
+		if Key ~= "Instance" then return Context[Key] end
+
+		local Current = Self.Parent:Get(Self.ParentField)
+
+		-- With another type the controls don't match it anymore, so they stay on theirs until they're removed
+		if Current and Current.GetType and Current:GetType() == Self.Class then return Current end
+
+		return Self.Original
+	end
+}
+
 --- Creates a sub-context wrapping a parent context's nested class-instance field. Edits made through
 --- it mutate the shared nested instance and bubble up to the parent for persistence and callbacks.
 --- Used by the field dispatcher to render the controls of a nested class type (e.g. the weapon inside
@@ -172,10 +186,10 @@ function ACF.Menu.SubContext(Parent, FieldName)
 	return setmetatable({
 		ClassName   = Classes.GetTypeName(Instance:GetType()),
 		Class       = Instance:GetType(),
-		Instance    = Instance,
+		Original    = Instance,
 		PersistKey  = Parent.PersistKey,
 		_Callbacks  = {},
 		Parent      = Parent,
 		ParentField = FieldName,
-	}, Context)
+	}, SubMeta)
 end
