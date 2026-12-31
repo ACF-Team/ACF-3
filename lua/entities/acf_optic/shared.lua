@@ -19,14 +19,34 @@ ACF.Entities.AutoRegister(2026091001, function()
 	MENU_FIELD("Number", "Priority",   {Title = "#acf.menu.fields.acf_optic.priority", Min = 1, Max = 5, Default = 1, Decimals = 0})
 end, "Optic", "Optics")
 
---- @return vector # The point the optic turns about
-function ENT:GetPivot()
-	return self:LocalToWorld(self:OBBCenter())
+ENT.TiltMin, ENT.TiltMax = -60, 35 -- Pitch a tilting head turns through, any further and it hits the turntable
+
+--- @return table|nil # The optic's sensor class, nil on the client until it has arrived
+local function GetClass(Optic)
+	return ACF.Classes.GetTypeByName(Optic:GetNW2String("ACF_OpticType"))
 end
 
---- @return vector # Where the view starts when looking along the world direction Dir, just outside the optic's model
+--- @return vector # The point the optic aims from, on its head's turning axis at the height of its lens
+function ENT:GetPivot()
+	local Class = GetClass(self)
+
+	return self:LocalToWorld(Class and Vector(0, 0, Class.Lens.z) or self:OBBCenter())
+end
+
+--- @return vector # Where the view starts when looking along the world direction Dir, at the lens of the head turned that way
 function ENT:GetLensPos(Dir)
-	return self:GetPivot() + Dir * self:BoundingRadius()
+	local Class = GetClass(self)
+
+	if not Class then return self:GetPivot() end
+
+	local Look = self:WorldToLocalDir(Dir):Angle()
+	local Axis = Vector(0, 0, Class.TiltAxis or 0)
+	local Tilt = Class.TiltAxis and math.Clamp(math.NormalizeAngle(Look.p), self.TiltMin, self.TiltMax) or 0
+	local Lens = Class.Lens - Axis
+
+	Lens:Rotate(Angle(Tilt, Look.y, 0))
+
+	return self:LocalToWorld(Axis + Lens)
 end
 
 function ENT:LocalToWorldDir(Dir) return (LocalToWorld(Dir, angle_zero, vector_origin, self:GetAngles())) end

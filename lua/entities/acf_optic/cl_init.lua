@@ -35,7 +35,7 @@ function ENT:PoseHead()
 	end
 
 	if Sensor then
-		Turn:SetUnpacked(math.Clamp(math.NormalizeAngle(Pose.p), -60, 35), 0, 0) -- Any further and it hits the turntable
+		Turn:SetUnpacked(math.Clamp(math.NormalizeAngle(Pose.p), self.TiltMin, self.TiltMax), 0, 0)
 		self:ManipulateBoneAngles(Sensor, Turn)
 	end
 end
