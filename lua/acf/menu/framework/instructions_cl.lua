@@ -39,14 +39,24 @@ local function Phrase(Text)
 	return language.GetPhrase(Text)
 end
 
+local DrawnBottom, DrawnFrame = 0, 0
+
+--- How far down the screen the instructions reach, 0 when they aren't drawn.
+function ACF.Menu.GetInstructionsBottom()
+	return FrameNumber() - DrawnFrame <= 1 and DrawnBottom or 0
+end
+
 --- Draws a list of instruction lines (each a list of pieces) as a HUD panel.
 function ACF.Menu.DrawInstructions(Instructions)
 	if not Instructions or #Instructions == 0 then return end
 
 	local Gradient = surface.GetTextureID("gui/gradient")
 	local Y = 160
+	local H = #Instructions * 26
 
-	draw.TexturedQuad({ texture = Gradient, x = 0, y = Y, w = ScrW() / 3, h = #Instructions * 26, color = Color(0, 0, 0, 230) })
+	DrawnBottom, DrawnFrame = Y + H, FrameNumber()
+
+	draw.TexturedQuad({ texture = Gradient, x = 0, y = Y, w = ScrW() / 3, h = H, color = Color(0, 0, 0, 230) })
 
 	for I, Instruction in ipairs(Instructions) do
 		local YO = (Y + ((I - 1) * 24)) + 2

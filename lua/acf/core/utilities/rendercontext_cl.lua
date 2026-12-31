@@ -16,6 +16,16 @@ local function KeepLastLookAt(LastLookAt, Origin)
     return IsValid(g_ContextMenu) and g_ContextMenu:IsVisible()
 end
 
+--- Looks at another entity while the context menu is open.
+--- @param Entity entity
+function RenderContext.SetLookAt(Entity)
+    local Last = RenderContext.LookAt
+    if not RenderContext.KeepsLookAt or not Entity.ACF_HasOverlay or Last == Entity then return end
+
+    RenderContext.LookAt = Entity
+    hook.Run("ACF_RenderContext_LookAtChanged", Last, Entity)
+end
+
 timer.Create("ACF_RenderContextPopulate_HighFreq", 0.1, 0, function()
     -- This condition happens during first join, which causes the timer to fail
     local LocalPlayer = _G.LocalPlayer()

@@ -3,6 +3,7 @@ local Overlay = ACF.Overlay or {}
 ACF.Overlay = Overlay
 
 local Bounds = { Frame = 0 } -- Of the overlay that isn't fading out
+local Areas  = {} -- Anything else on screen that takes clicks, filled again every frame
 local Blocks = false -- Whether the click being held began on it
 
 --- @param Target entity
@@ -24,6 +25,23 @@ function Overlay.GetUnderCursor()
 	return IsValid(Bounds.Target) and Bounds.Target or nil -- It may have been removed since
 end
 
+--- Keeps clicks from going through part of the screen. Call it from ACF_OnDrawOverlays.
+function Overlay.BlockArea(X, Y, W, H)
+	Areas[#Areas + 1] = { X, Y, W, H }
+end
+
+local function IsOnArea()
+	if not vgui.CursorVisible() then return false end
+
+	local X, Y = gui.MousePos()
+
+	for _, Area in ipairs(Areas) do
+		if X >= Area[1] and X <= Area[1] + Area[3] and Y >= Area[2] and Y <= Area[2] + Area[4] then return true end
+	end
+
+	return false
+end
+
 local function IsClicking()
 	return input.IsMouseDown(MOUSE_LEFT) or input.IsMouseDown(MOUSE_RIGHT)
 end
@@ -31,7 +49,9 @@ end
 --- Called once per frame before the overlays render. What a click began on decides for as long as it is held, so
 --- dragging something past the overlay with the physgun doesn't let go of it.
 function Overlay.UpdateBlockedClicks()
-	if not IsClicking() then Blocks = Overlay.GetUnderCursor() ~= nil end
+	if not IsClicking() then Blocks = Overlay.GetUnderCursor() ~= nil or IsOnArea() end
+
+	table.Empty(Areas)
 end
 
 -- Keeps clicks from also reaching the held weapon through the context menu's world clicker. Right clicks still open the

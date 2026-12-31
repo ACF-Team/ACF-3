@@ -161,15 +161,21 @@ if CLIENT then
 		local Kept = ACF.RenderContext.KeepsLookAt
 		if Kept then Entity = ACF.RenderContext.LookAt end
 
+		local IsInRange = Kept or Distance <= 65536
+
+		ACF.Mobility.Visualizer.LookAt(IsInRange and Entity or nil) -- Wheels have no overlay of their own
+
 		if not IsValid(Entity) then return end
 		if not Entity.DrawOverlay then return end
 		if Entity.CanDrawOverlay and not Entity:CanDrawOverlay() then return end
 
-		if Kept or Distance <= 65536 then
+		if IsInRange then
 			cam.Start3D()
 			render.SetColorMaterial()
 
-			Entity:DrawOverlay(Trace)
+			-- Not for pinned ones, which are drawn elsewhere
+			local Drawn = Entity:DrawOverlay(Trace)
+			if Drawn then ACF.Overlay.SetBeside(Entity, Drawn) end
 
 			cam.End3D()
 		end

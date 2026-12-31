@@ -56,9 +56,28 @@ function ENT:ACF_UpdateOverlayState(State)
 	if Estimate.Times then State:AddSpeedSlider("Acceleration", Estimate.TopSpeed, unpack(Estimate.Times)) end
 end
 
+local MAX_STRAIN  = 0.6 -- Of its power that a vehicle may need to roll at 60 km/h before its engines count as too weak
+local GOOD_STRAIN = 0.4 -- What to aim for instead
+
+local function UpdateWeakEngines(Baseplate, Estimate)
+	local Contraption = Baseplate:CFW_GetContraption()
+	local Engines     = Contraption and Contraption.entsbyclass.acf_engine or {}
+	local Strain      = Estimate and Estimate.Strain or 0
+	local IsWeak      = Strain > MAX_STRAIN and not Baseplate:ACF_GetUserVar("BaseplateType").Flies
+	local Total       = 0
+
+	for Engine in pairs(Engines) do Total = Total + Engine.PeakPower end
+
+	local Data = IsWeak and { Power = math.Round(Total * Strain / GOOD_STRAIN, -1), IsShared = table.Count(Engines) > 1 } or nil
+
+	for Engine in pairs(Engines) do ACF.Hints.Set(Engine, "engine_weak", IsWeak, Data) end
+end
+
 --- Run on a timer, since changes to the vehicle's mass or drivetrain don't notify the baseplate.
 function ENT:UpdateVehicleEstimate()
 	local Estimate = ACF.Mobility.Estimates.ForVehicle(self)
+
+	UpdateWeakEngines(self, Estimate)
 
 	if ACF.SameData(Estimate, self.VehicleEstimate) then return end
 

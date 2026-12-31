@@ -14,20 +14,37 @@ do -- MARK: Shares
 	function Overlay.GetSliderShare(Target, Label)
 		return IsValid(Target) and Target.ACF_OverlaySliders and Target.ACF_OverlaySliders[Label] or 1
 	end
+
+	--- @param Share number? # Nothing puts it back at its start
+	function Overlay.SetSliderShare(Target, Label, Share)
+		Target.ACF_OverlaySliders        = Target.ACF_OverlaySliders or {}
+		Target.ACF_OverlaySliders[Label] = Share
+	end
 end
 
 do -- MARK: Dragging
-	--- Adds the drag area of a slider at X, Y on the slot being rendered
-	function Overlay.AddSlider(Target, Label, X, Y, W, H)
-		if not IsValid(Target) then return end -- Previews draw overlays of no entity
-
+	local function Add(Target, Label, X, Y, W, H)
 		NumSliders = NumSliders + 1
 
 		local Slider = Sliders[NumSliders] or {}
 		Sliders[NumSliders] = Slider
 
-		Slider.Target, Slider.Label = Target, Label
-		Slider.X, Slider.Y, Slider.W, Slider.H = X, Y + Overlay.GetSlotY(), W, H
+		Slider.Target, Slider.Label            = Target, Label
+		Slider.X, Slider.Y, Slider.W, Slider.H = X, Y, W, H
+	end
+
+	--- Adds the drag area of a slider at X, Y on the slot being rendered
+	function Overlay.AddSlider(Target, Label, X, Y, W, H)
+		if not IsValid(Target) then return end -- Previews draw overlays of no entity
+
+		Add(Target, Label, X, Y + Overlay.GetSlotY(), W, H)
+	end
+
+	--- The same for one drawn by itself, X and Y are where it is on screen. Call it from ACF_OnDrawOverlays.
+	function Overlay.AddScreenSlider(Target, Label, X, Y, W, H)
+		Add(Target, Label, X, Y, W, H)
+
+		FirstSlider = NumSliders + 1 -- Already placed
 	end
 
 	--- Moves the sliders of the overlay just laid out to where it is drawn on screen

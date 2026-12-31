@@ -77,50 +77,9 @@ do	-- NET SURFER 2.0
 end
 
 do	-- Overlay
-	-- Rendered is used to prevent re-rendering as part of the extended link rendering
-	local source = Color(255, 255, 0)
-	local orange = Color(255, 127, 0)
-
-	function ENT:DrawLinks(Rendered)
-		if Rendered[self] then return end
-		local SelfTbl = self:GetTable()
-
-		Rendered[self] = true
-
-		if not SelfTbl.HasData then
-			self:RequestEngineInfo()
-			return
-		elseif Clock.CurTime > SelfTbl.Age then
-			self:RequestEngineInfo()
-		end
-
-		-- draw links to gearboxes
-		local Perc = (Clock.CurTime / 2) % 1
-		local Rad = TimedCos(0.5, 2, 3, 0)
-
-		local OutPos = self:LocalToWorld(SelfTbl.Driveshaft)
-
-		for _, T in ipairs(SelfTbl.Outputs) do
-			local E = T.Ent
-
-			if IsValid(E) then
-				local Pos = E:LocalToWorld(T.Pos)
-				render.DrawBeam(OutPos, Pos, 2, 0, 0, color_black)
-				render.DrawBeam(OutPos, Pos, 1.5, 0, 0, color_white)
-				local SpherePos = LerpVector(Perc, OutPos, Pos)
-				render.DrawSphere(SpherePos, 1.5, 4, 3, orange)
-
-				if E.DrawLinks then
-					E:DrawLinks(Rendered, false)
-				end
-			end
-		end
-
-		render.DrawSphere(OutPos, Rad, 4, 3, source)
-	end
-
 	local FuelColor	= Color(255, 255, 0, 25)
 
+	--- @return table<entity, boolean>? # What the info bubble should stay beside
 	function ENT:DrawOverlay()
 		local SelfTbl = self:GetTable()
 
@@ -143,14 +102,9 @@ do	-- Overlay
 			end
 		end
 
-		local Drawn = {}
-		self:DrawLinks(Drawn)
-		ACF.Overlay.SetBeside(self, Drawn)
+		ACF.Mobility.Visualizer.Show(self)
 
-		local OutTextPos = self:LocalToWorld(SelfTbl.Driveshaft):ToScreen()
-		cam.Start2D()
-			draw.SimpleTextOutlined("Power Source", "ACF_Title", OutTextPos.x, OutTextPos.y, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
-		cam.End2D()
+		return ACF.Mobility.Visualizer.GetParts(self)
 	end
 end
 
@@ -158,6 +112,11 @@ do -- Rendering mobility links
 	local RopesCvar = GetConVar("acf_mobilityropelinks")
 	local RopeMat = Material("cable/cable2")
 	local RopeColor = Color(127, 127, 127)
+
+	-- A hidden entity isn't networked, so where it was last seen is all that is known of it
+	local function IsVisible(Entity)
+		return IsValid(Entity) and not Entity:IsDormant() and not Entity:GetNoDraw()
+	end
 
 	function ENT:Draw()
 		self.BaseClass.Draw(self)
@@ -184,7 +143,7 @@ do -- Rendering mobility links
 		for _, T in ipairs(SelfTbl.Outputs) do
 			local E = T.Ent
 
-			if IsValid(E) then
+			if IsVisible(E) then
 				local Pos = E:LocalToWorld(T.Pos)
 
 				render.DrawBeam(OutPos, Pos, 1.5, 0, 0, RopeColor)

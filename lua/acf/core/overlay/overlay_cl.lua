@@ -582,21 +582,26 @@ do
 
     local SCREEN_MARGIN = 32
 
-    --- Puts an entity's overlay to the left of a point on the screen, until the entity is looked at again.
+    local POSITION_TIME = 0.2 -- How long a position lasts. Looking away takes up to 0.1 to end the overlay
+
+    --- Puts an entity's overlay to the left of a point on the screen. Call it every frame, it goes back once you stop.
     --- @param X number? # In pixels. Leave both out to go back beside the crosshair
     --- @param Y number? # In pixels
     function Overlay.SetPosition(Entity, X, Y)
         Entity.ACF_OverlayX = X
         Entity.ACF_OverlayY = Y
+        Entity.ACF_OverlayPositionEnd = RealTime() + POSITION_TIME
         if not X then
             Entity.ACF_OverlaySmoothX = nil
             Entity.ACF_OverlayNextMeasure = nil
         end
     end
 
-    --- Puts an entity's overlay to the left of a group of entities. Needs a 3D context
+    --- Puts an entity's overlay to the left of a group of entities. Works like SetPosition, but needs a 3D context
     --- @param Entities table<entity, boolean>
     function Overlay.SetBeside(Entity, Entities)
+        Entity.ACF_OverlayPositionEnd = RealTime() + POSITION_TIME
+
         if (Entity.ACF_OverlayNextMeasure or 0) > RealTime() then return end
         Entity.ACF_OverlayNextMeasure = RealTime() + 0.05
 
@@ -637,6 +642,20 @@ do
     local ShouldDraw
     local ShouldAdjustOverlayForToolHelp
     local HideInfoBubble = ACF.HideInfoBubble
+
+    local TOOL_HELP_GAP = 16
+
+    local function GetToolHelpBottom()
+        -- The ACF menu tool draws its own, even with gmod_drawhelp off
+        local Bottom = ACF.Menu and ACF.Menu.GetInstructionsBottom and ACF.Menu.GetInstructionsBottom() or 0
+
+        if ShouldAdjustOverlayForToolHelp:GetBool() then
+            local Weapon = LocalPlayer():GetActiveWeapon()
+            Bottom = math.max(Bottom, (Weapon.ToolNameHeight or 0) + (Weapon.InfoBoxHeight or 0))
+        end
+
+        return Bottom
+    end
 
     function Overlay.DrawOverlay(State, Target, TargetX, TargetY, StartTime, StopTime, IsToolMode)
         Overlay.ResetRenderState()
@@ -712,9 +731,17 @@ do
 
         local PositionX = IsValid(Target) and Target.ACF_OverlayX
         if PositionX then
+            local IsNew  = RealTime() - StartTime < POSITION_TIME
+            local StartX = Target.ACF_OverlaySmoothX or (IsNew and PositionX or TargetX)
+
+            -- Fades out where it is
+            if StopTime or RealTime() < Target.ACF_OverlayPositionEnd then
+                TargetX = PositionX
+                TargetY = Target.ACF_OverlayY or TargetY
+            end
+
             -- Corners going in and out of view make it jump
-            TargetX = Lerp(1 - math.exp(-15 * RealFrameTime()), Target.ACF_OverlaySmoothX or PositionX, PositionX)
-            TargetY = Target.ACF_OverlayY or TargetY
+            TargetX = Lerp(1 - math.exp(-15 * RealFrameTime()), StartX, TargetX)
             Target.ACF_OverlaySmoothX = TargetX
         end
 
@@ -739,8 +766,8 @@ do
         -- so we don't overflow the text in the toolmenu
         local TempBoxY = TargetY - (TotalH / (2 / YScale))
         local MinimumY = 64
-        if IsToolMode and ShouldAdjustOverlayForToolHelp:GetBool() then
-            MinimumY = 216
+        if IsToolMode then
+            MinimumY = math.max(MinimumY, GetToolHelpBottom() + TOOL_HELP_GAP)
         end
         if TempBoxY < MinimumY then
             -- How much?
@@ -783,6 +810,9 @@ do
         Overlay.UpdateSliders()
 
         if Overlay.UpdateHelpExpand then Overlay.UpdateHelpExpand() end
+
+        hook.Run("ACF_OnDrawOverlays") -- Goes under the overlays, and decides for itself whether to hide with them
+
         if HideInfoBubble() then return end
         if not next(Overlays) then return end
         if not ShouldDraw then

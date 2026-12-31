@@ -64,15 +64,6 @@ if CLIENT then
 	CreateClientConVar("acf_sus_tool_showarminfo", 1, true, true)
 	CreateClientConVar("acf_sus_tool_showspringinfo", 1, true, true)
 
-	local orange = Color(255, 93, 0)
-	local blue = Color(0, 0, 255)
-	local purple = Color(255, 0, 255)
-	local cyan = Color(0, 255, 255)
-	local yellow = Color(255, 255, 0)
-	local red = Color(255, 0, 0)
-	local green = Color(0, 255, 0)
-	local black = Color(0, 0, 0)
-
 	TOOL.BuildCPanel = ACF.CreateSuspensionToolMenu
 
 	net.Receive("ACF_Sus_Tool", function()
@@ -80,87 +71,105 @@ if CLIENT then
 		Player.ACF_Sus_Tool_Info = net.ReadTable()
 	end)
 
-	local function DrawEntText(Entity, Text, Col)
-		local Pos = Entity:GetPos()
-		local SP = Pos:ToScreen()
-		draw.SimpleTextOutlined(Text, nil, SP.x, SP.y, Col, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, black)
+	-- Offsets from a wheel to where its arms are held, the same as when they are made
+	local function GetArms(Type, X, Y, Z)
+		if Type == 1 then return { Vector(X, Y, Z), Vector(X, -Y, Z) } end
+		if Type == 2 then return { Vector(X, Y, Z), Vector(-X, Y, Z) } end
+		if Type ~= 3 then return {} end
+
+		local Arms = {}
+
+		for I = 0, 2 do
+			local Turn = I * math.pi * 2 / 3
+
+			Arms[#Arms + 1] = Vector(-X * math.cos(Turn), -X * math.sin(Turn), Z)
+		end
+
+		return Arms
 	end
 
-	local function DrawEntLink(Entity1, Entity2, Col)
-		local Pos1 = Entity1:GetPos()
-		local SP1 = Pos1:ToScreen()
-		local Pos2 = Entity2:GetPos()
-		local SP2 = Pos2:ToScreen()
+	local LINK = Color(200, 236, 246, 60)
 
-		surface.SetDrawColor(Col)
-		surface.DrawLine(SP1.x, SP1.y, SP2.x, SP2.y)
+	--- @param Settings table # What to show, and where the arms and springs go
+	local function DrawWheel(Visualizer, Wheel, Plate, Baseplate, Settings)
+		local Center = Wheel:GetPos()
+		local Local  = Baseplate:WorldToLocal(Center)
+		local Mirror = Center.x < Baseplate:GetPos().x and 1 or -1
+
+		if Settings.ShowWheels then render.DrawBeam(Plate:GetPos(), Center, 0.8, 0, 1, LINK) end
+		if Settings.IsRigid then return end -- It has neither
+
+		if Settings.ShowArms then
+			for _, Offset in ipairs(GetArms(Settings.ArmType, Settings.ArmX, Settings.ArmY * Mirror, Settings.ArmZ)) do
+				local Anchor = Baseplate:LocalToWorld(Local + Offset)
+
+				Visualizer.DrawArm(Anchor, Center)
+				Visualizer.DrawPin(Anchor, 1.2)
+			end
+		end
+
+		if Settings.ShowSprings then
+			local Anchor = Baseplate:LocalToWorld(Local + Vector(Settings.SpringX, Settings.SpringY * Mirror, Settings.SpringZ))
+
+			Visualizer.DrawSpring(Center, Anchor, Visualizer.GetCoilRadius(Wheel))
+			Visualizer.DrawPin(Anchor, 1.2)
+		end
 	end
 
-	local function DrawArm(Wheel, Plate, Vec, Col)
-		local WheelPos = Wheel:GetPos()
-		local SP = WheelPos:ToScreen()
-		local WorldPos = Plate:LocalToWorld(Plate:WorldToLocal(Wheel:GetPos()) + Vec)
-		local SP2 = WorldPos:ToScreen()
+	local function DrawLabel(Visualizer, Entity, Text)
+		local Screen = Entity:WorldSpaceCenter():ToScreen()
 
-		surface.SetDrawColor(Col)
-		surface.DrawLine(SP.x, SP.y, SP2.x, SP2.y)
+		if Screen.visible then Visualizer.DrawLabel(Text, Screen.x, Screen.y, 4) end
 	end
+
+	local function GetNumber(Name) return LocalPlayer():GetInfoNum("acf_sus_tool_" .. Name, 0) end
 
 	--- Draws the hud/tooltips for this tool
 	function TOOL:DrawHUD()
-		local Player = LocalPlayer()
-		Player.ACF_Sus_Tool_Info = Player.ACF_Sus_Tool_Info or {}
-		local Selections = Player.ACF_Sus_Tool_Info
+		local Selections = LocalPlayer().ACF_Sus_Tool_Info or EmptyTable
+		local Baseplate  = Selections.Plates and Selections.Plates[1]
 
-		-- TODO: Try getinfonum
-		-- local SpringType = tonumber(Player:GetInfo("acf_sus_tool_springtype"))
-		local ArmType = tonumber(Player:GetInfo("acf_sus_tool_armtype"))
-		local ArmX = tonumber(Player:GetInfo("acf_sus_tool_armx"))
-		local ArmY = tonumber(Player:GetInfo("acf_sus_tool_army"))
-		local ArmZ = tonumber(Player:GetInfo("acf_sus_tool_armz"))
-		local SpringX = tonumber(Player:GetInfo("acf_sus_tool_springx"))
-		local SpringY = tonumber(Player:GetInfo("acf_sus_tool_springy"))
-		local SpringZ = tonumber(Player:GetInfo("acf_sus_tool_springz"))
-
-		local ShowWheelInfo = tonumber(Player:GetInfo("acf_sus_tool_showwheelinfo"))
-		local ShowArmInfo = tonumber(Player:GetInfo("acf_sus_tool_showarminfo"))
-		local ShowSpringInfo = tonumber(Player:GetInfo("acf_sus_tool_showspringinfo"))
-
-		-- For each plate...
-		local Baseplate = Selections.Plates and Selections.Plates[1]
 		if not IsValid(Baseplate) then return end
-		for PlateIndex, Plate in ipairs(Selections.Plates or EmptyTable) do
-			if not IsValid(Plate) then continue end
-			if PlateIndex == 1 then DrawEntText(Plate, "Baseplate", purple)
-			else DrawEntText(Plate, "Steer plate", cyan) end
 
-			-- For each wheel of the plate...
-			for Wheel, _ in pairs(Selections.PlatesToWheels[Plate] or EmptyTable) do
-				if not IsValid(Wheel) then continue end
-				if ShowWheelInfo == 1 then
-					DrawEntLink(Plate, Wheel, yellow)
-					DrawEntText(Wheel, "Wheel", red)
-				end
+		local Visualizer = ACF.Mobility.Visualizer
+		local Settings   = {
+			IsRigid     = GetNumber("springtype") == 1,
+			ArmType     = GetNumber("armtype"),
+			ArmX        = GetNumber("armx"),
+			ArmY        = GetNumber("army"),
+			ArmZ        = GetNumber("armz"),
+			SpringX     = GetNumber("springx"),
+			SpringY     = GetNumber("springy"),
+			SpringZ     = GetNumber("springz"),
+			ShowWheels  = GetNumber("showwheelinfo") == 1,
+			ShowArms    = GetNumber("showarminfo") == 1,
+			ShowSprings = GetNumber("showspringinfo") == 1,
+		}
 
-				local Mirror = Wheel:GetPos().x < Baseplate:GetPos().x and 1 or -1
-				if ShowSpringInfo == 1 then DrawArm(Wheel, Baseplate, Vector(SpringX, SpringY, SpringZ), blue) end
-				if ShowArmInfo == 1 then
-					if ArmType == 1 then
-						DrawArm(Wheel, Baseplate, Vector(ArmX, ArmY * Mirror, ArmZ), orange)
-						DrawArm(Wheel, Baseplate, Vector(ArmX, -ArmY * Mirror, ArmZ), orange)
-					elseif ArmType == 2 then
-						DrawArm(Wheel, Baseplate, Vector(ArmX, ArmY * Mirror, ArmZ), orange)
-						DrawArm(Wheel, Baseplate, Vector(-ArmX, ArmY * Mirror, ArmZ), orange)
-					elseif ArmType == 3 then
-						DrawArm(Wheel, Baseplate, Vector(-ArmX * math.cos(0), -ArmX * math.sin(0), ArmZ), orange)
-						DrawArm(Wheel, Baseplate, Vector(-ArmX * math.cos(2 * math.pi / 3), -ArmX * math.sin(2 * math.pi / 3), ArmZ), orange)
-						DrawArm(Wheel, Baseplate, Vector(-ArmX * math.cos(4 * math.pi / 3), -ArmX * math.sin(4 * math.pi / 3), ArmZ), orange)
-					end
+		Visualizer.ClearLabels()
+
+		cam.Start3D()
+		render.SetColorMaterialIgnoreZ()
+
+		for _, Plate in ipairs(Selections.Plates) do
+			for Wheel in pairs(IsValid(Plate) and Selections.PlatesToWheels[Plate] or EmptyTable) do
+				if IsValid(Wheel) then DrawWheel(Visualizer, Wheel, Plate, Baseplate, Settings) end
+			end
+		end
+
+		cam.End3D()
+
+		for Index, Plate in ipairs(Selections.Plates) do
+			if IsValid(Plate) then
+				DrawLabel(Visualizer, Plate, Index == 1 and "Baseplate" or "Steer plate")
+
+				for Wheel in pairs(Settings.ShowWheels and Selections.PlatesToWheels[Plate] or EmptyTable) do
+					if IsValid(Wheel) then DrawLabel(Visualizer, Wheel, "Wheel") end
 				end
 			end
 		end
 
-		if IsValid(Selections.ControlPlate) then DrawEntText(Selections.ControlPlate, "Control plate", green) end
+		if IsValid(Selections.ControlPlate) then DrawLabel(Visualizer, Selections.ControlPlate, "Control plate") end
 	end
 
 	-- Toolgun beam will show even if nothing happens serverside. I don't wanna fix this :(...

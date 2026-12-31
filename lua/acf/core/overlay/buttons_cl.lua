@@ -7,20 +7,31 @@ local NumButtons  = 0
 local FirstButton = 1 -- First button of the overlay being drawn
 local Frame       = 0 -- Frame they were last cleared for a new layout
 
+local function Add(Target, X, Y, W, H, OnClick, ...)
+	NumButtons = NumButtons + 1
+
+	local Button = Buttons[NumButtons] or {}
+	Buttons[NumButtons] = Button
+
+	Button.Target, Button.OnClick             = Target, OnClick
+	Button.X, Button.Y, Button.W, Button.H    = X, Y, W, H
+	Button.First, Button.Second, Button.Third = ...
+end
+
 --- Adds the click area of a button at X, Y on the slot being rendered.
 --- @param OnClick function # Called with the target and the arguments after it
 function Overlay.AddButton(Target, X, Y, W, H, OnClick, ...)
 	if not IsValid(Target) then return end -- Previews draw overlays of no entity
 	if Overlay.GetFadeOutTime() > 0 then return end -- Another overlay is already taking its place
 
-	NumButtons = NumButtons + 1
+	Add(Target, X, Y + Overlay.GetSlotY(), W, H, OnClick, ...)
+end
 
-	local Button = Buttons[NumButtons] or {}
-	Buttons[NumButtons] = Button
+--- The same for one drawn by itself, X and Y are where it is on screen. Call it from ACF_OnDrawOverlays.
+function Overlay.AddScreenButton(Target, X, Y, W, H, OnClick, ...)
+	Add(Target, X, Y, W, H, OnClick, ...)
 
-	Button.Target, Button.OnClick              = Target, OnClick
-	Button.X, Button.Y, Button.W, Button.H     = X, Y + Overlay.GetSlotY(), W, H
-	Button.First, Button.Second, Button.Third = ...
+	FirstButton = NumButtons + 1 -- Already placed
 end
 
 --- Moves the buttons of the overlay just laid out to where it is drawn on screen
@@ -43,7 +54,8 @@ function Overlay.ResetButtons()
 	Frame = FrameNumber()
 end
 
-local function GetButtonAt(X, Y)
+--- @return table? # The button at X, Y on screen
+function Overlay.GetButtonAt(X, Y)
 	if FrameNumber() - Frame > 1 then return end -- No longer drawn
 
 	for I = 1, NumButtons do
@@ -58,7 +70,7 @@ end
 hook.Add("GUIMousePressed", "ACF_OverlayButtons", function(Code)
 	if Code ~= MOUSE_LEFT then return end
 
-	local Button = GetButtonAt(gui.MousePos())
+	local Button = Overlay.GetButtonAt(gui.MousePos())
 
 	if not Button then return end
 

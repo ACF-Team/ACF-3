@@ -22,6 +22,8 @@ hook.Add("cfw.contraption.entityRemoved", "ACF_Engine_ContraptionChecks", functi
 			Contraption.Engines[Ent] = nil
 		end
 
+		if IsValid(Ent) then ACF.Hints.Set(Ent, "engine_weak", false) end -- The baseplate it leaves sets it
+
 		Contraption.HasEngines   = next(Contraption.Engines) and true or nil
 		Contraption.TotalEngines = Contraption.HasEngines and 0 or table.Count(Contraption.Engines)
 	end

@@ -113,6 +113,17 @@ do -- MARK: Mobility hints
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
+	Register("engine_weak", {
+		Title  = "Too Weak",
+		Detail = function(Data)
+			return "Engine too weak for this weight, aim for about " .. (Data.Power or "?") .. " kW" ..
+				(Data.IsShared and " in total." or ".")
+		end,
+		Help   = "Most of its power goes into just moving this much weight, so little is left to speed up with. Use a " ..
+			"stronger engine or make the vehicle lighter. Changing the gears won't fix it, they can't add power.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
 	Register("engine_stalled", {
 		Title  = "Stalled",
 		Detail = "Stalled under load.",

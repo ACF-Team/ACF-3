@@ -258,6 +258,15 @@ do -- Ghost entity handling
 
 	local HoldOverlay = {} -- Entities to keep overlay on for
 
+	--- @param Entity entity # One with a DrawOverlay method
+	function ACF.SetOverlayPinned(Entity, Pinned)
+		HoldOverlay[Entity] = Pinned or nil
+	end
+
+	function ACF.IsOverlayPinned(Entity)
+		return HoldOverlay[Entity] == true
+	end
+
 	-- Respects occlusion
 	hook.Add("PreDrawOpaqueRenderables", "ACF_Menu_DrawOverlay", function()
 		local Player = LocalPlayer()
@@ -281,7 +290,7 @@ do -- Ghost entity handling
 			local Entity = Trace.Entity
 			if not IsValid(Entity) then return end
 			if not Entity.DrawOverlay then return end
-			if HoldOverlay[Entity] then HoldOverlay[Entity] = nil else HoldOverlay[Entity] = true end
+			ACF.SetOverlayPinned(Entity, not ACF.IsOverlayPinned(Entity))
 		end
 	end
 end
