@@ -79,7 +79,7 @@ local Inputs = {
 	"Yaw (Aircraft: -1 to 1, nose right is positive. Overrides the mouse aim while non-zero)",
 	"Throttle (Aircraft: 0 to 100. Takes over from the keys once set)",
 	"AimPos (Aircraft: world position to fly towards instead of where the camera looks) [VECTOR]",
-	"Collective (Helicopter: -1 to 1, climb or sink. Holds the height at 0)",
+	"Collective (Helicopter or hot air: -1 to 1, climb or sink. Holds the height at 0)",
 }
 
 local ADDITIONAL_OUTPUTS = {

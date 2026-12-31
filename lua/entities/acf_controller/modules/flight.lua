@@ -366,7 +366,7 @@ local function UpdateGear(SelfTbl)
 	SelfTbl.FlightGearState = Up == table.Count(Gears) and 0 or Down == table.Count(Gears) and 2 or 1
 end
 
--- Hot air balloons: the burners hold the height, W and S or Wire Collective climb and sink when there are no engines on the keys
+-- Hot air balloons: the burners hold the height, the climb and descend keys or Wire Collective climb and sink. So do W and S when there are no engines on them
 local function UpdateBurners(SelfTbl, Base, State, Phys)
 	if not next(SelfTbl.FlightBurners or {}) then return end
 
@@ -376,8 +376,12 @@ local function UpdateBurners(SelfTbl, Base, State, Phys)
 	local Mass   = State.MassProperties.Real.Mass
 	local Asked  = SelfTbl.FlightWire.Collective
 
-	if (not Asked or Asked == 0) and not next(SelfTbl.FlightEngines) then
-		Asked = (GetBindState(SelfTbl, "ThrottleUp") and 1 or 0) - (GetBindState(SelfTbl, "ThrottleDown") and 1 or 0)
+	if not Asked or Asked == 0 then
+		Asked = (GetBindState(SelfTbl, "Climb") and 1 or 0) - (GetBindState(SelfTbl, "Descend") and 1 or 0)
+
+		if Asked == 0 and not next(SelfTbl.FlightEngines) then
+			Asked = (GetBindState(SelfTbl, "ThrottleUp") and 1 or 0) - (GetBindState(SelfTbl, "ThrottleDown") and 1 or 0)
+		end
 	end
 
 	local Want
