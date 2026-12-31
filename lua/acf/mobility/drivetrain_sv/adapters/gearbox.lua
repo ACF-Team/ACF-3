@@ -40,6 +40,8 @@ function Gearbox.New(Entity, Input, Train, System)
 
 	Class:OnBuilt(Object, System)
 
+	EntTbl.ACF_Adapter = Object -- For its driver to read what its wheels hold it at
+
 	return Object
 end
 

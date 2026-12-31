@@ -33,6 +33,17 @@ function ENT:ForgetCommands()
 	self.Commands = nil
 end
 
+--- Input rpm its wheels hold it at in its current gear. Unlike its engines' rpm, this follows a gear change at once,
+--- while a clutch slips for the engines to catch up.
+--- @return number? # nil while it drives nothing or is in no drivetrain
+function ENT:GetLockedRPM()
+	local Adapter = self.ACF_Adapter
+
+	if not Adapter or Adapter.Train ~= self.ACF_Powertrain or Adapter.Train.Stale then return end
+
+	return Adapter:GetLockedRPM()
+end
+
 --- @param Direction number # 1 forward, 0 neutral, -1 backward. One without a reverse gear goes forward instead
 function ENT:SetDirection(Direction)
 	self.ClassData:SetDirection(self, Direction)

@@ -281,6 +281,34 @@ do
 		end
 	end
 
+	-- RPM the engines settle at in a gear of the list, from the gearbox input rpm its wheels hold in the current one
+	local function Predict(Held, Current, Ratios, List, Index)
+		return Held * Current / math.abs(Ratios[List[Index]])
+	end
+
+	-- Shifts by what the wheels hold rather than what the engines turn at, which lags each change while a clutch slips,
+	-- so every gear between would be passed before the engines caught up. Down only to a gear that keeps the engines
+	-- below MaxRPM, so gears further apart than the window don't shift back and forth.
+	local function PickGear(Gearbox, List, Gear, RPM, MinRPM, MaxRPM)
+		local Ratios  = Gearbox.Gears
+		local Current = math.abs(Ratios[List[Gear]] or 0)
+
+		if Current == 0 then return Gear end
+
+		local Held = Gearbox:GetLockedRPM() or RPM
+
+		if Predict(Held, Current, Ratios, List, Gear) > MaxRPM then
+			while Gear < #List and Predict(Held, Current, Ratios, List, Gear) > MaxRPM do Gear = Gear + 1 end
+		else
+			while Gear > 1 and Predict(Held, Current, Ratios, List, Gear) < MinRPM
+				and Predict(Held, Current, Ratios, List, Gear - 1) <= MaxRPM do
+				Gear = Gear - 1
+			end
+		end
+
+		return Gear
+	end
+
 	--- Handles gear shifting
 	function ENT:ProcessDrivetrainLowFreq(SelfTbl)
 		local Gearbox = SelfTbl.ACF_LiveData.Gearbox
@@ -302,24 +330,19 @@ do
 		end
 		if Count > 0 then RPM = RPM / Count end
 
+		local UseReverser = next(SelfTbl.Reversers) ~= nil and not SelfTbl.Reversers[Gearbox]
+		local List = S and not UseReverser and self.ReverseGears or self.ForwardGears
+		Gear = math.Clamp(Gear, 1, #List)
+
 		-- CVTs and automatics shift themselves, so the controller only picks drive or reverse for them
 		if not Gearbox.ClassData.ShiftsItself then
 			local MinRPM, MaxRPM = self:GetShiftMinRPM(), self:GetShiftMaxRPM()
 			if MinRPM == MaxRPM then return end -- Probably not set by the user
 			if self:GetDisableAutoShifter() then return end
-			if RPM > MaxRPM then Gear = Gear + 1
-			elseif RPM < MinRPM then Gear = Gear - 1 end
+			if Gearbox.InGear and List[Gear] then Gear = PickGear(Gearbox, List, Gear, RPM, MinRPM, MaxRPM) end -- Not halfway through a change
 		end
 
-		local UseReverser = next(SelfTbl.Reversers) ~= nil and not SelfTbl.Reversers[Gearbox]
-		local TrueGear = 0
-		if S and not UseReverser then
-			Gear = math.Clamp(Gear, 1, #self.ReverseGears)
-			TrueGear = self.ReverseGears[Gear] or 0
-		else
-			Gear = math.Clamp(Gear, 1, #self.ForwardGears)
-			TrueGear = self.ForwardGears[Gear] or 0
-		end
+		local TrueGear = List[Gear] or 0
 
 		if TrueGear ~= SelfTbl.LastTrueGear then
 			Gearbox:TriggerInput("Gear", TrueGear)
