@@ -141,10 +141,15 @@ end
 local function GetBulletData(Entity, Position)
 	Position = math.floor(Position or 0)
 
-	if Position > 0 and Entity.GetRoundAt then return (Entity:GetRoundAt(Position)) end
-	if Entity.PeekRound then return (Entity:PeekRound()) end
+	local Data = Entity.BulletData
 
-	return Entity.BulletData
+	if Position > 0 and Entity.GetRoundAt then
+		Data = Entity:GetRoundAt(Position)
+	elseif Entity.PeekRound then
+		Data = Entity:PeekRound()
+	end
+
+	return Data
 end
 
 -- Type check for the optional crate position the round data functions take

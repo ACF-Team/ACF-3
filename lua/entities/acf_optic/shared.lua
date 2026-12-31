@@ -29,5 +29,14 @@ function ENT:GetLensPos(Dir)
 	return self:GetPivot() + Dir * self:BoundingRadius()
 end
 
-function ENT:LocalToWorldDir(Dir) return (LocalToWorld(Dir, angle_zero, vector_origin, self:GetAngles())) end
-function ENT:WorldToLocalDir(Dir) return (WorldToLocal(Dir, angle_zero, vector_origin, self:GetAngles())) end
+function ENT:LocalToWorldDir(Dir)
+	local Pos = LocalToWorld(Dir, angle_zero, vector_origin, self:GetAngles())
+
+	return Pos
+end
+
+function ENT:WorldToLocalDir(Dir)
+	local Pos = WorldToLocal(Dir, angle_zero, vector_origin, self:GetAngles())
+
+	return Pos
+end

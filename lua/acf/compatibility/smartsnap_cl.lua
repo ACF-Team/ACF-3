@@ -11,7 +11,9 @@ local function GetSetting(Name)
 		if IsValid(Entity) and Entity.IsACFBaseplate then return 1 end
 	end
 
-	return GetConVarNumber(Name)
+	local ConVar = GetConVar(Name)
+
+	return ConVar and ConVar:GetFloat() or 0
 end
 
 local function Attach()
@@ -19,7 +21,7 @@ local function Attach()
 
 	if not isfunction(Paint) then return end
 
-	setfenv(Paint, setmetatable({ GetConVarNumber = GetSetting }, { __index = _G, __newindex = _G }))
+	setfenv(Paint, setmetatable({ ["GetConVarNumber"] = GetSetting }, { __index = _G, __newindex = _G }))
 end
 
 hook.Add("InitPostEntity", "ACF_SmartSnap", Attach)
