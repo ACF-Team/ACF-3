@@ -133,7 +133,7 @@ do	-- Overlay/networking for that
 
 		if ClassData.BreechConfigs and Length > 0 then
 			local BreechIndex = self:GetNW2Int("BreechIndex", 1)
-			local Caliber = self:GetNW2Float("Caliber", 0)
+			local Caliber = self:GetNW2Float("BreechCaliber", 0)
 			local Depth = -Length / ACF.InchToCm / 2
 
 			local Scale = Caliber / ClassData.BreechConfigs.MeasuredCaliber

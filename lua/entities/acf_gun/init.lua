@@ -19,6 +19,7 @@ local Classes     	= ACF.Classes
 local Utilities   	= ACF.Utilities
 local Clock       	= Utilities.Clock
 local Sounds      	= Utilities.Sounds
+local Launchers   	= ACF.Launchers
 local TimerCreate 	= timer.Create
 local TimerRemove 	= timer.Remove
 local TraceLine 	= util.TraceLine
@@ -42,6 +43,8 @@ local function UpdateTotalAmmo(Entity)
 			Total = Total + Crate:CountSelectedRounds()
 		end
 	end
+
+	Total = Total + math.max(Entity.Magazine:Count() - 1, 0) -- The rounds waiting behind the chambered one
 
 	Entity.TotalAmmo = Total
 
@@ -67,8 +70,8 @@ local function CheckRestockable(v, Gun)
 	return CheckValid(v, Gun) and v:CanRestock()
 end
 
-local function CheckUnloadable(v, Gun)
-	return CheckValid(v, Gun) and v:CanRestock() and v:CanReturnRound(Gun.BulletData)
+local function CheckUnloadable(v, Gun, BulletData)
+	return CheckValid(v, Gun) and v:CanRestock() and v:CanReturnRound(BulletData)
 end
 
 local ENT_UpdateLoadMod
@@ -469,6 +472,10 @@ do -- Spawn and Update functions --------------------------------
 		self.CurrentShot        = 0
 		self.TotalAmmo          = 0
 		self.BulletData         = EMPTY
+		self.Magazine           = Launchers.CreateMagazine()
+		self.ProfileKeys        = {} -- Network keys each round profile's last round wrote
+		self.ProfileRounds      = {} -- The magazine round last put on each profile
+		self.NextProfile        = 0
 		self.TurretLink         = false
 		self.HasInitialLoaded   = false
 
@@ -923,6 +930,8 @@ do -- Metamethods --------------------------------
 				return
 			end
 
+			SelfTbl.Magazine:Take() -- Before the bullet exists, as it can get this gun unloaded
+
 			-- Call muzzle effect BEFORE creating bullets to avoid effect throttling
 			-- (FL ammo can create 64+ bullet effects which may saturate the effect queue)
 			self:MuzzleEffect()
@@ -946,18 +955,12 @@ do -- Metamethods --------------------------------
 				ACF.Overpressure(ENTITY.LocalToWorld(self, SelfTbl.Muzzle) - ENTITY.GetForward(self) * 5, Energy, BulletData.Owner, self, ENTITY.GetForward(self), 30)
 			end
 
-			if SelfTbl.MagSize then -- Mag-fed
-				SelfTbl.CurrentShot = SelfTbl.CurrentShot - 1
+			-- Belt feds have no magazine, UpdateTotalAmmo tracks their CurrentShot
+			if not SelfTbl.IsBelted then SelfTbl.CurrentShot = SelfTbl.Magazine:Count() end
 
-				if SelfTbl.CurrentShot > 0 then -- Not empty
-					self:Chamber()
-				else -- Reload the magazine
-					self:Load()
-				end
-			elseif SelfTbl.IsBelted then -- Belt-fed: no magazine, chamber from any linked crate
-				self:Chamber() -- CurrentShot tracked by UpdateTotalAmmo
-			else -- Single-shot/Manually loaded
-				SelfTbl.CurrentShot = 0 -- We only have one shot, so shooting means we're at 0
+			if SelfTbl.MagSize and SelfTbl.CurrentShot == 0 then -- Reload the magazine
+				self:Load()
+			else
 				self:Chamber()
 			end
 		end
@@ -1051,13 +1054,79 @@ do -- Metamethods --------------------------------
 			return Crate
 		end
 
+		-- Fills the magazine from the linked crates, a gun without one holds a single round
+		local function FillMagazine(Entity, SelfTbl)
+			local Magazine = SelfTbl.Magazine
+			local Pos      = ENTITY.GetPos(Entity)
+
+			for _ = Magazine:Count() + 1, SelfTbl.MagSize or 1 do
+				local Crate = Entity:FindNextCrate(SelfTbl.CurrentCrate, CheckConsumable, Entity)
+
+				if not IsValid(Crate) or CheckCrate(Entity, Crate, Pos) then break end
+
+				SelfTbl.CurrentCrate = Crate
+
+				Magazine:Add(Launchers.OwnRound(Entity, Crate, Crate:TakeRound(SelfTbl.MagSize ~= nil)))
+			end
+		end
+
+		-- Puts the rounds in the magazine back into the linked crates, the ones that don't fit are lost
+		local function ReturnMagazine(Entity, SelfTbl)
+			local Groups = SelfTbl.Magazine:Clear()
+
+			for Index = #Groups, 1, -1 do -- The next round to fire goes last, as crates give out the last one returned first
+				local Source = Groups[Index].Round.Source
+				local Count  = Groups[Index].Count
+
+				while Count > 0 do
+					SelfTbl.FreeCrate = Entity:FindNextCrate(SelfTbl.FreeCrate, CheckUnloadable, Entity, Source)
+
+					if not IsValid(SelfTbl.FreeCrate) then break end
+
+					Count = Count - SelfTbl.FreeCrate:ReturnRounds(Source, Count)
+				end
+			end
+		end
+
+		-- The next round to load, nil if there is none left
+		local function TakeNextRound(Entity, SelfTbl)
+			if not SelfTbl.IsBelted then
+				if not SelfTbl.Magazine:Peek() then FillMagazine(Entity, SelfTbl) end
+
+				local Round = SelfTbl.Magazine:Peek()
+
+				return Round and Round.BulletData
+			end
+
+			local Crate = Entity:FindNextCrate(SelfTbl.CurrentCrate, CheckConsumable, Entity)
+
+			if not IsValid(Crate) or CheckCrate(Entity, Crate, ENTITY.GetPos(Entity)) then return end
+
+			SelfTbl.CurrentCrate = Crate
+
+			return (Crate:TakeRound(true))
+		end
+
+		local function SetEmpty(Entity, SelfTbl)
+			SelfTbl.Magazine:Clear()
+			SelfTbl.MagazineReloading = false
+
+			SelfTbl.CurrentShot = 0
+			SelfTbl.BulletData  = EMPTY
+
+			Entity:SetState("Empty")
+
+			WireLib.TriggerOutput(Entity, "Ammo Type", "Empty")
+			WireLib.TriggerOutput(Entity, "Shots Left", 0)
+		end
+
 		function ENT:Unload(Reload)
 			local SelfTbl = ENTITY.GetTable(self)
 
 			if SelfTbl.State == "Unloading" then return end -- Don't unload while unloading
 			if SelfTbl.BulletData == EMPTY then return end -- If it's empty, we're already unloading, or something went wrong
-			SelfTbl.FreeCrate = self:FindNextCrate(SelfTbl.FreeCrate, CheckUnloadable, self)
-			if IsValid(SelfTbl.FreeCrate) then SelfTbl.FreeCrate:ReturnRound(SelfTbl.BulletData) end -- Put a shell back in the crate, if possible
+
+			ReturnMagazine(self, SelfTbl)
 
 			local IdealTime, Manual = ACF.CalcReloadTimeMag(SelfTbl.Caliber, SelfTbl.ClassData, SelfTbl.WeaponData, SelfTbl.BulletData, self)
 			if SelfTbl.TargetReloadTime then IdealTime = math.max(IdealTime, SelfTbl.TargetReloadTime) end
@@ -1096,15 +1165,13 @@ do -- Metamethods --------------------------------
 
 			if SelfTbl.State == "Unloading" then return end -- Don't chamber while unloading
 
-			local Crate = self:FindNextCrate(SelfTbl.CurrentCrate, CheckConsumable, self)
-
 			-- A disabled gun goes empty rather than staying mid-load, firing retries the load once it is enabled
-			if not SelfTbl.Disabled and IsValid(Crate) and not CheckCrate(self, Crate, ENTITY.GetPos(self)) then -- Have a crate, start loading
-				self:SetState("Loading") -- Set our state to loading
-				local BulletData = Crate:TakeRound(SelfTbl.MagSize ~= nil or SelfTbl.IsBelted) -- Take one round of ammo out of the current crate (Must be called *after* setting the state to loading)
+			local BulletData = not SelfTbl.Disabled and TakeNextRound(self, SelfTbl)
 
-				SelfTbl.CurrentCrate = Crate
-				ENTITY.SetNW2Int(self, "CurCrate", ENTITY.EntIndex(SelfTbl.CurrentCrate))
+			if BulletData then -- Have a round, start loading
+				self:SetState("Loading") -- Set our state to loading
+
+				if IsValid(SelfTbl.CurrentCrate) then ENTITY.SetNW2Int(self, "CurCrate", ENTITY.EntIndex(SelfTbl.CurrentCrate)) end
 
 				local IdealTime, Manual = ACF.CalcReloadTime(SelfTbl.Caliber, SelfTbl.ClassData, SelfTbl.WeaponData, BulletData, self)
 				if SelfTbl.TargetReloadTime then IdealTime = math.max(IdealTime, SelfTbl.TargetReloadTime) end
@@ -1119,7 +1186,7 @@ do -- Metamethods --------------------------------
 				WireLib.TriggerOutput(self, "Shots Left", SelfTbl.CurrentShot)
 
 				ENTITY.SetNW2Int(self, "Length", SelfTbl.BulletData.RoundLength or (SelfTbl.BulletData.PropLength + SelfTbl.BulletData.ProjLength))
-				ENTITY.SetNW2Float(self, "Caliber", SelfTbl.BulletData.Caliber)
+				ENTITY.SetNW2Float(self, "BreechCaliber", SelfTbl.BulletData.Caliber)
 				ENTITY.SetNW2Int(self, "BreechIndex", SelfTbl.BreechIndex or 1)
 
 				local ReloadLoop = function(Config)
@@ -1147,11 +1214,9 @@ do -- Metamethods --------------------------------
 					if IsValid(self) then
 						local SelfTbl = ENTITY.GetTable(self)
 						if SelfTbl.BulletData then
-							if SelfTbl.State == "Unloading" then return end -- Don't chamber while unloading
-							-- Belt feds have no magazine to refill; UpdateTotalAmmo owns their CurrentShot
-							if SelfTbl.CurrentShot == 0 and not SelfTbl.IsBelted then
-								SelfTbl.CurrentShot = math.min(SelfTbl.MagSize or 1, SelfTbl.TotalAmmo)
-							end
+							if SelfTbl.State ~= "Loading" then return end -- Unloaded in the meantime
+							-- Belt feds have no magazine; UpdateTotalAmmo owns their CurrentShot
+							if not SelfTbl.IsBelted then SelfTbl.CurrentShot = SelfTbl.Magazine:Count() end
 
 							SelfTbl.NextFire = nil
 
@@ -1177,14 +1242,7 @@ do -- Metamethods --------------------------------
 					self, ReloadLoop, ReloadFinish, {MinTime = 1.0,	MaxTime = 3.0, Progress = 0, Goal = IdealTime}
 				)
 			else -- No available crate to pull ammo from, out of ammo!
-				self:SetState("Empty")
-				SelfTbl.MagazineReloading = false
-
-				SelfTbl.CurrentShot = 0
-				SelfTbl.BulletData  = EMPTY
-
-				WireLib.TriggerOutput(self, "Ammo Type", "Empty")
-				WireLib.TriggerOutput(self, "Shots Left", 0)
+				SetEmpty(self, SelfTbl)
 			end
 		end
 
@@ -1195,14 +1253,7 @@ do -- Metamethods --------------------------------
 
 			-- Can't load while disabled or without having ammo being provided
 			if SelfTbl.Disabled or not IsValid(Crate) or CheckCrate(self, Crate, ENTITY.GetPos(self)) then
-				self:SetState("Empty")
-				SelfTbl.MagazineReloading = false
-
-				SelfTbl.CurrentShot = 0
-				SelfTbl.BulletData  = EMPTY
-
-				WireLib.TriggerOutput(self, "Ammo Type", "Empty")
-				WireLib.TriggerOutput(self, "Shots Left", 0)
+				SetEmpty(self, SelfTbl)
 
 				return false
 			end
@@ -1211,7 +1262,7 @@ do -- Metamethods --------------------------------
 
 			SelfTbl.CurrentCrate = Crate
 			ENTITY.SetNW2Int(self, "Length", SelfTbl.BulletData.RoundLength or (SelfTbl.BulletData.PropLength + SelfTbl.BulletData.ProjLength))
-			ENTITY.SetNW2Int(self, "Caliber", SelfTbl.BulletData.Caliber)
+			ENTITY.SetNW2Float(self, "BreechCaliber", SelfTbl.BulletData.Caliber)
 			ENTITY.SetNW2Int(self, "BreechIndex", SelfTbl.BreechIndex or 1)
 
 			self:SetState("Loading")

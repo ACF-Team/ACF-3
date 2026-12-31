@@ -138,16 +138,21 @@ do -- MARK: Round access
 		return FindReturnKind(self, BulletData) ~= nil
 	end
 
-	--- Puts a round back into the crate, among the rounds of its kind
-	function ENT:ReturnRound(BulletData)
+	--- Puts up to Amount of the same round back into the crate, among the rounds of its kind
+	--- @return number # How many of them fit
+	function ENT:ReturnRounds(BulletData, Amount)
 		local Index, Kind = FindReturnKind(self, BulletData)
 
-		if not Index then return end
+		if not Index then return 0 end
 
-		Kind.Count     = Kind.Count + 1
+		local Returned = math.min(Amount, Kind.Target - Kind.Count)
+
+		Kind.Count     = Kind.Count + Returned
 		self.CycleKind = Index -- An unloaded round is loaded again before the cycle moves on
 
-		self:Consume(-1)
+		self:Consume(-Returned)
+
+		return Returned
 	end
 
 	--- Matches the kind counts to an amount of rounds: rounds in fill from the bottom, rounds out go from the top

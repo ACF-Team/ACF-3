@@ -1,33 +1,7 @@
-local ACF     = ACF
-local Classes = ACF.Classes
-local Empty   = {}
-
-local NW_DEFAULTS = { SetNW2String = "", SetNW2Float = 0, SetNW2Int = 0 } -- What clients read when a key was never set
-
--- Ammo types write their client data with SetNW2*, this redirects it to keys suffixed with the profile.
--- Keys an earlier round on the profile wrote and this one doesn't are reset, or clients would read them as this round's
-local function NetworkProfile(Entity, Ammo, BulletData, Profile)
-	local Suffix  = ACF.GetCrateNWSuffix(Profile)
-	local Earlier = Entity.ProfileKeys[Profile] or Empty
-	local Written = {}
-	local Proxy   = {}
-
-	for Setter in pairs(NW_DEFAULTS) do
-		Proxy[Setter] = function(_, Key, Value)
-			Entity[Setter](Entity, Key .. Suffix, Value)
-
-			Written[Key] = Setter
-		end
-	end
-
-	Ammo:Network(Proxy, BulletData)
-
-	for Key, Setter in pairs(Earlier) do
-		if not Written[Key] then Entity[Setter](Entity, Key .. Suffix, NW_DEFAULTS[Setter]) end
-	end
-
-	Entity.ProfileKeys[Profile] = Written
-end
+local ACF       = ACF
+local Classes   = ACF.Classes
+local Launchers = ACF.Launchers
+local Empty     = {}
 
 local function GetCrateModel(Entity, Ammo, BulletData)
 	local Weapon = not Entity.ClassData.IsScalable and Entity.WeaponData or nil
@@ -122,12 +96,11 @@ do -- MARK: Building
 		for Index, Name in ipairs(ACF.NameRoundKinds(CustomNames, AutoNames)) do Kinds[Index].Name = Name end
 	end
 
-	-- Read by ACF.GetKindColor, -1 follows the color under it
 	local function NetworkKindColor(Entity, Index, Ammo)
-		local Suffix = ACF.GetCrateNWSuffix(Index - 1)
+		local Tracer = Ammo.OverrideTracerColor and Ammo.TracerColor or -1
+		local Smoke  = Ammo.OverrideSmokeColor and Ammo.SmokeColor or -1
 
-		Entity:SetNW2Int("TracerColor" .. Suffix, Ammo.OverrideTracerColor and Ammo.TracerColor or -1)
-		Entity:SetNW2Int("SmokeColor" .. Suffix, Ammo.OverrideSmokeColor and Ammo.SmokeColor or -1)
+		Launchers.NetworkRoundColors(Entity, Index - 1, Tracer, Smoke)
 	end
 
 	--- Sets the "Tracer" or "Smoke" color of a kind of round, Override false makes it follow the color under it again.
@@ -165,7 +138,7 @@ do -- MARK: Building
 			Kind.Bodygroup = GetCrateModel(Entity, Ammo, BulletData).Bodygroup or 0
 			Kind.Count     = 0 -- The rounds are dealt out again, so a new mix applies straight away
 
-			NetworkProfile(Entity, Ammo, BulletData, Index - 1)
+			Launchers.NetworkRound(Entity, Ammo, BulletData, Index - 1)
 			NetworkKindColor(Entity, Index, Ammo)
 		end
 	end
