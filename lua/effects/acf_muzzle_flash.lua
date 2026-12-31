@@ -9,6 +9,7 @@ local TraceData   = { start = true, endpos = true, mask = MASK_SOLID_BRUSHONLY +
 local SmokeTint   = Color(238, 237, 234)
 local WaterTint   = Color(220, 225, 228)
 local Up          = Vector(0, 0, 1)
+local Opacity     = 0.35 -- Smoke and dust only, any thicker hides the gunner's target
 
 -- Parented entities report no velocity on the client, the root of the parent chain does
 local function GetVelocity(Entity)
@@ -76,7 +77,7 @@ local function GroundEffect(Gun, Pos, Forward, Size, Life, Count)
 	local Base = Colors[Trace.MatType] or Colors.Default
 	local Tint = IsWater and WaterTint or Color(math.min(Base.r * 1.5 + 40, 255), math.min(Base.g * 1.5 + 40, 255), math.min(Base.b * 1.5 + 40, 255))
 
-	SetControlPoints(Effect, Size, Life, Count * math.Clamp(Strength, 0.5, 1), math.Clamp(Strength * 1.5, 0.3, 1),
+	SetControlPoints(Effect, Size, Life, Count * math.Clamp(Strength, 0.5, 1), math.Clamp(Strength * 1.5, 0.3, 1) * Opacity,
 		GetLitColor(Tint, Trace.HitPos + Normal * 32), vector_origin)
 end
 
@@ -141,7 +142,7 @@ function EFFECT:Init(Data)
 			or CreateParticleSystem(Gun, ClassData.MuzzleFlash, PATTACH_ABSORIGIN_FOLLOW)
 
 		if Effect then
-			SetControlPoints(Effect, Size, Life, Count, 1, GetLitColor(SmokeTint, MuzzlePos), GetVelocity(Gun))
+			SetControlPoints(Effect, Size, Life, Count, Opacity, GetLitColor(SmokeTint, MuzzlePos), GetVelocity(Gun))
 		end
 
 		-- Only the bigger guns light up their surroundings, small arms fire too often for it to be worth it

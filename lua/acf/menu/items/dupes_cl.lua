@@ -1,17 +1,7 @@
 local DefaultDescription = [[
-!Some vehicles may not have everything listed below!
-
 Look at baseplate or wheels with physgun and press R to unfreeze. Then press ALT + E anywhere on the vehicle to enter.
 
-W/A/S/D/Space for movement and brakes
-R to toggle turret lock
-Mouse3 for ballistic computer lase
-F for radar lock
-
-Mouse1 for primary weapon
-Mouse2 for secondary weapon
-Left Alt for tertiary weapon
-Shift for smokes
+Uses your AIO keybinds
 
 Number 1/2/3/... to select the next ammo type to load, double press to force a reload
 ]]
@@ -148,6 +138,16 @@ local function BuildBrowser()
 		Browser:Remove()
 	end
 
+	-- As on the AIO controller's menu page
+	local Rebind = vgui.Create("DButton", SideColumn)
+	Rebind:Dock(BOTTOM)
+	Rebind:DockMargin(0, 0, 0, 5)
+	Rebind:SetText("View/Change AIO Keybinds")
+	Rebind:SetFont("ACF_Dupe_Control")
+	Rebind:SetTall(ElemH)
+
+	function Rebind:DoClick() ACF.OpenControllerBindsMenu() end
+
 	local SideScroll = vgui.Create("DScrollPanel", SideColumn)
 	SideScroll:Dock(FILL)
 
@@ -158,7 +158,7 @@ local function BuildBrowser()
 	InfoPanel:Dock(TOP)
 
 	-- What the tiles don't show
-	local InfoContent, InfoCat = InfoPanel:AddCollapsible("Extra Information", true)
+	local InfoContent, InfoCat = InfoPanel:AddCollapsible("Extra Information", false)
 	InfoCat.Header:SetFont("ACF_Dupe_Title")
 	InfoCat.Header:SetTall(CollH)
 	local Labels = {}
@@ -299,7 +299,7 @@ local function BuildBrowser()
 			Panel:InvalidateLayout(true) -- What DImageButton does by default
 			ShowInfo(dupe)
 		end
-		local Cost = "$" .. math.Round(tonumber(dupe.cost))
+		local Cost = math.Round(tonumber(dupe.cost)) .. "p"
 
 		-- Shorten names that would run into the cost
 		surface.SetFont("ACF_Dupe_Label")
@@ -312,7 +312,10 @@ local function BuildBrowser()
 			Name = Name .. "..."
 		end
 
-		local Preview = dupe.preview ~= "" and markup.Parse("<font=ACF_Dupe_Label><colour=255,255,255>" .. markup.Escape(dupe.preview) .. "</colour></font>", sz - 10)
+		-- The preview, then the controls. Packs only describe controls that differ from the AIO controller's
+		local Controls = dupe.description ~= "" and dupe.description or "Uses your AIO keybinds"
+		local Text = (dupe.preview ~= "" and dupe.preview .. "\n\n" or "") .. Controls
+		local Preview = markup.Parse("<font=ACF_Dupe_Label><colour=255,255,255>" .. markup.Escape(Text) .. "</colour></font>", sz - 10)
 		local Fade = 0
 
 		local Bars, LabelW, ValueW = {}, 0, 0
@@ -320,7 +323,7 @@ local function BuildBrowser()
 			local Points = tonumber(dupe[Bar.Column])
 			if not Points then continue end -- Not measured yet
 
-			local Value = "$" .. math.Round(Points)
+			local Value = math.Round(Points) .. "p"
 			local Share = math.Clamp(Points / math.max(tonumber(dupe.cost), 1), 0, 1)
 			Bars[#Bars + 1] = { Label = Bar.Label, Color = Bar.Color, Value = Value, Share = Share }
 			LabelW = math.max(surface.GetTextSize(Bar.Label), LabelW)
@@ -328,10 +331,10 @@ local function BuildBrowser()
 		end
 		Icon.m_Image.PaintOver = function(_, w, h) -- On the image, as selecting replaces the button's PaintOver
 			Fade = math.Approach(Fade, Icon:IsHovered() and 1 or 0, RealFrameTime() * 5) -- Takes 0.2 s each way
-			if (Preview or Bars[1]) and Fade > 0 then
+			if Fade > 0 then
 				surface.SetDrawColor(0, 0, 0, 180 * Fade)
 				surface.DrawRect(0, StripH, w, h - StripH * 2)
-				if Preview then Preview:Draw(5, StripH + 4, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 255 * Fade) end
+				Preview:Draw(5, StripH + 4, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP, 255 * Fade)
 
 				-- Stacked against the bottom strip
 				local Alpha = 255 * Fade
