@@ -48,6 +48,26 @@ function Tuning.GetForbidden(Changes)
 	end
 end
 
+--- Updates engines and gearboxes, keeping their links.
+--- @param Changes table # Menu data by entity
+function Tuning.Update(Changes)
+	local Links = {}
+
+	for Entity in pairs(Changes) do
+		if Entity:GetClass() == "acf_gearbox" then table.Add(Links, Mobility.GetLinks(Entity)) end
+	end
+
+	for Entity, Data in pairs(Changes) do
+		local Ratio = Entity.CVTRatio
+
+		ACF.Entities.Update(Entity, Data)
+
+		Entity.CVTRatio = Ratio -- An update forgets the one a chip has set
+	end
+
+	Mobility.RestoreLinks(Links) -- One may not have held while its other end was still to change
+end
+
 --- Changes every gearbox whose settings differ. Checks all of them first, so it either changes them all or nothing.
 --- @param Old table # Settings by gearbox, as they are
 --- @param New table # As they should be
@@ -55,27 +75,15 @@ end
 function Tuning.Apply(Old, New)
 	if not Tuning.CanKeepLinks(New) then return { Title = "Can't change the gearbox sizes", Text = BENDS } end
 
-	local Changes, Links = {}, {}
+	local Changes = {}
 
 	for Gearbox, Own in pairs(New) do
-		if not ACF.SameData(Own, Old[Gearbox]) then
-			Changes[Gearbox] = GetData(Gearbox, Own)
-
-			table.Add(Links, Mobility.GetLinks(Gearbox))
-		end
+		if not ACF.SameData(Own, Old[Gearbox]) then Changes[Gearbox] = GetData(Gearbox, Own) end
 	end
 
 	local Forbidden = Tuning.GetForbidden(Changes)
 
 	if Forbidden then return { Title = "Can't change the gearboxes", Text = Forbidden } end
 
-	for Gearbox, Data in pairs(Changes) do
-		local Ratio = Gearbox.CVTRatio
-
-		ACF.Entities.Update(Gearbox, Data)
-
-		Gearbox.CVTRatio = Ratio -- An update forgets the one a chip has set
-	end
-
-	Mobility.RestoreLinks(Links) -- One may not have held while its other end was still to change
+	Tuning.Update(Changes)
 end

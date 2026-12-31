@@ -86,15 +86,16 @@ end
 --- @param Upgrades boolean # Whether engines may grow into the room around them
 --- @return table? # Lists of what was Done and what is left Todo
 --- @return table? # Why nothing was, see GetVehicle
+--- @return table? # What changed as it was before, for Restore
 function Tuning.Fix(Entity, Speed, Resizes, Upgrades)
 	local Vehicle, Refusal = Tuning.GetVehicle(Entity)
 
 	if not Vehicle then return nil, Refusal end
 
+	local Saved             = Tuning.Save(Vehicle)
 	local Upgraded, Blocked = {}, {}
-	local Sizes             = Upgrades and Tuning.GrowEngines(Vehicle, Upgraded, Blocked) or {}
 
-	if next(Sizes) then Vehicle = Tuning.GetVehicle(Entity) end
+	if Upgrades and Tuning.GrowEngines(Vehicle, Upgraded, Blocked) then Vehicle = Tuning.GetVehicle(Entity) end
 
 	local Old = Vehicle.Settings
 
@@ -109,7 +110,7 @@ function Tuning.Fix(Entity, Speed, Resizes, Upgrades)
 	local Problem = Tuning.Apply(Old, New)
 
 	if Problem then
-		Tuning.RestoreEngines(Sizes)
+		Tuning.Restore(Saved)
 
 		return nil, Problem
 	end
@@ -122,5 +123,5 @@ function Tuning.Fix(Entity, Speed, Resizes, Upgrades)
 
 	if not Suffices then table.insert(Todo, 1, SHORT) end
 
-	return { Done = Done, Todo = Todo }
+	return { Done = Done, Todo = Todo }, nil, Tuning.GetChanged(Saved)
 end

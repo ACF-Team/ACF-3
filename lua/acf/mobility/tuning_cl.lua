@@ -73,7 +73,7 @@ do -- MARK: Window
 		Frame.Speed = Speed
 
 		Panel:AddButton("Fix It!", function() Ask(Frame.Target, math.Round(Speed:GetValue()), Resizes:GetChecked(), Upgrades:GetChecked()) end)
-		Panel:AddHelp("This feature is experimental! Any changes made cannot be undone.")
+		Panel:AddHelp("This feature is experimental!")
 	end
 
 	local function Open(Target, Data)

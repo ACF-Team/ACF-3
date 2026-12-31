@@ -198,9 +198,9 @@ do -- MARK: Growing
 	--- @param Vehicle table # From GetVehicle, outdated after this
 	--- @param Done table # Gets a line for those that grew
 	--- @param Todo table # And for those that couldn't
-	--- @return table # Sizes before, by engine that grew
+	--- @return boolean # Whether any grew
 	function Tuning.GrowEngines(Vehicle, Done, Todo)
-		local Before = {}
+		local Grew = false
 
 		for _, Engines in ipairs(GetGroups(Vehicle)) do
 			local Old                  = Engines[1]:GetEngine():GetSize()
@@ -217,12 +217,9 @@ do -- MARK: Growing
 				if Forbidden then
 					Todo[#Todo + 1] = ("Can't upgrade your %s: %s"):format(Label, Forbidden)
 				else
-					for Engine, Data in pairs(Changes) do
-						ACF.Entities.Update(Engine, Data)
+					Tuning.Update(Changes)
 
-						Before[Engine] = Old
-					end
-
+					Grew            = true
 					Done[#Done + 1] = ("Upgraded your %s to the biggest that fits, %s."):format(Label, Engines[1].Name)
 				end
 			elseif Blocker then
@@ -230,11 +227,6 @@ do -- MARK: Growing
 			end
 		end
 
-		return Before
-	end
-
-	--- @param Sizes table # From GrowEngines
-	function Tuning.RestoreEngines(Sizes)
-		for Engine, Size in pairs(Sizes) do ACF.Entities.Update(Engine, GetData(Engine, Size)) end
+		return Grew
 	end
 end

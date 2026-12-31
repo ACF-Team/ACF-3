@@ -38,9 +38,11 @@ local function GetAnswer(Player, Entity, Speed, Resizes, Upgrades)
 	local Suggested, Most, Least = Tuning.GetSpeeds(Vehicle)
 
 	if Speed > 0 then
-		local Result, Problem = Tuning.Fix(Entity, math.Clamp(Speed, Least, Most), Resizes, Upgrades)
+		local Result, Problem, Changed = Tuning.Fix(Entity, math.Clamp(Speed, Least, Most), Resizes, Upgrades)
 
 		if not Result then return { Refusal = Problem } end
+
+		Tuning.AddUndo(Player, Changed)
 
 		Result.Most = select(2, Tuning.GetSpeeds(Tuning.GetVehicle(Entity)))
 
