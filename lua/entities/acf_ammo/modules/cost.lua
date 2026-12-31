@@ -3,16 +3,11 @@
 
 -- Cost of one round of a kind the crate holds. Per-round so a big crate can't dilute the seeker's cost away.
 local function GetRoundCost(Entity, Kind)
-	local Cost = Kind.Ammo:GetCost(Kind.BulletData)
+	local Ammo = Kind.Ammo
+	local Cost = Ammo:GetCost(Kind.BulletData)
 
-	if Entity.IsMissileAmmo then
-		if Entity.GuidanceData then
-			Cost = Cost + Entity.GuidanceData:GetCost()
-		end
-
-		if Entity.FuzeData then
-			Cost = Cost + Entity.FuzeData:GetCost()
-		end
+	if Entity.IsMissileAmmo or ACF.Missiles.IsGuidedRound(Ammo) then
+		Cost = Cost + Ammo.Weapon.Guidance:GetCost() + Ammo.Weapon.Fuze:GetCost()
 	end
 
 	return Cost

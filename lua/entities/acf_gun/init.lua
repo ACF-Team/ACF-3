@@ -930,18 +930,18 @@ do -- Metamethods --------------------------------
 				return
 			end
 
-			SelfTbl.Magazine:Take() -- Before the bullet exists, as it can get this gun unloaded
+			local Round = SelfTbl.Magazine:Take() -- Before the bullet exists, as it can get this gun unloaded
 
 			-- Call muzzle effect BEFORE creating bullets to avoid effect throttling
 			-- (FL ammo can create 64+ bullet effects which may saturate the effect queue)
 			self:MuzzleEffect()
 			self:Recoil()
 
-			-- Set in air if GLATGM is used
-			local GLATGM = AmmoType:Create(self, BulletData)
-			if IsValid(GLATGM) and Classes.GetTypeName(AmmoType) == "ACF.Ammunition.GLATGM" then
+			-- Only rounds with a body return it
+			local Missile = (Round and Round.Ammo or AmmoType):Create(self, BulletData)
+			if IsValid(Missile) then
 				WireLib.TriggerOutput(self, "In Air", 1)
-				GLATGM:CallOnRemove("GunResetInAir", function()
+				Missile:CallOnRemove("GunResetInAir", function()
 					if IsValid(self) then WireLib.TriggerOutput(self, "In Air", 0) end
 				end)
 			end

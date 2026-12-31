@@ -125,8 +125,6 @@ local function Build(Menu, Contexts)
 		MissilePreview:UpdateSettings(Data.Preview)
 		MissileInfo:SetText(GetMissileText(Data))
 
-		Menu.AmmoBase.MissileData = Data
-
 		ACF.UpdateAmmoMenu(Menu)
 	end
 

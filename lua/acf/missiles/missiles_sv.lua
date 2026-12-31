@@ -1,4 +1,5 @@
 local ACF            = ACF
+local Ballistics     = ACF.Ballistics
 local Missiles       = ACF.Missiles
 local Classes        = ACF.Classes
 local Clock          = ACF.Utilities.Clock
@@ -28,6 +29,8 @@ local function SetupRound(Missile, Spec)
 	BulletData.Gun    = Missile
 	BulletData.Filter = Missile.Filter
 
+	BulletData.DetonatorAngle = 91 -- Missiles don't ricochet
+
 	Missile.RoundData  = Ammo
 	Missile.BulletData = BulletData
 
@@ -39,9 +42,14 @@ local function SetupRound(Missile, Spec)
 
 	Ammo:Network(Missile, BulletData)
 
-	local Guidance   = Missiles.CloneInstance(Spec.Guidance)
-	local Fuze       = Missiles.CloneInstance(Spec.Fuze)
-	local Navigation = Missiles.CloneInstance(Spec.Navigation)
+	Missiles.SetupSeeker(Missile, Spec.Guidance, Spec.Fuze, Spec.Navigation)
+end
+
+--- Internal: gives a missile its own copies of a guidance, fuze and navigation
+function Missiles.SetupSeeker(Missile, Guidance, Fuze, Navigation)
+	Guidance   = Missiles.CloneInstance(Guidance)
+	Fuze       = Missiles.CloneInstance(Fuze)
+	Navigation = Navigation and Missiles.CloneInstance(Navigation)
 
 	if Guidance.OnFirst then Guidance:OnFirst(Missile) end
 	if Fuze.OnFirst then Fuze:OnFirst(Missile) end
@@ -182,6 +190,27 @@ function Missiles.Create(Spec, Options)
 	return Missile
 end
 
+--- Internal: creates the bullet a missile flies as, the entity is only its body. Returns nil with too many bullets in the air
+function Missiles.CreateBullet(Missile, Motion)
+	local BulletData = table.Merge({}, Missile.BulletData)
+
+	BulletData.Body                = Missile
+	BulletData.Motion              = Motion
+	BulletData.NoEffect            = true -- Clients see the entity
+	BulletData.HandlesOwnIteration = true -- Stepped by the entity's Think
+
+	local Bullet = Ballistics.CreateBullet(BulletData)
+	if not Bullet then return end
+
+	Missile.Bullet            = Bullet
+	Missile.Filter            = Bullet.Filter -- Missiles launched later add themselves to it
+	Missile.BulletData.Filter = Bullet.Filter
+
+	Missile:NextThink(Clock.CurTime) -- The first step would wait 0.1 seconds otherwise
+
+	return Bullet
+end
+
 --- Releases a missile made with Missiles.Create: unparents it, lights the motor, starts guidance and arms the fuze.
 --- @param Options table? { Velocity?, Direction?, MotorDelay?, Misfire? }
 function Missiles.Launch(Missile, Options)
@@ -208,11 +237,8 @@ function Missiles.Launch(Missile, Options)
 	Missile.ThinkDelay   = DeltaTime
 	Missile.GhostPeriod  = Clock.CurTime + (Missile.RoundDef.GhostingPeriod or ACF.GhostPeriod)
 	Missile.NoDamage     = nil
-	Missile.LastThink    = Clock.CurTime - DeltaTime
 	Missile.ACF_Position = Position
-	Missile.LastPos      = Position
 	Missile.ACF_Velocity = Velocity
-	Missile.LastVel      = Velocity
 	Missile.CurDir       = Direction
 	Missile.LaunchPos    = Position
 	Missile.LaunchAng    = Direction:Angle()
@@ -247,6 +273,12 @@ function Missiles.Launch(Missile, Options)
 
 		return Missile:Detonate()
 	end
+
+	local Bullet = Missiles.CreateBullet(Missile, "Powered")
+	if not Bullet then return Missile:Remove() end
+
+	Bullet.GhostedMask = Bullet.Mask
+	Bullet.Mask        = MASK_SOLID_BRUSHONLY
 
 	ActiveMissiles[Missile] = true
 

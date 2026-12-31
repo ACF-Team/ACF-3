@@ -4,6 +4,7 @@ local Launchers = ACF.Launchers
 -- Each round is a table shared by all of its kind:
 --   BulletData -> The weapon's own copy, fired and drawn from the weapon
 --   Source     -> The crate's data it was copied from, what goes back into a crate
+--   Ammo       -> The ammo type instance it was made from, which fires it
 
 local Magazine = {}
 Magazine.__index = Magazine

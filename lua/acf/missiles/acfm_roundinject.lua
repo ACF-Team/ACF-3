@@ -85,14 +85,11 @@ if CLIENT then
 	end
 
 	hook.Add("ACF_OnCreateAmmoControls", "ACF Add Missiles Menu", function(Base, ToolData, Ammo, BulletData)
-		local Missile = Base.MissileData
-		if not Missile then return end
-
-		-- Guidance + Fuze live on the crate's nested missile Weapon instance, so they serialize + commit
+		-- Guidance + Fuze live on the crate's nested Weapon instance, so they serialize + commit
 		-- with the crate. Edit them through sub-contexts of the ammo context (not global ClientData).
 		local AmmoCtx   = ACF.AmmoMenu.GetContext and ACF.AmmoMenu.GetContext()
 		local WeaponSub = AmmoCtx and ACF.Menu.SubContext(AmmoCtx, "Weapon")
-		if not WeaponSub then return end
+		if Ammo.NoGuidance or not (WeaponSub and WeaponSub.Class.Guidances) then return end
 
 		local GuidanceList = Base:AddComboBox()
 		local GuidanceBase = Base:AddPanel("ACF_Panel")
@@ -147,19 +144,19 @@ if CLIENT then
 			BulletData.Fuze = Fuze
 		end
 
-		RestoreTypeCombo(GuidanceList, GetTypeList(Missile:GetType().Guidances), WeaponSub:Get("Guidance"))
-		RestoreTypeCombo(FuzeList, GetTypeList(Missile:GetType().Fuzes), WeaponSub:Get("Fuze"))
+		RestoreTypeCombo(GuidanceList, GetTypeList(WeaponSub.Class.Guidances), WeaponSub:Get("Guidance"))
+		RestoreTypeCombo(FuzeList, GetTypeList(WeaponSub.Class.Fuzes), WeaponSub:Get("Fuze"))
 	end)
 else
-	-- The crate's missile weapon instance already carries deserialized Guidance/Fuze V2 instances.
+	-- The crate's weapon instance already carries deserialized Guidance/Fuze V2 instances.
 	-- Missile entities get theirs from ACF.Missiles.Create, so only crates are handled here.
 	hook.Add("ACF_OnAmmoFirst", "ACF Missile Ammo", function(Ammo, Entity)
 		if Entity.IsRefill then return end
 		if Entity.IsACFMissile then return end
-		local Class = GetMissileClass(Ammo and Ammo.Weapon)
-		if not Class then return end
-
+		if not Ammo then return end
 		local Weapon = Ammo.Weapon
+		local Class  = GetMissileClass(Weapon)
+		if not (Class or ACF.Missiles.IsGuidedRound(Ammo)) then return end
 		if not (Weapon.Guidance and Weapon.Fuze) then return end
 
 		local Guidance = ACF.Missiles.CloneInstance(Weapon.Guidance)
@@ -170,11 +167,11 @@ else
 		if Guidance.Configure then Guidance:Configure(Entity) end
 		if Fuze.Configure then Fuze:Configure(Entity) end
 
-		Entity.IsMissileAmmo = true
+		Entity.IsMissileAmmo = Class ~= nil or nil
 		Entity.GuidanceData  = Guidance
 		Entity.FuzeData      = Fuze
 
-		local Round      = Class.Round
+		local Round      = Class and Class.Round
 		local BulletData = Entity.BulletData
 
 		if Round then -- The crate reports the estimated launch speed, not the gun formula's
@@ -183,8 +180,6 @@ else
 	end)
 
 	hook.Add("ACF_OnAmmoLast", "ACF Missile Ammo", function(_, Entity)
-		if not Entity.IsMissileAmmo then return end
-
 		local Guidance = Entity.GuidanceData
 		local Fuze     = Entity.FuzeData
 
@@ -197,8 +192,6 @@ else
 	end)
 
 	ACF.RegisterAdditionalOverlay("acf_ammo", "Missile Info", function(Crate, State)
-		if not Crate.IsMissileAmmo then return end
-
 		local Guidance = Crate.GuidanceData
 		local Fuze     = Crate.FuzeData
 		if not (Guidance and Fuze) then return end

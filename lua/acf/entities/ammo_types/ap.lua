@@ -254,7 +254,11 @@ Classes.DefineClass("ACF.Ammunition.AP", "ACF.Ammunition.BaseAmmo", function(CLA
 			Entity.RoundData10 = nil
 		end
 
-		function CLASS:Create(_, BulletData)
+		function CLASS:Create(Gun, BulletData)
+			if Gun:GetClass() == "acf_gun" and ACF.Missiles.IsGuidedRound(self) then
+				return ACF.Missiles.FireGuidedRound(Gun, BulletData, self)
+			end
+
 			Ballistics.CreateBullet(BulletData)
 		end
 

@@ -7,6 +7,7 @@ Classes.DefineClass("ACF.Ammunition.FL", "ACF.Ammunition.AP", function(CLASS, BA
 	CLASS.Bodygroup       = 10 -- CANISTER bodygroup index for crate/menu
 	CLASS.FlightBodygroup = 4 -- APFSDS bodygroup for flight (dart-shaped flechettes)
 	CLASS.Description     = "#acf.descs.ammo.fl"
+	CLASS.NoGuidance      = true -- Flechettes are too small for any
 	CLASS.Blacklist = {
 		["ACF.Guns.Autocannon"] = true,
 		["ACF.Guns.GrenadeLauncher"] = true,

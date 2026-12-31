@@ -17,6 +17,7 @@ end)
 Classes.DefineClass("ACF.Missiles.UnguidedRocket.RS82", "ACF.Missiles.UnguidedRocket", function(CLASS)
 	CLASS.Name			= "RS-82 Rocket"
 	CLASS.Description	= "#acf.descs.missiles.unguidedrocket_rs82"
+	CLASS.Blacklist		= { ["ACF.Ammunition.APHE"] = true, ["ACF.Ammunition.HP"] = true, ["ACF.Ammunition.FL"] = true, ["ACF.Ammunition.SM"] = true } -- Had solid AP heads too
 	CLASS.Model			= "models/missiles/rs82.mdl"
 	CLASS.Caliber		= 82
 	CLASS.Mass			= 7
@@ -73,6 +74,7 @@ end)
 Classes.DefineClass("ACF.Missiles.UnguidedRocket.HVAR", "ACF.Missiles.UnguidedRocket", function(CLASS)
 	CLASS.Name			= "HVAR Rocket"
 	CLASS.Description	= "#acf.descs.missiles.unguidedrocket_hvar"
+	CLASS.Blacklist		= { ["ACF.Ammunition.APHE"] = true, ["ACF.Ammunition.HP"] = true, ["ACF.Ammunition.FL"] = true, ["ACF.Ammunition.SM"] = true } -- Had solid AP heads too
 	CLASS.Model			= "models/missiles/hvar.mdl"
 	CLASS.Caliber		= 127
 	CLASS.Mass			= 64

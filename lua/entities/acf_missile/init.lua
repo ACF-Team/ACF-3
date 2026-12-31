@@ -7,6 +7,7 @@ include("shared.lua")
 local ACF          = ACF
 local Missiles     = ACF.Missiles
 local Ballistics   = ACF.Ballistics
+local Classes      = ACF.Classes
 local Clock        = ACF.Utilities.Clock
 local Damage       = ACF.Damage
 local Debug        = ACF.Debug
@@ -30,6 +31,18 @@ local function ApplyBodySubgroup(Missile, Group, Source, Phase)
 			return
 		end
 	end
+end
+
+local function HasLiner(BulletData)
+	return Classes.IsAssignableTo(Classes.GetTypeByName(BulletData.AmmoType), Classes.GetTypeByName("ACF.Ammunition.HEAT"))
+end
+
+-- A shaped charge only forms its jet when it's set off by an impact, otherwise it's just an explosive
+local function BreakLiner(Missile)
+	if not HasLiner(Missile.BulletData) then return end
+
+	Missile.BulletData.AmmoType = "ACF.Ammunition.HE"
+	Missile:SetNW2String("AmmoType", "ACF.Ammunition.HE")
 end
 
 -- TODO: Hitting players with the Dud should hurt/kill them
@@ -71,11 +84,8 @@ ACF.AddInputAction("acf_missile", "Detonate", function(Entity, Value)
 	if not Entity.Launched then return end
 
 	if Value ~= 0 then
-		local BulletData = Entity.BulletData
-		if BulletData.AmmoType == "ACF.Ammunition.HEAT" then
-			BulletData.AmmoType = "ACF.Ammunition.HE"
-			Entity:SetNW2String("AmmoType", "ACF.Ammunition.HE")
-		end
+		BreakLiner(Entity)
+
 		Entity:Detonate(true)
 	end
 end)
@@ -155,64 +165,135 @@ function ENT:TriggerInput(Name, Value)
 	end
 end
 
-function ENT:Detonate(Destroyed)
-	if self.Detonated then return end
+-- Stops the missile and gets rid of the entity. Returns true if there is nothing left to explode
+local function EndFlight(Missile, Destroyed)
+	local PhysObj    = Missile:GetPhysicsObject()
+	local BulletData = Missile.BulletData
+	local Bullet     = Missile.Bullet
+	local Fuze       = Missile.FuzeData
 
-	local PhysObj = self:GetPhysicsObject()
-	local BulletData = self.BulletData
-	local Fuze = self.FuzeData
-	self:SetNotSolid(true)
-	self:SetNoDraw(true)
+	Missile:SetNotSolid(true)
+	Missile:SetNoDraw(true)
 
-	self.Detonated = true
+	Missile.Detonated = true
 
-	Missiles.SetMotorState(self, false)
+	Missiles.SetMotorState(Missile, false)
 
-	ACF.ActiveMissiles[self] = nil
+	ACF.ActiveMissiles[Missile] = nil
 
 	if not Destroyed then
-		self.Disabled = self.Disabled or self.FuzeData and not self.FuzeData:IsArmed()
-
-		if self.Disabled then
-			return Dud(self)
-		end
+		Missile.Disabled = Missile.Disabled or Fuze and not Fuze:IsArmed()
 	end
 
-	BulletData.Pos = BulletData.Pos or   self:GetPos()
-	BulletData.Flight = self.ACF_Velocity or Vector(0, 0, 0)
+	local IsDud = not Destroyed and Missile.Disabled
+
+	-- Neither of these need the bullet anymore
+	if Bullet and (IsDud or Fuze.HandleDetonation) then
+		Bullet.Body = nil
+
+		Ballistics.RemoveBullet(Bullet)
+	end
+
+	if IsDud then
+		Dud(Missile)
+
+		return true
+	end
+
+	BulletData.Pos    = BulletData.Pos or Missile:GetPos()
+	BulletData.Flight = Missile.ACF_Velocity or Vector(0, 0, 0)
 
 	if IsValid(PhysObj) then
 		PhysObj:EnableMotion(false)
 	end
 
 	timer.Simple(1, function()
-		if not IsValid(self) then return end
+		if not IsValid(Missile) then return end
 
-		self:Remove()
+		Missile:Remove()
 	end)
 
 	if Fuze.HandleDetonation then
-		return Fuze:HandleDetonation(self, BulletData)
+		Fuze:HandleDetonation(Missile, BulletData)
+
+		return true
 	end
 
-	if BulletData.Pos and Debug.SetDeveloperLevel(1) then
-		Debug.SetTarget(self:CPPIGetOwner())
+	if Debug.SetDeveloperLevel(1) then
+		Debug.SetTarget(Missile:CPPIGetOwner())
 		Debug.Line(BulletData.Pos, BulletData.Pos + BulletData.Flight, 10, Color(255, 128, 0))
 	end
 
-	BulletData.DetonatorAngle = 91
+	return false
+end
 
-	local Bullet = Ballistics.CreateBullet(BulletData)
+-- Lets the missile's bullet carry on without it, a missile that was never launched only gets one now
+local function ReleaseBullet(Missile)
+	local BulletData = Missile.BulletData
+	local Bullet     = Missile.Bullet
 
-	if BulletData.AmmoType ~= "ACF.Ammunition.HEAT" then
+	if not Bullet then return Ballistics.CreateBullet(BulletData) end
+
+	Ballistics.SetAmmoType(Bullet, BulletData.AmmoType) -- Damage can change it in flight
+	Ballistics.ReleaseBody(Bullet)
+
+	return Bullet
+end
+
+--- Sets off the missile where it is, without having hit anything
+function ENT:Detonate(Destroyed)
+	if self.Detonated then return end
+	if EndFlight(self, Destroyed) then return end
+
+	local Bullet = ReleaseBullet(self)
+
+	-- The bullet of a missile that was never launched can hit something on its first step already
+	if Bullet and not Bullet.Removed and not HasLiner(Bullet) then
 		ACF.DoReplicatedPropHit(self, Bullet)
 	end
+end
+
+-------------------------------[[ Projectile Body ]]-------------------------------
+-- See Ballistics.ReleaseBody for what these are for
+
+function ENT:OnProjectileMoved(Bullet)
+	self.ACF_Position = Bullet.Pos
+
+	if self.FuzeData:GetDetonate(self, self.GuidanceData) then
+		return self:Detonate()
+	end
+
+	self:DoFlight()
+end
+
+function ENT:OnProjectileHit(Bullet, Trace)
+	Bullet.Pos = Trace.HitPos
+
+	self.HitNormal    = Trace.HitNormal
+	self.Disabled     = Clock.CurTime < self.GhostPeriod
+	self.ACF_Position = Trace.HitPos
+
+	self:DoFlight()
+
+	if EndFlight(self) then return true end
+
+	ReleaseBullet(self)
+
+	return false
+end
+
+function ENT:OnProjectileRemoved()
+	self:Remove()
 end
 
 function ENT:Think()
 	self:NextThink(Clock.CurTime + self.ThinkDelay)
 
-	Missiles.CalcFlight(self)
+	local Bullet = self.Bullet
+
+	if Bullet and Bullet.Body == self then
+		Ballistics.CalcBulletFlight(Bullet)
+	end
 
 	return true
 end
@@ -228,6 +309,14 @@ end
 function ENT:OnRemove()
 	if self.GuidanceData then
 		self.GuidanceData:OnRemoved(self)
+	end
+
+	local Bullet = self.Bullet
+
+	if Bullet and Bullet.Body == self then
+		Bullet.Body = nil
+
+		Ballistics.RemoveBullet(Bullet)
 	end
 
 	Missiles.OnRemoved(self)
@@ -249,13 +338,7 @@ function ENT:ACF_OnDamage(DmgResult, DmgInfo)
 
 	-- If the missile was destroyed, then we detonate it.
 	if HitRes.Kill then
-		local BulletData = self.BulletData
-
-		if BulletData.AmmoType == "ACF.Ammunition.HEAT" then
-			BulletData.AmmoType = "ACF.Ammunition.HE"
-
-			self:SetNW2String("AmmoType", "ACF.Ammunition.HE")
-		end
+		BreakLiner(self)
 		Missiles.Detonate(self, Owner)
 
 		return HitRes
@@ -302,10 +385,7 @@ function ENT:ACF_OnDamage(DmgResult, DmgInfo)
 					end
 				)
 			else -- Old instant death mechanic for BOMB,GBOMB,GBU,UAR
-				if BulletData.AmmoType == "ACF.Ammunition.HEAT" then
-					BulletData.AmmoType = "ACF.Ammunition.HE"
-					self:SetNW2String("AmmoType", "ACF.Ammunition.HE")
-				end
+				BreakLiner(self)
 				Missiles.Detonate(self, Owner)
 			end
 			return HitRes

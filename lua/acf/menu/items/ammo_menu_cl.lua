@@ -492,11 +492,11 @@ end
 local function GetRoundCost(Round, RoundBullet)
 	local Cost = (Round or Ammo):GetCost(RoundBullet or BulletData)
 
-	-- Only missile ammo carries guidance and fuze, and both are charged per round. They live as
+	-- Only missiles and some guns carry guidance and fuze, and both are charged per round. They live as
 	-- nested instances on the weapon rather than as flat tool data.
 	local Weapon = AmmoCtx and AmmoCtx:Get("Weapon")
 
-	if not Weapon then return Cost end
+	if not Weapon or (Round or Ammo).NoGuidance then return Cost end
 
 	local Guidance = Weapon.Guidance
 	local Fuze     = Weapon.Fuze

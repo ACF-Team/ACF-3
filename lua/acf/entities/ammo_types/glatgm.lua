@@ -6,6 +6,7 @@ Classes.DefineClass("ACF.Ammunition.GLATGM", "ACF.Ammunition.HEATFS", function(C
 	CLASS.Name		 = "Gun-Launched Anti-Tank Missile"
 	CLASS.SpawnIcon   = "acf/icons/shell_glatgm.png"
 	CLASS.Description = "#acf.descs.ammunition.glatgm"
+	CLASS.NoGuidance  = true -- Always follows the computer
 	CLASS.Blacklist = ACF.GetWeaponBlacklist({
 		["ACF.Guns.Cannon"] = true,
 		["ACF.Guns.Howitzer"] = true,
@@ -23,6 +24,13 @@ Classes.DefineClass("ACF.Ammunition.GLATGM", "ACF.Ammunition.HEATFS", function(C
 		else
 			return "models/missiles/glatgm/9m112.mdl"
 		end
+	end
+
+	-- The caliber in mm a flight model is made for
+	local function GetModelCaliber(Caliber)
+		if Caliber < 12 then return 100 end
+
+		return Caliber >= 14 and 150 or 125
 	end
 
 	function CLASS:ResolveModel(Context, Class, Weapon, TwoPiece)
@@ -63,13 +71,55 @@ Classes.DefineClass("ACF.Ammunition.GLATGM", "ACF.Ammunition.HEATFS", function(C
 
 	if SERVER then
 		local Ballistics = ACF.Ballistics
+		local Clock      = ACF.Utilities.Clock
 
 		function CLASS:Create(Gun, BulletData)
 			if Gun:GetClass() == "acf_ammo" then
-				return Ballistics.CreateBullet(BulletData)
-			else
-				return ACF.MakeGLATGM(Gun.Owner, Gun, BulletData)
+				Ballistics.CreateBullet(BulletData)
+
+				return
 			end
+
+			local Velocity     = math.Clamp(BulletData.MuzzleVel / ACF.Scale, 200, 1600)
+			local Caliber      = BulletData.Caliber * 10
+			local LaunchVel    = math.Round(Velocity * 0.2, 2) * ACF.MeterToInch
+			local AccelLength  = math.Round(math.Clamp(BulletData.ProjMass / BulletData.PropMass + BulletData.Caliber / 7, 0.2, 10), 2)
+			local IsSubcaliber = Caliber < 100
+			local Guidance     = Classes.GetTypeByName("ACF.Missiles.Guidance.RadioSACLOS")()
+			local Fuze         = Classes.GetTypeByName("ACF.Missiles.Fuze.Timed")()
+
+			Fuze.FuzeTimer = 20 -- Self destructs
+
+			local Missile = ACF.Missiles.FireRound(Gun, BulletData, {
+				Motion   = "BeamRider",
+				Model    = GetFlightModel(BulletData.Caliber),
+				Scale    = Caliber / GetModelCaliber(BulletData.Caliber),
+				Guidance = Guidance,
+				Fuze     = Fuze,
+				Fields   = {
+					Name         = math.Round(Caliber, 2) .. "mm Gun Launched Missile",
+					ShortName    = math.Round(Caliber, 2) .. "mmGLATGM",
+					EntType      = "Gun Launched Anti-Tank Guided Missile",
+					ForcedMass   = BulletData.CartMass,
+					LaunchVel    = LaunchVel,
+					DiffVel      = math.Round(Velocity * 0.5, 2) * ACF.MeterToInch - LaunchVel,
+					AccelLength  = AccelLength,
+					AccelTime    = Clock.CurTime + AccelLength,
+					GuideTime    = Clock.CurTime + 0.25, -- Flies straight out of the barrel first
+					Inaccuracy   = 0,
+					SpiralRadius = IsSubcaliber and 120 / Caliber or nil,
+					SpiralSpeed  = IsSubcaliber and 360 / AccelLength or nil,
+					SpiralAngle  = 0,
+				},
+			})
+
+			if not Missile then return end
+
+			Missile:SetNW2Float("FlareSize", 50)
+
+			ParticleEffectAttach("Rocket Motor GLATGM", PATTACH_POINT_FOLLOW, Missile, 1)
+
+			return Missile
 		end
 
 		function CLASS:Network(Entity, BulletData)

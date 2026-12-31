@@ -44,14 +44,14 @@ local function AddRound(Weapon, Source, Ammo)
 	local Profile = Weapon.NextProfile
 
 	-- Every profile is still loaded, so clients keep drawing this one from its crate
-	if Weapon.Magazine:Holds(Rounds[Profile]) then return { BulletData = Source, Source = Source } end
+	if Weapon.Magazine:Holds(Rounds[Profile]) then return { BulletData = Source, Source = Source, Ammo = Ammo } end
 
 	local BulletData = table.Merge({}, Source)
 
 	BulletData.Crate        = Weapon:EntIndex()
 	BulletData.CrateProfile = Profile
 
-	local Round = { BulletData = BulletData, Source = Source }
+	local Round = { BulletData = BulletData, Source = Source, Ammo = Ammo }
 
 	Rounds[Profile]    = Round
 	Weapon.NextProfile = (Profile + 1) % 2 ^ ACF.ProfileBits

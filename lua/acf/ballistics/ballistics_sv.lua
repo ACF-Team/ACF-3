@@ -7,7 +7,6 @@ local Effects     = ACF.Utilities.Effects
 local EventViewer = ACF.EventViewer
 local GCmToKgIn    = ACF.gCmToKgIn
 local MaxPenetrations = ACF.MaxPenetrations
-local Unpack      = FindMetaTable("Vector").Unpack
 
 Ballistics.Bullets          = Ballistics.Bullets or {}
 Ballistics.PredictedBullets = Ballistics.PredictedBullets or {} -- Player -> {[Index] = Bullet}, stepped in that player's commands
@@ -123,6 +122,10 @@ function Ballistics.RemoveBullet(Bullet)
 		Bullet:OnRemoved()
 	end
 
+	if Bullet.Body then
+		Bullet.Body:OnProjectileRemoved(Bullet)
+	end
+
 	if EventViewer.Enabled() then
 		EventViewer.AppendEvent(GetEventViewerName(Index), "Ballistics.RemoveBullet")
 	end
@@ -148,23 +151,8 @@ function Ballistics.CalcBulletFlight(Bullet)
 
 	local DeltaTime  = ClockTime - Bullet.LastThink
 
-	-- In numbers rather than Vectors, like the client's BulletFlight: this runs for every bullet each tick, and dead Vectors are slow to collect
-	local FX, FY, FZ = Unpack(Bullet.Flight)
-	local AX, AY, AZ = Unpack(Bullet.Accel or ACF.Gravity)
-	local PX, PY, PZ = Unpack(Bullet.Pos)
+	Ballistics.Motions[Bullet.Motion or "Ballistic"](Bullet, DeltaTime)
 
-	-- Drag is along the flight, DragCoef * speed^2 / DragDiv
-	local Drag = Bullet.DragCoef * math.sqrt(FX * FX + FY * FY + FZ * FZ) / ACF.DragDiv
-
-	AX, AY, AZ = AX - FX * Drag, AY - FY * Drag, AZ - FZ * Drag
-
-	local Half       = 0.5 * DeltaTime
-	local Scale      = ACF.Scale * DeltaTime
-	local DX, DY, DZ = Scale * (FX + AX * Half), Scale * (FY + AY * Half), Scale * (FZ + AZ * Half)
-
-	Bullet.NextPos   = Vector(PX + DX, PY + DY, PZ + DZ)
-	Bullet.TraceTo   = Vector(PX + DX * 2, PY + DY * 2, PZ + DZ * 2)
-	Bullet.Flight    = Vector(FX + AX * DeltaTime, FY + AY * DeltaTime, FZ + AZ * DeltaTime)
 	Bullet.LastThink = ClockTime
 	Bullet.DeltaTime = DeltaTime
 
@@ -178,6 +166,10 @@ function Ballistics.CalcBulletFlight(Bullet)
 		ACF.Debug.Line(Bullet.Pos, Bullet.NextPos, 15, Bullet.Color, true)
 	end
 	Bullet.Pos = Bullet.NextPos
+
+	if Bullet.Body and not Bullet.Removed then
+		Bullet.Body:OnProjectileMoved(Bullet)
+	end
 end
 
 function Ballistics.GetBulletIndex()
@@ -251,6 +243,15 @@ hook.Add("PostPlayerDeath", "ACF Release Predicted Bullets", ReleasePredictedBul
 hook.Add("PlayerDisconnected", "ACF Release Predicted Bullets", ReleasePredictedBullets)
 
 
+function Ballistics.SetAmmoType(Bullet, AmmoType)
+	Bullet.AmmoType = AmmoType
+	Bullet.TypeDef  = ACF.Classes.GetSubtypeByName("ACF.Ammunition.BaseAmmo", AmmoType)
+
+	if not Bullet.TypeDef then
+		error("Bullet.AmmoType was probably wrong, review: " .. tostring(AmmoType))
+	end
+end
+
 local RequiredBulletDataProperties = {"Pos", "Flight"}
 function Ballistics.CreateBullet(BulletData)
 	local Index = Ballistics.GetBulletIndex()
@@ -265,10 +266,7 @@ function Ballistics.CreateBullet(BulletData)
 	end
 
 	local Bullet = table.Copy(BulletData)
-	Bullet.TypeDef = ACF.Classes.GetSubtypeByName("ACF.Ammunition.BaseAmmo", Bullet.AmmoType)
-	if not Bullet.TypeDef then
-		error("Bullet.AmmoType was probably wrong, review: " .. tostring(Bullet.AmmoType))
-	end
+	Ballistics.SetAmmoType(Bullet, Bullet.AmmoType)
 
 	if not Bullet.Filter then
 		Bullet.Filter = IsValid(Bullet.Gun) and { Bullet.Gun } or {}
@@ -322,6 +320,8 @@ function Ballistics.CreateBullet(BulletData)
 	Bullets[Index] = Bullet
 
 	Ballistics.BulletClient(Bullet, "Init", 0)
+
+	if Bullet.Body then return Bullet end -- Its body takes the first step
 
 	if Bullet.Predictable then
 		StepOnOwnersClock(Bullet)
@@ -695,6 +695,8 @@ function Ballistics.DoBulletsFlight(Bullet)
 				Ballistics.RemoveBullet(Bullet)
 			end
 		else
+			if Bullet.Body and Bullet.Body:OnProjectileHit(Bullet, traceRes) then return end
+
 			-- Stored on the bullet rather than the trace: the EventViewer networks the trace table, and a
 			-- convex hit carries its ArmorType (a class object with functions) which can't be serialized.
 			Bullet.ConvexHit = ConvexHit

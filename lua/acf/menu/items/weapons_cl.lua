@@ -47,7 +47,14 @@ end
 -- instances), then refreshes the ammo sub-menu's round math.
 local function ApplyWeapon(Menu, Gun, Ammo, FQN, Caliber)
 	Gun:Set("Weapon",  { Type = FQN, Data = { Caliber = Caliber } })
-	Ammo:Set("Weapon", { Type = FQN, Data = { Caliber = Caliber } })
+
+	local Weapon = ACF.Menu.SubContext(Ammo, "Weapon")
+
+	if Weapon and Weapon.ClassName == FQN then
+		Weapon:Set("Caliber", Caliber) -- Keeps the guidance and fuze picked for it
+	else
+		Ammo:Set("Weapon", { Type = FQN, Data = { Caliber = Caliber } })
+	end
 
 	ACF.UpdateAmmoMenu(Menu)
 end
