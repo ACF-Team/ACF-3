@@ -288,6 +288,7 @@ do -- MARK: Standalone camera
 	Camera.Register("Optic", {
 		IsActive     = function() return View ~= nil and IsValid(View.Controller) and View:GetOptic() ~= nil end,
 		GetOpticView = function() return View end,
+		GetShown     = function() return View:GetOptic() end,
 		OnMouse      = function(X, Y) View:Slew(X, Y) end,
 		OnZoom       = function(Delta) View:Zoom(Delta) end,
 

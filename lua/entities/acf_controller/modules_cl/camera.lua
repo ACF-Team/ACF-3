@@ -163,6 +163,14 @@ return function(State)
             return not State.MyController:GetDisableAIOCam() and GetOpticView() or nil
         end,
 
+        GetShown = function()
+            if State.MyController:GetDisableAIOCam() or not IsValid(LocalPlayer():GetVehicle()) then return end
+
+            local OpticView = GetOpticView()
+
+            return OpticView and OpticView:GetOptic() or State.Slot
+        end,
+
         GetView = function()
             if State.MyController:GetDisableAIOCam() then return end
 

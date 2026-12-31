@@ -6,6 +6,7 @@ local Sources     = {}
 
 --- Source fields: IsActive() and the optional callbacks
 --- OnMouse(X, Y) on mouse movement, OnZoom(Delta) on scroll, GetView() returning a CalcView table or nil, Transmit() every 0.05 seconds
+--- GetShown() returning a value naming the camera GetView shows, or nil, so switching cameras can ease
 function Camera.Register(Name, Source)
 	Source.Picked = 0
 	Sources[Name] = Source
@@ -70,13 +71,34 @@ hook.Add("PlayerBindPress", "ACF Camera", function(Player, Bind)
 	return true
 end)
 
-hook.Add("CalcView", "ACF Camera", function(Player)
-	if Player ~= LocalPlayer() then return end
+do -- MARK: Switch transition
+	local Smooth = 0.1 -- Time constant in seconds the view closes in on a camera switched to, eased like an optic's zoom
+	local Shown, Offset, LastOrigin
 
-	local Source = Camera.GetActive()
+	hook.Add("CalcView", "ACF Camera", function(Player)
+		if Player ~= LocalPlayer() then return end
 
-	if Source and Source.GetView then return Source.GetView() end
-end)
+		local Source = Camera.GetActive()
+		local View   = Source and Source.GetView and Source.GetView()
+		local Now    = View and Source.GetShown and Source.GetShown() or nil
+
+		-- Held as an offset from the new camera, so it keeps up with a moving vehicle
+		if Now ~= Shown then
+			Offset = Shown ~= nil and Now ~= nil and LastOrigin - View.origin or nil
+			Shown  = Now
+		elseif Offset then
+			Offset = Offset * math.exp(-FrameTime() / Smooth)
+		end
+
+		if not View then return end
+
+		if Offset then View.origin = View.origin + Offset end
+
+		LastOrigin = View.origin
+
+		return View
+	end)
+end
 
 -- Sent even when nothing changed, any of these can get dropped
 timer.Create("ACF Camera Transmit", 0.05, 0, function()
