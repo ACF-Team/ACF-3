@@ -443,6 +443,13 @@ local function GetSlotBullet()
 	return List[1] and ACF.GetSlotBulletData(List) or BulletData
 end
 
+---Length in cm of the longest round the crate would hold
+function ACF.AmmoMenu.GetLongestRound()
+	local Slot = GetSlotBullet()
+
+	return Slot and Slot.RoundLength or 0
+end
+
 -- Named the way the crate will name them, only the rows it holds count
 local function GetAutoNames(Rounds, Fitted)
 	local Names, Held, CustomNames, AutoNames = {}, {}, {}, {}

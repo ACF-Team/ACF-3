@@ -41,7 +41,24 @@ ACF.Classes.DefineClass("ACF.Guns.SmokeLauncher", "ACF.Guns.BaseScalableGun", fu
 			{Name = "Barrel", LPos = Vector(9.8606, 0, -0.182617), LAng = Angle(180, 0, 0), Width = 3.1889763779528, Height = 3.1889763779528},
 		}
 	}
+	CLASS.Barrel		= { -- See launchers/barrels_sh.lua
+		Length    = 5.4,
+		MassShare = 0.4,
+		Start     = 2.5,
+		End       = 3.4,
+		Bones     = { "muzzle" },
+		Direction = Vector(0, 1, 0),
+	}
+	CLASS.Breech		= {
+		MassShare = 0.3,
+		Front     = -1,
+		Rear      = -3.2,
+		Bones     = { "breech_static" },
+	}
 	CLASS.CostScalar	= 0.024
+
+	MENU_FIELD("Number", "BarrelLength", {Title = "#acf.menu.weapons.barrel_length", Default = 5.4, Min = 5.1, Max = 12, Decimals = 1}) -- in calibers
+	MENU_FIELD("Number", "BreechLength", {Title = "#acf.menu.weapons.breech_length", Default = 1, Min = 0.85, Max = 1, Decimals = 2}) -- share of the longest round
 end)
 
 ACF.SetCustomAttachment("models/launcher/40mmsl.mdl", "muzzle", Vector(5), Angle(0, 0, 180))

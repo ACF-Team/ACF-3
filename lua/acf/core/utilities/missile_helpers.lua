@@ -50,29 +50,6 @@ local function CanLoadCaliber(RackData, WeaponData)
 	return true
 end
 
-local RackLimits = {}
-
---- Length in cm and diameter in mm of the biggest missiles made for a rack, nil if there are none
-function ACF.GetRackLimits(Rack)
-	local Name   = Classes.GetTypeName(Rack:GetType())
-	local Limits = RackLimits[Name]
-
-	if Limits then return Limits end
-
-	for _, Class in ipairs(Classes.GetSubtypesAsList("ACF.Missiles.BaseMissile")) do
-		if Class.Racks and Class.Racks[Name] then
-			Limits = Limits or { Length = 0, Diameter = 0 }
-
-			Limits.Length   = math.max(Limits.Length, Class.Length)
-			Limits.Diameter = math.max(Limits.Diameter, Class.Diameter or Class.Caliber)
-		end
-	end
-
-	RackLimits[Name] = Limits
-
-	return Limits
-end
-
 --- Whether a rack can be loaded with a missile, with a message if it can't
 --- @param RackData table The rack class
 --- @param Weapon table The missile instance of a crate

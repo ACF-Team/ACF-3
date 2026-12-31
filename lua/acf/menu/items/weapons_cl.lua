@@ -1,5 +1,6 @@
 local ACF       = ACF
 local Classes   = ACF.Classes
+local Launchers = ACF.Launchers
 local PAGE      = "acf_gun"
 
 local Current = {}
@@ -43,20 +44,43 @@ local function GetWeaponOptions(Class)
 	return Options
 end
 
+-- The class it's listed under in the menu
+local function GetListedClass(Class)
+	return Class.IsWeaponOption and Classes.GetBaseClass(Class) or Class
+end
+
 -- Writes the selected weapon type + caliber into both the gun and ammo contexts (as nested Weapon
 -- instances), then refreshes the ammo sub-menu's round math.
 local function ApplyWeapon(Menu, Gun, Ammo, FQN, Caliber)
-	Gun:Set("Weapon",  { Type = FQN, Data = { Caliber = Caliber } })
+	local Length = Current.BarrelLength
+
+	Gun:Set("Weapon",  { Type = FQN, Data = { Caliber = Caliber, BarrelLength = Length, BreechLength = Current.BreechLength } })
 
 	local Weapon = ACF.Menu.SubContext(Ammo, "Weapon")
 
 	if Weapon and Weapon.ClassName == FQN then
 		Weapon:Set("Caliber", Caliber) -- Keeps the guidance and fuze picked for it
+
+		if Length then Weapon:Set("BarrelLength", Length) end
 	else
-		Ammo:Set("Weapon", { Type = FQN, Data = { Caliber = Caliber } })
+		Ammo:Set("Weapon", { Type = FQN, Data = { Caliber = Caliber, BarrelLength = Length } })
 	end
 
 	ACF.UpdateAmmoMenu(Menu)
+end
+
+-- The breech is as long as the longest round in the list needs. Returns whether that changed it
+local function FitBreech(Base)
+	local Class  = Current.Weapon or Current.Class
+	local Length = Class.Breech and Launchers.GetBreechLength(Class, Current.Caliber, ACF.AmmoMenu.GetLongestRound()) or nil
+
+	if Length == Current.BreechLength then return false end
+
+	Current.BreechLength = Length
+
+	if Length then ACF.Menu.SubContext(Base.Gun, "Weapon"):Set("BreechLength", Length) end
+
+	return true
 end
 
 local function UpdatePreview(Base, Data)
@@ -68,6 +92,42 @@ local function UpdatePreview(Base, Data)
 
 	local Scale = Current.Weapon and 1 or (Current.Caliber / Class.CaliberLimits.Base * (Class.ScaleFactor or 1))
 	Preview:SetModelScale(Scale, true)
+
+	if FitBreech(Base) and Base.RefreshStats then Base.RefreshStats() end
+	if Current.BarrelLength then Preview:SetBarrel(Current.Weapon or Class, Current.BarrelLength, Current.BreechLength) end
+end
+
+-- Only for weapons whose barrel can be stretched, the others are as long as their model
+local function UpdateBarrelSlider(Base)
+	local Class = Current.Class
+
+	if IsValid(Base.BarrelSlider) then Base.BarrelSlider:Remove() end
+
+	if not Class.Barrel then
+		Current.BarrelLength = nil
+		return
+	end
+
+	local Limits = Classes.GetTypeFieldByName(Class, "BarrelLength").Options
+	local Slider = Base:AddSlider("#acf.menu.weapons.barrel_length", Limits.Min, Limits.Max, Limits.Decimals)
+
+	Current.BarrelLength = math.Clamp(Current.BarrelLength or Limits.Default, Limits.Min, Limits.Max)
+
+	Slider:SetValue(Current.BarrelLength)
+
+	function Slider:OnValueChanged(Value)
+		local Length = math.Round(Value, Limits.Decimals)
+		if Length == Current.BarrelLength then return end
+
+		Current.BarrelLength = Length
+
+		local Weapon = Current.Weapon or Class
+
+		ApplyWeapon(Base.Menu, Base.Gun, Base.Ammo, Classes.GetTypeName(Weapon:GetType()), Current.Caliber)
+		UpdatePreview(Base, Weapon)
+	end
+
+	Base.BarrelSlider = Slider
 end
 
 local function UpdateControl(Base)
@@ -75,6 +135,8 @@ local function UpdateControl(Base)
 	local Class   = Current.Class
 
 	if not IsValid(Control) then CreateControl(Base) end
+
+	UpdateBarrelSlider(Base)
 
 	if IsScalable then
 		local Bounds  = Class.CaliberLimits
@@ -176,19 +238,6 @@ local function GetMagazineText(Caliber, Class, Weapon)
 	return MagText:format(math.floor(MagSize), math.Round(MagReload, 2))
 end
 
-local function GetMass(Caliber, Class, Weapon)
-	if Weapon then return Weapon.Mass or 0 end
-
-	local Factor = Caliber / Class.CaliberLimits.Base
-
-	return math.Round((Class.Mass or 0) * Factor ^ 3) -- 3d space so scaling has a cubing effect
-end
-
----Returns the point cost of a weapon, mirroring acf_gun's GetCost.
-local function GetCost(Caliber, Class)
-	return (Class.CostScalar or 1) * Caliber
-end
-
 local function Build(Menu, Contexts)
 	local Gun  = Contexts.Gun
 	local Ammo = Contexts.Ammo
@@ -197,7 +246,8 @@ local function Build(Menu, Contexts)
 	-- reopens where the user left it instead of snapping to the class base.
 	local SavedWeapon = Gun:Get("Weapon")
 	if SavedWeapon and SavedWeapon.Caliber then
-		Current.Caliber = Current.Caliber or SavedWeapon.Caliber
+		Current.Caliber      = Current.Caliber or SavedWeapon.Caliber
+		Current.BarrelLength = Current.BarrelLength or SavedWeapon.BarrelLength
 	end
 
 	local Subtypes = Classes.GetSubtypes("ACF.Guns.BaseGun")
@@ -242,6 +292,9 @@ local function Build(Menu, Contexts)
 			SaveCaliber(Current.Class, Current.Caliber)
 		end
 
+		local Previous = Current.Class or SavedWeapon
+		if Previous and GetListedClass(Previous:GetType()) ~= Data:GetType() then Current.BarrelLength = nil end
+
 		Current.Class   = Data
 		Current.Caliber = ACF.Menu.GetUIState(PAGE, CaliberKey(Data)) or Current.Caliber
 
@@ -277,17 +330,32 @@ local function Build(Menu, Contexts)
 		if not Caliber then return "" end
 
 		local Weapon   = Current.Weapon
-		local Mass     = ACF.FormatMass(GetMass(Caliber, Class, Weapon))
-		local Cost     = ACF.FormatCost(GetCost(Caliber, Class))
+		local Length   = Current.BarrelLength
+		local Mass     = ACF.FormatMass(Launchers.GetMass(Weapon or Class, Caliber, Length, Current.BreechLength))
+		local Cost     = ACF.FormatCost(Launchers.GetCost(Class, Caliber, Length))
 		local FireDelay = GetReloadTime(Caliber, Class, Weapon)
 		local FireRate = 60 / FireDelay
-		local Spread   = ACF.GetWeaponValue("Spread", Caliber, Class, Weapon)
+		local Spread   = math.Round(Launchers.GetBarrelSpread(Weapon or Class, Length), 3)
 		local Magazine = GetMagazineText(Caliber, Class, Weapon)
+
+		if Class.Breech then
+			local Limit = math.Round(Launchers.GetMaxRoundLength(Weapon or Class, Caliber, Current.BreechLength), 1)
+
+			Magazine = Magazine .. language.GetPhrase("acf.menu.weapons.breech_fit"):format(Limit)
+		end
 
 		return language.GetPhrase("acf.menu.weapons.weapon_stats"):format(Mass, Cost, math.Round(FireRate), math.Round(FireDelay, 3), Spread, Magazine)
 	end
 	local function RefreshStats() if IsValid(EntData) then EntData:SetText(UpdateStats()) end end
-	Ammo:OnChange(EntData, nil, RefreshStats)
+	Ammo:OnChange(EntData, nil, function()
+		if not IsValid(EntData) then return end
+
+		if Current.Class and Current.Caliber and FitBreech(ClassBase) and Current.BarrelLength then
+			EntPreview:SetBarrel(Current.Weapon or Current.Class, Current.BarrelLength, Current.BreechLength)
+		end
+
+		RefreshStats()
+	end)
 	ClassBase.RefreshStats = RefreshStats
 
 	ACF.Menu.LoadClassCombo(ClassList, Entries, "Name", "Model", PAGE, "class")
@@ -314,14 +382,18 @@ ACF.Menu.RegisterPage({
 
 		if not (Class and Class.IsWeapon) then return end
 
-		local WeaponClass = Class.IsWeaponOption and Classes.GetBaseClass(Class) or Class
+		local WeaponClass = GetListedClass(Class)
 		local Caliber     = istable(Weapon.Data) and Weapon.Data.Caliber
 
 		if Name == "Ammo" then ACF.AmmoMenu.SetScope(Context, WeaponClass) end
 
+		if istable(Weapon.Data) then
+			Current.Class        = WeaponClass
+			Current.BarrelLength = Weapon.Data.BarrelLength
+		end
+
 		if not (Class.IsScalable and Caliber) then return end
 
-		Current.Class   = Class
 		Current.Caliber = Caliber
 
 		SaveCaliber(Class, Caliber)

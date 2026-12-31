@@ -44,25 +44,25 @@ local WeaponFQNTable = {
 	["9M133 ASM"] = "ACF.Missiles.AntiTankGuided.9M133",
 	["AT-2 ASM"] = "ACF.Missiles.AntiTankGuided.AT-2",
 
-	["50kgBOMB"] = "ACF.Missiles.FreeFallingBomb.50kgBOMB",
-	["100kgBOMB"] = "ACF.Missiles.FreeFallingBomb.100kgBOMB",
-	["250kgBOMB"] = "ACF.Missiles.FreeFallingBomb.250kgBOMB",
-	["500kgBOMB"] = "ACF.Missiles.FreeFallingBomb.500kgBOMB",
-	["1000kgBOMB"] = "ACF.Missiles.FreeFallingBomb.1000kgBOMB",
+	["50kgBOMB"] = "ACF.Missiles.FreeFallingBomb.50kg",
+	["100kgBOMB"] = "ACF.Missiles.FreeFallingBomb.100kg",
+	["250kgBOMB"] = "ACF.Missiles.FreeFallingBomb.250kg",
+	["500kgBOMB"] = "ACF.Missiles.FreeFallingBomb.500kg",
+	["1000kgBOMB"] = "ACF.Missiles.FreeFallingBomb.1000kg",
 
-	["40mmFFAR"] = "ACF.Missiles.FoldingFinRocket.40mmFFAR",
-	["57mmFFAR"] = "ACF.Missiles.FoldingFinRocket.57mmFFAR",
-	["70mmFFAR"] = "ACF.Missiles.FoldingFinRocket.70mmFFAR",
-	["80mmFFAR"] = "ACF.Missiles.FoldingFinRocket.80mmFFAR",
+	["40mmFFAR"] = "ACF.Missiles.FoldingFinRocket.40mm",
+	["57mmFFAR"] = "ACF.Missiles.FoldingFinRocket.57mm",
+	["70mmFFAR"] = "ACF.Missiles.FoldingFinRocket.70mm",
+	["80mmFFAR"] = "ACF.Missiles.FoldingFinRocket.80mm",
 	["Zuni ASR"] = "ACF.Missiles.FoldingFinRocket.Zuni",
 
-	["100kgGBOMB"] = "ACF.Missiles.GlidingBomb.100kgGBOMB",
-	["250kgGBOMB"] = "ACF.Missiles.GlidingBomb.250kgGBOMB",
+	["100kgGBOMB"] = "ACF.Missiles.GlidingBomb.100kg",
+	["250kgGBOMB"] = "ACF.Missiles.GlidingBomb.250kg",
 
-	["WalleyeGBU"] = "ACF.Missiles.GuidedBomb.WalleyeGBU",
-	["227kgGBU"] = "ACF.Missiles.GuidedBomb.227kgGBU",
-	["454kgGBU"] = "ACF.Missiles.GuidedBomb.454kgGBU",
-	["909kgGBU"] = "ACF.Missiles.GuidedBomb.909kgGBU",
+	["WalleyeGBU"] = "ACF.Missiles.GuidedBomb.Walleye",
+	["227kgGBU"] = "ACF.Missiles.GuidedBomb.227kg",
+	["454kgGBU"] = "ACF.Missiles.GuidedBomb.454kg",
+	["909kgGBU"] = "ACF.Missiles.GuidedBomb.909kg",
 
 	["FIM-92 SAM"] = "ACF.Missiles.SurfaceToAir.FIM-92",
 	["Strela-1 SAM"] = "ACF.Missiles.SurfaceToAir.Strela-1",
@@ -176,6 +176,14 @@ local function DeriveCountsFromSize(WeaponFQN, AmmoTypeFQN, AmmoData, Caliber, S
 	if ok and cx then return cx, cy, cz end
 end
 
+-- The named missiles are designs of the custom missile now
+local function ConvertMissile(UserData)
+	local Weapon = istable(UserData) and UserData.Weapon
+	local Design = Weapon and ACF.Missiles.GetDesign(istable(Weapon) and Weapon.Type or Weapon)
+
+	if Design then ACF.Missiles.ApplyDesign(UserData, Design) end
+end
+
 ACF.Entities.RegisterCompatPatch("acf_ammo", 2026062101, function(Data)
 	if Data.ACF_UserData then return end
 
@@ -215,6 +223,11 @@ ACF.Entities.RegisterCompatPatch("acf_ammo", 2026062101, function(Data)
 	for K, V in pairs(WeaponFields) do WeaponData[K] = V(Data[K], Data) end
 
 	local AmmoTypeFQN = AmmoFQN(Data.AmmoType)
+	local Round       = { Weapon = { Type = Weapon, Data = WeaponData }, Caliber = Caliber, AmmoType = { Type = AmmoTypeFQN, Data = AmmoData } }
+
+	ConvertMissile(Round) -- The crate's size below comes from the converted missile
+
+	Weapon, Caliber = Round.Weapon.Type, Round.Caliber
 
 	local CrateX, CrateY, CrateZ = Data.CrateProjectilesX, Data.CrateProjectilesY, Data.CrateProjectilesZ
 	if CrateX == nil and Data.AmmoShape ~= "Cylinder" then
@@ -229,9 +242,9 @@ ACF.Entities.RegisterCompatPatch("acf_ammo", 2026062101, function(Data)
 		-- weapon instance if the weapon supports Caliber as a field. So it'll all be 
 		-- deserialized appropriately (+ compat patches run before the entity even gets
 		-- a chance to exist in the first place)
-		Weapon            = {Type = Weapon, Data = WeaponData },
+		Weapon            = Round.Weapon,
 		Caliber           = Caliber,
-		AmmoType          = {Type = AmmoTypeFQN, Data = AmmoData},
+		AmmoType          = Round.AmmoType,
 		AmmoStage         = Data.AmmoStage,
 		Shape             = ShapeFQN(Data.AmmoShape or "Box"),
 		CrateProjectilesX = CrateX,
@@ -273,6 +286,9 @@ end
 -- Also catches the LinerAngle the patch above copies from even older flat dupes.
 ACF.Entities.RegisterCompatPatch("acf_ammo", 2026100801, function(Data)
 	local UserData = Data.ACF_UserData
+
+	ConvertMissile(UserData) -- The liner angle below comes from the converted missile
+
 	local AmmoType = istable(UserData) and UserData.AmmoType
 	local AmmoData = istable(AmmoType) and AmmoType.Data
 	if not istable(AmmoData) then return end
@@ -298,3 +314,5 @@ ACF.Entities.RegisterCompatPatch("acf_ammo", 2026100801, function(Data)
 		AmmoData.LinerAngleRatio = DeriveLinerAngleRatio(UserData, AmmoType.Type, AmmoData, LinerAngle)
 	end
 end)
+
+ACF.Entities.RegisterCompatPatch("acf_ammo", 2026123101, function(Data) ConvertMissile(Data.ACF_UserData) end)

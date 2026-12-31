@@ -33,7 +33,24 @@ ACF.Classes.DefineClass("ACF.Guns.Howitzer", "ACF.Guns.BaseFieldGun", function(C
 			{Name = "Breech", LPos = Vector(-47.538, 0, -1.35938), LAng = Angle(0, 0, 0), Width = 7.992125984252, Height = 7.992125984252},
 		}
 	}
+	CLASS.Barrel		= { -- See launchers/barrels_sh.lua
+		Length    = 26.5,
+		MassShare = 0.5,
+		Start     = 25,
+		End       = 99,
+		Bones     = { "muzzle" },
+		Direction = Vector(1, 0, 0),
+	}
+	CLASS.Breech		= {
+		MassShare = 0.25,
+		Front     = -3,
+		Rear      = -17.4,
+		Bones     = { "breech", "breech_static", "slider", "loadingtray1", "loadingtray2" },
+	}
 	CLASS.CostScalar	= 0.384
+
+	MENU_FIELD("Number", "BarrelLength", {Title = "#acf.menu.weapons.barrel_length", Default = 26.5, Min = 18, Max = 52, Decimals = 1}) -- in calibers
+	MENU_FIELD("Number", "BreechLength", {Title = "#acf.menu.weapons.breech_length", Default = 1, Min = 0.75, Max = 1, Decimals = 2}) -- share of the longest round
 end)
 
 ACF.SetCustomAttachment("models/howitzer/howitzer_105mm.mdl", "muzzle", Vector(101.08, 0, -1.08))

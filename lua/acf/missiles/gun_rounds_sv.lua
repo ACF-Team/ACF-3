@@ -14,7 +14,7 @@ function GunLauncher:GetEntity()
 end
 
 --- Fires a gun's round with a body, an acf_missile that is in flight from the start. Returns it, or nil if it couldn't be made
---- @param Params table { Motion, Look, Scale?, Guidance, Fuze, Navigation?, Fields } Fields go on the entity, for the motion to use
+--- @param Params table { Motion, Look, Guidance, Fuze, Navigation?, Fields } Fields go on the entity, for the motion to use
 function Missiles.FireRound(Gun, BulletData, Params)
 	local Owner = Gun:CPPIGetOwner()
 
@@ -30,7 +30,6 @@ function Missiles.FireRound(Gun, BulletData, Params)
 	Missile:CPPISetOwner(Owner)
 	Missile:SetPlayer(Owner)
 	Missile:Spawn()
-	Missile:SetModelScale(Params.Scale or 1, 0)
 	Missile:UpdateLook(Params.Look)
 
 	local Data = table.Merge({}, BulletData) -- The gun's other rounds share this table

@@ -44,6 +44,52 @@ ENT.ACF_StaticWireOutputs = {
 	"Entity (The weapon itself.) [ENTITY]",
 }
 
+do -- Barrels of another length than the model's, the path is the weapon's class, the length and the breech's
+	local Launchers = ACF.Launchers
+
+	local function GetBarrel(Data)
+		local Class, Length, BreechLength = unpack(string.Explode(";", Data.Path))
+
+		return ACF.Classes.GetTypeByName(Class), tonumber(Length), tonumber(BreechLength)
+	end
+
+	function ENT.GetBarrelMesh(Data, Scale)
+		local Class, Length, BreechLength = GetBarrel(Data)
+
+		return Launchers.GetBarrelMesh(Class, Length, BreechLength, Scale or 1)
+	end
+
+	function ENT.GetBarrelSize(Data, Scale)
+		local Class, Length, BreechLength = GetBarrel(Data)
+		local Size  = ACF.ModelData.GetModelSize(Class.Model)
+		local Extra = Launchers.GetBarrelExtra(Class, Length) - Launchers.GetBreechCut(Class, BreechLength)
+
+		return Size and (Size + Vector(Extra)) * (Scale or 1)
+	end
+
+	--- Class, length in calibers and breech length of a barrel that can be stretched, nil for the other weapons
+	function ENT:GetBarrel()
+		local Data = self.ScaleData
+
+		if Data.Type == "Barrel" then return GetBarrel(Data) end
+	end
+
+	function ENT:GetHitboxes(Scale)
+		local Class, Length, BreechLength = self:GetBarrel()
+
+		if Class then return Launchers.GetBarrelHitboxes(Class, Length, BreechLength, Scale or 1) end
+
+		return ACF.GetHitboxes(self:GetModel(), Scale)
+	end
+
+	-- Custom attachments are where the model's own barrel ends
+	function ENT:GetAttachmentOffset()
+		local Class, Length = self:GetBarrel()
+
+		if Class then return Vector(Launchers.GetBarrelExtra(Class, Length)) end
+	end
+end
+
 -- Returns the weapon instance backing this entity.
 function ENT:GetWeapon()
 	return self:ACF_GetUserVar("Weapon")

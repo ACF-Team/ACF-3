@@ -28,11 +28,28 @@ ACF.Classes.DefineClass("ACF.Guns.FlareLauncher", "ACF.Guns.BaseGun", function(C
 		["ACF.Ammunition.SM"] = true
 	}
 	CLASS.DefaultAmmo 	= "ACF.Ammunition.FLR"
+	CLASS.Barrel		= { -- See launchers/barrels_sh.lua
+		Length    = 9.7,
+		MassShare = 0.3,
+		Start     = 0,
+		End       = 5,
+		Bones     = { "muzzle" },
+		Direction = Vector(1, 0, 0),
+	}
+	CLASS.Breech		= {
+		MassShare = 0.3,
+		Front     = -1,
+		Rear      = -5,
+		Bones     = { "breech_static" },
+	}
 	CLASS.LimitConVar 	= {
 		Name = "_acf_flarelauncher",
 		Amount = 4,
 		Text = "Maximum amount of ACF Flare Launchers a player can create."
 	}
+
+	MENU_FIELD("Number", "BarrelLength", {Title = "#acf.menu.weapons.barrel_length", Default = 9.7, Min = 7.8, Max = 13, Decimals = 1}) -- in calibers
+	MENU_FIELD("Number", "BreechLength", {Title = "#acf.menu.weapons.breech_length", Default = 1, Min = 0.67, Max = 1, Decimals = 2}) -- share of the longest round, flares are never shorter
 end)
 
 ACF.Classes.DefineClass("ACF.Guns.40mmFlareLauncher", "ACF.Guns.FlareLauncher", function(CLASS)

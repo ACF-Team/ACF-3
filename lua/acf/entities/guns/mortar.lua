@@ -32,8 +32,25 @@ ACF.Classes.DefineClass("ACF.Guns.Mortar", "ACF.Guns.BaseFieldGun", function(CLA
 			{Name = "Barrel", LPos = Vector(37.0706, 0, 0.015625), LAng = Angle(180, 0, 0), Width = 11.023622047244, Height = 11.023622047244},
 		}
 	}
-	CLASS.CostScalar	= 0.348
 	CLASS.FiresBombs	= true -- Its rounds have fins and no case
+	CLASS.Barrel		= { -- See launchers/barrels_sh.lua
+		Length    = 12.3,
+		MassShare = 0.5,
+		Start     = 2.2,
+		End       = 15,
+		Bones     = { "muzzle" },
+		Direction = Vector(1, 0, 0),
+	}
+	CLASS.Breech		= {
+		MassShare = 0.35,
+		Front     = -2.2,
+		Rear      = -35,
+		Bones     = { "breech_static" },
+	}
+	CLASS.CostScalar	= 0.348
+
+	MENU_FIELD("Number", "BarrelLength", {Title = "#acf.menu.weapons.barrel_length", Default = 12.3, Min = 10.7, Max = 25, Decimals = 1}) -- in calibers
+	MENU_FIELD("Number", "BreechLength", {Title = "#acf.menu.weapons.breech_length", Default = 1, Min = 0.6, Max = 1, Decimals = 2}) -- share of the longest round
 end)
 
 ACF.SetCustomAttachment("models/mortar/mortar_120mm.mdl", "muzzle", Vector(24.02), Angle(0, 0, 90))

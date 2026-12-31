@@ -8,6 +8,8 @@ Classes.DefineClass("ACF.Racks.40mm7xPOD", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.CostPerSlot		= 0.6
 	CLASS.Caliber		= 40
 	CLASS.Mass		= 10
+	CLASS.MaxLength	= 60 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 40 -- in mm
 	CLASS.Year		= 1940
 	CLASS.Armor		= 5
 	CLASS.Preview = {
@@ -35,6 +37,8 @@ Classes.DefineClass("ACF.Racks.57mm16xPOD", "ACF.Racks.BaseRack", function(CLASS
 	CLASS.CostPerSlot		= 0.6
 	CLASS.Caliber		= 57
 	CLASS.Mass		= 30
+	CLASS.MaxLength	= 85 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 57 -- in mm
 	CLASS.Year		= 1956
 	CLASS.Armor		= 5
 	CLASS.Spread		= 1.37
@@ -72,6 +76,8 @@ Classes.DefineClass("ACF.Racks.57mm32xPOD", "ACF.Racks.BaseRack", function(CLASS
 	CLASS.CostPerSlot		= 0.6
 	CLASS.Caliber		= 57
 	CLASS.Mass		= 130
+	CLASS.MaxLength	= 85 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 57 -- in mm
 	CLASS.Year		= 1956
 	CLASS.Armor		= 5
 	CLASS.Spread		= 1.37
@@ -125,6 +131,8 @@ Classes.DefineClass("ACF.Racks.70mm7xPOD", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.CostPerSlot		= 0.6
 	CLASS.Caliber		= 70
 	CLASS.Mass		= 30
+	CLASS.MaxLength	= 106 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 70 -- in mm
 	CLASS.Year		= 1940
 	CLASS.Armor		= 5
 	CLASS.Spread		= 0.6
@@ -153,6 +161,8 @@ Classes.DefineClass("ACF.Racks.70mm19xPOD", "ACF.Racks.BaseRack", function(CLASS
 	CLASS.CostPerSlot		= 0.6
 	CLASS.Caliber		= 70
 	CLASS.Mass		= 90
+	CLASS.MaxLength	= 106 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 70 -- in mm
 	CLASS.Year		= 1960
 	CLASS.Armor		= 5
 	CLASS.Spread		= 0.6
@@ -193,6 +203,8 @@ Classes.DefineClass("ACF.Racks.80mm20xPOD", "ACF.Racks.BaseRack", function(CLASS
 	CLASS.CostPerSlot		= 0.6
 	CLASS.Caliber		= 80
 	CLASS.Mass		= 120
+	CLASS.MaxLength	= 127 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 80 -- in mm
 	CLASS.Year		= 1970
 	CLASS.Armor		= 5
 	CLASS.Spread		= 1.3
@@ -233,6 +245,8 @@ Classes.DefineClass("ACF.Racks.1xBGM-71E", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.EntType		= "Pod"
 	CLASS.Caliber		= 152
 	CLASS.Mass		= 11
+	CLASS.MaxLength	= 117 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 152 -- in mm
 	CLASS.Year		= 1970
 	CLASS.Armor		= 2.5
 	CLASS.Preview = {
@@ -255,6 +269,8 @@ Classes.DefineClass("ACF.Racks.2xBGM-71E", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.EntType		= "Pod"
 	CLASS.Caliber		= 152
 	CLASS.Mass		= 32
+	CLASS.MaxLength	= 117 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 152 -- in mm
 	CLASS.Year		= 1970
 	CLASS.Armor		= 2.5
 	CLASS.Preview = {
@@ -278,6 +294,8 @@ Classes.DefineClass("ACF.Racks.4xBGM-71E", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.EntType		= "Pod"
 	CLASS.Caliber		= 152
 	CLASS.Mass		= 65
+	CLASS.MaxLength	= 117 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 152 -- in mm
 	CLASS.Year		= 1970
 	CLASS.Armor		= 2.5
 	CLASS.Preview = {
@@ -303,6 +321,8 @@ Classes.DefineClass("ACF.Racks.380mmRW61", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Cost			= 54
 	CLASS.Caliber		= 380
 	CLASS.Mass		= 429
+	CLASS.MaxLength	= 150 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 380 -- in mm
 	CLASS.Year		= 1945
 	CLASS.Armor		= 25
 	CLASS.Spread		= 0.01
@@ -320,6 +340,8 @@ Classes.DefineClass("ACF.Racks.3xUARRK", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Model		= "models/missiles/rk3uar.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.Mass		= 61
+	CLASS.MaxLength	= 173 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 127 -- in mm
 	CLASS.Year		= 1941
 	CLASS.Armor		= 5
 	CLASS.Spread		= 0.04
@@ -344,6 +366,8 @@ Classes.DefineClass("ACF.Racks.6xUARRK", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.RackModel	= "models/missiles/6pod_cover.mdl"
 	CLASS.EntType		= "Pod"
 	CLASS.Mass		= 213
+	CLASS.MaxLength	= 370 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 180 -- in mm
 	CLASS.Year		= 1980
 	CLASS.Armor		= 5
 	CLASS.Spread		= 0.04
@@ -371,6 +395,8 @@ Classes.DefineClass("ACF.Racks.1xFIM-92", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.CostPerSlot		= 1.2
 	CLASS.Caliber		= 70
 	CLASS.Mass		= 11
+	CLASS.MaxLength	= 152 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 70 -- in mm
 	CLASS.Year		= 1984
 	CLASS.Armor		= 2.5
 	CLASS.Preview = {
@@ -393,6 +419,8 @@ Classes.DefineClass("ACF.Racks.2xFIM-92", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.CostPerSlot		= 1.2
 	CLASS.Caliber		= 70
 	CLASS.Mass		= 16
+	CLASS.MaxLength	= 152 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 70 -- in mm
 	CLASS.Year		= 1984
 	CLASS.Armor		= 16
 	CLASS.Preview = {
@@ -416,6 +444,8 @@ Classes.DefineClass("ACF.Racks.4xFIM-92", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.CostPerSlot		= 1.2
 	CLASS.Caliber		= 70
 	CLASS.Mass		= 42
+	CLASS.MaxLength	= 152 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 70 -- in mm
 	CLASS.Year		= 1984
 	CLASS.Armor		= 5
 	CLASS.Preview = {
@@ -439,6 +469,8 @@ Classes.DefineClass("ACF.Racks.1xStrela-1", "ACF.Racks.BaseRack", function(CLASS
 	CLASS.EntType		= "Pod"
 	CLASS.Caliber		= 120
 	CLASS.Mass		= 75
+	CLASS.MaxLength	= 180 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 120 -- in mm
 	CLASS.Year		= 1968
 	CLASS.Armor		= 5
 	CLASS.Preview = {
@@ -459,6 +491,8 @@ Classes.DefineClass("ACF.Racks.2xStrela-1", "ACF.Racks.BaseRack", function(CLASS
 	CLASS.EntType		= "Pod"
 	CLASS.Caliber		= 120
 	CLASS.Mass		= 177
+	CLASS.MaxLength	= 180 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 120 -- in mm
 	CLASS.Year		= 1968
 	CLASS.Armor		= 5
 	CLASS.Preview = {
@@ -480,6 +514,8 @@ Classes.DefineClass("ACF.Racks.4xStrela-1", "ACF.Racks.BaseRack", function(CLASS
 	CLASS.EntType		= "Pod"
 	CLASS.Caliber		= 120
 	CLASS.Mass		= 482
+	CLASS.MaxLength	= 180 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 120 -- in mm
 	CLASS.Year		= 1968
 	CLASS.Armor		= 5
 	CLASS.Preview = {
@@ -504,6 +540,8 @@ Classes.DefineClass("ACF.Racks.1xAtaka", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.EntType		= "Pod"
 	CLASS.Caliber		= 130
 	CLASS.Mass		= 13
+	CLASS.MaxLength	= 183 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 276.86 -- in mm
 	CLASS.Year		= 1968
 	CLASS.Armor		= 2.5
 	CLASS.Preview = {
@@ -527,6 +565,8 @@ Classes.DefineClass("ACF.Racks.1xSPG9", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Cost			= 24
 	CLASS.Caliber		= 73
 	CLASS.Mass		= 26
+	CLASS.MaxLength	= 100 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 73 -- in mm
 	CLASS.Year		= 1968
 	CLASS.Armor		= 5
 	CLASS.Spread		= 0.03
@@ -550,6 +590,8 @@ Classes.DefineClass("ACF.Racks.1xKornet", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.EntType		= "Pod"
 	CLASS.Caliber		= 152
 	CLASS.Mass		= 16
+	CLASS.MaxLength	= 120 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 152 -- in mm
 	CLASS.Year		= 1994
 	CLASS.Armor		= 2.5
 	CLASS.Preview = {
@@ -571,6 +613,8 @@ Classes.DefineClass("ACF.Racks.127mm4xPOD", "ACF.Racks.BaseRack", function(CLASS
 	CLASS.EntType		= "Pod"
 	CLASS.Caliber		= 127
 	CLASS.Mass		= 68
+	CLASS.MaxLength	= 200 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 127 -- in mm
 	CLASS.Year		= 1957
 	CLASS.Armor		= 5
 	CLASS.Spread		= 0.02

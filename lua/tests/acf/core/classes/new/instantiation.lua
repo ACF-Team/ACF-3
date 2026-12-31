@@ -210,7 +210,7 @@ return {
         {
             name = "Missile weapon instances get their own guidance and fuze",
             func = function()
-                local Missile = Classes.GetTypeByName( "ACF.Missiles.AntiTankGuided.AT-3" )
+                local Missile = Classes.GetTypeByName( "ACF.Missiles.Procedural.Missile" )
                 local A = Missile()
                 local B = Missile()
 

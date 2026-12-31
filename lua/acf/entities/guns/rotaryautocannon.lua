@@ -38,7 +38,24 @@ ACF.Classes.DefineClass("ACF.Guns.RotaryAutocannon", "ACF.Guns.BaseScalableGun",
 		LegacyDefault = 2,
 		Text = "Maximum amount of ACF rotary auto cannons a player can create."
 	}
+	CLASS.Barrel		= { -- See launchers/barrels_sh.lua
+		Length    = 84.7,
+		MassShare = 0.5,
+		Start     = 14.5,
+		End       = 51,
+		Bones     = { "muzzle", "muzzle_static" },
+		Direction = Vector(0, -1, 0),
+	}
+	CLASS.Breech		= {
+		MassShare = 0.3,
+		Front     = 6,
+		Rear      = -2.9,
+		Bones     = { "breech_static" },
+	}
 	CLASS.CostScalar	= 3
+
+	MENU_FIELD("Number", "BarrelLength", {Title = "#acf.menu.weapons.barrel_length", Default = 84.7, Min = 50, Max = 110, Decimals = 1}) -- in calibers
+	MENU_FIELD("Number", "BreechLength", {Title = "#acf.menu.weapons.breech_length", Default = 1, Min = 0.6, Max = 1, Decimals = 2}) -- share of the longest round
 end)
 
 ACF.SetCustomAttachment("models/rotarycannon/kw/20mmrac.mdl", "muzzle", Vector(59.6, 0, 1.74))

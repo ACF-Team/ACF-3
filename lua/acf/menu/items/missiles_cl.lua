@@ -89,11 +89,30 @@ local function Build(Menu, Contexts)
 
 	local AmmoList = ACF.CreateAmmoMenu(Menu, Ammo)
 
+	-- Picking one fills in the sliders, the missile doesn't remember which it was
+	local function AddDesignList()
+		local List = MissileDesign:AddComboBox()
+		List:SetValue("#acf.menu.missiles.pick_design")
+
+		local Sorted = table.ClearKeys(ACF.Missiles.Designs)
+		table.sort(Sorted, function(A, B) return A.Group .. A.Name < B.Group .. B.Name end)
+
+		for _, Design in ipairs(Sorted) do List:AddChoice(Design.Group .. ": " .. Design.Name, Design) end
+
+		function List:OnSelect(_, _, Design)
+			local Round = { Type = Design.AmmoType, Data = { FillerRatio = 1 } }
+
+			ACF.Menu.Copy.ToMenu("acf_ammo", ACF.Missiles.ApplyDesign({ AmmoType = Round, Rounds = { Round }, RoundCounts = { 1 } }, Design))
+		end
+	end
+
 	-- Length and the split between warhead and motor are with the rest of the round's sliders
 	local function AddDesignControls(Class)
 		local Weapon = ACF.Menu.SubContext(Ammo, "Weapon")
 		local Limits = Class.CaliberLimits
 		local Burn   = Weapon:FieldDef("BurnTime").Options
+
+		AddDesignList()
 
 		local Caliber = MissileDesign:AddSlider("#acf.menu.caliber", Limits.Min, Limits.Max, 2)
 		Caliber:SetValue(Weapon:Get("Caliber"))

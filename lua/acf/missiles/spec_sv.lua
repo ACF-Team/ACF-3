@@ -102,10 +102,30 @@ local function NewSpec(MissileClass, Ammo, Weapon, Navigation, Crate)
 	}
 end
 
+-- A design's name stands for the custom missile with its settings, ammo fields given on top replace them
+local function UseDesign(Params)
+	local Design = Missiles.GetDesign(Params.Missile)
+	if not Design then return Params end
+
+	local Data = Missiles.ApplyDesign({ AmmoType = { Type = Params.AmmoType } }, Design)
+
+	return {
+		Missile     = Data.Weapon.Type,
+		MissileData = Data.Weapon.Data,
+		AmmoType    = Params.AmmoType,
+		Ammo        = table.Merge(Data.AmmoType.Data, istable(Params.Ammo) and Params.Ammo or {}),
+		Guidance    = Params.Guidance,
+		Fuze        = Params.Fuze,
+		Navigation  = Params.Navigation,
+	}
+end
+
 --- Describes a missile without a crate. Returns the Spec, or nil and an error string.
---- @param Params table { Missile, MissileData?, AmmoType, Ammo?, Guidance?, Fuze?, Navigation? }
+--- @param Params table { Missile (a class or a design), MissileData?, AmmoType, Ammo?, Guidance?, Fuze?, Navigation? }
 function Missiles.CreateSpec(Params)
 	if not istable(Params) then return nil, "Params must be a table" end
+
+	Params = UseDesign(Params)
 
 	local MissileClass = GetMissileClass(Params.Missile)
 	if not MissileClass then return nil, ("Unknown missile '%s'"):format(tostring(Params.Missile)) end

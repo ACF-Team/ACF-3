@@ -1,6 +1,6 @@
 local function SpawnCrate( State, Guidance )
     local Success, Crate = ACF.Entities.Spawn( "acf_ammo", nil, Vector( 0, 0, 500 ), Angle(), {
-        Weapon = "ACF.Missiles.AntiTankGuided.AT-3",
+        Weapon = "ACF.Missiles.Procedural.Missile",
         AmmoType = "ACF.Ammunition.HEAT",
         Guidance = Guidance,
         Fuze = "ACF.Missiles.Fuze.Contact",

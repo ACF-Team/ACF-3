@@ -20,11 +20,13 @@ function ENT:Initialize(...)
 end
 
 function ENT:Update()
-	self.HitBoxes = ACF.GetHitboxes(self:GetModel(), self:GetScale())
+	self.HitBoxes = self:GetHitboxes(self:GetScale())
 end
 
 function ENT:OnResized(_, Scale)
-	self.HitBoxes = ACF.GetHitboxes(self:GetModel(), Scale)
+	self.HitBoxes = self:GetHitboxes(Scale)
+
+	ACF.Launchers.StretchModel(self, self:GetBarrel())
 end
 
 local ENTITY = FindMetaTable("Entity")
@@ -137,8 +139,9 @@ do	-- Overlay/networking for that
 			local Depth = -Length / ACF.InchToCm / 2
 
 			local Scale = Caliber / ClassData.BreechConfigs.MeasuredCaliber
+			local _, Length, BreechLength = self:GetBarrel()
 			for Index, Config in ipairs(ClassData.BreechConfigs.Locations) do
-				local Pos = self:LocalToWorld(Config.LPos * Scale)
+				local Pos = self:LocalToWorld(ACF.Launchers.GetBreechPos(ClassData, Config, Caliber * 10, Length, BreechLength))
 				local Ang = self:LocalToWorldAngles(Config.LAng)
 				local MinBox = Vector(Depth, -Config.Width / 2 * Scale, -Config.Height / 2 * Scale)
 				local MaxBox = Vector(0, Config.Width / 2 * Scale, Config.Height / 2 * Scale)

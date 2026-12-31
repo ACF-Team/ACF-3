@@ -15,29 +15,13 @@ Classes.DefineClass("ACF.Ammunition.GLATGM", "ACF.Ammunition.HEATFS", function(C
 
 	CLASS.MaxStandoffRatio = .4
 
-	--- Picks the missile model for a given caliber, matching the model used by the entity in flight.
-	local function GetFlightModel(Caliber)
-		if Caliber < 12 then
-			return "models/missiles/glatgm/9m117.mdl"
-		elseif Caliber >= 14 then
-			return "models/missiles/glatgm/mgm51.mdl"
-		else
-			return "models/missiles/glatgm/9m112.mdl"
-		end
+	-- The propellant only launches it, so its motor and guidance take a share of the projectile
+	local function BuildMissile(Stowed, Diameter, Length)
+		return ACF.Projectiles.BuildMissile(Stowed, Diameter, Length, Length * 0.4, Length * 0.35)
 	end
 
-	-- The caliber in mm a flight model is made for
-	local function GetModelCaliber(Caliber)
-		if Caliber < 12 then return 100 end
-
-		return Caliber >= 14 and 150 or 125
-	end
-
-	function CLASS:GetLook(Part)
-		if Part == "Flight" then return BASE.GetLook(self, Part) end
-
-		return ACF.GetModelLook(GetFlightModel(self.BulletData.Caliber))
-	end
+	function CLASS:BuildProjectile(...) return BuildMissile(true, ...) end
+	function CLASS:BuildFlight(...) return BuildMissile(false, ...) end
 
 	function CLASS:BaseConvert()
 		self.BulletData = {}
@@ -80,8 +64,7 @@ Classes.DefineClass("ACF.Ammunition.GLATGM", "ACF.Ammunition.HEATFS", function(C
 
 			local Missile = ACF.Missiles.FireRound(Gun, BulletData, {
 				Motion   = "BeamRider",
-				Look     = { Model = GetFlightModel(BulletData.Caliber) },
-				Scale    = Caliber / GetModelCaliber(BulletData.Caliber),
+				Look     = self:GetLook("Flight"),
 				Guidance = Guidance,
 				Fuze     = Fuze,
 				Fields   = {
@@ -104,8 +87,7 @@ Classes.DefineClass("ACF.Ammunition.GLATGM", "ACF.Ammunition.HEATFS", function(C
 			if not Missile then return end
 
 			Missile:SetNW2Float("FlareSize", 50)
-
-			ParticleEffectAttach("Rocket Motor GLATGM", PATTACH_POINT_FOLLOW, Missile, 1)
+			Missile:SetNW2String("MotorEffect", "Rocket Motor GLATGM")
 
 			return Missile
 		end
@@ -171,25 +153,6 @@ Classes.DefineClass("ACF.Ammunition.GLATGM", "ACF.Ammunition.HEATFS", function(C
 
 		function CLASS:PreCreateTracerControls()
 			return false
-		end
-
-		function CLASS:OnCreateAmmoPreview(Preview, Setup, _, BulletData)
-			BASE.OnCreateAmmoPreview(self, Preview, Setup)
-
-			local Caliber = BulletData.Caliber
-			local FOV, Height
-
-			if Caliber < 12 then
-				FOV   = 65
-			elseif Caliber >= 14 then
-				Height = 100
-				FOV    = 60
-			else
-				FOV = 80
-			end
-
-			Setup.FOV    = FOV
-			Setup.Height = Height or Setup.Height
 		end
 
 		function CLASS:OnCreateAmmoControls(Base)

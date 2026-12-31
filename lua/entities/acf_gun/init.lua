@@ -227,17 +227,23 @@ do -- Spawn and Update functions --------------------------------
 		return Result
 	end
 
-	local function GetMass(Caliber, Class, Weapon)
-		if Weapon then return Weapon.Mass end
+	-- Like SetScaledModel, for weapons whose barrel can have another length
+	local function SetBarrel(Entity, Class, Length, BreechLength)
+		local Path = Classes.GetTypeName(Class) .. ";" .. Length .. ";" .. (BreechLength or 1)
 
-		local Factor = Caliber / Class.CaliberLimits.Base
+		Contraption.SetModel(Entity, Class.Model)
 
-		return math.Round(Class.Mass * Factor ^ 3) -- 3d space so scaling has a cubing effect
+		if Entity.ScaleData.Path == Path then return end
+
+		Entity:SetScaleData("Barrel", Path)
+		Entity.Scale = nil -- The same scale would be skipped otherwise
 	end
 
 	local function UpdateWeapon(Entity, Data, Class, Weapon)
 		local Model   = Weapon and Weapon.Model or Class.Model
 		local Caliber = Weapon and Weapon.Caliber or Data.Caliber
+		local Length  = Data.Weapon.BarrelLength
+		local Breech  = Data.Weapon.BreechLength
 		local Scale   = Weapon and 1 or (Caliber / Class.CaliberLimits.Base * (Class.ScaleFactor or 1)) -- Set scale to 1 if Weapon exists (non scaled lmao), or relative caliber otherwise
 		local Cyclic  = ACF.GetWeaponValue("Cyclic", Caliber, Class, Weapon)
 		local MagSize = ACF.GetWeaponValue("MagSize", Caliber, Class, Weapon) -- nil = no magazine
@@ -245,7 +251,13 @@ do -- Spawn and Update functions --------------------------------
 		Entity.ACF.Model = Model
 
 		Entity.ACF_MassCenterOverride = Weapon and Weapon.MassCenter or Class.MassCenter
-		Entity:SetScaledModel(Model)
+
+		if Class.Barrel then
+			SetBarrel(Entity, Class, Length, Breech)
+		else
+			Entity:SetScaledModel(Model)
+		end
+
 		Entity:SetScale(Scale)
 
 		-- Flat mirrors of the serialized data the rest of the entity / other modules read directly.
@@ -265,12 +277,12 @@ do -- Spawn and Update functions --------------------------------
 		Entity.BaseCyclic   = Cyclic and Cyclic
 		Entity.Cyclic       = Entity.BaseCyclic
 		Entity.ReloadTime   = Entity.Cyclic and 60 / Entity.Cyclic or 1
-		Entity.Spread       = Class.Spread
+		Entity.Spread       = Launchers.GetBarrelSpread(Class, Length)
 		Entity.DefaultSound = GetSound(Caliber, Class)
 		Entity.SoundPath    = Entity.SoundPath or Entity.DefaultSound
 		Entity.SoundPitch   = Entity.SoundPitch or 1
 		Entity.SoundVolume  = Entity.SoundVolume or 1
-		Entity.HitBoxes     = ACF.GetHitboxes(Model, Scale)
+		Entity.HitBoxes     = Entity:GetHitboxes(Scale)
 		Entity.Long         = Class.LongBarrel
 
 		if Class.Tubes then
@@ -288,7 +300,7 @@ do -- Spawn and Update functions --------------------------------
 		if BreechConfig and BreechConfig.LPos then
 			-- If a (valid) custom breech config is specified, use it
 			local BreechScale = (Caliber / 10) / BreechConfigs.MeasuredCaliber
-			Entity.BreechPos = BreechConfig.LPos * BreechScale
+			Entity.BreechPos = Launchers.GetBreechPos(Class, BreechConfig, Caliber, Length, Breech)
 			Entity.BreechAng = BreechConfig.LAng
 			Entity.BreechWidth = BreechConfig.Width * BreechScale
 			Entity.BreechHeight = BreechConfig.Height * BreechScale
@@ -326,7 +338,7 @@ do -- Spawn and Update functions --------------------------------
 		local PhysObj = Entity:GetPhysicsObject()
 
 		if IsValid(PhysObj) then
-			local Mass = GetMass(Caliber, Class, Weapon)
+			local Mass = Launchers.GetMass(Weapon or Class, Caliber, Length, Breech)
 
 			Contraption.SetMass(Entity, Mass)
 		end
@@ -506,6 +518,13 @@ do -- Metamethods --------------------------------
 			local GunWeapon, CrateWeapon = This:GetWeapon(), Crate:GetWeapon()
 			if not (GunWeapon and CrateWeapon and GunWeapon:WeaponEquals(CrateWeapon)) then
 				return false, "Wrong ammo type for this weapon."
+			end
+
+			local RoundLength = Crate.SlotBulletData.RoundLength
+			local Fits, Limit = Launchers.FitsBreech(GunWeapon, RoundLength)
+
+			if not Fits then
+				return false, ("This weapon's breech fits rounds up to %.1f cm, this crate has one of %.1f cm."):format(Limit, RoundLength)
 			end
 
 			-- Ammo-side blacklist (keyed by weapon FQN) OR weapon-side blacklist (keyed by ammo FQN,
@@ -1208,6 +1227,12 @@ do -- Metamethods --------------------------------
 			State:AddNumber("Shots Left", SelfTbl.CurrentShot)
 			State:AddNumber("Ammo Available", CrateAmmo)
 			State:AddKeyValue("Loading Location", BreechName)
+
+			if SelfTbl.ClassData.Breech then
+				local Limit = Launchers.GetMaxRoundLength(SelfTbl.ClassData, SelfTbl.Caliber, self:GetWeapon().BreechLength)
+
+				State:AddKeyValue("Longest Round", math.Round(Limit, 1) .. " cm")
+			end
 		end
 
 		--[[ To be added back when march fixes this function
@@ -1333,10 +1358,9 @@ do -- Metamethods --------------------------------
 		end
 
 		function ENT:GetCost()
-			local SelfTbl    = ENTITY.GetTable(self)
-			local CostScalar = SelfTbl.ClassData.CostScalar or 1
+			local SelfTbl = ENTITY.GetTable(self)
 
-			return CostScalar * SelfTbl.Caliber
+			return Launchers.GetCost(SelfTbl.ClassData, SelfTbl.Caliber, self:GetWeapon().BarrelLength)
 		end
 
 		-- Captured by AutoRegisterV2 as OrigOnRemove; the generated OnRemove runs ACF_OnEntityLast

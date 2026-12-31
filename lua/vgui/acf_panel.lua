@@ -1032,6 +1032,18 @@ function PANEL:AddModelPreview(Model, Rotate, GhostEntClass)
 		end
 	end
 
+	--- For weapons with a barrel of another length than the model's, until the model changes
+	function Panel:SetBarrel(Weapon, Length, BreechLength)
+		local Entity = self:GetEntity()
+		if not IsValid(Entity) then return end -- No model yet
+
+		ACF.Launchers.StretchModel(Entity, Weapon, Length, BreechLength)
+
+		if GhostEntClass then
+			ACF.UpdateGhostEntity({ [GhostEntClass] = { Weapon = Weapon, BarrelLength = Length, BreechLength = BreechLength } })
+		end
+	end
+
 	function Panel:DrawEntity(Bool)
 		local Entity = self:GetEntity()
 
@@ -1097,7 +1109,7 @@ function PANEL:AddModelPreview(Model, Rotate, GhostEntClass)
 
 		if GhostEntClass == "Primary" or GhostEntClass == "Secondary" then
 			local GhostData = {
-				[GhostEntClass] = {Model = Path, Material = Material or "", Scale = self.ModelScale or Vector(1, 1, 1), PosOffset = self.GhostPosOffset, AngOffset = self.GhostAngOffset}
+				[GhostEntClass] = {Model = Path, Material = Material or "", Weapon = false, Scale = self.ModelScale or Vector(1, 1, 1), PosOffset = self.GhostPosOffset, AngOffset = self.GhostAngOffset}
 			}
 
 			ACF.UpdateGhostEntity(GhostData)

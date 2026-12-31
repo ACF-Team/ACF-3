@@ -36,7 +36,24 @@ ACF.Classes.DefineClass("ACF.Guns.Cannon", "ACF.Guns.BaseScalableGun", function(
 			{Name = "Breech", LPos = Vector(-58.9363, 0, 0), LAng = Angle(0, 0, 0), Width = 6.6929133858268, Height = 6.6929133858268},
 		}
 	}
+	CLASS.Barrel		= { -- See launchers/barrels_sh.lua
+		Length    = 46,
+		MassShare = 0.6,
+		Start     = 22,
+		End       = 165,
+		Bones     = { "muzzle" },
+		Direction = Vector(0, -1, 0),
+	}
+	CLASS.Breech		= {
+		MassShare = 0.25,
+		Front     = -6,
+		Rear      = -22,
+		Bones     = { "breech", "breech_static", "breechblock" },
+	}
 	CLASS.CostScalar	= 0.48
+
+	MENU_FIELD("Number", "BarrelLength", {Title = "#acf.menu.weapons.barrel_length", Default = 46, Min = 30, Max = 70, Decimals = 1}) -- in calibers
+	MENU_FIELD("Number", "BreechLength", {Title = "#acf.menu.weapons.breech_length", Default = 1, Min = 0.7, Max = 1, Decimals = 2}) -- share of the longest round
 end)
 
 ACF.SetCustomAttachment("models/tankgun_new/tankgun_100mm.mdl", "muzzle", Vector(175), Angle(0, 0, 90))

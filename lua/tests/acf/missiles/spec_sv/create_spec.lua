@@ -9,20 +9,20 @@ return {
         {
             name = "Builds a spec from a missile FQN and ammo type",
             func = function()
-                local Spec = ACF.Missiles.CreateSpec( { Missile = "ACF.Missiles.AntiTankGuided.AT-3", AmmoType = "ACF.Ammunition.HEAT" } )
+                local Spec = ACF.Missiles.CreateSpec( { Missile = "ACF.Missiles.Procedural.Missile", AmmoType = "ACF.Ammunition.HEAT" } )
 
-                expect( ACF.Classes.GetTypeName( Spec.Class ) ).to.equal( "ACF.Missiles.AntiTankGuided.AT-3" )
+                expect( ACF.Classes.GetTypeName( Spec.Class ) ).to.equal( "ACF.Missiles.Procedural.Missile" )
                 expect( Spec.BulletData.AmmoType ).to.equal( "ACF.Ammunition.HEAT" )
-                expect( Spec.BulletData.WeaponType ).to.equal( "ACF.Missiles.AntiTankGuided.AT-3" )
+                expect( Spec.BulletData.WeaponType ).to.equal( "ACF.Missiles.Procedural.Missile" )
             end
         },
 
         {
-            name = "Resolves a missile by its short id",
+            name = "Resolves a design by its name",
             func = function()
                 local Spec = ACF.Missiles.CreateSpec( { Missile = "AT-3", AmmoType = "ACF.Ammunition.HEAT" } )
 
-                expect( ACF.Classes.GetTypeName( Spec.Class ) ).to.equal( "ACF.Missiles.AntiTankGuided.AT-3" )
+                expect( ACF.Classes.GetTypeName( Spec.Class ) ).to.equal( "ACF.Missiles.Procedural.Missile" )
             end
         },
 
@@ -42,28 +42,29 @@ return {
 
                 expect( TypeName( Spec.Guidance ) ).to.equal( "ACF.Missiles.Guidance.Dumb" )
                 expect( TypeName( Spec.Fuze ) ).to.equal( "ACF.Missiles.Fuze.Contact" )
-                expect( TypeName( Spec.Navigation ) ).to.equal( ACF.Classes.GetTypeByName( "ACF.Missiles.AntiTankGuided.AT-3" ).Navigation )
+                expect( TypeName( Spec.Navigation ) ).to.equal( ACF.Classes.GetTypeByName( "ACF.Missiles.Procedural.Missile" ).Navigation )
             end
         },
 
         {
-            name = "Uses the class' round lengths when no ammo inputs are given",
+            name = "Uses the design's sizes when no ammo inputs are given",
             func = function()
-                local Round = ACF.Classes.GetTypeByName( "ACF.Missiles.AntiTankGuided.AT-3" ).Round
-                local Spec  = ACF.Missiles.CreateSpec( { Missile = "AT-3", AmmoType = "ACF.Ammunition.HEAT" } )
-                local Total = Spec.BulletData.ProjLength + Spec.BulletData.PropLength
+                local Design = ACF.Missiles.GetDesign( "AT-3" )
+                local Spec   = ACF.Missiles.CreateSpec( { Missile = "AT-3", AmmoType = "ACF.Ammunition.HEAT" } )
 
-                expect( Total ).to.aboutEqual( Round.ProjLength + Round.PropLength, 0.05 )
+                expect( Spec.BulletData.RoundLength ).to.equal( Design.Length )
+                expect( Spec.Weapon.Caliber ).to.equal( Design.Caliber )
+                expect( Spec.Weapon.BurnTime ).to.equal( Design.BurnTime )
             end
         },
 
         {
             name = "Uses the given Projectile and Propellant lengths",
             func = function()
-                local Spec = ACF.Missiles.CreateSpec( { Missile = "AT-3", AmmoType = "ACF.Ammunition.HEAT", Ammo = { Projectile = 10, Propellant = 10 } } )
+                local Spec = ACF.Missiles.CreateSpec( { Missile = "ACF.Missiles.Procedural.Missile", AmmoType = "ACF.Ammunition.HEAT", Ammo = { Projectile = 20, Propellant = 20 } } )
                 local Total = Spec.BulletData.ProjLength + Spec.BulletData.PropLength
 
-                expect( Total ).to.aboutEqual( 20, 0.05 )
+                expect( Total ).to.aboutEqual( 40, 0.05 )
             end
         },
 
@@ -129,10 +130,10 @@ return {
         {
             name = "Fails on a missile group",
             func = function()
-                local Spec, Err = ACF.Missiles.CreateSpec( { Missile = "ACF.Missiles.AntiTankGuided", AmmoType = "ACF.Ammunition.HEAT" } )
+                local Spec, Err = ACF.Missiles.CreateSpec( { Missile = "ACF.Missiles.Procedural", AmmoType = "ACF.Ammunition.HEAT" } )
 
                 expect( Spec ).to.beNil()
-                expect( Err ).to.equal( "Missile 'ACF.Missiles.AntiTankGuided' is a group, not a missile" )
+                expect( Err ).to.equal( "Missile 'ACF.Missiles.Procedural' is a group, not a missile" )
             end
         },
 
@@ -149,20 +150,10 @@ return {
         {
             name = "Fails on an ammo type the missile blacklists",
             func = function()
-                local Spec, Err = ACF.Missiles.CreateSpec( { Missile = "AT-3", AmmoType = "ACF.Ammunition.AP" } )
+                local Spec, Err = ACF.Missiles.CreateSpec( { Missile = "AT-3", AmmoType = "ACF.Ammunition.FL" } )
 
                 expect( Spec ).to.beNil()
-                expect( Err ).to.equal( "Ammo type 'ACF.Ammunition.AP' can't be used on 'ACF.Missiles.AntiTankGuided.AT-3'" )
-            end
-        },
-
-        {
-            name = "Fails on a guidance the missile doesn't allow",
-            func = function()
-                local Spec, Err = ACF.Missiles.CreateSpec( { Missile = "AT-3", AmmoType = "ACF.Ammunition.HEAT", Guidance = { Type = "ACF.Missiles.Guidance.Laser" } } )
-
-                expect( Spec ).to.beNil()
-                expect( Err ).to.equal( "Guidance 'ACF.Missiles.Guidance.Laser' is not allowed on this missile" )
+                expect( Err ).to.equal( "Ammo type 'ACF.Ammunition.FL' can't be used on 'ACF.Missiles.Procedural.Missile'" )
             end
         },
 

@@ -65,7 +65,7 @@ function ACF.RoundBaseGunpowder(Ammo)
 	Data.Caliber    = Specs.Caliber * MM_TO_CM -- Bullet caliber will have to stay in cm
 	Data.Diameter   = Data.Caliber * (Data.ProjScale or 1) -- Real caliber of the projectile
 	Data.ProjArea   = math.pi * (Radius * (Data.ProjScale or 1)) ^ 2
-	Data.Efficiency = Specs.Efficiency or 1
+	Data.Efficiency = (Specs.Efficiency or 1) * ACF.Launchers.GetBarrelEfficiency(Weapon, Weapon.BarrelLength)
 
 	-- Un-necked case area; UpdateRoundSpecs scales it into PropArea, since only that re-runs per slider
 	Data.PropAreaBase = math.pi * (Radius * (Data.PropScale or 1)) ^ 2

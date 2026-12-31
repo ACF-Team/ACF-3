@@ -1,5 +1,6 @@
 local ACF          = ACF
 local Classes      = ACF.Classes
+local Launchers    = ACF.Launchers
 local Utilities    = ACF.Utilities
 local Notify       = Utilities.Notify
 local WireLib      = WireLib
@@ -519,9 +520,16 @@ do -- Spawn/Update/Remove
 			else
 				local Blacklist = Ammo.Blacklist
 				for W in pairs(self.Weapons) do
+					local Gun = W:ACF_GetUserVar("Weapon")
+
 					if Blacklist[W.Weapon] or WeaponInst.FitsRack and not ACF.CanLinkRack(W:ACF_GetUserVar("Rack"), WeaponInst) then
 						self:Unlink(W)
 						W:Unload()
+					elseif Gun and not Launchers.FitsBreech(Gun, self.SlotBulletData.RoundLength) then
+						self:Unlink(W)
+						W:Unload()
+
+						Notify.EntityWarning(self, "Weapon unlinked.", "The crate's longest round doesn't fit its breech anymore")
 					end
 				end
 			end

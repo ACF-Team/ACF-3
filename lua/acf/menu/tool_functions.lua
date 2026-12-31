@@ -10,6 +10,7 @@ local ACF = ACF
 
 do -- Ghost entity handling
 	local ModelData        = ACF.ModelData
+	local Launchers        = ACF.Launchers
 	local ShouldRun        = not SERVER
 	local DrawingSecondary = false
 	local DefaultScale     = Vector(1, 1, 1)
@@ -93,6 +94,8 @@ do -- Ghost entity handling
 
 		if GhostEnt:GetModel() ~= EntData.Model then GhostEnt:SetModel(EntData.Model) end
 
+		Launchers.StretchModel(GhostEnt, EntData.Weapon, EntData.BarrelLength, EntData.BreechLength)
+
 		GhostEnt.ModelSize, GhostEnt.Scale = GetGhostScale(EntData)
 		local Scale = GhostEnt.Scale
 
@@ -102,6 +105,11 @@ do -- Ghost entity handling
 			GhostEnt:EnableMatrix("RenderMultiply", ScaleMatrix)
 
 			local Mins, Maxs = GhostEnt:GetModelBounds()
+			if EntData.Weapon then
+				Mins.x = Mins.x + Launchers.GetBreechCut(EntData.Weapon, EntData.BreechLength)
+				Maxs.x = Maxs.x + Launchers.GetBarrelExtra(EntData.Weapon, EntData.BarrelLength)
+			end
+
 			GhostEnt:SetRenderBounds(Mins * Scale, Maxs * Scale)
 			GhostEnt:DrawShadow(false)
 		end
@@ -115,7 +123,8 @@ do -- Ghost entity handling
 		local Scale = GhostEnt.Scale
 		if not Scale then return end
 
-		local ModelMesh = ModelData.GetModelMesh(GhostData[EntKey].Model, Scale)
+		local EntData   = GhostData[EntKey]
+		local ModelMesh = EntData.Weapon and Launchers.GetBarrelMesh(EntData.Weapon, EntData.BarrelLength, EntData.BreechLength, Scale) or ModelData.GetModelMesh(EntData.Model, Scale)
 		GhostEnt.ModelMesh = ModelMesh
 
 		if not ModelMesh then return end

@@ -1,6 +1,6 @@
 local Classes = ACF.Classes
 
-Classes.DefineClass("ACF.Guns.BaseGun", "ACF.Weapons.BaseWeapon", function(CLASS)
+Classes.DefineClass("ACF.Guns.BaseGun", "ACF.Weapons.BaseWeapon", function(CLASS, BASE)
 	CLASS.Cleanup 			= "acf_gun"
 	CLASS.IsScalable 		= false
 	-- IsWeapon marks a class that shows up in the weapon menu's class list (replaces the old group classes).
@@ -29,6 +29,10 @@ Classes.DefineClass("ACF.Guns.BaseGun", "ACF.Weapons.BaseWeapon", function(CLASS
 
 	function CLASS:VerifyData()
 
+	end
+
+	function CLASS:WeaponEquals(Other)
+		return BASE.WeaponEquals(self, Other) and self.BarrelLength == Other.BarrelLength
 	end
 end)
 

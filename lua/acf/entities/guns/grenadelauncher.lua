@@ -34,7 +34,24 @@ ACF.Classes.DefineClass("ACF.Guns.GrenadeLauncher", "ACF.Guns.BaseScalableGun", 
 		Amount = 4,
 		Text = "Maximum amount of ACF grenade launchers a player can create."
 	}
+	CLASS.Barrel		= { -- See launchers/barrels_sh.lua
+		Length    = 18.1,
+		MassShare = 0.2,
+		Start     = 10.5,
+		End       = 16,
+		Bones     = { "muzzle" },
+		Direction = Vector(0, 1, 0),
+	}
+	CLASS.Breech		= {
+		MassShare = 0.4,
+		Front     = -1.5,
+		Rear      = -8.6,
+		Bones     = { "breech_static" },
+	}
 	CLASS.CostScalar		= 0.456
+
+	MENU_FIELD("Number", "BarrelLength", {Title = "#acf.menu.weapons.barrel_length", Default = 18.1, Min = 15.6, Max = 30, Decimals = 1}) -- in calibers
+	MENU_FIELD("Number", "BreechLength", {Title = "#acf.menu.weapons.breech_length", Default = 1, Min = 0.6, Max = 1, Decimals = 2}) -- share of the longest round
 end)
 
 ACF.SetCustomAttachment("models/launcher/40mmgl.mdl", "muzzle", Vector(19), Angle(0, 0, -180))

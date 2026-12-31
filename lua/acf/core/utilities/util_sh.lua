@@ -900,7 +900,10 @@ do -- Attachment storage
 
 		if not Attachment then return end
 
-		local Pos = Attachment.Pos
+		local Pos    = Attachment.Pos
+		local Offset = self.GetAttachmentOffset and self:GetAttachmentOffset()
+
+		if Offset then Pos = Pos + Offset end
 
 		if self.Scale then
 			Pos = Pos * self.Scale

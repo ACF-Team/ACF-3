@@ -37,7 +37,24 @@ ACF.Classes.DefineClass("ACF.Guns.Machinegun", "ACF.Guns.BaseScalableGun", funct
 		Amount = 4,
 		Text = "Maximum amount of ACF machine guns a player can create."
 	}
+	CLASS.Barrel		= { -- See launchers/barrels_sh.lua
+		Length    = 84.8,
+		MassShare = 0.4,
+		Start     = 10,
+		End       = 50,
+		Bones     = { "muzzle" },
+		Direction = Vector(1, 0, 0),
+	}
+	CLASS.Breech		= {
+		MassShare = 0.3,
+		Front     = -7,
+		Rear      = -13,
+		Bones     = { "breech_static" },
+	}
 	CLASS.CostScalar		= 0.48
+
+	MENU_FIELD("Number", "BarrelLength", {Title = "#acf.menu.weapons.barrel_length", Default = 84.8, Min = 55, Max = 115, Decimals = 1}) -- in calibers
+	MENU_FIELD("Number", "BreechLength", {Title = "#acf.menu.weapons.breech_length", Default = 1, Min = 0.7, Max = 1, Decimals = 2}) -- share of the longest round
 end)
 
 ACF.SetCustomAttachment("models/machinegun/machinegun_20mm.mdl", "muzzle", Vector(53.05, 0, -0.11), Angle(0, 0, 90))

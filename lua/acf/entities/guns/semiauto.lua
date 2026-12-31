@@ -42,7 +42,27 @@ ACF.Classes.DefineClass("ACF.Guns.SemiautomaticCannon", "ACF.Guns.BaseScalableGu
 			{Name = "Horizontal Magazine", LPos = Vector(7.1, -6.8, 0), LAng = Angle(0, 90, 0), Width = 17.563, Height = 5.563},
 		}
 	}
+	CLASS.Barrel		= { -- See launchers/barrels_sh.lua
+		Length    = 56,
+		MassShare = 0.5,
+		Start     = 38,
+		End       = 77,
+		Bones     = { -- Each muzzle device has its own
+			"muzzle", "muzzle_static", "smdimport", "smdimport02", "smdimport03",
+			"smdimport04", "smdimport05", "smdimport06", "smdimport07", "smdimport08",
+		},
+		Direction = Vector(1, 0, 0),
+	}
+	CLASS.Breech		= {
+		MassShare = 0.25,
+		Front     = 8,
+		Rear      = -2.4,
+		Bones     = { "breech_static", "breech_mag" },
+	}
 	CLASS.CostScalar	= 0.66
+
+	MENU_FIELD("Number", "BarrelLength", {Title = "#acf.menu.weapons.barrel_length", Default = 56, Min = 40, Max = 80, Decimals = 1}) -- in calibers
+	MENU_FIELD("Number", "BreechLength", {Title = "#acf.menu.weapons.breech_length", Default = 1, Min = 0.65, Max = 1, Decimals = 2}) -- share of the longest round
 end)
 
 ACF.SetCustomAttachment("models/autocannon/semiautocannon_45mm.mdl", "muzzle", Vector(79.2), Angle(0, 0, 180))

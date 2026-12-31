@@ -5,6 +5,8 @@ Classes.DefineClass("ACF.Racks.1xRK", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Description	= "#acf.descs.racks.1xrk"
 	CLASS.Model		= "models/missiles/rkx1.mdl"
 	CLASS.Mass		= 79
+	CLASS.MaxLength	= 434 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 558.8 -- in mm
 	CLASS.Year		= 1915
 	CLASS.Armor		= 10
 	CLASS.Preview = {
@@ -24,6 +26,8 @@ Classes.DefineClass("ACF.Racks.1xRK_small", "ACF.Racks.BaseRack", function(CLASS
 	CLASS.Description	= "#acf.descs.racks.1xrk_small"
 	CLASS.Model		= "models/missiles/rkx1_sml.mdl"
 	CLASS.Mass		= 31
+	CLASS.MaxLength	= 289 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 274.32 -- in mm
 	CLASS.Year		= 1915
 	CLASS.Armor		= 10
 	CLASS.Preview = {
@@ -43,6 +47,8 @@ Classes.DefineClass("ACF.Racks.2xRK", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Description	= "#acf.descs.racks.2xrk"
 	CLASS.Model		= "models/missiles/rack_double.mdl"
 	CLASS.Mass		= 160
+	CLASS.MaxLength	= 434 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 558.8 -- in mm
 	CLASS.Year		= 1915
 	CLASS.Armor		= 10
 	CLASS.Preview = {
@@ -62,6 +68,8 @@ Classes.DefineClass("ACF.Racks.3xRK", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Description	= "#acf.descs.racks.3xrk"
 	CLASS.Model		= "models/missiles/bomb_3xrk.mdl"
 	CLASS.Mass		= 61
+	CLASS.MaxLength	= 145 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 325 -- in mm
 	CLASS.Year		= 1936
 	CLASS.Armor		= 10
 	CLASS.Preview = {
@@ -82,6 +90,8 @@ Classes.DefineClass("ACF.Racks.4xRK", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Description	= "#acf.descs.racks.4xrk"
 	CLASS.Model		= "models/missiles/rack_quad.mdl"
 	CLASS.Mass		= 92
+	CLASS.MaxLength	= 434 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 460 -- in mm
 	CLASS.Year		= 1936
 	CLASS.Armor		= 10
 	CLASS.Preview = {
@@ -103,6 +113,8 @@ Classes.DefineClass("ACF.Racks.2xAGM-114", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Description	= "#acf.descs.racks.2xagm_114"
 	CLASS.Model		= "models/missiles/agm_114_2xrk.mdl"
 	CLASS.Mass		= 60
+	CLASS.MaxLength	= 160 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 180 -- in mm
 	CLASS.Year		= 1984
 	CLASS.Armor		= 5
 	CLASS.Preview = {
@@ -123,6 +135,8 @@ Classes.DefineClass("ACF.Racks.4xAGM-114", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Description	= "#acf.descs.racks.4xagm_114"
 	CLASS.Model		= "models/missiles/agm_114_4xrk.mdl"
 	CLASS.Mass		= 162
+	CLASS.MaxLength	= 160 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 180 -- in mm
 	CLASS.Year		= 1984
 	CLASS.Armor		= 5
 	CLASS.Preview = {
@@ -144,6 +158,8 @@ Classes.DefineClass("ACF.Racks.1xAT3RK", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Description	= "#acf.descs.racks.1xat3rk"
 	CLASS.Model		= "models/missiles/at3rk.mdl"
 	CLASS.Mass		= 17
+	CLASS.MaxLength	= 86 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 125 -- in mm
 	CLASS.Year		= 1969
 	CLASS.Armor		= 2.5
 	CLASS.Preview = {
@@ -160,6 +176,8 @@ Classes.DefineClass("ACF.Racks.1xAT3RKS", "ACF.Racks.BaseRack", function(CLASS)
 	CLASS.Description	= "#acf.descs.racks.1xat3rks"
 	CLASS.Model		= "models/missiles/at3rs.mdl"
 	CLASS.Mass		= 8
+	CLASS.MaxLength	= 86 -- Biggest missile it takes, in cm
+	CLASS.MaxDiameter	= 125 -- in mm
 	CLASS.Year		= 1972
 	CLASS.Armor		= 2.5
 	CLASS.Preview = {

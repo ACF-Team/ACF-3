@@ -38,7 +38,24 @@ ACF.Classes.DefineClass("ACF.Guns.Autocannon", "ACF.Guns.BaseScalableGun", funct
 		LegacyDefault = 4,
 		Text = "Maximum amount of ACF auto cannons a player can create."
 	}
+	CLASS.Barrel		= { -- See launchers/barrels_sh.lua
+		Length    = 65.2,
+		MassShare = 0.4,
+		Start     = 58,
+		End       = 118,
+		Bones     = { "muzzle", "muzzle_static" },
+		Direction = Vector(1, 0, 0),
+	}
+	CLASS.Breech		= {
+		MassShare = 0.35,
+		Front     = 10,
+		Rear      = -6.5,
+		Bones     = { "breech", "breech_static", "breech_drum" },
+	}
 	CLASS.CostScalar		= 0.9
+
+	MENU_FIELD("Number", "BarrelLength", {Title = "#acf.menu.weapons.barrel_length", Default = 65.2, Min = 45, Max = 90, Decimals = 1}) -- in calibers
+	MENU_FIELD("Number", "BreechLength", {Title = "#acf.menu.weapons.breech_length", Default = 1, Min = 0.6, Max = 1, Decimals = 2}) -- share of the longest round
 end)
 
 ACF.SetCustomAttachment("models/autocannon/autocannon_50mm.mdl", "muzzle", Vector(120), Angle(0, 0, 180))

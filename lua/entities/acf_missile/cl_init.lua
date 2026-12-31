@@ -4,6 +4,11 @@ local ACF        = ACF
 local LightColor = Color(255, 128, 48)
 local FlareMat   = Material("sprites/orangeflare1")
 
+-- Where the tail of a missile with a shape is, as far back as the shape is long
+local function GetTail(Entity)
+	return Vector(ACF.Projectiles.GetSize(Entity.Shape).x * -0.5)
+end
+
 local function RenderMotorLight(Entity)
 	local Size = Entity:GetNW2Float("LightSize")
 
@@ -19,17 +24,13 @@ end
 local function RenderFlare(Entity)
 	local Size = Entity:GetNW2Float("FlareSize")
 
-	if Size <= 0 then return end
-
-	-- nil until the model loads, or forever if the client doesnt have it
-	local Exhaust = Entity:GetAttachment(1)
-	if not Exhaust then return end
+	if Size <= 0 or not Entity.Shape then return end
 
 	render.SetMaterial(FlareMat)
-	render.DrawSprite(Exhaust.Pos, Size, Size, color_white)
+	render.DrawSprite(Entity:LocalToWorld(GetTail(Entity)), Size, Size, color_white)
 end
 
--- The motor of missiles that have a shape, whose tail is as far back as the shape is long
+-- The motor of missiles that have a shape
 local function UpdateMotorEffect(Entity)
 	local Effect = Entity:GetNW2String("MotorEffect", "")
 
@@ -42,9 +43,7 @@ local function UpdateMotorEffect(Entity)
 
 	if Effect == "" or not Entity.Shape then return end
 
-	local Tail = Vector(ACF.Projectiles.GetSize(Entity.Shape).x * -0.5)
-
-	Entity.Motor = CreateParticleSystem(Entity, Effect, PATTACH_ABSORIGIN_FOLLOW, 0, Tail)
+	Entity.Motor = CreateParticleSystem(Entity, Effect, PATTACH_ABSORIGIN_FOLLOW, 0, GetTail(Entity))
 end
 
 local function UpdateShape(Entity)

@@ -15,7 +15,7 @@ return {
 
                 expect( Spec.Crate ).to.equal( Crate )
                 expect( Spec.Ammo ).to.equal( Source.Ammo )
-                expect( ACF.Classes.GetTypeName( Spec.Class ) ).to.equal( "ACF.Missiles.AntiTankGuided.AT-3" )
+                expect( ACF.Classes.GetTypeName( Spec.Class ) ).to.equal( "ACF.Missiles.Procedural.Missile" )
             end
         },
 
