@@ -240,6 +240,7 @@ function Missiles.Launch(Missile, Options)
 	Missile:SetNotSolid(false)
 	Missile:SetNoDraw(false)
 	Missile:SetParent()
+	Missile:NextThink(Clock.CurTime) -- It only thinks every 0.1 seconds on a rack. Waiting for that makes the first step of its flight a different size every time
 
 	Missile:DoFlight()
 
