@@ -101,6 +101,7 @@ do	-- Metamethods and other important stuff
 				State:AddError("Inactive")
 			end
 
+			State:AddNumber("Scale", self.CompSize)
 			State:AddKeyValue("Torque", ("%G Nm"):format(self.Torque))
 			State:AddKeyValue("Gear Teeth", ("%G t"):format(self.Teeth))
 		end

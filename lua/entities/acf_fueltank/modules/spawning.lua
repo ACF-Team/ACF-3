@@ -204,6 +204,7 @@ do -- Overlay text
 		local FuelType = self:ACF_GetUserVar("FuelType")
 
 		State:AddKeyValue("Fuel Type", FuelType and FuelType.ID or self.FuelType)
+		State:AddSize("Size", self:GetSize())
 		State:AddNumber("Priority", self.FuelPriority)
 
 		if FuelType and FuelType.FuelTankOverlay then
