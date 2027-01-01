@@ -116,11 +116,10 @@ do -- MARK: Mobility hints
 	Register("engine_weak", {
 		Title  = "Too Weak",
 		Detail = function(Data)
-			return "Engine too weak for this weight, aim for about " .. (Data.Power or "?") .. " kW" ..
+			return "Engine too weak for this weight, aim for about ~" .. (Data.Power or "?") .. " kW" ..
 				(Data.IsShared and " in total." or ".")
 		end,
-		Help   = "Most of its power goes into just moving this much weight, so little is left to speed up with. Use a " ..
-			"stronger engine or make the vehicle lighter. Changing the gears won't fix it, they can't add power.",
+		Help   = "Use a stronger engine/make the vehicle lighter.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
@@ -164,8 +163,7 @@ do -- MARK: Mobility hints
 		Detail = function(Data)
 			return SizingExceeded(Data) .. ", set scale to " .. (Data.Scale or "?") .. "." .. SizingCause(Data)
 		end,
-		Help   = "Increase this gearbox's scale, or move the reduction from the gearboxes before it into this " ..
-			"gearbox or a later one.",
+		Help   = "Increase this gearbox's scale, or move the reduction from the gearboxes before it into this gearbox or a later one.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
@@ -175,8 +173,7 @@ do -- MARK: Mobility hints
 		Detail = function(Data)
 			return SizingExceeded(Data) .. " at max scale." .. SizingCause(Data)
 		end,
-		Help   = "Even the largest scale can't take this much torque. Move the reduction from the gearboxes " ..
-			"before it into this gearbox or a later one, or split the load between several gearboxes.",
+		Help   = "Move the reduction from the gearboxes before it into this gearbox or a later one, or split the load between several gearboxes.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
@@ -185,7 +182,7 @@ do -- MARK: Mobility hints
 		Detail = function(Data)
 			return "Uses " .. (Data.Percent or "?") .. "% of its rating, scale " .. (Data.Scale or "?") .. " is enough."
 		end,
-		Help   = "This gearbox is bigger than it needs to be. Lower its scale to save on mass and cost.",
+		Help   = "Lower its scale to save on mass and cost.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
