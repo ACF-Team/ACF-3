@@ -166,3 +166,22 @@ function Flight.GetDrag(State, Aero, Real, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 
 	return Fx, Fy, Fz, Tx, Ty, Tz
 end
+
+local FadeCache = setmetatable({}, { __mode = "k" })
+
+--- GetDrag, part way from the last bake's to this one's while it fades in
+function Flight.GetFadedDrag(State, Aero, ...)
+	local Fx, Fy, Fz, Tx, Ty, Tz = Flight.GetDrag(State, Aero, ...)
+	local Share, From = Flight.GetAeroFade(State)
+
+	if not From then
+		FadeCache[State] = nil
+		return Fx, Fy, Fz, Tx, Ty, Tz
+	end
+
+	FadeCache[State] = FadeCache[State] or {}
+
+	local Ox, Oy, Oz, Px, Py, Pz = Flight.GetDrag(FadeCache[State], From, ...)
+
+	return Ox + (Fx - Ox) * Share, Oy + (Fy - Oy) * Share, Oz + (Fz - Oz) * Share, Px + (Tx - Px) * Share, Py + (Ty - Py) * Share, Pz + (Tz - Pz) * Share
+end

@@ -514,3 +514,15 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 
 	return Fx, Fy, Fz, Tx, Ty, Tz
 end
+
+--- EvaluateLift, part way from the last bake's wings to this one's while it fades in. The joints only go by the new ones
+function Flight.GetFadedLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
+	local Fx, Fy, Fz, Tx, Ty, Tz = Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
+	local Share, From = Flight.GetAeroFade(State)
+
+	if not From then return Fx, Fy, Fz, Tx, Ty, Tz end
+
+	local Ox, Oy, Oz, Px, Py, Pz = Flight.EvaluateLift(State, From.Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho, true)
+
+	return Ox + (Fx - Ox) * Share, Oy + (Fy - Oy) * Share, Oz + (Fz - Oz) * Share, Px + (Tx - Px) * Share, Py + (Ty - Py) * Share, Pz + (Tz - Pz) * Share
+end

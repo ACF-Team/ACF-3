@@ -663,6 +663,7 @@ function ENT:ProcessFlight(SelfTbl)
 		SelfTbl.FlightPace = Rotary and 0.35 or 1
 		SelfTbl.MixerAero = State.Aero
 		SelfTbl.MainWing, SelfTbl.MainWings = MainWings(State)
+		SelfTbl.FlightLastAlpha = nil -- the new wing starts out at its own angle, that isn't the aircraft turning
 	end
 
 	UpdateMixer(SelfTbl)

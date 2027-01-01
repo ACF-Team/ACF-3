@@ -17,6 +17,9 @@ local BinSize       = 120   -- inches
 local NormalSteps   = 6     -- about 10 degrees
 local CheckEvery    = 1
 local CoplanarCos   = math.cos(math.rad(1))
+local FadeLeast     = 0.3   -- seconds a new bake takes to fade in
+local FadeUsual     = 1
+local FadeMost      = 3.5
 local SharpCos      = math.cos(math.rad(25)) -- edges turning more than this make the flow separate
 
 local sqrt, floor, abs, min, max = math.sqrt, math.floor, math.abs, math.min, math.max
@@ -358,26 +361,29 @@ local function Bake(State)
 	local Dead = {}
 
 	-- Bodies can change while this is yielding, so walk a copy
-	local Ents = {}
-	for Ent in pairs(State.Bodies) do Ents[#Ents + 1] = Ent end
+	-- Where they all are gets read in one go, or a wing that's sweeping would be further round on one side than the other
+	local Ents, Poses = {}, {}
+
+	for Ent, Entry in pairs(State.Bodies) do
+		if IsValid(Ent) and IsValid(Base) then
+			Ents[#Ents + 1] = Ent
+			Poses[Ent] = { Base:WorldToLocal(Ent:GetPos()), Ent == Base and angle_zero or Base:WorldToLocalAngles(Ent:GetAngles()) }
+
+			-- The mass side compares against this before asking for another bake
+			Entry.AeroX, Entry.AeroY, Entry.AeroZ = Entry.X / InchToMeter, Entry.Y / InchToMeter, Entry.Z / InchToMeter
+			Entry.AeroP, Entry.AeroYaw, Entry.AeroR = Entry.P, Entry.Yaw, Entry.R
+		end
+	end
 
 	-- Gather the live convexes
 	for _, Ent in ipairs(Ents) do
 		if OverBudget() then Yield() end
 
-		local Mesh  = IsValid(Ent) and IsValid(Base) and Ent.ACF_Volumetric_Mesh
-		local Entry = State.Bodies[Ent]
-
-		-- Where this bake saw it, the mass side compares against this before asking for another one
-		if Entry then
-			Entry.AeroX, Entry.AeroY, Entry.AeroZ = Entry.X / InchToMeter, Entry.Y / InchToMeter, Entry.Z / InchToMeter
-			Entry.AeroP, Entry.AeroYaw, Entry.AeroR = Entry.P, Entry.Yaw, Entry.R
-		end
+		local Mesh = IsValid(Ent) and IsValid(Base) and Ent.ACF_Volumetric_Mesh
 
 		-- Landing gear works out its own drag, only while it's down
 		if Mesh and Mesh.Convexes and not Ent.ACF_NoAeroBake then
-			local Pos = Base:WorldToLocal(Ent:GetPos())
-			local Ang = Ent == Base and angle_zero or Base:WorldToLocalAngles(Ent:GetAngles())
+			local Pos, Ang = Poses[Ent][1], Poses[Ent][2]
 			local F, R, U = Ang:Forward(), Ang:Right(), Ang:Up()
 
 			for _, Convex in ipairs(Mesh.Convexes) do
@@ -485,7 +491,12 @@ local function Bake(State)
 	Flight.BakeWash(State, Wings)
 
 	-- Bin it, remembering what each convex put where
-	local Aero = { Sums = {}, Bins = {}, ByConvex = {}, Wetted = 0, Wings = Wings }
+	local Aero = { Sums = {}, Bins = {}, ByConvex = {}, Wetted = 0, Wings = Wings, Lifters = {} }
+
+	for _, W in ipairs(Wings) do
+		for _, P in ipairs(W.Panels) do Aero.Lifters[P.Ent] = true end
+	end
+
 	local Index, NBins = {}, 0
 
 	for _, C in ipairs(Convexes) do
@@ -585,6 +596,51 @@ function Flight.StartAeroBake(State)
 	State.AeroStart = SysTime()
 end
 
+--- Puts a finished bake to use. It fades in over about as long as they take to come in, so a wing that sweeps
+--- or folds flies as smoothly as it moves instead of jumping from one shape to the next
+function Flight.SwapAero(State, Result)
+	-- One still fading in gets to finish first
+	if State.AeroFrom then
+		State.AeroNext = Result
+		return
+	end
+
+	local Now   = CurTime()
+	local Since = Now - (State.AeroSwapped or -math.huge)
+
+	-- Anything that died while this was baking or waiting
+	for Convex in pairs(Result.ByConvex) do
+		if not IsAlive(Convex) then
+			Flight.RemoveAeroConvex(Result, Convex)
+			Result.Dead[Convex] = true
+		end
+	end
+
+	State.AeroFrom     = State.Aero
+	State.AeroFade     = Since < FadeMost and max(Since, FadeLeast) or FadeUsual
+	State.AeroSwapped  = Now
+	State.Aero         = Result
+	State.DeadConvexes = Result.Dead
+end
+
+--- How far the newest bake has faded in, 0 to 1, and the one it's replacing. Nil for that once it's done
+function Flight.GetAeroFade(State)
+	if not State.AeroFrom then return 1 end
+
+	local Share = (CurTime() - State.AeroSwapped) / State.AeroFade
+	if Share < 1 then return Share, State.AeroFrom end
+
+	local Next = State.AeroNext
+
+	State.AeroFrom, State.AeroNext = nil, nil
+
+	if not Next then return 1 end
+
+	Flight.SwapAero(State, Next)
+
+	return 0, State.AeroFrom
+end
+
 local Jobs     = {}
 local Rotation = 0
 
@@ -596,16 +652,7 @@ local function FinishJob(State, Result)
 	State.AeroSteps = 0
 	State.AeroWork  = 0
 
-	-- Anything that died while this was baking
-	for Convex in pairs(Result.ByConvex) do
-		if not IsAlive(Convex) then
-			Flight.RemoveAeroConvex(Result, Convex)
-			Result.Dead[Convex] = true
-		end
-	end
-
-	State.Aero         = Result
-	State.DeadConvexes = Result.Dead
+	Flight.SwapAero(State, Result)
 
 	if State.AeroAgain then Flight.StartAeroBake(State) end
 end
@@ -661,6 +708,7 @@ function Flight.OnConvexHealthChanged(State, Ent, ConvexID)
 
 	if not IsAlive(Convex) then
 		if Aero and Aero.ByConvex[Convex] then Flight.RemoveAeroConvex(Aero, Convex) end
+		if State.AeroFrom and State.AeroFrom.ByConvex[Convex] then Flight.RemoveAeroConvex(State.AeroFrom, Convex) end
 		if not State.DeadConvexes then State.DeadConvexes = {} end
 
 		-- Whatever it was covering shows up with the next bake

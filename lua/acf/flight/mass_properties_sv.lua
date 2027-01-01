@@ -143,6 +143,9 @@ local function UpdatePose(State, Ent, Entry)
 		or abs(math.AngleDifference(Ang.p, Entry.AeroP)) > AeroTurn or abs(math.AngleDifference(Ang.y, Entry.AeroYaw)) > AeroTurn
 		or abs(math.AngleDifference(Ang.r, Entry.AeroR)) > AeroTurn then
 		State.AeroDirty = true
+
+		-- A wing on the move, sweeping or folding. Waiting for the next round would have it fly as it was seconds ago
+		if State.Aero and State.Aero.Lifters and State.Aero.Lifters[Ent] then Flight.StartAeroBake(State) end
 	end
 end
 
