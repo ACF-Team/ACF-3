@@ -23,10 +23,14 @@ local Viscosity = 1.46e-5 -- m^2/s at sea level
 
 Flight.AirDensity = Flight.AirDensity or 1.225 -- kg/m^3, sea level
 
---- How thick the air is at a world position, kg/m^3. Sea level everywhere unless another addon overrides this
---- @param _ vector The world position
-function Flight.GetAirDensity(_)
-	return Flight.AirDensity
+--- How thick the air is at a world position, kg/m^3. GMX maps know, everywhere else it's sea level.
+--- Not quite nothing up in space, a lot divides by it
+--- @param Pos vector The world position
+function Flight.GetAirDensity(Pos)
+	local Lookup = gmx and gmx.GetAirDensityAtPos
+	if not Lookup then return Flight.AirDensity end
+
+	return Flight.AirDensity * math.Clamp((Lookup(Pos) or 2) / 2, 0.001, 1.5) -- 2 is what physenv has by default
 end
 
 local sqrt, abs, min, max, log10 = math.sqrt, math.abs, math.min, math.max, math.log10
@@ -68,7 +72,7 @@ function Flight.EvaluateDrag(Aero, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 
 	local Speed   = sqrt(Speed2)
 	local Length  = Speed > 0.01 and (abs(Vx) * Aero.Lx + abs(Vy) * Aero.Ly + abs(Vz) * Aero.Lz) / Speed or Aero.Lx
-	local Cf      = Flight.SkinFriction(Speed, Length)
+	local Cf      = Flight.SkinFriction(Speed * Rho / Flight.AirDensity, Length) -- thinner air is stickier for its weight
 	local HalfRho = 0.5 * Rho
 	local Wave    = Flight.WaveDrag(Speed / 340)
 
@@ -156,7 +160,7 @@ function Flight.GetDrag(State, Aero, Real, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 	local Cache  = State.DragCache
 	local Speed2 = Vx * Vx + Vy * Vy + Vz * Vz
 
-	if Cache and Cache.Ticks > 0 and Cache.Aero == Aero and Cache.Version == Aero.Version and Cache.Real == Real and Cache.Rho == Rho and Speed2 > 1e-4 then
+	if Cache and Cache.Ticks > 0 and Cache.Aero == Aero and Cache.Version == Aero.Version and Cache.Real == Real and abs(Rho / Cache.Rho - 1) < 0.02 and Speed2 > 1e-4 then
 		local Ratio = Speed2 / Cache.Speed2
 
 		if Ratio > 0.9025 and Ratio < 1.1025 then
@@ -165,6 +169,7 @@ function Flight.GetDrag(State, Aero, Real, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 
 			if Dot > ReuseCos and DWx * DWx + DWy * DWy + DWz * DWz < ReuseSpin then
 				Cache.Ticks = Cache.Ticks - 1
+				Ratio = Ratio * Rho / Cache.Rho -- climbing, the air changes every tick
 
 				return Cache.Fx * Ratio, Cache.Fy * Ratio, Cache.Fz * Ratio, Cache.Tx * Ratio, Cache.Ty * Ratio, Cache.Tz * Ratio
 			end

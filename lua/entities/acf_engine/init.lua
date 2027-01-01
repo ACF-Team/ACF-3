@@ -27,6 +27,7 @@ local Contraption  = ACF.Contraption
 local Clamp        = math.Clamp
 local Round        = math.Round
 local Remap        = math.Remap
+local abs          = math.abs
 local max          = math.max
 local min          = math.min
 local TimerCreate  = timer.Create
@@ -52,6 +53,17 @@ local function FindFuelTank(EngineTbl)
 	return Best
 end
 
+-- Engines on aircraft lose power up high
+local function UpdateAirPower(Entity, EntTbl)
+	local Power = ACF.Flight.GetEnginePower(Entity, EntTbl)
+
+	if abs(Power - (EntTbl.AirPower or 1)) < 0.005 then return end
+
+	EntTbl.AirPower = Power
+
+	Entity:UpdateOverlay()
+end
+
 local function SetActive(Entity, Value, EntTbl)
 	EntTbl = EntTbl or Entity:GetTable()
 
@@ -64,6 +76,7 @@ local function SetActive(Entity, Value, EntTbl)
 		EntTbl.Active = true
 
 		Entity:CalcMassRatio()
+		UpdateAirPower(Entity, EntTbl)
 
 		EntTbl.LastThink = Clock.CurTime
 		EntTbl.Torque    = EntTbl.PeakTorque
@@ -77,6 +90,7 @@ local function SetActive(Entity, Value, EntTbl)
 			if not IsEntityValid(Entity) then return end
 
 			Entity:CheckLinks()
+			UpdateAirPower(Entity, EntTbl)
 
 			Contraption.UpdateMassRatio(Entity)
 		end)
@@ -267,7 +281,7 @@ function ENT:CalcRPM(SelfTbl)
 
 	if Throttle ~= 0 and FlyRPM < LimitRPM then
 		local Percent = Remap(FlyRPM, IdleRPM, LimitRPM, 0, 1)
-		Torque = Throttle * ACF.GetTorque(SelfTbl.TorqueCurve, Percent) * PeakTorque -- * (FlyRPM < LimitRPM and 1 or 0)
+		Torque = Throttle * ACF.GetTorque(SelfTbl.TorqueCurve, Percent) * PeakTorque * (SelfTbl.AirPower or 1) -- * (FlyRPM < LimitRPM and 1 or 0)
 	end
 
 	SelfTbl.Torque = Torque

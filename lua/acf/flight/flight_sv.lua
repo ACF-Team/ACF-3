@@ -169,6 +169,31 @@ function Flight.AddTorqueRaw(Base, Tx, Ty, Tz)
 	State.Tz = State.Tz + Tz
 end
 
+local FullPower = 0.63 -- against sea level, the thinnest air a piston engine still gives all its power in. About 15000 ft, like a WWII fighter's
+
+--- Share of its power an engine gives in the air its aircraft is in. Piston engines hold it all up to a height like they're supercharged
+--- and lose it with the air from there, turbines lose some from the start, electric ones don't breathe. Always 1 for anything that isn't an aircraft
+function Flight.GetEnginePower(Engine, SelfTbl)
+	local Type = SelfTbl.EngineType -- IsElectric is no help, turbines are flagged as that too
+
+	if Type == "Electric" or not next(Aircraft) then return 1 end
+
+	local Con = Engine:CFW_GetContraption()
+	if not Con then return 1 end
+
+	for _, State in pairs(Aircraft) do
+		if State.Contraption == Con then
+			local Share = (State.AirDensity or Flight.AirDensity) / Flight.AirDensity
+
+			if Type == "Turbine" then return ACF.JetAltitude(true, Share) end
+
+			return math.min(Share / FullPower, 1)
+		end
+	end
+
+	return 1
+end
+
 --- Counts an engine driving a propeller or rotor, call it from Act
 --- A gearbox gives every engine on it the same request, so each pays the whole load unless Calc splits it by this
 function Flight.CountShaftDrive(SelfTbl, Now)

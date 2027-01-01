@@ -898,7 +898,8 @@ function ENT:ProcessFlight(SelfTbl)
 	-- running them from stop to stop only sets it swinging
 	-- Wings and surfaces alike lift more per degree as it gets near the speed of sound
 	local Squeeze = sqrt((1 - (RefSpeed / SoundSpeed) ^ 2) / (1 - min(Speed / SoundSpeed, 0.7) ^ 2))
-	local Q     = (Speed * Speed) / (RefSpeed * RefSpeed) * Squeeze
+	local Thin  = (State.AirDensity or Flight.AirDensity) / Flight.AirDensity -- and less in thin air
+	local Q     = (Speed * Speed) / (RefSpeed * RefSpeed) * Squeeze * Thin
 	local K     = Flight.GetGravityScale()
 	local Mixer = SelfTbl.Mixer or {}
 	local Own   = SelfTbl.MixerNatural
@@ -987,7 +988,7 @@ function ENT:ProcessFlight(SelfTbl)
 
 	if State.MomentX and Own then
 		local Slip, RX, RY, RZ = Own.Slip, Own.RateX, Own.RateY, Own.RateZ
-		local SlipQ, Air = Beta * Q, Speed / RefSpeed * Squeeze
+		local SlipQ, Air = Beta * Q, Speed / RefSpeed * Squeeze * Thin
 		local P, R, Y = Rates[1] * Air, Rates[2] * Air, Rates[3] * Air
 		local Bx = State.MomentX - Slip[1] * SlipQ - RX[1] * P - RY[1] * R - RZ[1] * Y
 		local By = State.MomentY
