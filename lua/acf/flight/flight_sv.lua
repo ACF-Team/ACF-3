@@ -258,6 +258,7 @@ local function Flush(State, Base, Phys, MP, Dt)
 	State.ForceX, State.ForceY, State.ForceZ = Fx - GFx, Fy - GFy, Fz - GFz
 	State.MomentX, State.MomentY, State.MomentZ = Tx - GTx, Ty - GTy, Tz - GTz
 	State.GroundMomentY = GTy -- what the wheels do to the pitch, taking off has to beat it
+	State.GroundMomentZ = GTz -- and to the yaw, for the rudder to steer against
 
 	-- Gas cells drag the air around them along: added mass. Forces move it as if it were heavier,
 	-- and gravity, which only pulls the real mass, gets offset to match: F' = s F + (1 - s) m g up

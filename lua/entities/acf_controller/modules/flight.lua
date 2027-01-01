@@ -28,6 +28,9 @@ local SlewShare  = 0.5 -- how much of the surfaces' own speed it counts on to ge
 local PitchShare = 0.8 -- of a surface's travel pitch may take, if it's also needed for the roll or yaw
 local MinorShare = 0.35 -- a surface's effects smaller than this against its main one are left out of the mix
 local WheelEase  = 0.2 -- a tick, how quick it answers to what the wheels do to the pitch
+local GroundTurn  = 7       -- m/s^2 sideways, turning harder than this on the wheels skids or tips it over
+local AimSteerFrom = 15     -- m/s, mouse aim steers on the wheels from here up, half as hard as the keys. Slower, it's only looking around
+local AimSteerMost = rad(45) -- and not to a target further off the nose than this
 local RotateRate  = rad(5) -- lifting the nose faster than this for takeoff it stops working against the wheels, they let go all at once
 local StallMargin = 0.9 -- of the main wing's stall angle
 local MaxBankHold = rad(33) -- hands off in manual holds the flight path in banks up to this
@@ -415,16 +418,13 @@ local function MoveFlaps(SelfTbl)
 	end
 end
 
--- Landing gear on the keys: brake, the rudder or driving keys steer and the throttle keys push it around with a taxi drive. Only while it's on the ground
+-- Landing gear on the keys: brake, and the throttle keys push it around with a taxi drive. Only while it's on the ground
 -- Gear up or down, 2 down and locked, 1 moving, 0 up
 local function UpdateGear(SelfTbl)
 	local Gears = SelfTbl.FlightGears
 	if not Gears or not next(Gears) then SelfTbl.FlightGearState = nil return end
 
 	local Brake = GetBindState(SelfTbl, "Brake") and 1 or 0
-	local Right = GetBindState(SelfTbl, "YawRight") or GetBindState(SelfTbl, "TurnRight")
-	local Left  = GetBindState(SelfTbl, "YawLeft") or GetBindState(SelfTbl, "TurnLeft")
-	local Steer = (Right and 1 or 0) - (Left and 1 or 0)
 	local Drive = (GetBindState(SelfTbl, "ThrottleUp") and 1 or 0) - (GetBindState(SelfTbl, "ThrottleDown") and 1 or 0)
 	local Down, Up, Ground = 0, 0, false
 
@@ -440,13 +440,40 @@ local function UpdateGear(SelfTbl)
 	for Gear in pairs(Gears) do
 		if IsValid(Gear) then
 			Gear.Brake = Brake
-			Gear.Steer = Ground and Steer or 0
 			Gear.Drive = Ground and Drive or 0
 		end
 	end
 
 	SelfTbl.FlightOnGround = Ground
 	SelfTbl.FlightGearState = Up == table.Count(Gears) and 0 or Down == table.Count(Gears) and 2 or 1
+end
+
+-- What's asked of the steering on the wheels, -1 left to 1 right: the rudder, Wire or the driving keys
+local function SteerInput(SelfTbl, Yaw)
+	if Yaw then return -Yaw end
+
+	return (GetBindState(SelfTbl, "TurnRight") and 1 or 0) - (GetBindState(SelfTbl, "TurnLeft") and 1 or 0)
+end
+
+-- Turns the wheels for a turn rate in rad/s, right is positive. Full lock at speed would only skid, so they turn no further than it takes
+local function SteerGears(SelfTbl, Base, Rate, Speed)
+	local Fixed, Count = 0, 0
+
+	for Gear in pairs(SelfTbl.FlightGears) do
+		if IsValid(Gear) and not Gear.Steerable then Fixed, Count = Fixed + Base:WorldToLocal(Gear:GetPos()).x, Count + 1 end
+	end
+
+	Fixed = Count > 0 and Fixed / Count or 0
+
+	for Gear in pairs(SelfTbl.FlightGears) do
+		if IsValid(Gear) then
+			-- A tail wheel has to turn the other way
+			local Arm   = (Base:WorldToLocal(Gear:GetPos()).x - Fixed) * InchToMeter
+			local Angle = deg(atan2(Rate * Arm, max(Speed, 0.1)))
+
+			Gear.Steer = Gear.Steerable and Clamp(Angle / max(Gear.MaxSteer or 45, 1), -1, 1) or 0
+		end
+	end
 end
 
 -- Hot air balloons: the burners hold the height, the climb and descend keys or Wire Collective climb and sink. So do the throttle keys when there are no engines on them
@@ -659,6 +686,16 @@ function ENT:ProcessFlight(SelfTbl)
 	local Off = acos(Ax)
 	local Side = sqrt(T.y * T.y + T.z * T.z)
 
+	local Manual = {
+		ManualAxis(SelfTbl, "RollLeft", "RollRight", "Roll", 1),
+		ManualAxis(SelfTbl, "PitchUp", "PitchDown", "Pitch", -1),
+		ManualAxis(SelfTbl, "YawRight", "YawLeft", "Yaw", -1),
+	}
+
+	-- Pitching by hand takes the nose off the target, and it would roll over to pull back to it. So the target waits until that's let go.
+	-- Rolling or yawing by hand leaves it be, the other axes still fly to it
+	local Aiming = SelfTbl.FlightMouseAim and not Manual[2]
+
 	-- Errors as a rotation, base frame: +x rolls right, +y pitches down, +z yaws left
 	local Errors = { 0, 0, 0 }
 
@@ -694,7 +731,7 @@ function ENT:ProcessFlight(SelfTbl)
 	-- 1 stall, 2 overload, for the HUD
 	SelfTbl.FlightWarn = Stalled and 1 or Load > LoadMargin and 2 or 0
 
-	if SelfTbl.FlightMouseAim and Side > 1e-6 then
+	if Aiming and Side > 1e-6 then
 		-- Roll the lift towards the target plus one g of up: wings level for small corrections, banked hard for big turns,
 		-- and over the top for a target far below. No steeper than the wing can hold up
 		local Up   = Base:WorldToLocal(Base:GetPos() + vector_up)
@@ -712,6 +749,34 @@ function ENT:ProcessFlight(SelfTbl)
 		Errors[3] = Clamp(T.y / Side * Off * YawShare, -MaxYawAim, MaxYawAim)
 	end
 
+	-- On the wheels the rudder and the gear turn it together, and the wings stay level
+	local GroundRate
+
+	if SelfTbl.FlightOnGround then
+		local Steer = SteerInput(SelfTbl, Manual[3])
+		local Most  = GroundTurn / max(abs(V.x), 1)
+
+		if Steer ~= 0 then
+			GroundRate = Steer * Most
+
+			-- The same keys roll it in the air
+			if Manual[1] and (SelfTbl.FlightWire.Roll or 0) == 0 and Manual[1] * Steer > 0 then Manual[1] = nil end
+		else
+			local Heading = atan2(-T.y, T.x)
+
+			GroundRate = Aiming and V.x > AimSteerFrom and abs(Heading) < AimSteerMost and Clamp(Heading, -Most * 0.5, Most * 0.5) or 0
+		end
+
+		local Up = Base:WorldToLocal(Base:GetPos() + vector_up)
+
+		Errors[1] = -atan2(Up.y, Up.z)
+		Errors[3] = 0
+
+		SteerGears(SelfTbl, Base, GroundRate, abs(V.x))
+	elseif SelfTbl.FlightGears and next(SelfTbl.FlightGears) then
+		SteerGears(SelfTbl, Base, 0, 1)
+	end
+
 	-- Surfaces bite harder the faster it goes. Slow, or with small ones, the instructor can't ask for as much:
 	-- running them from stop to stop only sets it swinging
 	local Q     = (Speed * Speed) / (RefSpeed * RefSpeed)
@@ -722,11 +787,6 @@ function ENT:ProcessFlight(SelfTbl)
 	local Agility = SelfTbl.FlightPace or 1
 	local Wanted, Pace = { 0, 0, 0 }, {}
 	local Inertia = { Real.XX, Real.YY, Real.ZZ }
-	local Manual = {
-		ManualAxis(SelfTbl, "RollLeft", "RollRight", "Roll", 1),
-		ManualAxis(SelfTbl, "PitchUp", "PitchDown", "Pitch", -1),
-		ManualAxis(SelfTbl, "YawRight", "YawLeft", "Yaw", -1),
-	}
 
 	for I = 1, 3 do
 		local N     = Natural[I] * Agility
@@ -752,7 +812,9 @@ function ENT:ProcessFlight(SelfTbl)
 
 		Pace[I] = N
 
-		if Manual[I] then
+		if I == 3 and GroundRate then
+			Wanted[I] = (-GroundRate - Rates[I]) * 2 * N
+		elseif Manual[I] then
 			-- Keys and Wire ask for a turn rate, nothing holds them back
 			local Rate = Manual[I] * MaxRate[I]
 
@@ -837,15 +899,24 @@ function ENT:ProcessFlight(SelfTbl)
 			SelfTbl.FlightWheelPull = Pull
 
 			if Wanted[2] < 0 then By = max(By + Pull * Clamp(1.3 * (1 + Rates[2] / RotateRate), 0, 1), 0) end
+
+			-- The tyres hold on to where it's going, so the rudder has to beat them too
+			local Twist = SelfTbl.FlightWheelTwist or 0
+
+			Twist = Twist + ((State.GroundMomentZ or 0) - Twist) * WheelEase
+			SelfTbl.FlightWheelTwist = Twist
+
+			Bz = Bz + Twist
 		else
-			SelfTbl.FlightWheelPull = 0
+			SelfTbl.FlightWheelPull  = 0
+			SelfTbl.FlightWheelTwist = 0
 		end
 
 		Mx, My, Mz = Mx - Bx, My - By, Mz - Bz
 
 		-- Keys and Wire get the rate they ask for, so its own damping at that rate is made up for
 		local CmdP = Manual[1] and Manual[1] * MaxRate[1] * Air or 0
-		local CmdY = Manual[3] and Manual[3] * MaxRate[3] * Air or 0
+		local CmdY = GroundRate and -GroundRate * Air or Manual[3] and Manual[3] * MaxRate[3] * Air or 0
 
 		Mx, Mz = Mx - RX[1] * CmdP - RZ[1] * CmdY, Mz - RX[3] * CmdP - RZ[3] * CmdY
 	end
