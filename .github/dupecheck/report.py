@@ -103,8 +103,10 @@ def check(rows, write, only=None, pending=None):
                 entry = (name, fault.get("id"), fault.get("count"), fault.get("message"), fault.get("entity", ""))
                 (optional if fault.get("optional") else failures).append(entry)
 
+            if not row.get("baseplates"):
+                failures.append((name, "Baseplate", 1, "No ACF baseplate, so nothing was autotested", ""))
             if missing:
-                incomplete.append((name, f"{len(missing)} entities did not spawn, first: {missing[0]}"))
+                failures.append((name, "Missing entities", len(missing), "Did not spawn, so the dupe was not measured", missing[0]))
                 continue
             if row.get("settled") is not True or not all(is_number(row.get(key)) for key in VALUES):
                 incomplete.append((name, "cost or weight never settled"))
