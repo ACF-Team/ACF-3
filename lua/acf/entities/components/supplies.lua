@@ -12,7 +12,6 @@ Classes.DefineClass("ACF.Components.SupplyCrate", "ACF.Components.BaseComponent"
 	CLASS.Material    = "phoenix_storms/future_vents"
 	CLASS.Preview = {FOV = 120}
 	CLASS.Entity = "acf_supply"
-	CLASS.TutorialURL = "docs/acf_tutorials/refills.html"
 	CLASS.LimitConVar = {
 		Name   = "_acf_supply",
 		Amount = 4,

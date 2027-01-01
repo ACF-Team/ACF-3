@@ -37,6 +37,6 @@ function Legality.NotifyOwner(Entity, Id)
 		local Title, Detail = Diagnostics.Describe(Id, Violation.Data)
 		local Text = Diagnostics.Get(Id)
 
-		Notify.EntityDisabledToPlayer(Entity, Owner, Detail ~= "" and Detail or Title, Text.Ponder, Text.Wiki, Id)
+		Notify.EntityDisabledToPlayer(Entity, Owner, Detail ~= "" and Detail or Title, Text.Ponder, Id)
 	end)
 end

@@ -76,7 +76,6 @@ local function Build(Menu, Contexts)
 	local TankSize = Vector(Fuel:Get("FuelSizeX") or 24, Fuel:Get("FuelSizeY") or 24, Fuel:Get("FuelSizeZ") or 24)
 
 	Menu:AddTitle("#acf.menu.engines.settings")
-	Menu:AddWikiLink("Engines", "docs/acf_tutorials/engines.html")
 	Menu:AddPresets(Engine)
 
 	local EngineClass = Menu:AddComboBox()

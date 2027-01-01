@@ -7,7 +7,7 @@ local function GetGroups(BaseName)
 	return Base and Classes.GetChildren(Base) or {}
 end
 
-local function CreateBuild(PAGE, BaseName, WikiName, WikiURL)
+local function CreateBuild(PAGE, BaseName)
 	return function(Menu, Contexts)
 		local Ctx    = Contexts.Sensor
 		local Groups = GetGroups(BaseName)
@@ -19,8 +19,6 @@ local function CreateBuild(PAGE, BaseName, WikiName, WikiURL)
 		end
 
 		Menu:AddTitle("#acf.menu.sensors.settings")
-
-		if WikiURL then Menu:AddWikiLink(WikiName, WikiURL) end
 
 		local SensorClass = Menu:AddComboBox()
 		local SensorList  = Menu:AddComboBox()
@@ -74,7 +72,7 @@ local function CreateBuild(PAGE, BaseName, WikiName, WikiURL)
 	end
 end
 
-local function RegisterSensorPage(ClassName, BaseName, Name, Icon, Order, WikiName, WikiURL)
+local function RegisterSensorPage(ClassName, BaseName, Name, Icon, Order)
 	ACF.Menu.RegisterPage({
 		ID       = ClassName,
 		Category = "#acf.menu.sensors",
@@ -89,11 +87,11 @@ local function RegisterSensorPage(ClassName, BaseName, Name, Icon, Order, WikiNa
 			{ Bind = "right", Commit = "link", Desc = "Select entities, then a sensor, to link them (hold R to unlink)." },
 		},
 
-		Build = CreateBuild(ClassName, BaseName, WikiName, WikiURL),
+		Build = CreateBuild(ClassName, BaseName),
 	})
 end
 
-RegisterSensorPage("acf_radar", "ACF.Sensors.Radar", "#acf.menu.sensors.radar", "transmit_blue", 1, "Radars", "docs/acf_missiles_tutorials/radars.html")
+RegisterSensorPage("acf_radar", "ACF.Sensors.Radar", "#acf.menu.sensors.radar", "transmit_blue", 1)
 RegisterSensorPage("acf_irst", "ACF.Sensors.IRST", "#acf.menu.sensors.irst", "eye", 2)
 RegisterSensorPage("acf_optic", "ACF.Sensors.Optic", "#acf.menu.sensors.optics", "camera", 3)
-RegisterSensorPage("acf_receiver", "ACF.Sensors.Receiver", "#acf.menu.sensors.receivers", "transmit_go", 4, "Warning Receivers", "docs/acf_missiles_tutorials/warning_receivers.html")
+RegisterSensorPage("acf_receiver", "ACF.Sensors.Receiver", "#acf.menu.sensors.receivers", "transmit_go", 4)

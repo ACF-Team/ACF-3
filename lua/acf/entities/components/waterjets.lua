@@ -23,6 +23,5 @@ Classes.DefineClass("ACF.Components.Waterjet", "ACF.Components.BaseComponent", f
     CLASS.Icon         = "icon16/water.png"
     CLASS.Model        = "models/maxofs2d/hover_propeller.mdl"
     CLASS.Entity       = "acf_waterjet"
-    CLASS.TutorialURL  = "docs/acf_tutorials/waterjets.html"
     CLASS.CreateMenu   = ACF.CreateWaterjetMenu
 end)

@@ -68,12 +68,11 @@ local function Wrap(Text, Font, Width)
 	return Lines
 end
 
--- Names where to read more about a diagnostic, its Ponder storyboard when Ponder is installed or its wiki article
+-- Names where to read more about a diagnostic, its Ponder storyboard when Ponder is installed
 local function GetPointer(Def)
 	local Storyboard = Def.Ponder and Ponder and Ponder.API.RegisteredStoryboards[Def.Ponder]
 
 	if Storyboard then return "More in the \"" .. Storyboard.Name .. "\" Ponder." end
-	if Def.Wiki then return "More in the wiki: " .. Def.Wiki .. "." end
 end
 
 --- Called by an element after laying out its own content.

@@ -22,7 +22,6 @@ local function Build(Menu, Contexts)
 	ACF.LoadGearboxValues(Ctx)
 
 	Menu:AddTitle("#acf.menu.gearboxes.settings")
-	Menu:AddWikiLink("Gearboxes", "docs/acf_tutorials/gearboxes.html")
 	Menu:AddPresets(Ctx)
 
 	local GearboxInverted = Menu:AddCheckBox("#acf.menu.gearboxes.inverted")

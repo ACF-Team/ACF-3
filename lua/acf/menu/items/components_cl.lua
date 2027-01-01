@@ -91,12 +91,7 @@ local function CreateBuild(PAGE, ClassName)
 
 			local CustomMenu = Data.CreateMenu or ClassData.CreateMenu
 
-			if CustomMenu then
-				local TutorialURL = Data.TutorialURL or ClassData.TutorialURL
-				if TutorialURL then Base:AddWikiLink(Data.Name, TutorialURL) end
-
-				CustomMenu(Data, Base, Ctx)
-			end
+			if CustomMenu then CustomMenu(Data, Base, Ctx) end
 
 			Menu:EndTemporal(Base)
 		end
