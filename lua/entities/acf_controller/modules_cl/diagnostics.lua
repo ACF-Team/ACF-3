@@ -17,6 +17,7 @@ local Smooth    = 12   -- how quick the drawn values follow the sent ones
 local PerG      = 0.35 -- length of an arrow per g, as a share of the half span
 local MaxLength = 2.5  -- half spans, no arrow goes further
 local Least     = 0.02 -- g, anything weaker isn't worth an arrow
+local Magnify   = 5    -- arrows of control surfaces are this much longer for their force, they'd be too short to see
 
 local White  = Color(255, 255, 255)
 local Grey   = Color(170, 170, 170)
@@ -90,6 +91,16 @@ return function(State)
 		for I = 1, #Layout do New.Wings[I] = { Force = net.ReadVector() / 100, Pos = net.ReadVector() } end
 	end
 
+	local function ReadSurfaces(New)
+		New.Surfaces = {}
+
+		for _ = 1, net.ReadUInt(6) do
+			local Index = net.ReadUInt(MAX_EDICT_BITS)
+
+			New.Surfaces[Index] = net.ReadVector() / 1000
+		end
+	end
+
 	local function ReadStall(New)
 		New.Near, New.Closest = {}, 0
 
@@ -134,6 +145,7 @@ return function(State)
 		local New = { Time = RealTime() }
 
 		if bit.band(Mask, FORCES) ~= 0 then ReadForces(New) end
+		if bit.band(Mask, FORCES + CONTROLS) ~= 0 then ReadSurfaces(New) end
 		if bit.band(Mask, STALL) ~= 0 then ReadStall(New) end
 		if bit.band(Mask, CONTROLS) ~= 0 then ReadControls(New) end
 
@@ -249,6 +261,19 @@ return function(State)
 		if Name then Write(("%s %.2f g"):format(Name, G), To.x + 10 * Unit, To.y, Col) end
 	end
 
+	-- What each control surface adds to the lift by being turned
+	local function DrawSurfaces(Aircraft, Unit)
+		for Index, Force in pairs(Data.Surfaces) do
+			local Surface = Entity(Index)
+
+			if IsValid(Surface) then
+				local Pos = Aircraft:WorldToLocal(Surface:LocalToWorld(Surface:OBBCenter()))
+
+				DrawForce(Aircraft, Pos, Ease("Surface" .. Index, Force * Magnify), Green, 2, nil, Unit)
+			end
+		end
+	end
+
 	local function DrawForces(Aircraft, Unit)
 		for I, Wing in ipairs(Data.Wings) do
 			DrawForce(Aircraft, Ease("Pos" .. I, Wing.Pos), Ease("Wing" .. I, Wing.Force), Blue, 2, nil, Unit)
@@ -291,6 +316,12 @@ return function(State)
 		end
 
 		return 6
+	end
+
+	local function SurfaceRows(Real)
+		if Real then AddRow("Control surfaces", ("arrows x%d"):format(Magnify), Green) end
+
+		return 1
 	end
 
 	local function StallRows(Real)
@@ -362,6 +393,7 @@ return function(State)
 		local Unit = ScrH() / 1080
 
 		if Data.Lift then DrawForces(Aircraft, Unit) end
+		if Data.Surfaces then DrawSurfaces(Aircraft, Unit) end
 
 		Line, Width = 20 * Unit, 210 * Unit
 		X = 30 * Unit
@@ -369,6 +401,7 @@ return function(State)
 		local Sections = {}
 
 		if Data.Lift then Sections[#Sections + 1] = ForceRows end
+		if Data.Surfaces then Sections[#Sections + 1] = SurfaceRows end
 		if Data.Near then Sections[#Sections + 1] = StallRows end
 		if Data.Axes then Sections[#Sections + 1] = ControlRows end
 

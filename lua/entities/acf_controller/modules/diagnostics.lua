@@ -84,6 +84,22 @@ local function WriteForces(State, Real, Wings)
 	end
 end
 
+-- What every control surface adds to the lift where it is now, in thousandths of a g. They're a lot weaker than the wings
+local function WriteSurfaces(State, Real)
+	local List = {}
+
+	for Ent, Force in pairs(State.Watch.Surfaces or {}) do
+		if IsValid(Ent) and #List < 63 then List[#List + 1] = { Ent, Force } end
+	end
+
+	net.WriteUInt(#List, 6)
+
+	for _, S in ipairs(List) do
+		net.WriteUInt(S[1]:EntIndex(), MAX_EDICT_BITS)
+		WriteForce(S[2] * 10, Real.Mass * 9.81)
+	end
+end
+
 -- Percent of the way to the stall, up to double it. 255 is a strip that's gone
 local function WriteStall(Wings)
 	for _, W in ipairs(Wings) do
@@ -146,6 +162,7 @@ function ENT:SendDiagnostics(SelfTbl)
 	net.WriteUInt(Mask, 3)
 
 	if bit.band(Mask, FORCES) ~= 0 then WriteForces(State, State.MassProperties.Real, Wings) end
+	if bit.band(Mask, FORCES + CONTROLS) ~= 0 then WriteSurfaces(State, State.MassProperties.Real) end
 	if bit.band(Mask, STALL) ~= 0 then WriteStall(Wings) end
 	if bit.band(Mask, CONTROLS) ~= 0 then WriteControls(SelfTbl) end
 

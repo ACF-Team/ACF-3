@@ -307,6 +307,24 @@ local function RefreshHealth(W)
 	W.Flat, W.FlapsAt, W.WashAt, W.Count = Flat, FlapsAt, WashAt, #W.Strips
 end
 
+-- What each control surface on a strip adds to its lift, for whoever's watching: the lift with all of them, less what it'd be without that one
+local function NoteSurfaces(Surfaces, Wing, Flaps, Lifting, Alpha, Mach, Boost, CL, Q)
+	for _, F in ipairs(Flaps) do
+		local L = Lifting[F.PI]
+		local D = L > 0 and DeflectionOf(F.Ent)
+
+		if D then
+			D = D * F.Sign
+
+			local Turn    = F.Tau * F.Frac * L * (F.Moving and 1 or FlapEfficiency(D)) * D
+			local Without = Coefficients(Wing, Alpha - Turn, Mach, F.Moving and Boost or Boost - FlapMaxCL * Wing.Slope * Turn)
+			local Push    = Q * (CL - Without)
+
+			Surfaces[F.Ent] = (Surfaces[F.Ent] or Vector()) + Vector(Wing.Nx * Push, Wing.Ny * Push, Wing.Nz * Push)
+		end
+	end
+end
+
 --- Lift force and torque about C on an aircraft moving at V and spinning at W, all in the baseplate frame.
 --- C in meters, V in m/s, W in rad/s. Returns newtons and newton meters. Also checks every joint's bending.
 --- Measuring leaves the joints alone, for asking what the lift would be. Without it, asking could tear a wing off
@@ -315,6 +333,8 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 	local HalfRho = 0.5 * Rho * (ACF.LiftScale or 1)
 	local Stamp   = State.HealthStamp or 0
 	local Watch   = not Measuring and State.Watch
+
+	if Watch then Watch.Surfaces = {} end
 
 	table.Empty(Deflections)
 	table.Empty(Washes)
@@ -405,6 +425,8 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 
 						Gfx, Gfy, Gfz = Gfx + Gx, Gfy + Gy, Gfz + Gz
 						Ax, Ay, Az, Pull = Ax + Flat[K + 1] * Push, Ay + Flat[K + 2] * Push, Az + Flat[K + 3] * Push, Pull + Push
+
+						if Flaps then NoteSurfaces(Watch.Surfaces, W, Flaps, Lifting, Alpha, Mach, Boost, CL, Q) end
 
 						-- A flap raises the stall on the side it helps. Parked, the angle is only noise
 						Near[I] = V2 < 25 and 0 or abs(Alpha) / (W.StallAngle + max(Alpha > 0 and Boost or -Boost, 0) / W.Slope)
