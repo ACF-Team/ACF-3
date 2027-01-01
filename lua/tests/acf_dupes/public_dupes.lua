@@ -61,7 +61,17 @@ local function IsLibraryUse( Code, Start, Stop )
     return string.find( Before, "[=%(,{%[]%s*$" ) and not string.find( After, "^%s*=[^=]" )
 end
 
--- Returns { [Label] = { line = first line, count = hits } }
+-- The code around a hit for the report, on one line and in plain ASCII so that nothing in it can hide or break the report
+local function Excerpt( Code, Position )
+    local LineStart = string.match( string.sub( Code, 1, Position ), "^.*\n()" ) or 1
+    local Text      = string.match( Code, "[^\n]*", Position - LineStart > 80 and Position - 40 or LineStart )
+
+    return ( string.gsub( string.gsub( string.sub( string.Trim( Text ), 1, 120 ), "%s", " " ), "[^ -~]", "?" ) )
+end
+
+local MaxLines = 3 -- Shown per label, as the report has to fit in a pull request
+
+-- Returns { [Label] = { lines = the first lines with a hit, count = hits } }
 local function ScanCode( Language, Code )
     local Found = {}
 
@@ -69,8 +79,17 @@ local function ScanCode( Language, Code )
         local Line = select( 2, string.gsub( string.sub( Code, 1, Position ), "\n", "" ) ) + 1
         local Hit  = Found[Label]
 
-        if not Hit then Found[Label] = { line = Line, count = 1 }
-        else Hit.count = Hit.count + 1 end
+        if not Hit then
+            Hit = { lines = {}, count = 0 }
+            Found[Label] = Hit
+        end
+
+        local Last = Hit.lines[#Hit.lines]
+        Hit.count = Hit.count + 1
+
+        if #Hit.lines < MaxLines and not ( Last and Last.line == Line ) then
+            Hit.lines[#Hit.lines + 1] = { line = Line, code = Excerpt( Code, Position ) }
+        end
     end
 
     for Start, Word, Stop in string.gmatch( Code, "()([%a_][%w_]*)()" ) do
@@ -127,7 +146,7 @@ local function ScanChips( Saved )
 
     local function Report( Language, Files )
         for Name, Code in pairs( Files ) do
-            -- The report is rendered as Markdown, so no source code goes in it and names are stripped down
+            -- The report is rendered as Markdown, so names are stripped down
             local File = string.gsub( tostring( Name ), "[^%w %._/%-]", "?" )
 
             for Label, Hit in pairs( ScanCode( Language, Code ) ) do
@@ -135,7 +154,7 @@ local function ScanChips( Saved )
                     id       = "Chip: " .. Label,
                     optional = WarnOnly[Label] or false,
                     count    = Hit.count,
-                    message  = "Line " .. Hit.line,
+                    lines    = Hit.lines,
                     entity   = Language .. " " .. File
                 }
             end

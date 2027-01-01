@@ -39,8 +39,19 @@ def number(value):
     return int(value) if value == int(value) else value
 
 
+class Markdown(str):
+    """Text that is already safe to put in a table cell."""
+
+
+def code(text):
+    """Chip code with every symbol escaped, so mentions, links and Markdown in it do nothing."""
+    return "<code>" + re.sub("[^A-Za-z0-9 ]", lambda symbol: f"&#{ord(symbol[0])};", str(text)[:120]) + "</code>"
+
+
 def cell(text):
     """Makes text safe to put in a Markdown table cell."""
+    if isinstance(text, Markdown):
+        return text
     return re.sub(r"\s+", " ", str(text))[:200].replace("<", "&lt;").replace("|", "\\|")
 
 
@@ -100,7 +111,9 @@ def check(rows, write, only=None, pending=None):
 
             missing = as_list(row.get("missing"))
             for fault in as_list(row.get("faults")):
-                entry = (name, fault.get("id"), fault.get("count"), fault.get("message"), fault.get("entity", ""))
+                lines = [f"Line {cell(line.get('line'))}: {code(line.get('code'))}" for line in as_list(fault.get("lines"))]
+                message = Markdown("<br>".join(lines)) if lines else fault.get("message")
+                entry = (name, fault.get("id"), fault.get("count"), message, fault.get("entity", ""))
                 (optional if fault.get("optional") else failures).append(entry)
 
             if not row.get("baseplates"):
@@ -131,7 +144,7 @@ def check(rows, write, only=None, pending=None):
         f"{complete} of {total} dupes checked. {failing} with failing tests, "
         f"{len(changes)} with different measured values.",
     ]
-    fault_header = ("Dupe", "Test", "Count", "First fault", "Entity")
+    fault_header = ("Dupe", "Test", "Count", "First faults", "Entity")
 
     if incomplete:
         parts.append(section("Not fully checked", table(("Dupe", "Why"), incomplete)))
