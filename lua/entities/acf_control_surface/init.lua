@@ -9,6 +9,7 @@ local Flight = ACF.Flight
 local InchToMeter = 0.0254
 local GridArea    = 3    -- a grid fin's walls steer about as well as this many plates of its chord, less what they take off each other
 local GridDrag    = 0.25 -- Cd over the whole face, from all the wall edges
+local HoldTime    = 0.5  -- seconds after the last write of a zero angle that the input still holds the surface
 
 function ENT:ACF_PreSpawn()
 	self:SetScaledModel(ACF.AircraftModels.control_surface)
@@ -78,8 +79,19 @@ function ENT:SetTargetDeflection(Degrees)
 end
 
 ACF.AddInputAction("acf_control_surface", "Deflection", function(Entity, Value)
+	Entity.ACF_InputDeflection = Value
+	Entity.ACF_InputTime       = CurTime()
+
 	Entity:SetTargetDeflection(Value)
 end)
+
+--- Whether the Deflection input holds this surface, a flap that's down for one. The AIO trims around those instead of steering with them.
+--- Zero gives it back, unless something keeps writing it
+function ENT:IsDeflectionHeld()
+	if not self.ACF_InputTime then return false end
+
+	return self.ACF_InputDeflection ~= 0 or CurTime() - self.ACF_InputTime < HoldTime
+end
 
 function ENT:Think()
 	local Deflection = self:GetDeflection()

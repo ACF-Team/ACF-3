@@ -247,11 +247,36 @@ local function MeasureSurfaces(State, Extra)
 		S.Shared = S.Used[2] ~= 0 and (S.Used[1] ~= 0 or S.Used[3] ~= 0)
 	end
 
-	MixFor(Surfaces)
-
-	for I = 1, 3 do Own[I] = AxisLimits(Surfaces, I) end
-
 	return Surfaces, Own
+end
+
+-- The surfaces the instructor can steer with. Ones held by their Deflection input, like flaps that are down, don't answer to it:
+-- what they do to the aircraft is left in the moment it trims against, and the rest have to do all the steering
+local function UpdateMixer(SelfTbl)
+	local Changed = not SelfTbl.Mixer
+
+	for _, S in ipairs(SelfTbl.MixerAll) do
+		local Held = not S.Kind and IsValid(S.Ent) and S.Ent:IsDeflectionHeld()
+
+		-- Whatever it was sent last has been written over
+		if Held ~= S.Held then S.Held, S.Sent, Changed = Held, nil, true end
+	end
+
+	if not Changed then return end
+
+	local Free, Own = {}, SelfTbl.MixerNatural
+
+	for _, S in ipairs(SelfTbl.MixerAll) do
+		if not S.Held then Free[#Free + 1] = S end
+	end
+
+	SelfTbl.Mixer = Free
+
+	if not Free[1] then return end
+
+	MixFor(Free)
+
+	for I = 1, 3 do Own[I] = AxisLimits(Free, I) end
 end
 
 -- Engines and gearboxes of the whole aircraft, its propellers can be on any of them
@@ -533,7 +558,8 @@ function ENT:ProcessFlight(SelfTbl)
 	if SelfTbl.MixerAero ~= State.Aero then
 		local Heads = self:AutogyroChannels(Base, State)
 
-		SelfTbl.Mixer, SelfTbl.MixerNatural = MeasureSurfaces(State, Heads)
+		SelfTbl.MixerAll, SelfTbl.MixerNatural = MeasureSurfaces(State, Heads)
+		SelfTbl.Mixer = nil
 
 		-- A rotor head answers through its flapping, a good deal slower than a control surface
 		local Rotary = false
@@ -546,6 +572,8 @@ function ENT:ProcessFlight(SelfTbl)
 		SelfTbl.MixerAero = State.Aero
 		SelfTbl.MainWing, SelfTbl.MainWings = MainWings(State)
 	end
+
+	UpdateMixer(SelfTbl)
 
 	local Real  = State.MassProperties.Real
 	local V     = Phys:WorldToLocalVector(Phys:GetVelocity()) * InchToMeter
