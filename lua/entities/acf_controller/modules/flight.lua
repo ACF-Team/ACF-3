@@ -33,6 +33,9 @@ local StallMargin = 0.9 -- of the main wing's stall angle
 local MaxBankHold = rad(33) -- hands off in manual holds the flight path in banks up to this
 local LevelOff    = 1       -- and eases it back towards level
 local LoadMargin  = 0.8 -- of the weakest wing joint's limit
+local FlapStages  = { [0] = 0, 0.5, 1 } -- up, takeoff and landing, as a share of a flap's travel
+local FlapShare   = 0.5 -- of that on a surface that steers too, or it couldn't go any further down
+local FlapRate    = rad(10) -- a second
 
 -- Fastest rate the keys and Wire ask for, rad/s
 local MaxRate = { rad(120), rad(45), rad(25) }
@@ -40,6 +43,7 @@ local MaxRate = { rad(120), rad(45), rad(25) }
 local function Init(Entity)
 	Entity.FlightThrottle = 0
 	Entity.FlightMouseAim = true
+	Entity.FlightFlaps    = 0
 	Entity.FlightWire     = {}
 	Entity.FlightEngines  = {}
 	Entity.FlightGearboxes = {}
@@ -140,8 +144,8 @@ local function AxisLimits(Surfaces, Axis)
 		local Huge = 0
 
 		for _, S in ipairs(Surfaces) do
-			S.X, S.Lo, S.Hi = 0, S.Min, S.Max
-			Huge = Huge + abs(S.Used[Axis]) * max(S.Max, -S.Min)
+			S.X, S.Lo, S.Hi = 0, S.Min - S.Goal, S.Max - S.Goal
+			Huge = Huge + abs(S.Used[Axis]) * max(S.Hi, -S.Lo)
 		end
 
 		Most = min(Most, abs(AddMoment(Surfaces, Axis, Huge * Way)))
@@ -170,7 +174,7 @@ local function MeasureSurfaces(State, Extra)
 
 				if IsValid(Ent) and not Seen[Ent] then
 					Seen[Ent] = true
-					Surfaces[#Surfaces + 1] = { Ent = Ent }
+					Surfaces[#Surfaces + 1] = { Ent = Ent, Sign = F.Sign }
 				end
 			end
 		end
@@ -230,47 +234,75 @@ local function MeasureSurfaces(State, Extra)
 		end
 	end
 
-	if not Surfaces[1] then return Surfaces, Own end
-
-	-- Each surface only works its main axes. Ailerons nudge the pitch too, but mixing them in for it
-	-- leaves nothing for the roll once the elevator runs out. Elevons and ruddervators keep both
-	for _, S in ipairs(Surfaces) do
-		local D = S.D
-		local Main = max(abs(D[1]), abs(D[2]), abs(D[3]))
-
-		S.Used = { D[1], D[2], D[3] }
-
-		for I = 1, 3 do
-			if abs(D[I]) < MinorShare * Main then S.Used[I] = 0 end
-		end
-
-		S.Shared = S.Used[2] ~= 0 and (S.Used[1] ~= 0 or S.Used[3] ~= 0)
-	end
-
 	return Surfaces, Own
 end
 
--- The surfaces the instructor can steer with. Ones held by their Deflection input, like flaps that are down, don't answer to it:
+-- Which of roll, pitch and yaw the mix uses a surface for: the axes it was given in the menu, or else its main ones.
+-- Ailerons nudge the pitch too, but mixing them in for it leaves nothing for the roll once the elevator runs out.
+-- Elevons and ruddervators keep both
+local function PickAxes(S)
+	local D, Axes = S.D, S.Axes
+	local Main = max(abs(D[1]), abs(D[2]), abs(D[3]))
+
+	S.Used = { D[1], D[2], D[3] }
+
+	for I = 1, 3 do
+		local Drop = abs(D[I]) < MinorShare * Main
+		if Axes then Drop = not Axes[I] end
+
+		if Drop then S.Used[I] = 0 end
+	end
+
+	S.Shared = S.Used[2] ~= 0 and (S.Used[1] ~= 0 or S.Used[3] ~= 0)
+end
+
+-- How far down a flap belongs, in its own direction: one mounted upside down goes the other way to push the same way
+local function FlapGoal(S, Stage)
+	local Axes = S.Axes
+	if not Axes or not Axes.Flaps then return 0 end
+
+	local Travel = S.Sign > 0 and S.Max or -S.Min
+
+	return S.Sign * Travel * FlapStages[Stage] * (Axes.Steers and FlapShare or 1)
+end
+
+-- The surfaces the instructor can steer with. Plain flaps and ones held by their Deflection input don't answer to it:
 -- what they do to the aircraft is left in the moment it trims against, and the rest have to do all the steering
 local function UpdateMixer(SelfTbl)
-	local Changed = not SelfTbl.Mixer
+	local Changed = not SelfTbl.Mixer or SelfTbl.MixerFlaps ~= SelfTbl.FlightFlaps
 
 	for _, S in ipairs(SelfTbl.MixerAll) do
-		local Held = not S.Kind and IsValid(S.Ent) and S.Ent:IsDeflectionHeld()
+		local Surface = not S.Kind and IsValid(S.Ent)
+		local Held = Surface and S.Ent:IsDeflectionHeld()
+		local Axes = Surface and S.Ent.ACF_Axes or nil
 
 		-- Whatever it was sent last has been written over
 		if Held ~= S.Held then S.Held, S.Sent, Changed = Held, nil, true end
+		if Axes ~= S.Axes then S.Axes, Changed = Axes, true end
 	end
 
 	if not Changed then return end
 
-	local Free, Own = {}, SelfTbl.MixerNatural
+	local Free, Flaps, Own = {}, {}, SelfTbl.MixerNatural
+	local HasFlaps = false
 
 	for _, S in ipairs(SelfTbl.MixerAll) do
-		if not S.Held then Free[#Free + 1] = S end
+		local Axes = S.Axes
+
+		PickAxes(S)
+
+		S.Goal = FlapGoal(S, SelfTbl.FlightFlaps)
+		S.Rest = S.Rest or not S.Kind and IsValid(S.Ent) and Axes and Axes.Flaps and Clamp(rad(S.Ent:GetDeflection()), min(S.Goal, 0), max(S.Goal, 0)) or 0
+
+		if Axes and Axes.Flaps then HasFlaps = true end
+
+		if not S.Held then
+			if not Axes or Axes.Steers then Free[#Free + 1] = S else Flaps[#Flaps + 1] = S end
+		end
 	end
 
-	SelfTbl.Mixer = Free
+	SelfTbl.Mixer, SelfTbl.MixerFlapsOnly = Free, Flaps
+	SelfTbl.MixerFlaps, SelfTbl.FlightHasFlaps = SelfTbl.FlightFlaps, HasFlaps
 
 	if not Free[1] then return end
 
@@ -361,14 +393,38 @@ local function UpdateThrottle(SelfTbl)
 	end
 end
 
--- Landing gear on the keys: brake, the rudder keys steer and W and S push it around with a taxi drive. Only while it's on the ground
+-- Flaps travel slowly to where they belong. On a surface that steers too, the steering goes on top of this
+local function MoveFlaps(SelfTbl)
+	local Step = FlapRate * engine.TickInterval()
+
+	for _, S in ipairs(SelfTbl.MixerAll) do
+		if S.Rest ~= S.Goal then S.Rest = S.Rest + Clamp(S.Goal - S.Rest, -Step, Step) end
+	end
+
+	for _, S in ipairs(SelfTbl.MixerFlapsOnly) do
+		if IsValid(S.Ent) then
+			local Target = math.Round(deg(S.Rest), 1)
+
+			if Target ~= S.Sent then
+				S.Sent = Target
+				S.Ent:SetTargetDeflection(Target)
+			end
+		else
+			SelfTbl.MixerAero = nil
+		end
+	end
+end
+
+-- Landing gear on the keys: brake, the rudder or driving keys steer and the throttle keys push it around with a taxi drive. Only while it's on the ground
 -- Gear up or down, 2 down and locked, 1 moving, 0 up
 local function UpdateGear(SelfTbl)
 	local Gears = SelfTbl.FlightGears
 	if not Gears or not next(Gears) then SelfTbl.FlightGearState = nil return end
 
 	local Brake = GetBindState(SelfTbl, "Brake") and 1 or 0
-	local Steer = (GetBindState(SelfTbl, "YawRight") and 1 or 0) - (GetBindState(SelfTbl, "YawLeft") and 1 or 0)
+	local Right = GetBindState(SelfTbl, "YawRight") or GetBindState(SelfTbl, "TurnRight")
+	local Left  = GetBindState(SelfTbl, "YawLeft") or GetBindState(SelfTbl, "TurnLeft")
+	local Steer = (Right and 1 or 0) - (Left and 1 or 0)
 	local Drive = (GetBindState(SelfTbl, "ThrottleUp") and 1 or 0) - (GetBindState(SelfTbl, "ThrottleDown") and 1 or 0)
 	local Down, Up, Ground = 0, 0, false
 
@@ -393,7 +449,7 @@ local function UpdateGear(SelfTbl)
 	SelfTbl.FlightGearState = Up == table.Count(Gears) and 0 or Down == table.Count(Gears) and 2 or 1
 end
 
--- Hot air balloons: the burners hold the height, the climb and descend keys or Wire Collective climb and sink. So do W and S when there are no engines on them
+-- Hot air balloons: the burners hold the height, the climb and descend keys or Wire Collective climb and sink. So do the throttle keys when there are no engines on them
 local function UpdateBurners(SelfTbl, Base, State, Phys)
 	if not next(SelfTbl.FlightBurners or {}) then return end
 
@@ -574,6 +630,7 @@ function ENT:ProcessFlight(SelfTbl)
 	end
 
 	UpdateMixer(SelfTbl)
+	MoveFlaps(SelfTbl)
 
 	local Real  = State.MassProperties.Real
 	local V     = Phys:WorldToLocalVector(Phys:GetVelocity()) * InchToMeter
@@ -763,7 +820,7 @@ function ENT:ProcessFlight(SelfTbl)
 				elseif S.Kind then
 					Delta = rad(S.Kind == "CyclicX" and Ent.CyclicX or Ent.CyclicY) * (Ent.Thrust or 0) / (Real.Mass * 9.81)
 				else
-					Delta = rad(Ent:GetDeflection()) * Q
+					Delta = (rad(Ent:GetDeflection()) - S.Rest) * Q
 				end
 
 				-- What it does on the side isn't in the mix, so that stays in here to be cancelled
@@ -816,7 +873,7 @@ function ENT:ProcessFlight(SelfTbl)
 				S.Bite = max(Q, 0.02)
 			end
 
-			S.X, S.Lo, S.Hi = 0, S.Min * S.Bite, S.Max * S.Bite
+			S.X, S.Lo, S.Hi = 0, (S.Min - S.Rest) * S.Bite, (S.Max - S.Rest) * S.Bite
 		end
 	end
 
@@ -834,7 +891,7 @@ function ENT:ProcessFlight(SelfTbl)
 		if S.Kind == "Puffer" then
 			Ent:SetPuff(S.X / S.Bite)
 		else
-			local Target = math.Round(deg(S.X / S.Bite), 1)
+			local Target = math.Round(deg(S.Rest + S.X / S.Bite), 1)
 
 			if S.Kind then
 				Heads[Ent] = Heads[Ent] or { 0, 0 }
@@ -887,6 +944,7 @@ function ENT:ProcessFlightReadouts(SelfTbl)
 	RecacheBindNW(self, SelfTbl, "AHS_MouseAim", SelfTbl.FlightMouseAim, self.SetNWBool)
 	RecacheBindNW(self, SelfTbl, "AHS_Warn", SelfTbl.FlightWarn or 0, self.SetNWInt)
 	RecacheBindNW(self, SelfTbl, "AHS_LandingGear", SelfTbl.FlightGearState or -1, self.SetNWInt)
+	RecacheBindNW(self, SelfTbl, "AHS_Flaps", SelfTbl.FlightHasFlaps and not SelfTbl.FlightHeli and SelfTbl.FlightFlaps or -1, self.SetNWInt)
 
 	-- Blackout follows the hardest pushed living pilot, drones have none
 	local Con, PilotG = Base:CFW_GetContraption(), 0
@@ -903,6 +961,12 @@ ENT.AddBindHandler("FlightMode", function(_, SelfTbl)
 	if not SelfTbl.Flying then return end
 
 	SelfTbl.FlightMouseAim = not SelfTbl.FlightMouseAim
+end)
+
+ENT.AddBindHandler("Flaps", function(_, SelfTbl)
+	if not SelfTbl.Flying or SelfTbl.FlightHeli or not SelfTbl.FlightHasFlaps then return end
+
+	SelfTbl.FlightFlaps = (SelfTbl.FlightFlaps + 1) % 3
 end)
 
 -- Raises it if it's down, lowers it otherwise. Won't raise with weight on the wheels

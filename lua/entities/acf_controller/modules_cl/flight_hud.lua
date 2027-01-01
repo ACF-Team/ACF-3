@@ -9,6 +9,7 @@ local Round = math.Round
 return function(State)
 	local Warnings   = { "STALL", "OVERLOAD" }
 	local GearStates = { [0] = "UP", [1] = "MOVING", [2] = "DOWN" }
+	local FlapStates = { [0] = "UP", [1] = "TAKEOFF", [2] = "LANDING" }
 	local WarnColor  = Color(200, 0, 0, 255)
 
 	-- The aircraft we're flying, nil when not
@@ -218,6 +219,9 @@ return function(State)
 
 		local Gear = GearStates[Controller:GetNWInt("AHS_LandingGear", -1)]
 		if Gear then DrawText("GEAR " .. Gear, Font, Right, y + 138 * Scale, Col, TEXT_ALIGN_LEFT) end
+
+		local Flaps = FlapStates[Controller:GetNWInt("AHS_Flaps", -1)]
+		if Flaps then DrawText("FLAPS " .. Flaps, Font, Right, y + 156 * Scale, Col, TEXT_ALIGN_LEFT) end
 
 		-- Where the instructor flies to
 		if Controller:GetNWBool("AHS_MouseAim", true) then

@@ -8,41 +8,43 @@ ACF.ControllerBinds = {
 
 	{ ID = "Fire1",            Label = "Fire Primary",    Default = { MOUSE_LEFT } },
 	{ ID = "Fire2",            Label = "Fire Secondary",  Default = { MOUSE_RIGHT } },
-	{ ID = "Fire3",            Label = "Fire Tertiary",   Default = { KEY_LALT } },
-	{ ID = "FireSmoke",        Label = "Fire Smoke",      Default = { KEY_LSHIFT } },
+	{ ID = "Fire3",            Label = "Fire Tertiary",   Default = { KEY_T } },
+	{ ID = "FireSmoke",        Label = "Fire Smoke",      Default = { KEY_B } },
 
 	{ ID = "ToggleTurretLock", Label = "Toggle Turret Lock", Default = { KEY_R } },
-	{ ID = "CameraCycle",      Label = "Cycle Camera",    Default = { KEY_LCONTROL }, Clientside = true },
+	{ ID = "CameraCycle",      Label = "Cycle Camera",    Default = { KEY_LCONTROL, KEY_F }, Clientside = true },
 	{ ID = "RadarLock",        Label = "Lock Radar Target", Default = { KEY_F }, Clientside = true },
 	{ ID = "ToggleRadar",      Label = "Toggle Radar",    Default = { KEY_H }, Clientside = true },
 	{ ID = "Unflip",           Label = "Unflip Vehicle",  Default = { KEY_RALT, KEY_X }, Clientside = true },
 	{ ID = "Lase",             Label = "Lase Ballistic Computer", Default = { MOUSE_MIDDLE } },
 
 	-- A strict superset of Lase's combo, so it takes precedence over Lase while both are held
-	{ ID = "LaseReset",        Label = "Reset Ballistic Computer Lase", Default = { MOUSE_MIDDLE, KEY_LCONTROL } },
+	{ ID = "LaseReset",        Label = "Reset Ballistic Computer Lase", Default = { KEY_LALT, MOUSE_MIDDLE } },
 
 	-- Control the linked optic controller, see ENT.OPTIC_BINDS
 	{ ID = "CycleVision",      Label = "Cycle Optic Night Vision/Thermal", Default = { KEY_N }, Clientside = true },
-	{ ID = "PointTrack",       Label = "Toggle Optic Point Tracking", Default = { KEY_G }, Clientside = true },
+	{ ID = "PointTrack",       Label = "Toggle Optic Point Tracking", Default = { KEY_LALT, KEY_G }, Clientside = true },
 
-	-- Aircraft, only read while the controller flies one. Sharing keys with driving is fine
-	{ ID = "ThrottleUp",       Label = "Throttle Up (aircraft)",   Default = { KEY_W } },
-	{ ID = "ThrottleDown",     Label = "Throttle Down (aircraft)", Default = { KEY_S } },
-	{ ID = "YawLeft",          Label = "Rudder Left (aircraft)",   Default = { KEY_A } },
-	{ ID = "YawRight",         Label = "Rudder Right (aircraft)",  Default = { KEY_D } },
-	{ ID = "RollLeft",         Label = "Roll Left (aircraft)",     Default = { KEY_Q } },
-	{ ID = "RollRight",        Label = "Roll Right (aircraft)",    Default = { KEY_E } },
-	{ ID = "PitchUp",          Label = "Pitch Up (aircraft)",      Default = { KEY_DOWN } },
-	{ ID = "PitchDown",        Label = "Pitch Down (aircraft)",    Default = { KEY_UP } },
-	{ ID = "FreeLook",         Label = "Free Look (aircraft)",     Default = { KEY_C } },
+	-- Aircraft, only read while the controller flies one. Sharing keys with driving is fine, but not with anything above that works in the air.
+	-- Q, E and C open menus or leave the seat, so flying stays off them
+	{ ID = "ThrottleUp",       Label = "Throttle Up (aircraft)",   Default = { KEY_LSHIFT } },
+	{ ID = "ThrottleDown",     Label = "Throttle Down (aircraft)", Default = { KEY_LCONTROL } },
+	{ ID = "YawLeft",          Label = "Rudder Left (aircraft)",   Default = { KEY_LALT, KEY_A } },
+	{ ID = "YawRight",         Label = "Rudder Right (aircraft)",  Default = { KEY_LALT, KEY_D } },
+	{ ID = "RollLeft",         Label = "Roll / Strafe Left (aircraft)",     Default = { KEY_A } },
+	{ ID = "RollRight",        Label = "Roll / Strafe Right (aircraft)",    Default = { KEY_D } },
+	{ ID = "PitchUp",          Label = "Pitch Up (aircraft)",      Default = { KEY_S } },
+	{ ID = "PitchDown",        Label = "Pitch Down (aircraft)",    Default = { KEY_W } },
+	{ ID = "FreeLook",         Label = "Free Look (aircraft)",     Default = { KEY_LALT } },
 	{ ID = "FlightMode",       Label = "Toggle Mouse Aim (aircraft)", Default = { KEY_V } },
 	{ ID = "LandingGear",      Label = "Raise / Lower Gear (aircraft)", Default = { KEY_G } },
+	{ ID = "Flaps",            Label = "Flaps Up / Takeoff / Landing (aircraft)", Default = { KEY_LALT, KEY_F } },
 	{ ID = "Climb",            Label = "Climb (helicopter, hot air)", Default = { KEY_SPACE } },
-	{ ID = "Descend",          Label = "Descend (helicopter, hot air)", Default = { KEY_LSHIFT } },
+	{ ID = "Descend",          Label = "Descend (helicopter, hot air)", Default = { KEY_LCONTROL } },
 }
 
 -- Bits used to network an action as its index into ACF.ControllerBinds instead of its ID string
-ACF.CONTROLLER_BIND_INDEX_BITS = 5
+ACF.CONTROLLER_BIND_INDEX_BITS = 6
 assert(#ACF.ControllerBinds <= 2 ^ ACF.CONTROLLER_BIND_INDEX_BITS - 1, "ACF.ControllerBinds has outgrown its networked index bit width")
 
 -- Held actions ride in the usercmd's MouseX, then MouseY once those 13 bits are full, tagged to tell them apart from real mouse movement

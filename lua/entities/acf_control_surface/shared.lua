@@ -5,7 +5,7 @@ ENT.ACF_PreventArmoring = false
 ENT.ACF_ControlSurface  = true
 ENT.ConvexMaterial      = "Wing"
 
-ACF.Entities.AutoRegister(2026122701, function()
+ACF.Entities.AutoRegister(2026123101, function()
 	MENU_FIELD("String", "Kind",      {Title = "#acf.menu.fields.acf_control_surface.kind", Default = "Flap", Choices = {
 		{ Value = "Flap", Label = "#acf.menu.control_surfaces.flap" },
 		{ Value = "GridFin", Label = "#acf.menu.control_surfaces.grid_fin" },
@@ -18,6 +18,12 @@ ACF.Entities.AutoRegister(2026122701, function()
 	MENU_FIELD("Number", "MaxDown",   {Title = "#acf.menu.fields.acf_control_surface.max_down", Min = 0, Max = 60, Default = 25, Decimals = 1})
 	MENU_FIELD("Number", "MaxUp",     {Title = "#acf.menu.fields.acf_control_surface.max_up", Min = 0, Max = 60, Default = 25, Decimals = 1})
 	MENU_FIELD("Number", "Rate",      {Title = "#acf.menu.fields.acf_control_surface.rate", Min = 5, Max = 120, Default = 60, Decimals = 0})
+
+	-- What the AIO uses it for. None of them leaves it to the AIO to work out, like surfaces from before these existed
+	MENU_FIELD("Boolean", "Pitch",  {Title = "#acf.menu.fields.acf_control_surface.pitch", Default = false})
+	MENU_FIELD("Boolean", "Roll",   {Title = "#acf.menu.fields.acf_control_surface.roll", Default = false})
+	MENU_FIELD("Boolean", "Yaw",    {Title = "#acf.menu.fields.acf_control_surface.yaw", Default = false})
+	MENU_FIELD("Boolean", "Flaps",  {Title = "#acf.menu.fields.acf_control_surface.flaps", Default = false})
 end, "Control Surface")
 
 local GridPlate = 0.12 -- thickness of a grid fin's armor against the chord

@@ -31,6 +31,13 @@ ACF.Menu.RegisterPage({
 		Menu:AddField(Surface, "MaxUp")
 		Menu:AddField(Surface, "Rate")
 
+		Menu:AddTitle("#acf.menu.control_surfaces.axes")
+		Menu:AddLabel("#acf.menu.control_surfaces.axes_desc")
+		Menu:AddField(Surface, "Pitch")
+		Menu:AddField(Surface, "Roll")
+		Menu:AddField(Surface, "Yaw")
+		Menu:AddField(Surface, "Flaps")
+
 		local Base    = Menu:AddCollapsible("#acf.menu.control_surfaces.info", nil, "icon16/shape_rotate_clockwise.png")
 		local Preview = Base:AddModelPreview(ACF.AircraftModels.control_surface, true, "Primary")
 

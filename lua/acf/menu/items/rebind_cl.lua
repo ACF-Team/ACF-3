@@ -110,7 +110,7 @@ local function BuildBindsPanel(Window)
 		Label:SetText(Bind.Label)
 		Label:SetFont("ACF_Label")
 		Label:SetDark(true)
-		Label:SetWide(180)
+		Label:SetWide(230)
 		Label:Dock(LEFT)
 
 		local Btn = Row:Add("DButton")
@@ -135,7 +135,7 @@ end
 --- Opens the controller binds menu as a standalone popup window.
 function ACF.OpenControllerBindsMenu()
 	local Window = vgui.Create("DFrame")
-	Window:SetSize(420, 480)
+	Window:SetSize(470, 480)
 	Window:SetTitle("AIO Controller Binds")
 	Window:Center()
 	Window:SetSizable(true)
