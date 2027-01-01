@@ -7,6 +7,8 @@ local RecacheBindNW     = ENT.RecacheBindNW
 local abs, min, max, sqrt, atan2, acos, rad, deg, Clamp = math.abs, math.min, math.max, math.sqrt, math.atan2, math.acos, math.rad, math.deg, math.Clamp
 
 local InchToMeter  = 0.0254
+local MeterToFoot  = 3.28084
+local SoundSpeed   = 340         -- m/s, for the mach readout
 local RefSpeed     = 50          -- m/s, control surfaces are measured at this speed
 local TestAngle    = rad(5)
 local TestRate     = 0.3         -- rad/s
@@ -14,7 +16,6 @@ local ThrottleRate = 50          -- percent per second while the key is held
 local TurnPull     = 4           -- how hard the target pulls the lift round against gravity, per radian off the nose
 local AimLead      = 0.6         -- seconds, the instructor aims from where the nose is swinging to
 local MaxPush      = rad(4)      -- the instructor rolls and pulls to a target below, it only pushes for fine aim
-local GroundMask   = bit.bor(MASK_SOLID_BRUSHONLY, MASK_WATER)
 
 -- How hard each axis is pulled onto the target (rad/s) and how damped, roll pitch yaw
 local Natural  = { 5, 3.5, 2.5 }
@@ -999,10 +1000,11 @@ function ENT:ProcessFlightReadouts(SelfTbl)
 	local Climb = IsValid(Phys) and Phys:GetVelocity().z * InchToMeter or 0
 	local G     = (SelfTbl.FlightHeli and State.ForceZ or State.LiftZ or 0) / (State.MassProperties.Real.Mass * 9.81)
 
-	local Ray = util.TraceLine({ start = Base:GetPos(), endpos = Base:GetPos() - Vector(0, 0, 100000), mask = GroundMask })
-	local Altitude = (Base:GetPos().z - Ray.HitPos.z) * InchToMeter
+	-- Sea level is the height the baseplate spawned at
+	local Altitude = (Base:GetPos().z - (Base.SpawnHeight or 0)) * InchToMeter
+	if self:GetAltitudeUnit() == 1 then Altitude = Altitude * MeterToFoot end
 
-	local Unit  = self:GetSpeedUnit() == 0 and 3.6 or 2.23694
+	local Unit  = self:GetSpeedUnitInfo().Scale
 	local Alpha = deg(SelfTbl.FlightAlpha or 0)
 
 	RecacheBindOutput(self, SelfTbl, "Airspeed", Speed * Unit)
@@ -1014,6 +1016,7 @@ function ENT:ProcessFlightReadouts(SelfTbl)
 
 	RecacheBindNW(self, SelfTbl, "AHS_IAS", math.Round(Speed * Unit), self.SetNWInt)
 	RecacheBindNW(self, SelfTbl, "AHS_Alt", math.Round(Altitude), self.SetNWInt)
+	RecacheBindNW(self, SelfTbl, "AHS_Mach", math.Round(Speed / SoundSpeed, 2), self.SetNWFloat)
 	RecacheBindNW(self, SelfTbl, "AHS_VS", math.Round(Climb, 1), self.SetNWFloat)
 	RecacheBindNW(self, SelfTbl, "AHS_G", math.Round(G, 1), self.SetNWFloat)
 	RecacheBindNW(self, SelfTbl, "AHS_AoA", math.Round(Alpha), self.SetNWInt)

@@ -103,8 +103,7 @@ do
 		-- Log speed even if drivetrain is invalid
 		if not IsValid(SelfTbl.ACF_LiveData.Baseplate) then return end
 
-		local Unit = self:GetSpeedUnit()
-		local Conv = Unit == 0 and 0.09144 or 0.05681 -- Converts u/s to km/h or mph (Assumes 1u = 1in)
+		local Conv = self:GetSpeedUnitInfo().Scale * 0.0254 -- From u/s, assumes 1u = 1in
 		local Speed = SelfTbl.ACF_LiveData.Baseplate:GetVelocity():Length() * Conv
 		SelfTbl.Speed = Speed
 		RecacheBindOutput(self, SelfTbl, "Speed", Speed)
