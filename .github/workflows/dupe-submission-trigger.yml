@@ -1,0 +1,16 @@
+name: Dupe Submission Trigger
+
+# GitHub only looks for issue workflows on the default branch, so this has to be on master. The rest stays on dev
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+permissions: {}
+
+jobs:
+  submission:
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: ACF-Team/ACF-3/.github/workflows/dupe-submission.yml@dev

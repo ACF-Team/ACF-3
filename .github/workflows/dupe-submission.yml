@@ -1,9 +1,8 @@
 name: Dupe Submission
 
-# Turns the zip from the wiki's submission page into a pull request. GitHub only runs this from the default branch
+# Turns the zip from the wiki's submission page into a pull request. Started by dupe-submission-trigger.yml on master
 on:
-  issues:
-    types: [opened, edited, reopened]
+  workflow_call:
 
 permissions: {}
 
