@@ -568,7 +568,7 @@ def cmd_add(args):
 
 	if existing:
 		old = existing[0]
-		if (old["author"], old["contact"]) != (pack["author"], pack["contact"]):
+		if old["author"] != pack["author"] or old["contact"] not in ("", pack["contact"]):  # A missing contact may be filled in
 			msg = f"author/contact changes from {old['author']!r}/{old['contact']!r} to {pack['author']!r}/{pack['contact']!r}"
 			if not (args.allow_author_change or verified):
 				raise Fail(f"{msg}; confirm it is the same person, then pass --allow-author-change")
