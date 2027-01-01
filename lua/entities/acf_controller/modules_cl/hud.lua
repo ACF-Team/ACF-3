@@ -214,7 +214,10 @@ return function(State)
         end
     end
 
+    -- Where a gun points, as a ring that fills while it reloads. Only clutter on an aircraft, that has a gun cross
     local function DrawReload(Entity, Ready, Radius, Percent)
+        if State.FlightAircraft(State.MyController) then return end
+
         if IsValid(Entity) then
             local HitPos = ranger( Entity:GetPos(), Entity:GetForward(), 99999, State.MyFilter )
             local sp = HitPos:ToScreen()
