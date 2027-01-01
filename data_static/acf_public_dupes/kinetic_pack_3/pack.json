@@ -27,10 +27,10 @@
 			"description": "",
 			"preview": "A wheeled fighting vehicle with a 60 mm autocannon.",
 			"measured": {
-				"cost": 295.72,
-				"weight": 36188,
+				"cost": 296.8,
+				"weight": 36301,
 				"firepower": 138.34,
-				"mobility": 37.96,
+				"mobility": 39.04,
 				"armor": 114.42
 			}
 		},
@@ -57,10 +57,10 @@
 			"description": "",
 			"preview": "A main battle tank with a 120 mm cannon and a machine gun.",
 			"measured": {
-				"cost": 343.2,
-				"weight": 39181,
+				"cost": 347.03,
+				"weight": 39673,
 				"firepower": 116.87,
-				"mobility": 51.01,
+				"mobility": 54.83,
 				"armor": 168.32
 			}
 		},
@@ -72,11 +72,11 @@
 			"description": "",
 			"preview": "A main battle tank with a 125 mm cannon and a machine gun.",
 			"measured": {
-				"cost": 356.29,
-				"weight": 40845,
+				"cost": 353.77,
+				"weight": 40778,
 				"firepower": 132.69,
-				"mobility": 43.38,
-				"armor": 174.22
+				"mobility": 39.68,
+				"armor": 175.4
 			}
 		},
 		{
@@ -102,11 +102,11 @@
 			"description": "",
 			"preview": "A wheeled self-propelled gun with a 203 mm howitzer.",
 			"measured": {
-				"cost": 308.95,
-				"weight": 18583,
+				"cost": 312.43,
+				"weight": 18686,
 				"firepower": 203.69,
-				"mobility": 26.84,
-				"armor": 72.42
+				"mobility": 29.95,
+				"armor": 72.78
 			}
 		}
 	]
