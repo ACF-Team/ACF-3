@@ -27,6 +27,8 @@ local FullError  = rad(20) -- an axis can be this far off before its surfaces ru
 local SlewShare  = 0.5 -- how much of the surfaces' own speed it counts on to get them there
 local PitchShare = 0.8 -- of a surface's travel pitch may take, if it's also needed for the roll or yaw
 local MinorShare = 0.35 -- a surface's effects smaller than this against its main one are left out of the mix
+local WheelEase  = 0.2 -- a tick, how quick it answers to what the wheels do to the pitch
+local RotateRate  = rad(5) -- lifting the nose faster than this for takeoff it stops working against the wheels, they let go all at once
 local StallMargin = 0.9 -- of the main wing's stall angle
 local MaxBankHold = rad(33) -- hands off in manual holds the flight path in banks up to this
 local LevelOff    = 1       -- and eases it back towards level
@@ -667,7 +669,12 @@ function ENT:ProcessFlight(SelfTbl)
 
 		if Manual[I] then
 			-- Keys and Wire ask for a turn rate, nothing holds them back
-			Wanted[I] = (Manual[I] * MaxRate[I] - Rates[I]) * 2 * N
+			local Rate = Manual[I] * MaxRate[I]
+
+			-- But the nose comes up gently for takeoff, or it's past the stall before the tail can catch it
+			if I == 2 and SelfTbl.FlightOnGround then Rate = max(Rate, -RotateRate * 2) end
+
+			Wanted[I] = (Rate - Rates[I]) * 2 * N
 		else
 			Wanted[I] = N * N * Error - 2 * Damping * N * Rates[I]
 		end
@@ -736,6 +743,19 @@ function ENT:ProcessFlight(SelfTbl)
 			end
 		end
 
+		-- The main wheels sit behind the center of mass and hold the nose down, so lifting it has to beat them too.
+		-- Whatever helps lift it is welcome, like jets below the center of mass
+		if SelfTbl.FlightOnGround then
+			local Pull = SelfTbl.FlightWheelPull or 0
+
+			Pull = Pull + ((State.GroundMomentY or 0) - Pull) * WheelEase
+			SelfTbl.FlightWheelPull = Pull
+
+			if Wanted[2] < 0 then By = max(By + Pull * Clamp(1.3 * (1 + Rates[2] / RotateRate), 0, 1), 0) end
+		else
+			SelfTbl.FlightWheelPull = 0
+		end
+
 		Mx, My, Mz = Mx - Bx, My - By, Mz - Bz
 
 		-- Keys and Wire get the rate they ask for, so its own damping at that rate is made up for
@@ -773,7 +793,8 @@ function ENT:ProcessFlight(SelfTbl)
 	end
 
 	-- Holding the nose up and out of a stall comes first, then keeping it straight, and what's left rolls it
-	AddMoment(Mixer, 2, My, PitchShare)
+	-- On the wheels it's all for the pitch, they keep it level
+	AddMoment(Mixer, 2, My, SelfTbl.FlightOnGround and 1 or PitchShare)
 	AddMoment(Mixer, 3, Mz)
 	AddMoment(Mixer, 1, Mx)
 

@@ -257,6 +257,7 @@ local function Flush(State, Base, Phys, MP, Dt)
 	-- Everything that pushed and turned the aircraft this tick but the ground, real N and N m about the COM in the baseplate frame. The AIO trims against it
 	State.ForceX, State.ForceY, State.ForceZ = Fx - GFx, Fy - GFy, Fz - GFz
 	State.MomentX, State.MomentY, State.MomentZ = Tx - GTx, Ty - GTy, Tz - GTz
+	State.GroundMomentY = GTy -- what the wheels do to the pitch, taking off has to beat it
 
 	-- Gas cells drag the air around them along: added mass. Forces move it as if it were heavier,
 	-- and gravity, which only pulls the real mass, gets offset to match: F' = s F + (1 - s) m g up
