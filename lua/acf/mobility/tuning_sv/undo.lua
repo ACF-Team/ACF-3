@@ -67,11 +67,16 @@ end
 
 --- Lets a player undo what Fix did.
 --- @param Changed table # From GetChanged
-function Tuning.AddUndo(Player, Changed)
-	if not next(Changed) then return end
+--- @param Reverts table # From Solve
+function Tuning.AddUndo(Player, Changed, Reverts)
+	if not next(Changed) and not Reverts[1] then return end
 
 	undo.Create(NAME)
 	undo.SetPlayer(Player)
-	undo.AddFunction(function() return Tuning.Restore(Changed) end) -- False goes on to the player's next undo
+	undo.AddFunction(function()
+		local Reverted = Tuning.Revert(Reverts)
+
+		return Tuning.Restore(Changed) or Reverted -- False goes on to the player's next undo
+	end)
 	undo.Finish(NAME)
 end

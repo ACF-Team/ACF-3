@@ -13,7 +13,16 @@ local LOOSE = "Your vehicle has some wheels that aren't driven. If these are roa
 
 local function GetRadius(Entity) return Mobility.Estimates.GetWheelRadius(Entity) / ACF.InchToMeter end
 
-local function IsWheel(Entity, Vehicle)
+-- Square plates lying flat
+local function IsFlat(Entity, Size, Sides, Up)
+	if Sides[1] > Sides[2] * ROUND then return false end
+
+	local Thin = Size.x == Sides[1] and Entity:GetForward() or Size.y == Sides[1] and Entity:GetRight() or Entity:GetUp()
+
+	return math.abs(Thin:Dot(Up)) > 0.7
+end
+
+local function IsWheel(Entity, Vehicle, Up)
 	if Entity:GetClass() ~= "prop_physics" or IsValid(Entity:GetParent()) then return false end
 
 	for _, Controller in ipairs(Vehicle.Controllers) do
@@ -25,7 +34,7 @@ local function IsWheel(Entity, Vehicle)
 
 	table.sort(Sides)
 
-	return Sides[2] > Sides[3] * ROUND
+	return Sides[2] > Sides[3] * ROUND and not IsFlat(Entity, Size, Sides, Up)
 end
 
 -- The driven wheels, and the set of those and the props locked to them, which turn with them
@@ -46,39 +55,56 @@ local function GetDriven(Vehicle)
 	return Driven, Turned
 end
 
--- A free spherical wheel as large as a driven one and lower, as a road wheel under a raised sprocket would be. Not
--- level with it, as a car's free axle is
+--- Whether a free wheel is as large as a driven one and lower, as a road wheel under a raised sprocket would be. Not
+--- level with it, as a car's free axle is
+function Tuning.IsRoadWheel(Entity, Wheel, Up)
+	return GetRadius(Entity) >= GetRadius(Wheel) - SAME and Entity:WorldSpaceCenter():Dot(Up) < Wheel:WorldSpaceCenter():Dot(Up) - SAME
+end
+
 local function IsLoose(Entity, Driven, Up)
 	if not Entity._IsSpherical then return false end
 
-	local Radius = GetRadius(Entity)
-	local Height = Entity:WorldSpaceCenter():Dot(Up)
-
 	for _, Wheel in ipairs(Driven) do
-		if Radius >= GetRadius(Wheel) - SAME and Height < Wheel:WorldSpaceCenter():Dot(Up) - SAME then return true end
+		if Tuning.IsRoadWheel(Entity, Wheel, Up) then return true end
 	end
 
 	return false
 end
 
---- What the player could change about the wheels, driven or not. That is up to them, so it is never done for them.
---- @param Todo table # Gets a line for each thing
-function Tuning.CheckWheels(Vehicle, Todo)
-	local Edged, Slick, Loose = false, false, false
-	local Driven, Turned      = GetDriven(Vehicle)
-	local Up                  = Vehicle.Baseplate:GetUp()
+local function FindBadWheels(Vehicle)
+	local Driven, Turned = GetDriven(Vehicle)
+	local Up             = Vehicle.Baseplate:GetUp()
+	local Bad            = { Edged = {}, Slick = {}, Loose = {}, Driven = Driven, Turned = Turned, Up = Up, Lowest = math.huge }
 
 	for _, Entity in pairs(constraint.GetAllConstrainedEntities(Vehicle.Baseplate)) do
-		local Phys = Entity ~= Vehicle.Baseplate and IsWheel(Entity, Vehicle) and Entity:GetPhysicsObject()
+		local Phys = Entity ~= Vehicle.Baseplate and IsWheel(Entity, Vehicle, Up) and Entity:GetPhysicsObject()
 
 		if IsValid(Phys) then
-			Edged = Edged or not Entity._IsSpherical
-			Slick = Slick or Mobility.Drivetrain.WheelProp.GetGrip(Phys) < 1 -- Physics uses no more than 1
-			Loose = Loose or not Turned[Entity] and IsLoose(Entity, Driven, Up)
+			Bad.Lowest = math.min(Bad.Lowest, Mobility.Estimates.GetWheelBottom(Entity, Up))
+
+			if not Entity._IsSpherical then table.insert(Bad.Edged, Entity) end
+			if Mobility.Drivetrain.WheelProp.GetGrip(Phys) < 1 then table.insert(Bad.Slick, Entity) end -- Physics uses no more than 1
+			if not Turned[Entity] and IsLoose(Entity, Driven, Up) then table.insert(Bad.Loose, Entity) end
 		end
 	end
 
-	if Edged then Todo[#Todo + 1] = EDGED end
-	if Slick then Todo[#Todo + 1] = SLICK end
-	if Loose then Todo[#Todo + 1] = LOOSE end
+	return Bad
+end
+
+--- @param Vehicle table # From GetVehicle
+--- @return table # Lists of the Edged, Slick, Loose and Driven wheels, a set of the Turned ones, Up and the Lowest one's bottom
+function Tuning.GetBadWheels(Vehicle)
+	Vehicle.BadWheels = Vehicle.BadWheels or FindBadWheels(Vehicle)
+
+	return Vehicle.BadWheels
+end
+
+--- What the player could change about the wheels, driven or not. Only done when they ask for it.
+--- @param Todo table # Gets a line for each thing
+function Tuning.CheckWheels(Vehicle, Todo)
+	local Bad = Tuning.GetBadWheels(Vehicle)
+
+	if Bad.Edged[1] then Tuning.AddTodo(Todo, EDGED, "MakeSpherical") end
+	if Bad.Slick[1] then Tuning.AddTodo(Todo, SLICK, "AddGrip") end
+	if Bad.Loose[1] then Tuning.AddTodo(Todo, LOOSE, "LockWheels", "LinkWheels") end
 end

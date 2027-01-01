@@ -5,22 +5,51 @@ local HEIGHT  = 520
 local RED     = Color(170, 35, 35)
 local GREEN   = Color(35, 115, 55)
 local YELLOW  = Color(230, 185, 50)
+local GAP     = 4
 
 local Window -- The open one
 
 --- @param Speed number # Top speed to set it up for, km/h. 0 only asks whether it can be, which opens the window
-local function Ask(Target, Speed, Resizes, Upgrades)
+--- @param Solution string? # Id of a solution to apply before that
+local function Ask(Target, Speed, Resizes, Upgrades, Solution)
 	net.Start(MESSAGE)
 	net.WriteEntity(Target)
 	net.WriteFloat(Speed)
 	net.WriteBool(Resizes)
 	net.WriteBool(Upgrades)
+	net.WriteString(Solution or "")
 	net.SendToServer()
 end
 
 local ShowAnswer
 
 do -- MARK: Answers
+	local function AddButtons(Box, Buttons)
+		local Row = Box:AddPanel("Panel")
+		Row:SetTall(24)
+
+		for _, Data in ipairs(Buttons) do
+			local Button = Row:Add("DButton")
+			Button:SetText(Data.Label)
+			Button:SetFont("ACF_Control")
+
+			function Button:DoClick()
+				local Request = Window.Request
+
+				Ask(Window.Target, Request.Speed, Request.Resizes, false, Data.Id)
+			end
+		end
+
+		function Row:PerformLayout(W, H)
+			local Each = (W + GAP) / #Buttons
+
+			for Index, Button in ipairs(self:GetChildren()) do
+				Button:SetPos(math.Round(Each * (Index - 1)), 0)
+				Button:SetSize(math.Round(Each - GAP), H)
+			end
+		end
+	end
+
 	local function AddBox(Panel, Title, Lines, Bullet, Back, Front)
 		if not Lines[1] then return end
 
@@ -31,9 +60,22 @@ do -- MARK: Answers
 
 		Box:AddTitle(Title):SetTextColor(Front)
 
-		for _, Line in ipairs(Lines) do Box:AddLabel(Bullet .. Line):SetTextColor(Front) end
+		for _, Line in ipairs(Lines) do
+			local Label = Box:AddLabel(Bullet .. (Line.Text or Line))
+			Label:SetTextColor(Front)
+
+			if Line.Buttons and Line.Buttons[1] then
+				Label:DockMargin(0, 0, 0, GAP)
+
+				AddButtons(Box, Line.Buttons)
+			end
+		end
 
 		Box:AddPanel("Panel"):SetTall(1) -- Keeps a margin below the text
+	end
+
+	local function AddTodo(Panel, Todo)
+		AddBox(Panel, "You may still need to fix these:", Todo, "• ", YELLOW, color_black)
 	end
 
 	--- @param Data table # A Refusal, or lists of what was Done and what is left Todo
@@ -43,11 +85,14 @@ do -- MARK: Answers
 
 		if Data.Refusal then
 			AddBox(Panel, Data.Refusal.Title, { Data.Refusal.Text }, "", RED, color_white)
+			AddTodo(Panel, Window.Todo or {}) -- Nothing changed
 
 			surface.PlaySound("buttons/button10.wav")
 		elseif Data.Done then
 			AddBox(Panel, "Changed the following:", Data.Done, "• ", GREEN, color_white)
-			AddBox(Panel, "You may still need to fix these:", Data.Todo, "• ", YELLOW, color_black)
+			AddTodo(Panel, Data.Todo)
+
+			Window.Todo = Data.Todo
 
 			surface.PlaySound("buttons/button14.wav")
 		end
@@ -70,7 +115,8 @@ do -- MARK: Window
 
 		local Upgrades = Panel:AddCheckBox("Upgrade engines to the biggest that fits")
 
-		Frame.Speed = Speed
+		Frame.Speed   = Speed
+		Frame.Resizes = Resizes
 
 		Panel:AddButton("Fix It!", function() Ask(Frame.Target, math.Round(Speed:GetValue()), Resizes:GetChecked(), Upgrades:GetChecked()) end)
 		Panel:AddHelp("This feature is experimental!")
@@ -115,7 +161,12 @@ do -- MARK: Window
 
 		if Data.Speed or not IsValid(Window) or Window.Target ~= Target then return Open(Target, Data) end
 
-		if Data.Most and IsValid(Window.Speed) then Window.Speed:SetMax(Data.Most) end -- Engines that grew can go faster
+		if Data.Request and IsValid(Window.Speed) then
+			Window.Request = Data.Request
+			Window.Speed:SetMax(Data.Most) -- Engines that grew can go faster
+			Window.Speed:SetValue(Data.Request.Speed)
+			Window.Resizes:SetChecked(Data.Request.Resizes)
+		end
 
 		ShowAnswer(Window.List, Data)
 	end)

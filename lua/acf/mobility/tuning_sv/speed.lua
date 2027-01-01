@@ -28,3 +28,23 @@ function Tuning.GetSpeeds(Vehicle)
 
 	return Speed, Most, MIN_SPEED
 end
+
+--- @param Speed number # km/h that the gearboxes can't reduce enough for
+--- @param Resizes boolean
+--- @return number? # The slowest they can, nil if there is none or it's fine as it is
+function Tuning.GetSlowestSpeed(Vehicle, Speed, Resizes)
+	local _, High = Tuning.GetSpeeds(Vehicle)
+	local Low     = math.floor(Speed)
+
+	local function Suffices(Value) return select(2, Tuning.GetGearing(Vehicle, Value / MS_TO_KMH, Resizes)) end
+
+	if Low >= High or Suffices(Low) or not Suffices(High) then return end
+
+	while High - Low > 1 do
+		local Middle = math.floor((Low + High) / 2)
+
+		if Suffices(Middle) then High = Middle else Low = Middle end
+	end
+
+	return High
+end

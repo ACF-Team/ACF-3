@@ -7,7 +7,6 @@ Mobility.Tuning = Tuning
 local abs, min = math.abs, math.min
 
 local CAR_SLIP     = 0.5
-local CONTACT      = 0.25 -- Share of its radius that a prop's bottom may sit above the lowest one's and still touch the ground
 local MIN_TRACK    = 1 -- Units of average distance from the middle across, below which nothing steers by pushing sideways
 local PIVOT_MARGIN = 1.25 -- Wheels rarely carry the same weight, and just enough barely gets a vehicle turning
 
@@ -20,10 +19,6 @@ local function SteersWithPlates(Vehicle)
 end
 
 do -- MARK: Turning in place
-	local function GetBottom(Prop, Up)
-		return Prop:WorldSpaceCenter():Dot(Up) - Mobility.Estimates.GetWheelRadius(Prop) / ACF.InchToMeter
-	end
-
 	-- In the world, nil for a wheel an engine drives directly
 	local function GetAxle(Wheel)
 		local _, Link = next(Wheel.ACF_Gearboxes or {})
@@ -34,7 +29,8 @@ do -- MARK: Turning in place
 
 	-- The driven wheels and the props locked to them, by their bottom's height along Up
 	local function GetTurning(Vehicle, Up)
-		local Bottoms = {}
+		local GetBottom = Mobility.Estimates.GetWheelBottom
+		local Bottoms   = {}
 
 		for _, Train in ipairs(Vehicle.Trains) do
 			for Wheel in pairs(Train.Wheels) do
@@ -78,8 +74,8 @@ do -- MARK: Turning in place
 
 		Forward:Normalize()
 
-		for Prop, Bottom in pairs(Bottoms) do
-			if Bottom <= Lowest + CONTACT * Mobility.Estimates.GetWheelRadius(Prop) / ACF.InchToMeter then
+		for Prop in pairs(Bottoms) do
+			if Mobility.Estimates.IsOnGround(Prop, Up, Lowest) then
 				local Position = Prop:WorldSpaceCenter()
 
 				Contacts[#Contacts + 1] = Position

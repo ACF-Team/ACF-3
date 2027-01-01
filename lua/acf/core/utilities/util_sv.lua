@@ -724,6 +724,47 @@ do -- Entity linking
 	end
 end
 
+do -- Spherical wheels
+	--- Applies makespherical to the wheel
+	--- Taken from https://github.com/daveth/makespherical/blob/master/lua/weapons/gmod_tool/stools/makespherical.lua so it behaves the same
+	function ACF.MakeSpherical(Wheel)
+		local ent = Wheel -- Otherwise I would have to find and replace manually
+		if not ent.noradius then
+			local OBB = ent:OBBMaxs() - ent:OBBMins()
+			ent.noradius = math.max( OBB.x, OBB.y, OBB.z) / 2
+		end
+
+		ent.obbcenter = ent.obbcenter or ent:OBBCenter()
+
+		local data = {
+			obbcenter 		= ent.obbcenter,
+			noradius 		= ent.noradius,
+			radius 			= ent.noradius,
+			mass 			= ent:GetPhysicsObject():GetMass(),
+			enabled 		= true,
+			isrenderoffset 	= 0,
+			renderoffset 	= Vector(0, 0, 0)
+		}
+
+		local phys = ent:GetPhysicsObject()
+		local ismove = phys:IsMoveable()
+		local issleep = phys:IsAsleep()
+		local radius = math.Clamp( data.radius, 1, 200 )
+
+		ent:PhysicsInitSphere( radius, phys:GetMaterial() )
+		ent:SetCollisionBounds( Vector( -radius, -radius, -radius ) , Vector( radius, radius, radius ) )
+
+		local phys = ent:GetPhysicsObject()
+		phys:SetMass( data.mass )
+		phys:EnableMotion( ismove )
+		if not issleep then phys:Wake() end
+
+		data.radius = radius
+		ent.noradius = data.noradius
+		duplicator.StoreEntityModifier( ent, "MakeSphericalCollisions", data )
+	end
+end
+
 do -- Wheel torque axes
 	local function StoreAxis(Wheel, Axis, Sign)
 		Wheel.ACF_TorqueAxis = Axis

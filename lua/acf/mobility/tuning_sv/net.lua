@@ -29,34 +29,69 @@ local function OwnsAll(Player, Vehicle, Upgrades)
 	return true
 end
 
-local function GetAnswer(Player, Entity, Speed, Resizes, Upgrades)
+-- Applies the solution first if there is one, as the gearing depends on the wheels
+local function Fix(Player, Entity, Vehicle, Request, Solution, Reverts)
+	local Line, Problem
+
+	if Solution ~= "" then
+		Line, Problem = Tuning.Solve(Solution, Vehicle, Player, Request, Reverts)
+
+		if Problem then return nil, Problem end
+
+		Vehicle, Problem = Tuning.GetVehicle(Entity)
+
+		if not Vehicle then return nil, Problem end
+		if not OwnsAll(Player, Vehicle, Request.Upgrades) then return end
+	end
+
+	local _, Most, Least = Tuning.GetSpeeds(Vehicle)
+
+	Request.Speed = math.Clamp(Request.Speed, Least, Most)
+
+	local Result, Refusal, Changed = Tuning.Fix(Entity, Request.Speed, Request.Resizes, Request.Upgrades)
+
+	if not Result then return nil, Refusal end
+	if Line then table.insert(Result.Done, 1, Line) end
+
+	return Result, nil, Changed
+end
+
+local function GetAnswer(Player, Entity, Request, Solution)
 	local Vehicle, Refusal = Tuning.GetVehicle(Entity)
 
 	if not Vehicle then return { Refusal = Refusal } end
-	if not OwnsAll(Player, Vehicle, Upgrades) then return end
+	if not OwnsAll(Player, Vehicle, Request.Upgrades) then return end
 
-	local Suggested, Most, Least = Tuning.GetSpeeds(Vehicle)
+	if Request.Speed <= 0 then -- Only opens the window
+		local Suggested, Most = Tuning.GetSpeeds(Vehicle)
 
-	if Speed > 0 then
-		local Result, Problem, Changed = Tuning.Fix(Entity, math.Clamp(Speed, Least, Most), Resizes, Upgrades)
-
-		if not Result then return { Refusal = Problem } end
-
-		Tuning.AddUndo(Player, Changed)
-
-		Result.Most = select(2, Tuning.GetSpeeds(Tuning.GetVehicle(Entity)))
-
-		return Result
+		return { Speed = Suggested, Most = Most }
 	end
 
-	return { Speed = Suggested, Most = Most } -- Only opens the window
+	local Reverts                  = {}
+	local Result, Problem, Changed = Fix(Player, Entity, Vehicle, Request, Solution, Reverts)
+
+	if not Result then
+		Tuning.Revert(Reverts)
+
+		return Problem and { Refusal = Problem }
+	end
+
+	Tuning.AddUndo(Player, Changed, Reverts)
+
+	Vehicle        = Tuning.GetVehicle(Entity)
+	Result.Most    = select(2, Tuning.GetSpeeds(Vehicle))
+	Result.Request = Request
+
+	Tuning.AddButtons(Result.Todo, Vehicle, Player, Request)
+
+	return Result
 end
 
 net.Receive(MESSAGE, function(_, Player)
 	local Entity   = net.ReadEntity()
-	local Speed    = net.ReadFloat()
-	local Resizes  = net.ReadBool()
-	local Upgrades = net.ReadBool()
+	local Request  = { Speed = net.ReadFloat(), Resizes = net.ReadBool(), Upgrades = net.ReadBool() }
+	local Solution = net.ReadString()
 
 	if not IsValid(Entity) or Entity:CPPIGetOwner() ~= Player then return end
 	if Entity:GetClass() ~= "acf_engine" and Entity:GetClass() ~= "acf_gearbox" then return end
@@ -64,7 +99,7 @@ net.Receive(MESSAGE, function(_, Player)
 
 	Last[Player] = RealTime()
 
-	local Answer = GetAnswer(Player, Entity, Speed, Resizes, Upgrades)
+	local Answer = GetAnswer(Player, Entity, Request, Solution)
 
 	if not Answer then return end
 

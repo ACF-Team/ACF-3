@@ -215,7 +215,7 @@ do -- MARK: Growing
 				local Forbidden = Tuning.GetForbidden(Changes)
 
 				if Forbidden then
-					Todo[#Todo + 1] = ("Can't upgrade your %s: %s"):format(Label, Forbidden)
+					Tuning.AddTodo(Todo, ("Can't upgrade your %s: %s"):format(Label, Forbidden))
 				else
 					Tuning.Update(Changes)
 
@@ -223,7 +223,7 @@ do -- MARK: Growing
 					Done[#Done + 1] = ("Upgraded your %s to the biggest that fits, %s."):format(Label, Engines[1].Name)
 				end
 			elseif Blocker then
-				Todo[#Todo + 1] = ("Your %s can't get any bigger, %s."):format(Label, GetReason(Blocker, Bends))
+				Tuning.AddTodo(Todo, ("Your %s can't get any bigger, %s."):format(Label, GetReason(Blocker, Bends)))
 			end
 		end
 

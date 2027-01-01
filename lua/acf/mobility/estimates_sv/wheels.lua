@@ -16,9 +16,16 @@ end
 
 local EMPTY = {}
 
--- Height of a prop's lowest point along Up, in units
-local function GetBottom(Prop, Up)
+local CONTACT = 0.25 -- Share of its radius that a prop's bottom may sit above the lowest one's and still touch the ground
+
+--- Height of a prop's lowest point along Up, in units
+function Estimates.GetWheelBottom(Prop, Up)
 	return Prop:WorldSpaceCenter():Dot(Up) - Estimates.GetWheelRadius(Prop) / ACF.InchToMeter
+end
+
+--- @param Lowest number # Bottom of the lowest wheel on the vehicle
+function Estimates.IsOnGround(Prop, Up, Lowest)
+	return Estimates.GetWheelBottom(Prop, Up) <= Lowest + CONTACT * Estimates.GetWheelRadius(Prop) / ACF.InchToMeter
 end
 
 -- Of a wheel and the props locked to it, the one lowest on its chassis: a track's road wheels rather than its raised
@@ -28,10 +35,10 @@ local function GetGrounded(Wheel)
 	local Chassis = IsValid(Source) and Source:GetAncestor() or nil
 	local Up      = IsValid(Chassis) and Chassis:GetUp() or vector_up
 	local Best    = Wheel
-	local Lowest  = GetBottom(Wheel, Up)
+	local Lowest  = Estimates.GetWheelBottom(Wheel, Up)
 
 	for _, Prop in ipairs(Mobility.Drivetrain.WheelGroup.GetLocked(Wheel, Chassis)) do
-		local Bottom = GetBottom(Prop, Up)
+		local Bottom = Estimates.GetWheelBottom(Prop, Up)
 
 		if Bottom < Lowest then Best, Lowest = Prop, Bottom end
 	end

@@ -15,6 +15,7 @@ local abs            = math.abs
 local MAX_IMPULSE  = Drivetrain.MaxPhysImpulse
 -- deg. An AdvBallsocket with less range than this on every axis locks two props together
 local LOCKED_RANGE = 1
+local LOCK         = 0.001 -- deg. Range that Lock leaves
 local MAX_GROUP    = 64 -- Most props locked to one wheel, in case a whole contraption is locked up
 -- s a wheel's claim on a locked prop lasts unless renewed, which happens with every search
 local CLAIM_LIFE   = 3
@@ -35,6 +36,12 @@ local function IsLocked(Constraint)
 		and abs((tonumber(Constraint.xmax) or 0) - (tonumber(Constraint.xmin) or 0)) < LOCKED_RANGE
 		and abs((tonumber(Constraint.ymax) or 0) - (tonumber(Constraint.ymin) or 0)) < LOCKED_RANGE
 		and abs((tonumber(Constraint.zmax) or 0) - (tonumber(Constraint.zmin) or 0)) < LOCKED_RANGE
+end
+
+--- Locks a wheel to a driven one
+--- @return entity|boolean # The constraint, false if it couldn't be made
+function WheelGroup.Lock(Wheel, Driven)
+	return constraint.AdvBallsocket(Wheel, Driven, 0, 0, Vector(), Vector(), 0, 0, -LOCK, -LOCK, -LOCK, LOCK, LOCK, LOCK, 0, 0, 0, 1, 0)
 end
 
 -- Only one wheel pushes a locked prop, across all drivetrains. A claim lapses once its wheel's drivetrain is

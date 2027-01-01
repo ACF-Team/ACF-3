@@ -293,12 +293,6 @@ elseif SERVER then -- Serverside-only stuff
 		return constraint.AdvBallsocket(Wheel, Plate, 0, 0, Vector(0, 0, 0), Vector(0, 0, 0), 0, 0, -180, MaxTol, MaxTol, 180, MinTol, MinTol, 0, 0, 0, 1, 0)
 	end
 
-	--- Creates a adv ballsocket constraint between the wheel and its drive wheel
-	--- This forces the wheel to rotate freely, with the drive wheel
-	local function SlaveSocket(Wheel, DriveWheel)
-		return constraint.AdvBallsocket(Wheel, DriveWheel, 0, 0, Vector(0, 0, 0), Vector(0, 0, 0), 0, 0, MinTol, MinTol, MinTol, MaxTol, MaxTol, MaxTol, 0, 0, 0, 1, 0)
-	end
-
 	--- Creates a simple ballsocket constraint between the wheel and the plate
 	--- This forces the wheel to rotate in place, in any direction
 	local function BallSocket(Wheel, Plate)
@@ -308,45 +302,6 @@ elseif SERVER then -- Serverside-only stuff
 	--- Disables collisions on the wheel with all entities
 	local function DisableCollisions(Wheel)
 		return Wheel:SetCollisionGroup(COLLISION_GROUP_WORLD)
-	end
-
-	--- Applies makespherical to the wheel
-	--- Taken from https://github.com/daveth/makespherical/blob/master/lua/weapons/gmod_tool/stools/makespherical.lua so it behaves the same
-	local function MakeSpherical(Wheel)
-		local ent = Wheel -- Otherwise I would have to find and replace manually
-		if not ent.noradius then
-			local OBB = ent:OBBMaxs() - ent:OBBMins()
-			ent.noradius = math.max( OBB.x, OBB.y, OBB.z) / 2
-		end
-
-		ent.obbcenter = ent.obbcenter or ent:OBBCenter()
-
-		local data = {
-			obbcenter 		= ent.obbcenter,
-			noradius 		= ent.noradius,
-			radius 			= ent.noradius,
-			mass 			= ent:GetPhysicsObject():GetMass(),
-			enabled 		= true,
-			isrenderoffset 	= 0,
-			renderoffset 	= Vector(0, 0, 0)
-		}
-
-		local phys = ent:GetPhysicsObject()
-		local ismove = phys:IsMoveable()
-		local issleep = phys:IsAsleep()
-		local radius = math.Clamp( data.radius, 1, 200 )
-
-		ent:PhysicsInitSphere( radius, phys:GetMaterial() )
-		ent:SetCollisionBounds( Vector( -radius, -radius, -radius ) , Vector( radius, radius, radius ) )
-
-		local phys = ent:GetPhysicsObject()
-		phys:SetMass( data.mass )
-		phys:EnableMotion( ismove )
-		if not issleep then phys:Wake() end
-
-		data.radius = radius
-		ent.noradius = data.noradius
-		duplicator.StoreEntityModifier( ent, "MakeSphericalCollisions", data )
 	end
 
 	-- Creates a simple rope
@@ -445,7 +400,7 @@ elseif SERVER then -- Serverside-only stuff
 			if not IsValid(Wheel) and checkOwner(Player, Wheel) then continue end
 
 			if IsDisableCollisions == 1 then DisableCollisions(Wheel) end
-			if IsSpherical == 1 then MakeSpherical(Wheel) end
+			if IsSpherical == 1 then ACF.MakeSpherical(Wheel) end
 		end
 
 		-- Determine left/right wheels
@@ -473,8 +428,8 @@ elseif SERVER then -- Serverside-only stuff
 		-- Drivewheel constraints
 		for DriveWheel, _ in pairs(DrivenWheels) do
 			for RoadWheel, _ in pairs(UndrivenWheels) do
-				if LeftWheels[DriveWheel] and LeftWheels[RoadWheel] then SlaveSocket(RoadWheel, DriveWheel) end
-				if RightWheels[DriveWheel] and RightWheels[RoadWheel] then SlaveSocket(RoadWheel, DriveWheel) end
+				if LeftWheels[DriveWheel] and LeftWheels[RoadWheel] then ACF.Mobility.Drivetrain.WheelGroup.Lock(RoadWheel, DriveWheel) end
+				if RightWheels[DriveWheel] and RightWheels[RoadWheel] then ACF.Mobility.Drivetrain.WheelGroup.Lock(RoadWheel, DriveWheel) end
 			end
 		end
 

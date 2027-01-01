@@ -67,15 +67,17 @@ local function GetTodo(Vehicle, Settings, Resizes)
 
 	if Small > 0 and not Resizes then
 		local MoreThanOne = Small > 1
-		Todo[1] = ("%s %s too small. %s your engine's torque; check the box at the top and try again."):format(
-			CountGearboxes(Small), MoreThanOne and " is" or " are", MoreThanOne and "This wastes" or "These waste")
+		Tuning.AddTodo(Todo, ("%s %s too small. %s your engine's torque; check the box at the top and try again."):format(
+			CountGearboxes(Small), MoreThanOne and "are" or "is", MoreThanOne and "These waste" or "This wastes"), "Resize")
 	end
 
 	Tuning.CheckWheels(Vehicle, Todo)
 
-	if LacksFuel(Vehicle) then Todo[#Todo + 1] = "Your engines are missing fuel tanks." end
+	if LacksFuel(Vehicle) then Tuning.AddTodo(Todo, "Your engines are missing fuel tanks.", "LinkFuel") end
 
-	Todo[#Todo + 1] = GetDriverProblem(Vehicle)
+	local DriverProblem = GetDriverProblem(Vehicle)
+
+	if DriverProblem then Tuning.AddTodo(Todo, DriverProblem, "TurnDriver") end
 
 	return Todo
 end
@@ -85,7 +87,7 @@ end
 --- @param Speed number # Top speed to gear for, km/h
 --- @param Resizes boolean # Whether gearboxes may change their scale
 --- @param Upgrades boolean # Whether engines may grow into the room around them
---- @return table? # Lists of what was Done and what is left Todo
+--- @return table? # Lists of what was Done and what is left Todo, see AddTodo
 --- @return table? # Why nothing was, see GetVehicle
 --- @return table? # What changed as it was before, for Restore
 function Tuning.Fix(Entity, Speed, Resizes, Upgrades)
@@ -120,9 +122,12 @@ function Tuning.Fix(Entity, Speed, Resizes, Upgrades)
 
 	Tuning.FixControllers(Vehicle, Done, Speed)
 
-	local Todo = table.Add(Blocked, GetTodo(Vehicle, New, Resizes))
+	local Todo = {}
 
-	if not Suffices then table.insert(Todo, 1, SHORT) end
+	if not Suffices then Tuning.AddTodo(Todo, SHORT, "RaiseSpeed") end
+
+	table.Add(Todo, Blocked)
+	table.Add(Todo, GetTodo(Vehicle, New, Resizes))
 
 	return { Done = Done, Todo = Todo }, nil, Tuning.GetChanged(Saved)
 end
