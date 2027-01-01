@@ -36,7 +36,6 @@ MAX_DECODED = 32_000_000  # same limit as AdvDupe2.MaxDupeSize
 MAX_VALUES = 2_000_000
 MAX_CHIPS = 8_000_000  # all of a dupe's chips together, the largest published ones are 41 KB
 MAX_PIXELS = 50_000_000
-TONNES_SUSPECT = 200  # weights are in kg, anything below this is probably tonnes
 JUNK = ("__MACOSX/", ".DS_Store", "Thumbs.db", "desktop.ini")
 
 
@@ -137,11 +136,11 @@ def normalize(pack, dupes, label):
 		if d["packid"] != pack["packid"]:
 			raise Fail(f"{where}: packid {d['packid']!r} does not match the pack's {pack['packid']!r}")
 		row = {"path": path, "packid": pack["packid"]}
-		if not isinstance(d["measured"], dict):
-			raise Fail(f"{where}: measured is missing")
-		row["measured"] = dict(d["measured"])
+		if not isinstance(d["measured"] or {}, dict):
+			raise Fail(f"{where}: measured must be an object")
+		row["measured"] = dict(d["measured"] or {})
 		for col in ("cost", "weight"):
-			value = row["measured"].get(col)
+			value = row["measured"].get(col, 0)  # Submissions don't state them
 			if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value):
 				raise Fail(f"{where}: {col} {value!r} is not a number")
 			row["measured"][col] = int(value) if value == int(value) else value
@@ -616,22 +615,16 @@ def cmd_add(args):
 			print(f"  image {path}.jpg  not in zip, keeping the repo copy")
 		else:
 			raise Fail(f"dupe {path!r} has no image: images/{path}.jpg is missing from the zip")
-		# The repo's measurements stand for as long as the dupe file is unchanged
-		stated = {c: d["measured"][c] for c in ("cost", "weight")}
-		kept = merged[path]["measured"] if path in merged else {}
+		# Never taken from the submission: the dupe check measures every new or changed dupe file once it's on dev
+		d["measured"] = dict(merged[path]["measured"]) if path in merged else {"cost": 0, "weight": 0}
+		if path in zip_dupes and not (dfile.is_file() and dfile.read_bytes() == zip_dupes[path]):
+			for c in ("travel", "maxslope"):  # The check doesn't measure these
+				d["measured"].pop(c, None)
+			print(f"  dupe  {path}.txt  cost and weight get measured after merging")
 		if path in merged and "nobots" in merged[path]:
 			d["nobots"] = True
 		if path in merged and "preview" in merged[path]:
 			d.setdefault("preview", merged[path]["preview"])
-		if kept and (path not in zip_dupes or (dfile.is_file() and dfile.read_bytes() == zip_dupes[path])):
-			d["measured"] = kept
-			if any(kept[c] != stated[c] for c in stated):
-				warnings.append(f"{path}: keeping the measured cost {kept['cost']} and weight {kept['weight']}, the submission says {stated['cost']} and {stated['weight']}")
-		else:
-			d["measured"] = stated
-			warnings.append(f"{path}: cost and weight are the author's, not measured")
-		if d["measured"]["weight"] < TONNES_SUSPECT:
-			warnings.append(f"{path}: weight {d['measured']['weight']} looks like tonnes, packs use kg")
 		if d["type"] not in known_types:
 			warnings.append(f"{path}: type {d['type']!r} is new (in use: {', '.join(sorted(known_types))})")
 		if d["mobility"] not in known_mob:
@@ -776,8 +769,8 @@ def cmd_check(args):
 					issues.append(str(err))
 			else:
 				issues.append("image missing")
-			if d["measured"]["weight"] < TONNES_SUSPECT:
-				issues.append(f"weight {d['measured']['weight']} looks like tonnes")
+			if not d["measured"]["weight"]:
+				issues.append("not measured yet")
 			print(f"  {'x' if issues else 'ok'} {d['path']}: {describe(d)}" + "".join(f"\n      {i}" for i in issues))
 			problems += bool(issues)
 		for base, ext in ((DUPE_DIR, ".txt"), (IMAGE_DIR, ".jpg")):
