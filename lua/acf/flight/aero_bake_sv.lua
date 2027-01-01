@@ -53,7 +53,7 @@ local function BuildConvex(Convex, Px, Py, Pz, Fx, Fy, Fz, Lx, Ly, Lz, Ux, Uy, U
 	local MaxX, MaxY, MaxZ = -math.huge, -math.huge, -math.huge
 
 	for J, Tri in ipairs(Convex.Tris) do
-		if J % 64 == 0 and OverBudget() then Yield() end
+		if J % 16 == 0 and OverBudget() then Yield() end
 
 		local Base = NT
 
@@ -336,7 +336,7 @@ local function MarkSharpness(C)
 	end
 
 	for J = 1, Count do
-		if J % 64 == 0 and OverBudget() then Yield() end
+		if J % 8 == 0 and OverBudget() then Yield() end
 
 		local I = (J - 1) * 9 + 1
 		local K1, K2, K3 = VertexKey(I), VertexKey(I + 3), VertexKey(I + 6)
