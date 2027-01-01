@@ -214,11 +214,21 @@ return function(State)
         end
     end
 
-    -- Where a gun points, as a ring that fills while it reloads. Only clutter on an aircraft, that has a gun cross
-    local function DrawReload(Entity, Ready, Radius, Percent)
-        if State.FlightAircraft(State.MyController) then return end
+    local function IsOnTurret(Entity)
+        local Parent = Entity:GetParent()
 
-        if IsValid(Entity) then
+        while IsValid(Parent) do
+            if Parent:GetClass() == "acf_turret" then return true end
+
+            Parent = Parent:GetParent()
+        end
+
+        return false
+    end
+
+    -- Where a gun points, as a ring that fills while it reloads. An aircraft's fixed guns already have the gun cross
+    local function DrawReload(Entity, Ready, Radius, Percent)
+        if IsValid(Entity) and (IsOnTurret(Entity) or not State.FlightAircraft(State.MyController)) then
             local HitPos = ranger( Entity:GetPos(), Entity:GetForward(), 99999, State.MyFilter )
             local sp = HitPos:ToScreen()
             SetDrawColor( Ready and ColorReady or ColorNotReady )
