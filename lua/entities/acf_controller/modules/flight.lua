@@ -34,6 +34,10 @@ local AimSteerFrom = 15     -- m/s, mouse aim steers on the wheels from here up,
 local AimSteerMost = rad(45) -- and not to a target further off the nose than this
 local RotateRate  = rad(5) -- lifting the nose faster than this for takeoff it stops working against the wheels, they let go all at once
 local StallMargin = 0.9 -- of the main wing's stall angle
+local RecoverTime = 1       -- seconds after a stall it keeps levelling the wings while the nose goes down
+local RecoverBank = rad(30) -- longer if it's banked more than this
+local RecoverMost = 4       -- but not longer than that, seconds
+local RecoverPush = rad(20) -- how far to a target below it pushes meanwhile, instead of rolling over to pull
 local MaxBankHold = rad(33) -- hands off in manual holds the flight path in banks up to this
 local LevelOff    = 1       -- and eases it back towards level
 local LoadMargin  = 0.8 -- of the weakest wing joint's limit
@@ -732,10 +736,28 @@ function ENT:ProcessFlight(SelfTbl)
 	-- 1 stall, 2 overload, for the HUD
 	SelfTbl.FlightWarn = Stalled and 1 or Load > LoadMargin and 2 or 0
 
-	if Aiming and Side > 1e-6 then
+	-- Getting the nose down after a stall: wings level and push, mouse or keys. Rolling over to pull towards a target below,
+	-- the quick way when there's speed to spare, only puts it in a spin
+	local Level     = Base:WorldToLocal(Base:GetPos() + vector_up)
+	local LevelRoll = -atan2(Level.y, Level.z)
+	local Now       = CurTime()
+
+	if Stalled then SelfTbl.FlightStalledAt = Now end
+
+	local Since      = Now - (SelfTbl.FlightStalledAt or -RecoverMost)
+	local Diving     = Manual[2] and Manual[2] > 0 or not Manual[2] and Aim:GetNormalized().z < Base:GetForward().z
+	local Recovering = SelfTbl.FlightMouseAim and Diving and not SelfTbl.FlightOnGround and Since < RecoverMost and (Since < RecoverTime or abs(LevelRoll) > RecoverBank)
+
+	if Recovering then
+		Errors[1] = LevelRoll
+
+		if Aiming and Side > 1e-6 then Errors[2] = min(-T.z / Side * Off, RecoverPush) end
+
+		-- On its side the target is off to the side too, pushing at that doesn't get the wing flying again
+		if Aiming and (Stalled or abs(LevelRoll) > RecoverBank) then Errors[2] = max(Errors[2], min(Alpha, RecoverPush)) end
+	elseif Aiming and Side > 1e-6 then
 		-- Roll the lift towards the target plus one g of up: wings level for small corrections, banked hard for big turns,
 		-- and over the top for a target far below. No steeper than the wing can hold up
-		local Up   = Base:WorldToLocal(Base:GetPos() + vector_up)
 		local Pull = min(Off * TurnPull, TurnPull)
 		local G    = (State.LiftZ or 0) / (Real.Mass * 9.81)
 
@@ -745,7 +767,7 @@ function ENT:ProcessFlight(SelfTbl)
 			Pull = min(Pull, sqrt(max(Most * Most - 1, 0.04)))
 		end
 
-		Errors[1] = -atan2(T.y / Side * Pull + Up.y, T.z / Side * Pull + Up.z)
+		Errors[1] = -atan2(T.y / Side * Pull + Level.y, T.z / Side * Pull + Level.z)
 		Errors[2] = min(-T.z / Side * Off, MaxPush)
 		Errors[3] = Clamp(T.y / Side * Off * YawShare, -MaxYawAim, MaxYawAim)
 	end
@@ -768,9 +790,7 @@ function ENT:ProcessFlight(SelfTbl)
 			GroundRate = Aiming and V.x > AimSteerFrom and abs(Heading) < AimSteerMost and Clamp(Heading, -Most * 0.5, Most * 0.5) or 0
 		end
 
-		local Up = Base:WorldToLocal(Base:GetPos() + vector_up)
-
-		Errors[1] = -atan2(Up.y, Up.z)
+		Errors[1] = LevelRoll
 		Errors[3] = 0
 
 		SteerGears(SelfTbl, Base, GroundRate, abs(V.x))
@@ -848,7 +868,8 @@ function ENT:ProcessFlight(SelfTbl)
 
 	-- The instructor won't pull the wings off or stall them, the keys and Wire can.
 	-- Lift goes with the wing's angle, so it flies the angle up to the limit and no further. Nose up is negative
-	if not Manual[2] and Wing then
+	-- Except pushing out of a stall, that shouldn't end in one on the other side
+	if (not Manual[2] or Recovering) and Wing then
 		local N = Pace[2]
 		local Lead = 2 * Damping * N * AlphaRate
 
