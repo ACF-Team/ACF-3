@@ -64,6 +64,27 @@ end
 
 local Coefficients = Flight.WingCoefficients
 
+--- Drag from shock waves on a wing, on its area. A thick straight wing runs into it well before Mach 1, a thin or swept one much later.
+--- Goes by simple sweep theory: only the air straight across the wing counts, and it sees a thicker section.
+--- Starts where Korn's equation puts the critical Mach number, and peaks with the 5/3 power of the thickness (transonic similarity)
+function Flight.WingWave(Wing, Mach, CL)
+	-- A grid fin has its own drag
+	if Mach < 0.5 or Wing.IsGrid then return 0 end
+
+	local Cos   = max(Wing.SweepCos or 1, 0.2)
+	local Thick = min((Wing.ThickRatio or 0.05) / Cos, 0.25)
+	local Cross = Mach * Cos
+	local Start = max(0.77 - Thick - 0.1 * min(abs(CL) / (Cos * Cos), 1), 0.4)
+
+	if Cross <= Start then return 0 end
+
+	local Rise = min((Cross - Start) / (1.05 - Start), 1)
+
+	return 3 * Thick ^ (5 / 3) * Cos ^ 3 * Rise * Rise * (3 - 2 * Rise) * (1 - 0.3 * min(max(Cross - 1.05, 0) / 0.45, 1))
+end
+
+local WingWave = Flight.WingWave
+
 -- Plain flaps lose a good part of their bite past 10 degrees or so, the flow comes off them
 local function FlapEfficiency(Angle)
 	Angle = abs(Angle)
@@ -398,7 +419,7 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 					local CL, CD, Aft = Coefficients(W, Alpha, Mach, Boost)
 					local Q = HalfRho * V2 * Area * Carry
 
-					CD = CD + FlapCD
+					CD = CD + FlapCD + WingWave(W, Mach, CL)
 
 					-- Lift across the airflow, drag along it, both in the chord/normal plane
 					local FC = Q * (CL * -VN - CD * VC) / V

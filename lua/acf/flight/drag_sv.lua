@@ -58,7 +58,8 @@ function Flight.EvaluateDrag(Aero, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 	local Speed   = sqrt(Speed2)
 	local Length  = Speed > 0.01 and (abs(Vx) * Aero.Lx + abs(Vy) * Aero.Ly + abs(Vz) * Aero.Lz) / Speed or Aero.Lx
 	local Cf      = Flight.SkinFriction(Speed, Length)
-	local HalfRho = 0.5 * Rho * Flight.WaveDrag(Speed / 340)
+	local HalfRho = 0.5 * Rho
+	local Wave    = Flight.WaveDrag(Speed / 340)
 
 	local Fx, Fy, Fz, Tx, Ty, Tz = 0, 0, 0, 0, 0, 0
 	local Bins = Aero.Bins
@@ -79,8 +80,11 @@ function Flight.EvaluateDrag(Aero, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 				local V  = sqrt(V2)
 				local Ux, Uy, Uz = Px / V, Py / V, Pz / V
 				local Nx, Ny, Nz = Bins[I + 4], Bins[I + 5], Bins[I + 6]
-				local Q  = HalfRho * V2 * Area
 				local C  = Nx * Ux + Ny * Uy + Nz * Uz
+				local Kind = Bins[I + 7]
+
+				-- How much shock waves cost a wing depends on its sweep, so the lift code adds that
+				local Q = HalfRho * V2 * Area * (Kind == 2 and 1 or Wave)
 
 				-- Friction along the surface, against the motion
 				local Friction = -Cf * Q
@@ -88,8 +92,7 @@ function Flight.EvaluateDrag(Aero, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 				local Gy = Friction * (Uy - C * Ny)
 				local Gz = Friction * (Uz - C * Nz)
 
-				local Cp   = 0
-				local Kind = Bins[I + 7]
+				local Cp = 0
 
 				-- Kind 2 is the top or bottom of a wing, the lift code owns its pressure
 				if Kind == 1 then

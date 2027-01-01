@@ -4,6 +4,7 @@ local Flight = ACF.Flight
 -- Works out which parts of the aircraft's surface the air can touch, from the armor convexes
 -- Every triangle gets sample points, each one casts a ray along the surface normal against the rest of the aircraft
 -- Anything buried, flush against another part or inside a closed hull hits something and doesn't count
+-- Nor does what's down an open tube, like a fuel tank ahead of the jet pipe. The air doesn't get in there to push on it
 -- What's left gets merged into bins by facing, sharpness and position, so the per tick cost doesn't depend on prop count
 -- Dead convexes are left out, and every convex remembers what it added so it can be taken out the moment it dies
 
@@ -236,6 +237,20 @@ local function RayBlocked(Grid, Own, Ox, Oy, Oz, Ux, Uy, Uz)
 	return false
 end
 
+local Slant = math.sqrt(0.5)
+
+-- Whether a face looking forward or back sits deep in a tube: straight out is clear, but nothing 45 degrees off it is
+local function DownTube(Grid, Own, X, Y, Z, Nx, Ny, Nz)
+	local Side = sqrt(Nx * Nx + Ny * Ny)
+	local Sx, Sy = -Ny / Side, Nx / Side
+	local Tx, Ty, Tz = -Nz * Sy, Nz * Sx, Nx * Sy - Ny * Sx
+
+	return RayBlocked(Grid, Own, X, Y, Z, (Nx + Tx) * Slant, (Ny + Ty) * Slant, (Nz + Tz) * Slant)
+		and RayBlocked(Grid, Own, X, Y, Z, (Nx - Tx) * Slant, (Ny - Ty) * Slant, (Nz - Tz) * Slant)
+		and RayBlocked(Grid, Own, X, Y, Z, (Nx + Sx) * Slant, (Ny + Sy) * Slant, Nz * Slant)
+		and RayBlocked(Grid, Own, X, Y, Z, (Nx - Sx) * Slant, (Ny - Sy) * Slant, Nz * Slant)
+end
+
 -- 0 smooth, 1 sharp, 2 a wing's top or bottom. Wings handle their own pressure, only friction stays here
 local SMOOTH, SHARP, LIFTING = 0, 1, 2
 
@@ -444,7 +459,9 @@ local function Bake(State)
 					local Y = Ay + E1y * WB + E2y * WC
 					local Z = Az + E1z * WB + E2z * WC
 
-					if not RayBlocked(Grid, C, X + Nx * SurfaceOffset, Y + Ny * SurfaceOffset, Z + Nz * SurfaceOffset, Nx, Ny, Nz) then
+					local Ox, Oy, Oz = X + Nx * SurfaceOffset, Y + Ny * SurfaceOffset, Z + Nz * SurfaceOffset
+
+					if not RayBlocked(Grid, C, Ox, Oy, Oz, Nx, Ny, Nz) and not (abs(Nx) > 0.7 and DownTube(Grid, C, Ox, Oy, Oz, Nx, Ny, Nz)) then
 						Exp[J] = Exp[J] + SampleArea
 						PX[J], PY[J], PZ[J] = PX[J] + SampleArea * X, PY[J] + SampleArea * Y, PZ[J] + SampleArea * Z
 					end

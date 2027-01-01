@@ -226,6 +226,7 @@ local function MakePanel(C)
 	local Face, FaceExp, EndLo, EndLoExp, EndHi, EndHiExp = 0, 0, 0, 0, 0, 0
 	local Area, Exp, TNx, TNy, TNz = C.TArea, C.TExp, C.TNx, C.TNy, C.TNz
 	local Broad = {}
+	local Square, Edges = 0, 0 -- the leading edges, by how much of them faces the flow
 
 	for J = 1, #Area do
 		local A  = Area[J]
@@ -243,7 +244,13 @@ local function MakePanel(C)
 
 		-- A wing's leading and trailing edges are faired like an airfoil's, even on a plate, however far they're swept.
 		-- Ends square to the flow aren't edges
-		if DN * DN < 0.51 and abs(Dot(TNx[J], TNy[J], TNz[J], Cx, Cy, Cz)) > 0.1 then Broad[J] = true end
+		local DC = Dot(TNx[J], TNy[J], TNz[J], Cx, Cy, Cz)
+
+		if DN * DN < 0.51 and abs(DC) > 0.1 then Broad[J] = true end
+
+		if DN * DN < 0.9 and DC > 0.1 then
+			Square, Edges = Square + Exp[J] * DC, Edges + Exp[J] * sqrt(DC * DC + DS * DS)
+		end
 	end
 
 	if Face <= 0 then return end
@@ -345,6 +352,7 @@ local function MakePanel(C)
 		Mz = (Cz * (C0 + C1) + Sz * (S0 + S1) + Nz * (N0 + N1)) * 0.5,
 		Chord = Chord, Span = Span, Thick = Thick,
 		Area = Face * 0.5 * Exposure, -- one side's planform, scaled by how much of it is out in the air
+		Square = Square, Edges = Edges,
 		BuriedLo = EndLo > 0 and EndLoExp / EndLo < 0.5,
 		BuriedHi = EndHi > 0 and EndHiExp / EndHi < 0.5,
 		Yield = GetYieldStrength(Convex.Material) * 1e6,
@@ -680,6 +688,11 @@ local function BuildWing(Panels, Real, Base, Index)
 	-- NACA 0012 wings top out near 1.3, a 4412 near 1.5
 	local MaxCL = math.Clamp(0.8 + 4 * ThickRatio, 0.8, 1.5) + math.Clamp(5 * Camber, 0, 0.4)
 
+	-- How square its leading edges sit to the air. Shock waves only see what goes straight across them
+	local Square, Edges = 0, 0
+
+	for _, P in ipairs(Panels) do Square, Edges = Square + P.Square, Edges + P.Edges end
+
 	-- A flat lying half wing fixed to the body at one end: the body between it and its other half lifts too
 	-- Measured from the baseplate's middle, the one line most builds are mirrored about
 	local Carry, WingShare = 1, 1
@@ -696,6 +709,7 @@ local function BuildWing(Panels, Real, Base, Index)
 		Index = Index, Panels = Panels, Strips = Strips, Joints = Joints,
 		Nx = Nx, Ny = Ny, Nz = Nz, Cx = Cx, Cy = Cy, Cz = Cz, Sx = Sx, Sy = Sy, Sz = Sz,
 		Span = Span, Area = AreaM, AspectRatio = AspectRatio, ThickRatio = ThickRatio, StripWidth = Width * InchToMeter,
+		SweepCos = Edges > 0 and Square / Edges or 1, IsGrid = IsValid(Panels[1].Ent) and Panels[1].Ent.ACF_GridArea and true or nil,
 		Slope = Slope, MaxCL = MaxCL, StallAngle = MaxCL / Slope,
 		Carry = Carry, WingShare = WingShare,
 		CenterX = 0,
