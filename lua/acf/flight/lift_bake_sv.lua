@@ -28,7 +28,7 @@ end
 local function GetYieldStrength(Material)
 	local Type = ACF.Classes.GetSubtypeByName("ACF.ArmorTypes.BaseArmorType", "ACF.ArmorTypes." .. tostring(Material))
 
-	return Type and Type.YieldStrength or 0.5
+	return Type and Type.YieldStrength or 0.5, Type and Type.HollowDepth or 0
 end
 
 local function Dot(Ax, Ay, Az, Bx, By, Bz) return Ax * Bx + Ay * By + Az * Bz end
@@ -277,6 +277,7 @@ local function MakePanel(C)
 	if Exposure < 0.05 or Face * 0.5 * Exposure < MinArea then return end
 
 	local Convex = C.Source
+	local YieldStrength, HollowDepth = GetYieldStrength(Convex.Material)
 
 	-- Camber and incidence from the sections at both span ends: where the leading and trailing edges are against the middle
 	-- Symmetric shapes and plain plates come out at zero. A tapered panel's normal leans along the span, so both edges come from the same end
@@ -372,7 +373,7 @@ local function MakePanel(C)
 		Square = Square, Edges = Edges,
 		BuriedLo = EndLo > 0 and EndLoExp / EndLo < 0.5,
 		BuriedHi = EndHi > 0 and EndHiExp / EndHi < 0.5,
-		Yield = GetYieldStrength(Convex.Material) * 1e6,
+		Yield = YieldStrength * 1e6, HollowDepth = HollowDepth,
 		IsControl = IsValid(C.Ent) and C.Ent.ACF_ControlSurface or false,
 		Camber = Camber,
 		-- Thin airfoil theory, a NACA 4412 comes out near its real -4 degrees
@@ -653,6 +654,7 @@ local function BuildWing(Panels, Real, Base, Index)
 
 		-- Bending strength of the panels at the joint as one beam: yield * I / distance to the outermost fibre
 		-- One solid panel is chord * t^2 / 6, the skins of a box are much stiffer for their weight like a real wing box
+		-- Hollow material carries its load in a skin on the outside of it: chord * t * HollowDepth / 6, or a thin wing would need spars to fly
 		-- Health is applied per tick
 		local Sum, Mid = 0, 0
 
@@ -666,11 +668,16 @@ local function BuildWing(Panels, Real, Base, Index)
 		Mid = Mid / max(Sum, 1e-9)
 
 		local Fibre = 0
+		local Low, High = math.huge, -math.huge
 
 		for _, PI in ipairs(J.Members) do
 			local P = Panels[PI]
 			Fibre = max(Fibre, abs(P.WN - Mid) + P.Thick * 0.5)
+			Low, High = min(Low, P.WN - P.Thick * 0.5), max(High, P.WN + P.Thick * 0.5)
 		end
+
+		-- All of the joint counts as one section, so a wing cut into a top and a bottom half holds as much as one in a single piece
+		local Depth = max(High - Low, 0.1)
 
 		Fibre = max(Fibre * InchToMeter, 1e-4)
 
@@ -679,7 +686,7 @@ local function BuildWing(Panels, Real, Base, Index)
 			local T, Offset = P.Thick * InchToMeter, (P.WN - Mid) * InchToMeter
 			local I = P.Chord * InchToMeter * T * (T * T / 12 + Offset * Offset)
 
-			J.Strength[#J.Strength + 1] = { PI, P.Yield * I / Fibre }
+			J.Strength[#J.Strength + 1] = { PI, P.Yield * I / Fibre * max(P.HollowDepth / Depth, 1) }
 		end
 
 		-- Everything on this side from here out comes off with it
@@ -750,7 +757,7 @@ function Flight.BakeLifting(Convexes, Real, Base, OverBudget, Yield)
 		if OverBudget() then Yield() end
 
 		-- Most parts can't lift, and one kept from the last bake still won't
-		local P = not C.NoPanel and MakePanel(C)
+		local P = not C.NoPanel and not (IsValid(C.Ent) and C.Ent.ACF_NoLift) and MakePanel(C)
 
 		if not P then
 			C.NoPanel = true
