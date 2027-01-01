@@ -863,6 +863,8 @@ function ENT:ProcessFlight(SelfTbl)
 	-- last tick's moment minus what the surfaces were adding to it.
 	-- What the aircraft does against sideslip and turning in roll and yaw is left alone, it keeps it flying straight
 	-- and damps the wallowing. Pitch is all the instructor's, its own damping would only fight a turn
+	local Trim = { 0, 0, 0 }
+
 	if State.MomentX and Own then
 		local Slip, RX, RY, RZ = Own.Slip, Own.RateX, Own.RateY, Own.RateZ
 		local SlipQ, Air = Beta * Q, Speed / RefSpeed
@@ -913,6 +915,7 @@ function ENT:ProcessFlight(SelfTbl)
 		end
 
 		Mx, My, Mz = Mx - Bx, My - By, Mz - Bz
+		Trim[1], Trim[2], Trim[3] = -Bx, -By, -Bz
 
 		-- Keys and Wire get the rate they ask for, so its own damping at that rate is made up for
 		local CmdP = Manual[1] and Manual[1] * MaxRate[1] * Air or 0
@@ -950,9 +953,12 @@ function ENT:ProcessFlight(SelfTbl)
 
 	-- Holding the nose up and out of a stall comes first, then keeping it straight, and what's left rolls it
 	-- On the wheels it's all for the pitch, they keep it level
-	AddMoment(Mixer, 2, My, SelfTbl.FlightOnGround and 1 or PitchShare)
-	AddMoment(Mixer, 3, Mz)
-	AddMoment(Mixer, 1, Mx)
+	local GotY = AddMoment(Mixer, 2, My, SelfTbl.FlightOnGround and 1 or PitchShare)
+	local GotZ = AddMoment(Mixer, 3, Mz)
+	local GotX = AddMoment(Mixer, 1, Mx)
+
+	-- For the diagnostics
+	if SelfTbl.Diagnosing then SelfTbl.FlightMoments = { Want = { Mx, My, Mz }, Got = { GotX, GotY, GotZ }, Trim = Trim } end
 
 	local Heads = {}
 

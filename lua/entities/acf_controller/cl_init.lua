@@ -28,6 +28,7 @@ RegisterClientModule(include("modules_cl/camera.lua")(State))
 RegisterClientModule(include("modules_cl/hud.lua")(State))
 RegisterClientModule(include("modules_cl/flight_hud.lua")(State))
 RegisterClientModule(include("modules_cl/weapons_hud.lua")(State))
+RegisterClientModule(include("modules_cl/diagnostics.lua")(State))
 RegisterClientModule(include("modules_sh/binds_sh.lua")(State))
 
 -- Maintain a record of links to the entity from the server

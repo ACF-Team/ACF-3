@@ -18,6 +18,7 @@ AddCSLuaFile("modules_cl/camera.lua")
 AddCSLuaFile("modules_cl/hud.lua")
 AddCSLuaFile("modules_cl/flight_hud.lua")
 AddCSLuaFile("modules_cl/weapons_hud.lua")
+AddCSLuaFile("modules_cl/diagnostics.lua")
 AddCSLuaFile("modules/defaults.lua") -- Read by the ponder proxy of the settings menu
 
 AddCSLuaFile("modules_sh/helpers_sh.lua")
@@ -133,6 +134,7 @@ RegisterServerModule(include("modules/drivetrain_analysis.lua"))
 RegisterServerModule(include("modules/drivetrain_hints.lua"))
 RegisterServerModule(include("modules/flight.lua"))
 RegisterServerModule(include("modules/heli.lua"))
+RegisterServerModule(include("modules/diagnostics.lua"))
 
 do
 	-- Menu spawn requests the default network-var config; stash it for PostUpdate to apply.
@@ -308,6 +310,7 @@ do
 		-- Aircraft fly every tick and leave the ground drivetrain alone
 		self:ProcessFlight(SelfTbl)
 		if iters % 6 == 0 then self:ProcessFlightReadouts(SelfTbl) end
+		if SelfTbl.Diagnosing and iters % 4 == 0 then self:SendDiagnostics(SelfTbl) end
 
 		-- Process cameras
 		local _, _, HitPos = self:ProcessCameras(SelfTbl)

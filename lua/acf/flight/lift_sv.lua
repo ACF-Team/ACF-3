@@ -314,6 +314,7 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 	local Fx, Fy, Fz, Tx, Ty, Tz = 0, 0, 0, 0, 0, 0
 	local HalfRho = 0.5 * Rho * (ACF.LiftScale or 1)
 	local Stamp   = State.HealthStamp or 0
+	local Watch   = not Measuring and State.Watch
 
 	table.Empty(Deflections)
 	table.Empty(Washes)
@@ -341,11 +342,16 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 		local Carry = W.Carry or 1
 		local Bends = W.WingShare or 1
 
+		-- Notes for whoever's watching: the wing's force, where it acts and how close each strip is to stalling
+		local Near, Gfx, Gfy, Gfz, Ax, Ay, Az, Pull = Watch and (W.Near or {}), 0, 0, 0, 0, 0, 0, 0
+
 		for I = 1, W.Count do
 			local K    = (I - 1) * Stride
 			local Area = Flat[K + 4]
 
 			Flat[K + 8] = 0
+
+			if Near then Near[I] = Area > 0 and 0 or -1 end
 
 			if Area > 0 then
 				local Rx, Ry, Rz = Flat[K + 1] - Cx, Flat[K + 2] - Cy, Flat[K + 3] - Cz
@@ -394,10 +400,26 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 						Tx, Ty, Tz = Tx + M * W.Sx, Ty + M * W.Sy, Tz + M * W.Sz
 					end
 
+					if Near then
+						local Push = abs(FN)
+
+						Gfx, Gfy, Gfz = Gfx + Gx, Gfy + Gy, Gfz + Gz
+						Ax, Ay, Az, Pull = Ax + Flat[K + 1] * Push, Ay + Flat[K + 2] * Push, Az + Flat[K + 3] * Push, Pull + Push
+
+						-- A flap raises the stall on the side it helps. Parked, the angle is only noise
+						Near[I] = V2 < 25 and 0 or abs(Alpha) / (W.StallAngle + max(Alpha > 0 and Boost or -Boost, 0) / W.Slope)
+					end
+
 					Flat[K + 8] = FN * Bends
 					CLSum, AlphaSum, BoostSum, AreaSum = CLSum + CL * Area, AlphaSum + Alpha * Area, BoostSum + Boost * Area, AreaSum + Area
 				end
 			end
+		end
+
+		if Near then
+			W.Near  = Near
+			W.Force = Vector(Gfx, Gfy, Gfz)
+			W.Acts  = Pull > 0 and Vector(Ax, Ay, Az) / Pull or nil
 		end
 
 		W.CL    = AreaSum > 0 and CLSum / AreaSum or 0

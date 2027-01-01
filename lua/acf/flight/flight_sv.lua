@@ -86,6 +86,24 @@ function Flight.GetState(Base)
 	return Aircraft[Base]
 end
 
+--- Keeps notes on what pushes the aircraft for the next moment, in State.Watch and on its wings. Call it for as long as they're needed
+function Flight.Watch(State)
+	local Watch = State.Watch or { Drag = Vector(), Float = Vector() }
+
+	Watch.Until = CurTime() + 0.5
+	State.Watch = Watch
+
+	return Watch
+end
+
+-- Parts that only hold it back. Everything else that pushes counts as thrust
+local DragParts = { acf_landing_gear = true, acf_control_surface = true }
+
+-- What has pushed it so far this tick, without the ground
+local function GetPushes(State)
+	return Vector(State.Fx - State.GFx, State.Fy - State.GFy, State.Fz - State.GFz)
+end
+
 local function StartAccumulating(State)
 	if State.Count == 0 then
 		local Origin = State.Base:GetPos()
@@ -392,11 +410,28 @@ hook.Add("Tick", "ACF_Flight", function()
 			if State.MassProperties then
 				State.AirDensity = Flight.GetAirDensity(Base:GetPos())
 
+				local Watch = State.Watch
+
+				if Watch and Watch.Until < CurTime() then Watch, State.Watch = nil, nil end
+
+				local Before = Watch and GetPushes(State)
+				local Drag   = Watch and Vector()
+
 				for Ent in pairs(State.Providers or {}) do
 					if IsValid(Ent) then Ent:ACF_FlightTick(State) else State.Providers[Ent] = nil end
+
+					if Watch then
+						local After = GetPushes(State)
+
+						if IsValid(Ent) and DragParts[Ent:GetClass()] then Drag = Drag + After - Before end
+
+						Before = After
+					end
 				end
 
 				Flight.ApplyBuoyancy(State, Dt)
+
+				if Watch then Watch.Drag, Watch.Float = Phys:WorldToLocalVector(Drag), Phys:WorldToLocalVector(GetPushes(State) - Before) end
 
 				if Phys:IsMotionEnabled() and not Held then
 					Flush(State, Base, Phys, State.MassProperties, Dt)

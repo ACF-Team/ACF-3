@@ -42,6 +42,7 @@ ACF.ControllerBinds = {
 	{ ID = "Flaps",            Label = "Flaps Up / Takeoff / Landing (aircraft)", Default = { KEY_LALT, KEY_F } },
 	{ ID = "NextWeapon",       Label = "Next Weapon (aircraft)",   Default = { KEY_B }, Clientside = true },
 	{ ID = "WeaponMode",       Label = "Release Mode / Gun Ammo (aircraft)", Default = { KEY_LALT, KEY_R }, Clientside = true },
+	{ ID = "Diagnostics",      Label = "Cycle Flight Diagnostics (aircraft)", Default = { KEY_J }, Clientside = true },
 	{ ID = "Climb",            Label = "Climb (helicopter, hot air)", Default = { KEY_SPACE } },
 	{ ID = "Descend",          Label = "Descend (helicopter, hot air)", Default = { KEY_LCONTROL } },
 }
