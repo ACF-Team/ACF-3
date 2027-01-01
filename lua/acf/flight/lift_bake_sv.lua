@@ -18,6 +18,13 @@ local Slender     = 2    -- a baseplate this many times longer than it's wide is
 local sqrt, abs, min, max, floor = math.sqrt, math.abs, math.min, math.max, math.floor
 local acos, sin, cos, pi = math.acos, math.sin, math.cos, math.pi
 
+-- Set by BakeLifting. Waits for the next tick if this one's share is used up, for the long stretches in here
+local IsOver, Wait
+
+local function Pause()
+	if IsOver() then Wait() end
+end
+
 local function GetYieldStrength(Material)
 	local Type = ACF.Classes.GetSubtypeByName("ACF.ArmorTypes.BaseArmorType", "ACF.ArmorTypes." .. tostring(Material))
 
@@ -181,6 +188,7 @@ local function ThinnestAxis(C)
 
 		if not Seen then
 			Tried[#Tried + 1], Tried[#Tried + 2], Tried[#Tried + 3] = Nx, Ny, Nz
+			Pause()
 
 			local Lo, Hi = Project(T, NT, Nx, Ny, Nz)
 
@@ -209,7 +217,10 @@ end
 
 -- A convex is a panel if it's much thinner one way than the other two and doesn't face the flow
 local function MakePanel(C)
-	local Ax, Ay, Az = ThinnestAxis(C)
+	-- Neither of these change for a part kept from the last bake
+	if not C.Thin then C.Thin = { ThinnestAxis(C) } end
+
+	local Ax, Ay, Az = C.Thin[1], C.Thin[2], C.Thin[3]
 
 	if abs(Ax) > FacingFlow then return end
 
@@ -254,6 +265,12 @@ local function MakePanel(C)
 	end
 
 	if Face <= 0 then return end
+
+	Pause()
+
+	C.Outline = C.Outline or MakeOutline(T, NT, Cx, Cy, Cz, Sx, Sy, Sz)
+
+	Pause()
 
 	-- Buried, or too small to matter (bolts, trim)
 	local Exposure = FaceExp / Face
@@ -345,7 +362,7 @@ local function MakePanel(C)
 		C = C, Convex = Convex, Ent = C.Ent, Broad = Broad,
 		Nx = Nx, Ny = Ny, Nz = Nz, Cx = Cx, Cy = Cy, Cz = Cz, Sx = Sx, Sy = Sy, Sz = Sz,
 		C0 = C0, C1 = C1, S0 = S0, S1 = S1, N0 = N0, N1 = N1, Chord0 = Chord0, Chord1 = Chord1,
-		Outline = MakeOutline(T, NT, Cx, Cy, Cz, Sx, Sy, Sz),
+		Outline = C.Outline,
 		-- Middle of its box
 		Mx = (Cx * (C0 + C1) + Sx * (S0 + S1) + Nx * (N0 + N1)) * 0.5,
 		My = (Cy * (C0 + C1) + Sy * (S0 + S1) + Ny * (N0 + N1)) * 0.5,
@@ -385,6 +402,8 @@ local function SamePlaneAndTouching(A, B)
 	if OverlapC < -Touching or OverlapS < -Touching then return false end
 
 	-- A swept or tapered panel's box reaches well past it, a tail just behind the wing root isn't touching the wing
+	Pause()
+
 	if GetGap(A, B, BC, BS) > Touching + 1 then return false end
 
 	-- Within each other's thickness: stacked plates, wedge airfoil halves, panels laid end to end
@@ -522,6 +541,7 @@ local function BuildWing(Panels, Real, Base, Index)
 	-- The strips only see the middle of a panel's outline each, so they're measured against what they see together
 	for _, P in ipairs(Panels) do
 		P.Seen = 0
+		Pause()
 
 		for K = 1, Count do
 			local Overlap, Rear, Front = Cross(P, S0 + (K - 1) * Width, S0 + K * Width)
@@ -536,6 +556,8 @@ local function BuildWing(Panels, Real, Base, Index)
 		local Low, High = math.huge, -math.huge
 		local Front, Rear = -math.huge, math.huge
 		local Shares, Controls = {}, {}
+
+		Pause()
 
 		for PI, P in ipairs(Panels) do
 			local Overlap, Back, Lead = Cross(P, A, B)
@@ -720,6 +742,8 @@ end
 --- Finds the lifting panels and wings among the baked convexes. Marks the broad faces it uses in C.TLift.
 --- Runs inside the aero bake coroutine, so it can yield.
 function Flight.BakeLifting(Convexes, Real, Base, OverBudget, Yield)
+	IsOver, Wait = OverBudget, Yield
+
 	local Panels = {}
 
 	for _, C in ipairs(Convexes) do

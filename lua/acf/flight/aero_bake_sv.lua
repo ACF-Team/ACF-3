@@ -634,6 +634,13 @@ end
 --- Starts a new bake for the aircraft unless one is already running. The old result is used until it finishes.
 --- Moving is for wings on the move, that one only looks at the parts that did
 function Flight.StartAeroBake(State, Moving)
+	-- A wing starts to move while the whole aircraft is being looked at: that's out of date already and takes seconds.
+	-- The full one comes again after it stops
+	if Moving and State.AeroJob and not State.AeroPartial and State.AeroLast then
+		State.AeroJob, State.AeroAgainFull = nil, false
+		State.AeroSteps, State.AeroWork = 0, 0
+	end
+
 	if State.AeroJob then
 		State.AeroAgain     = true
 		State.AeroAgainFull = State.AeroAgainFull or not Moving
