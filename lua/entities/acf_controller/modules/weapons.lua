@@ -213,7 +213,7 @@ function ENT:ResetFlightWeapons(SelfTbl)
 	SelfTbl.FlightWeaponsSent = nil
 
 	RecacheBindOutput(self, SelfTbl, "Weapon", "")
-	RecacheBindOutput(self, SelfTbl, "WeaponIndex", 0)
+	RecacheBindOutput(self, SelfTbl, "WeaponIndex", -1)
 end
 
 --- Lists the weapons again and tells the pilot about it if anything changed
@@ -227,7 +227,7 @@ function ENT:SendFlightWeapons(SelfTbl)
 	if not Group then SelfTbl.FlightWeapon = nil end
 
 	RecacheBindOutput(self, SelfTbl, "Weapon", Group and Group.Name or "")
-	RecacheBindOutput(self, SelfTbl, "WeaponIndex", Index or 0)
+	RecacheBindOutput(self, SelfTbl, "WeaponIndex", Index or Enabled and 0 or -1)
 
 	local Parts = { tostring(Enabled), Index or 0 }
 

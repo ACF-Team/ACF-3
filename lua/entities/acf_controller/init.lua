@@ -102,7 +102,7 @@ local ADDITIONAL_OUTPUTS = {
 	"AoA (Aircraft: angle of attack in degrees)",
 	"Throttle (Aircraft: throttle in percent)",
 	"Weapon (Aircraft: name of the picked weapon, empty on safe) [STRING]",
-	"WeaponIndex (Aircraft: number of the picked weapon, 0 on safe)",
+	"WeaponIndex (Aircraft: number of the picked weapon, 0 on safe, -1 when there's no picking to do)",
 }
 
 local Outputs = {}
