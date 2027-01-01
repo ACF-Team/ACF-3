@@ -117,7 +117,19 @@ return function(State)
 		end
 
 		local Reserve = Weapon.Total > Weapon.Loaded and " / " .. Weapon.Total or ""
-		local Status  = "RDY"
+
+		DrawText(Weapon.Label .. "  " .. Weapon.Loaded .. Reserve, Font, Right, y + 174 * Scale, Col, TEXT_ALIGN_LEFT)
+
+		local Mode = Modes[Weapon.Mode]
+
+		-- Guns only say which ammo they're kept to
+		if not Mode then
+			if Weapon.Round ~= "" then DrawText(Weapon.Round, Font, Right, y + 192 * Scale, Col, TEXT_ALIGN_LEFT) end
+
+			return
+		end
+
+		local Status = "RDY"
 
 		if not Weapon.Ready then
 			local Left = max(Weapon.NextFire - CurTime(), 0)
@@ -125,9 +137,6 @@ return function(State)
 			Status = Weapon.ReloadTime > 0 and Left > 0 and ("LOAD %d%%"):format(100 - math.min(Left / Weapon.ReloadTime, 1) * 100) or "EMPTY"
 		end
 
-		local Mode = Modes[Weapon.Mode] or Weapon.Round ~= "" and Weapon.Round or "GUNS"
-
-		DrawText(Weapon.Label .. "  " .. Weapon.Loaded .. Reserve, Font, Right, y + 174 * Scale, Col, TEXT_ALIGN_LEFT)
 		DrawText(Mode .. "  " .. Status, Font, Right, y + 192 * Scale, Weapon.Ready and Col or WarnColor, TEXT_ALIGN_LEFT)
 	end
 end
