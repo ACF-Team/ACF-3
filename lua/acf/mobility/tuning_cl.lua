@@ -66,7 +66,7 @@ do -- MARK: Window
 		Speed:SetValue(Data.Speed)
 
 		local Resizes = Panel:AddCheckBox("Change gearbox sizes")
-		Panel:AddHelp("This is the most efficient, but may not work for all vehicles. Changes mass and cost of the gearboxes, and may lead to parts clipping. An error should tell you what's wrong if this doesn't work.")
+		Panel:AddHelp("This is the most efficient, but may not work for all vehicles as it changes mass, cost, and may lead to parts clipping if you don't have enough space.")
 
 		local Upgrades = Panel:AddCheckBox("Upgrade engines to the biggest that fits")
 

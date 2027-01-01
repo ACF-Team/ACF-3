@@ -399,8 +399,8 @@ function acf_library.getEngineClassSpecs(id)
 	return GetSpecs("ACF.Engines.BaseEngine", id, IsGroup, "Invalid engine class ID, not found.")
 end
 
---- Returns the specifications of an ACF engine layout. Engines are sized when spawned, so these hold no size
---- or size-dependent stats. An old engine ID (e.g. "5.7-V8") gives the layout it became.
+--- Returns the specifications of an ACF engine layout. Engines are sized when spawned and hold no size
+--- or size-dependent stats. For backwards compatibility, old engine ID's (e.g. "5.7-V8") will work too.
 -- @param string id The ID of the engine layout you want to get the information from
 -- @shared
 -- @return table The specifications of the engine layout

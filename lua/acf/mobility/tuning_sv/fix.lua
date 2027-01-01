@@ -66,8 +66,9 @@ local function GetTodo(Vehicle, Settings, Resizes)
 	local Small = Tuning.GetTooSmall(Settings)
 
 	if Small > 0 and not Resizes then
-		Todo[1] = ("%s too small. %s your engine's torque; check the box at the top and try again."):format(
-			CountGearboxes(Small) .. (Small == 1 and " is" or " are"), Small == 1 and "This wastes" or "These waste")
+		local MoreThanOne = Small > 1
+		Todo[1] = ("%s %s too small. %s your engine's torque; check the box at the top and try again."):format(
+			CountGearboxes(Small), MoreThanOne and " is" or " are", MoreThanOne and "This wastes" or "These waste")
 	end
 
 	Tuning.CheckWheels(Vehicle, Todo)

@@ -7,8 +7,8 @@ Mobility.Tuning = Tuning
 local ROUND = 0.9 -- Least that the second longest side of a wheel is of its longest
 local SAME  = 1 -- Units within which two sizes or heights count as the same, as suspension sags unevenly
 
-local EDGED = "Your vehicle has some non-spherical wheels. If these touch the ground, they won't work well; use either the ACF Suspension or Make Spherical tools on them to fix this."
-local SLICK = "Your vehicle has some slippery wheels. If these touch the ground, they may not work well; enter 'physprop_material jalopytire' in your console, and then click them with the Physical Properties tool to fix this."
+local EDGED = "Your vehicle has some non-spherical wheels. If these touch the ground, they won't work well. Use either the ACF Suspension or Make Spherical tools on them to fix this."
+local SLICK = "Your vehicle has some slippery wheels. If these touch the ground, they may not work well. Enter 'physprop_material jalopytire' in your console, and then click them with the Physical Properties tool to fix this."
 local LOOSE = "Your vehicle has some wheels that aren't driven. If these are road wheels, link them to a gearbox, or lock them to your sprocket with the Advanced Ballsocket tool (only rotation, all limits 0)."
 
 local function GetRadius(Entity) return Mobility.Estimates.GetWheelRadius(Entity) / ACF.InchToMeter end
