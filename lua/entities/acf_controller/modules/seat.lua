@@ -17,6 +17,7 @@ local function OnActiveChanged(Controller, Ply, Active)
 	Controller.ActionLatches = {}
 	Controller.ActionMask = 0
 	Controller.ActionMask2 = 0
+	Controller:ResetFlightWeapons(SelfTbl)
 	for Key, Output in pairs(IN_ENUM_TO_WIRE_OUTPUT) do
 		RecacheBindOutput(Controller, SelfTbl, Output, 0)
 		RecacheBindState(SelfTbl, Key, false)

@@ -8,8 +8,8 @@ ACF.ControllerBinds = {
 
 	{ ID = "Fire1",            Label = "Fire Primary",    Default = { MOUSE_LEFT } },
 	{ ID = "Fire2",            Label = "Fire Secondary",  Default = { MOUSE_RIGHT } },
-	{ ID = "Fire3",            Label = "Fire Tertiary",   Default = { KEY_T } },
-	{ ID = "FireSmoke",        Label = "Fire Smoke",      Default = { KEY_B } },
+	{ ID = "Fire3",            Label = "Fire Tertiary",   Default = { KEY_LALT } },
+	{ ID = "FireSmoke",        Label = "Fire Smoke",      Default = { KEY_T } },
 
 	{ ID = "ToggleTurretLock", Label = "Toggle Turret Lock", Default = { KEY_R } },
 	{ ID = "CameraCycle",      Label = "Cycle Camera",    Default = { KEY_LCONTROL, KEY_F }, Clientside = true },
@@ -19,13 +19,14 @@ ACF.ControllerBinds = {
 	{ ID = "Lase",             Label = "Lase Ballistic Computer", Default = { MOUSE_MIDDLE } },
 
 	-- A strict superset of Lase's combo, so it takes precedence over Lase while both are held
-	{ ID = "LaseReset",        Label = "Reset Ballistic Computer Lase", Default = { KEY_LALT, MOUSE_MIDDLE } },
+	{ ID = "LaseReset",        Label = "Reset Ballistic Computer Lase", Default = { MOUSE_MIDDLE, KEY_LCONTROL } },
 
 	-- Control the linked optic controller, see ENT.OPTIC_BINDS
 	{ ID = "CycleVision",      Label = "Cycle Optic Night Vision/Thermal", Default = { KEY_N }, Clientside = true },
-	{ ID = "PointTrack",       Label = "Toggle Optic Point Tracking", Default = { KEY_LALT, KEY_G }, Clientside = true },
+	{ ID = "PointTrack",       Label = "Toggle Optic Point Tracking", Default = { KEY_LCONTROL, KEY_G }, Clientside = true },
 
 	-- Aircraft, only read while the controller flies one. Sharing keys with driving is fine, but not with anything above that works in the air.
+	-- Fire Secondary and Tertiary don't, an aircraft fires whatever is picked with Fire Primary
 	-- Q, E and C open menus or leave the seat, so flying stays off them
 	{ ID = "ThrottleUp",       Label = "Throttle Up (aircraft)",   Default = { KEY_LSHIFT } },
 	{ ID = "ThrottleDown",     Label = "Throttle Down (aircraft)", Default = { KEY_LCONTROL } },
@@ -39,6 +40,8 @@ ACF.ControllerBinds = {
 	{ ID = "FlightMode",       Label = "Toggle Mouse Aim (aircraft)", Default = { KEY_V } },
 	{ ID = "LandingGear",      Label = "Raise / Lower Gear (aircraft)", Default = { KEY_G } },
 	{ ID = "Flaps",            Label = "Flaps Up / Takeoff / Landing (aircraft)", Default = { KEY_LALT, KEY_F } },
+	{ ID = "NextWeapon",       Label = "Next Weapon (aircraft)",   Default = { KEY_B }, Clientside = true },
+	{ ID = "WeaponMode",       Label = "Release Mode / Gun Ammo (aircraft)", Default = { KEY_LALT, KEY_R }, Clientside = true },
 	{ ID = "Climb",            Label = "Climb (helicopter, hot air)", Default = { KEY_SPACE } },
 	{ ID = "Descend",          Label = "Descend (helicopter, hot air)", Default = { KEY_LCONTROL } },
 }

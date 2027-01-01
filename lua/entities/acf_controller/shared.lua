@@ -23,7 +23,7 @@ end
 -- The controller's live settings are NetworkVars (see below). AIOUseDefaults is a request for the default
 -- config, applied by init.lua's ACF_OnVerifyClientData on spawn (always true from the menu, matching the
 -- previous behavior).
-ACF.Entities.AutoRegister(2026111701, function()
+ACF.Entities.AutoRegister(2026123101, function()
 	MENU_FIELD("Boolean", "AIOUseDefaults", {Title = "#acf.menu.fields.acf_controller.aio_use_defaults", Default = true})
 
 	LINKED_ENTITY_FIELD("Seat",             {AcceptableClasses = {prop_vehicle_prisoner_pod = true}})
@@ -47,6 +47,9 @@ ACF.Entities.AutoRegister(2026111701, function()
 	FIELD("Entity", "Cam1Parent")
 	FIELD("Entity", "Cam2Parent")
 	FIELD("Entity", "Cam3Parent")
+
+	-- How the stores of an aircraft are released, JSON
+	FIELD("String", "WeaponModes", {Default = "", MaxLength = 1024, SingleLine = true})
 end, "Controller", "Controllers")
 
 ENT.Editable = true

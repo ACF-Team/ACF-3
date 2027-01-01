@@ -17,6 +17,7 @@ AddCSLuaFile("modules_cl/overlay.lua")
 AddCSLuaFile("modules_cl/camera.lua")
 AddCSLuaFile("modules_cl/hud.lua")
 AddCSLuaFile("modules_cl/flight_hud.lua")
+AddCSLuaFile("modules_cl/weapons_hud.lua")
 AddCSLuaFile("modules/defaults.lua") -- Read by the ponder proxy of the settings menu
 
 AddCSLuaFile("modules_sh/helpers_sh.lua")
@@ -36,6 +37,7 @@ util.AddNetworkString("ACF_Controller_Zoom")	-- Relay camera zooms
 util.AddNetworkString("ACF_Controller_CycleOptic")	-- Step the linked optic controller onto its next optic
 util.AddNetworkString("ACF_Controller_OpticBind")	-- Run a bind of the linked optic controller
 util.AddNetworkString("ACF_Controller_Ammo")	-- Relay ammo counts
+util.AddNetworkString("ACF_Controller_Weapons")	-- Relay what an aircraft carries, and pick from it
 util.AddNetworkString("ACF_Controller_Receivers")	-- Relay LWS/RWS data
 util.AddNetworkString("ACF_Controller_Radar")	-- Relay radar data
 util.AddNetworkString("ACF_Controller_Unflip")	-- Trigger the linked baseplate's Unflip input
@@ -80,6 +82,7 @@ local Inputs = {
 	"Throttle (Aircraft: 0 to 100. Takes over from the keys once set)",
 	"AimPos (Aircraft: world position to fly towards instead of where the camera looks) [VECTOR]",
 	"Collective (Helicopter or hot air: -1 to 1, climb or sink. Holds the height at 0)",
+	"Weapon (Aircraft: picks a weapon by its number, 0 is safe)",
 }
 
 local ADDITIONAL_OUTPUTS = {
@@ -98,6 +101,8 @@ local ADDITIONAL_OUTPUTS = {
 	"GForce (Aircraft: load factor from the wings)",
 	"AoA (Aircraft: angle of attack in degrees)",
 	"Throttle (Aircraft: throttle in percent)",
+	"Weapon (Aircraft: name of the picked weapon, empty on safe) [STRING]",
+	"WeaponIndex (Aircraft: number of the picked weapon, 0 on safe)",
 }
 
 local Outputs = {}
@@ -119,6 +124,7 @@ RegisterServerModule(include("modules/camera.lua"))
 RegisterServerModule(include("modules/fire_control.lua"))
 RegisterServerModule(include("modules/drivetrain.lua"))
 RegisterServerModule(include("modules/ammo.lua"))
+RegisterServerModule(include("modules/weapons.lua")) -- Fires through the two above
 RegisterServerModule(include("modules/receivers.lua"))
 RegisterServerModule(include("modules/radar.lua"))
 RegisterServerModule(include("modules/hud.lua"))
@@ -315,6 +321,9 @@ do
 		if iters % 4 == 0 then self:ProcessGuns(SelfTbl) end
 
 		if iters % 1 == 0 then self:ProcessGuidance(SelfTbl) end
+
+		-- What an aircraft carries
+		if iters % 12 == 0 and (SelfTbl.Flying or SelfTbl.FlightWeaponsSent) then self:SendFlightWeapons(SelfTbl) end
 
 		-- Process ammo counts
 		if iters % 66 == 0 then self:ProcessAmmo(SelfTbl) end

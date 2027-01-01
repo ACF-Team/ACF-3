@@ -115,6 +115,8 @@ return function(State)
     local function OnButtonDown(Button)
         if not IsValid(State.MyController) then return end
 
+        if State.OnWeaponKey(Button) then return end
+
         -- Keys 1-9 are handed out across each weapon's ammo types in slot order. KEY_1 = 2
         local AllSorted = State.MyController.AmmoSortedByWeapon
         local KeyIndex = 0
@@ -286,6 +288,9 @@ return function(State)
 
         local Aircraft = State.FlightAircraft(State.MyController)
 
+        -- Aircraft show the weapons to pick from instead of the ammo
+        local Selecting = State.GetFlightWeapons(State.MyController) ~= nil
+
         -- HUD 1
         local HudType = State.MyController:GetHUDType()
         if HudType == 0 then
@@ -294,25 +299,27 @@ return function(State)
                 DrawRect( x - thick / 2, y - 20 * Scale, thick, 40 * Scale )
             end
 
-            -- Flying, the ammo text moves down out of the ladder's way
+            -- Flying with weapons to pick, those have their own readout. Without, the ammo text moves down out of the ladder's way
             local y = Aircraft and y + 200 * Scale or y
 
-            local AmmoType, AmmoCount = State.MyController:GetNWString("AHS_Primary_AT", ""), State.MyController:GetNWInt("AHS_Primary_SL", 0)
-            DrawText(AmmoType .. " | " .. AmmoCount, Font, x - 10 * Scale, y + 50 * Scale, Col, TEXT_ALIGN_RIGHT)
-            local TimeLeft = math.Round(State.MyController:GetNWFloat("AHS_Primary_NF", 0) - CurTime(), 2)
-            DrawText(TimeLeft > 0 and TimeLeft or "0.00", Font, x + 10 * Scale, y + 50 * Scale, Col, TEXT_ALIGN_LEFT)
+            if not Selecting then
+                local AmmoType, AmmoCount = State.MyController:GetNWString("AHS_Primary_AT", ""), State.MyController:GetNWInt("AHS_Primary_SL", 0)
+                DrawText(AmmoType .. " | " .. AmmoCount, Font, x - 10 * Scale, y + 50 * Scale, Col, TEXT_ALIGN_RIGHT)
+                local TimeLeft = math.Round(State.MyController:GetNWFloat("AHS_Primary_NF", 0) - CurTime(), 2)
+                DrawText(TimeLeft > 0 and TimeLeft or "0.00", Font, x + 10 * Scale, y + 50 * Scale, Col, TEXT_ALIGN_LEFT)
 
-            local SecondaryAmmoType = State.MyController:GetNWString("AHS_Secondary_AT", "")
-            local SecondaryAmmoCount = State.MyController:GetNWInt("AHS_Secondary_SL", 0)
-            DrawText(SecondaryAmmoType .. " | " .. SecondaryAmmoCount, Font, x - 10 * Scale, y + 70 * Scale, Col, TEXT_ALIGN_RIGHT)
-            local SecondaryTimeLeft = math.Round(State.MyController:GetNWFloat("AHS_Secondary_NF", 0) - CurTime(), 2)
-            DrawText(SecondaryTimeLeft > 0 and SecondaryTimeLeft or "0.00", Font, x + 10 * Scale, y + 70 * Scale, Col, TEXT_ALIGN_LEFT)
+                local SecondaryAmmoType = State.MyController:GetNWString("AHS_Secondary_AT", "")
+                local SecondaryAmmoCount = State.MyController:GetNWInt("AHS_Secondary_SL", 0)
+                DrawText(SecondaryAmmoType .. " | " .. SecondaryAmmoCount, Font, x - 10 * Scale, y + 70 * Scale, Col, TEXT_ALIGN_RIGHT)
+                local SecondaryTimeLeft = math.Round(State.MyController:GetNWFloat("AHS_Secondary_NF", 0) - CurTime(), 2)
+                DrawText(SecondaryTimeLeft > 0 and SecondaryTimeLeft or "0.00", Font, x + 10 * Scale, y + 70 * Scale, Col, TEXT_ALIGN_LEFT)
 
-            local TertiaryAmmoType = State.MyController:GetNWString("AHS_Tertiary_AT", "")
-            local TertiaryAmmoCount = State.MyController:GetNWInt("AHS_Tertiary_SL", 0)
-            DrawText(TertiaryAmmoType .. " | " .. TertiaryAmmoCount, Font, x - 10 * Scale, y + 90 * Scale, Col, TEXT_ALIGN_RIGHT)
-            local TertiaryTimeLeft = math.Round(State.MyController:GetNWFloat("AHS_Tertiary_NF", 0) - CurTime(), 2)
-            DrawText(TertiaryTimeLeft > 0 and TertiaryTimeLeft or "0.00", Font, x + 10 * Scale, y + 90 * Scale, Col, TEXT_ALIGN_LEFT)
+                local TertiaryAmmoType = State.MyController:GetNWString("AHS_Tertiary_AT", "")
+                local TertiaryAmmoCount = State.MyController:GetNWInt("AHS_Tertiary_SL", 0)
+                DrawText(TertiaryAmmoType .. " | " .. TertiaryAmmoCount, Font, x - 10 * Scale, y + 90 * Scale, Col, TEXT_ALIGN_RIGHT)
+                local TertiaryTimeLeft = math.Round(State.MyController:GetNWFloat("AHS_Tertiary_NF", 0) - CurTime(), 2)
+                DrawText(TertiaryTimeLeft > 0 and TertiaryTimeLeft or "0.00", Font, x + 10 * Scale, y + 90 * Scale, Col, TEXT_ALIGN_LEFT)
+            end
 
             for Index, Prefix in pairs(WeaponNWPrefixes) do
                 local Ready = State.MyController:GetNWBool(Prefix .. "_RD", false)
@@ -465,7 +472,7 @@ return function(State)
             local OffsetX = 0
             for WeaponSlot = 1, NUM_WEAPONS do
                 local Sorted = AllSorted and AllSorted[WeaponSlot]
-                if Sorted and #Sorted > 0 then
+                if Sorted and #Sorted > 0 and not Selecting then
                     if OffsetX > 0 then OffsetX = OffsetX + GroupGap end
 
                     local LoadedAmmoType = State.MyController:GetNWString(WeaponNWPrefixes[WeaponSlot] .. "_AT", "")
@@ -490,7 +497,10 @@ return function(State)
             end
         end
 
-        if Aircraft then State.DrawFlightHUD(State.MyController, Aircraft, Col, Font, Scale) end
+        if Aircraft then
+            State.DrawFlightHUD(State.MyController, Aircraft, Col, Font, Scale)
+            State.DrawFlightWeapons(State.MyController, DrawPictograph, Col, Font, Scale)
+        end
 
         local ColData2 = State.MyController:GetHUDColor2()
         if ColData2 == Vector() then ColData2 = Vector(0, 1, 1) end
