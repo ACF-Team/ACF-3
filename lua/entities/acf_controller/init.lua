@@ -93,7 +93,7 @@ local ADDITIONAL_OUTPUTS = {
 	"CamParent (The entity the camera is parented to) [ENTITY]",
 	"Entity (The controller entity itself) [ENTITY]",
 	"Airspeed (Aircraft: airspeed in the speed unit)",
-	"Altitude (Aircraft: meters above the ground below)",
+	"Altitude (Aircraft: height above where it spawned, in the altitude unit)",
 	"VerticalSpeed (Aircraft: climb rate in meters per second)",
 	"GForce (Aircraft: load factor from the wings)",
 	"AoA (Aircraft: angle of attack in degrees)",

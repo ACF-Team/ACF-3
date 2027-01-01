@@ -24,6 +24,8 @@ function ENT:ACF_PreSpawn()
 end
 
 function ENT:ACF_PostSpawn(Owner, _, _, ClientData)
+	self.SpawnHeight = self:GetPos().z -- Sea level for the AIO's altimeter
+
 	local EntMods = ACF.DupeTable(ClientData.EntityMods)
 	if EntMods.mass then
 		ACF.Contraption.SetMass(self, self.ACF.Mass or 1)

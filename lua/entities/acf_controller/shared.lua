@@ -20,6 +20,13 @@ function ENT:GetWeapon(Slot)
 	return IsValid(Gun) and Gun.IsACFWeapon and Gun or NULL
 end
 
+-- Indexed by the SpeedUnit setting, Scale is from m/s
+ENT.SpeedUnits = { [0] = { Name = "KPH", Scale = 3.6 }, { Name = "MPH", Scale = 2.23694 }, { Name = "KTS", Scale = 1.94384 } }
+
+function ENT:GetSpeedUnitInfo()
+	return self.SpeedUnits[self:GetSpeedUnit()] or self.SpeedUnits[0]
+end
+
 -- The controller's live settings are NetworkVars (see below). AIOUseDefaults is a request for the default
 -- config, applied by init.lua's ACF_OnVerifyClientData on spawn (always true from the menu, matching the
 -- previous behavior).
@@ -99,7 +106,8 @@ function ENT:SetupDataTables()
 	self:NetworkVar( "String", "HUDMaterial", { KeyName = "hudmaterial", Edit = { type = "String", order = 404, category = "HUD Settings", tooltip = "If set, draws this material as a fullscreen HUD overlay instead of the built in HUD (saves performance)" } } )
 
 	self:NetworkVar( "Int", "ThrottleIdle", { KeyName = "throttleidle", Edit = { type = "Int", order = 600, category = "Drivetrain Settings", min = 0, max = 100, tooltip = "If nonzero, engines are throttled to this value forever" } } )
-	self:NetworkVar( "Int", "SpeedUnit", { KeyName = "speedunit", Edit = { type = "Combo", order = 601, category = "Drivetrain Settings", values = {KPH = 0, MPH = 1}, tooltip = "Unit speed should be displayed in" } } )
+	self:NetworkVar( "Int", "SpeedUnit", { KeyName = "speedunit", Edit = { type = "Combo", order = 601, category = "Drivetrain Settings", values = {KPH = 0, MPH = 1, Knots = 2}, tooltip = "Unit speed should be displayed in" } } )
+	self:NetworkVar( "Int", "AltitudeUnit", { KeyName = "altitudeunit", Edit = { type = "Combo", order = 601.5, category = "Drivetrain Settings", values = {M = 0, FT = 1}, tooltip = "Aircraft: unit altitude should be displayed in" } } )
 	self:NetworkVar( "Int", "FuelUnit", { KeyName = "fuelunit", Edit = { type = "Combo", order = 602, category = "Drivetrain Settings", values = {L = 0, G = 1}, tooltip = "Unit fuel levels should be displayed in" } } )
 
 	self:NetworkVar( "Int", "BrakeEngagement", { KeyName = "brakeengagement", Edit = { type = "Combo", order = 701, category = "Brake Settings", values = {Manual = 0, Automatic = 1}, tooltip = "How the brake is used to stop" } } )

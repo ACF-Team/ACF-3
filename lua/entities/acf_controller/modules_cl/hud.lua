@@ -424,7 +424,7 @@ return function(State)
                 Poly(TurretYaw, {{6, 0}, {26, 0}}) -- Barrel
 
                 -- Speed, Gear, Fuel, Crew
-                local unit = State.MyController:GetSpeedUnit() == 0 and " KPH" or " MPH"
+                local unit = " " .. State.MyController:GetSpeedUnitInfo().Name
 
                 DrawText("SPD: " .. State.MyController:GetNWFloat("AHS_Speed") .. unit, Font, x + 310 * Scale, y + 210 * Scale, Col, TEXT_ALIGN_LEFT)
                 DrawText("Gear: " .. State.MyController:GetNWFloat("AHS_Gear"), Font, x + 310 * Scale, y + 230 * Scale, Col, TEXT_ALIGN_LEFT)
