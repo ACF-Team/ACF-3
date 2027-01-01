@@ -239,10 +239,11 @@ local function MakePanel(C)
 			EndLo, EndLoExp = EndLo + A, EndLoExp + Exp[J]
 		elseif DS > 0.9 then
 			EndHi, EndHiExp = EndHi + A, EndHiExp + Exp[J]
-		elseif abs(Dot(TNx[J], TNy[J], TNz[J], Cx, Cy, Cz)) > 0.7 then
-			-- A wing's leading and trailing edges are faired like an airfoil's, even on a plate
-			Broad[J] = true
 		end
+
+		-- A wing's leading and trailing edges are faired like an airfoil's, even on a plate, however far they're swept.
+		-- Ends square to the flow aren't edges
+		if DN * DN < 0.51 and abs(Dot(TNx[J], TNy[J], TNz[J], Cx, Cy, Cz)) > 0.1 then Broad[J] = true end
 	end
 
 	if Face <= 0 then return end
