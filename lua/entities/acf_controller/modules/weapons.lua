@@ -69,7 +69,8 @@ function ENT:ListFlightWeapons(SelfTbl)
 				end
 
 				Group.Mounts[#Group.Mounts + 1] = Weapon
-				Group.Loaded = Group.Loaded + (Weapon.CurrentShot or 0)
+				-- A belt counts everything in the crates as loaded, and twins share those
+				Group.Loaded = Weapon.IsBelted and max(Group.Loaded, Weapon.CurrentShot or 0) or Group.Loaded + (Weapon.CurrentShot or 0)
 				Group.Total  = max(Group.Total, Weapon.TotalAmmo or 0) -- Twins mostly feed from the same crates
 
 				if Weapon.State == "Loaded" then
