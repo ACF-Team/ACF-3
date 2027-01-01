@@ -17,6 +17,8 @@ local BinSize       = 120   -- inches
 local NormalSteps   = 6     -- about 10 degrees
 local CheckEvery    = 1
 local CoplanarCos   = math.cos(math.rad(1))
+local StillMove     = 0.1   -- inches, parts that moved less than this keep what the last bake found
+local StillTurn     = 0.1   -- degrees
 local FadeLeast     = 0.3   -- seconds a new bake takes to fade in
 local FadeUsual     = 1
 local FadeMost      = 3.5
@@ -352,9 +354,24 @@ local function MarkSharpness(C)
 	C.TSharp = Sharp
 end
 
-local function Bake(State)
+-- Whether a part is still where the last bake had it
+local function IsStill(Pose, Was)
+	if not Was then return false end
+
+	local P, W = Pose[1], Was[1]
+	local A, B = Pose[2], Was[2]
+
+	return abs(P.x - W.x) < StillMove and abs(P.y - W.y) < StillMove and abs(P.z - W.z) < StillMove
+		and abs(math.AngleDifference(A.p, B.p)) < StillTurn and abs(math.AngleDifference(A.y, B.y)) < StillTurn
+		and abs(math.AngleDifference(A.r, B.r)) < StillTurn
+end
+
+--- With Last, only what moved since that bake gets looked at again and the rest is taken from it.
+--- What a moving wing covers or lays bare on the fuselage waits for the full bake once it stops
+local function Bake(State, Last)
 	local Base = State.Base
 	local Convexes = {}
+	local Built = {}
 	local MinX, MinY, MinZ = math.huge, math.huge, math.huge
 	local MaxX, MaxY, MaxZ = -math.huge, -math.huge, -math.huge
 	local TotalArea = 0
@@ -383,24 +400,38 @@ local function Bake(State)
 
 		-- Landing gear works out its own drag, only while it's down
 		if Mesh and Mesh.Convexes and not Ent.ACF_NoAeroBake then
+			local Still = Last and IsStill(Poses[Ent], Last.Poses[Ent])
+
+			-- From where it was looked at, or creeping along slower than that it'd never count as moved
+			if Still then Poses[Ent] = Last.Poses[Ent] end
+
 			local Pos, Ang = Poses[Ent][1], Poses[Ent][2]
 			local F, R, U = Ang:Forward(), Ang:Right(), Ang:Up()
 
 			for _, Convex in ipairs(Mesh.Convexes) do
 				if OverBudget() then Yield() end
 
+				local Old = Still and Last.Built[Convex]
+
 				if not IsAlive(Convex) then
 					Dead[Convex] = true
+				elseif Old then
+					Convexes[#Convexes + 1], Built[Convex] = Old, Old
+
+					MinX, MinY, MinZ = min(MinX, Old.MinX), min(MinY, Old.MinY), min(MinZ, Old.MinZ)
+					MaxX, MaxY, MaxZ = max(MaxX, Old.MaxX), max(MaxY, Old.MaxY), max(MaxZ, Old.MaxZ)
+					TotalArea = TotalArea + Old.Area
 				elseif Convex.Tris and #Convex.Tris > 0 then
 					local C = BuildConvex(Convex, Pos.x, Pos.y, Pos.z, F.x, F.y, F.z, -R.x, -R.y, -R.z, U.x, U.y, U.z)
 					C.Source, C.Ent = Convex, Ent
-					Convexes[#Convexes + 1] = C
+					Convexes[#Convexes + 1], Built[Convex] = C, C
 
 					MinX, MinY, MinZ = min(MinX, C.MinX), min(MinY, C.MinY), min(MinZ, C.MinZ)
 					MaxX, MaxY, MaxZ = max(MaxX, C.MaxX), max(MaxY, C.MaxY), max(MaxZ, C.MaxZ)
 
 					local T = C.Tris
 					local Area, TNx, TNy, TNz = {}, {}, {}, {}
+					local Sum = 0
 
 					for I = 1, C.NT, 9 do
 						local Ax, Ay, Az = T[I], T[I + 1], T[I + 2]
@@ -416,8 +447,10 @@ local function Bake(State)
 						end
 
 						Area[J], TNx[J], TNy[J], TNz[J] = 0.5 * Len, Nx, Ny, Nz
-						TotalArea = TotalArea + 0.5 * Len
+						Sum = Sum + 0.5 * Len
 					end
+
+					C.Area, TotalArea = Sum, TotalArea + Sum
 
 					C.TArea, C.TNx, C.TNy, C.TNz = Area, TNx, TNy, TNz
 				end
@@ -426,7 +459,7 @@ local function Bake(State)
 	end
 
 	if #Convexes == 0 then
-		return { Sums = {}, Bins = {}, ByConvex = {}, Wings = {}, Dead = Dead, NBins = 0, Wetted = 0, Total = 0, Convexes = 0, Samples = 0, Lx = 0, Ly = 0, Lz = 0 }
+		return { Sums = {}, Bins = {}, ByConvex = {}, Wings = {}, Dead = Dead, Built = Built, Poses = Poses, Lifters = {}, NBins = 0, Wetted = 0, Total = 0, Convexes = 0, Samples = 0, Lx = 0, Ly = 0, Lz = 0 }
 	end
 
 	local Grid    = BuildGrid(Convexes, MinX - GridSize, MinY - GridSize, MinZ - GridSize, MaxX + GridSize, MaxY + GridSize, MaxZ + GridSize)
@@ -435,6 +468,8 @@ local function Bake(State)
 
 	-- Sample every triangle, keep how much of it the air touches and where
 	for _, C in ipairs(Convexes) do
+		if C.TExp then continue end -- from the last bake
+
 		local T = C.Tris
 		local Area, TNx, TNy, TNz = C.TArea, C.TNx, C.TNy, C.TNz
 		local Exp, PX, PY, PZ = {}, {}, {}, {}
@@ -481,7 +516,7 @@ local function Bake(State)
 	-- Sharpness needs every triangle's exposure first
 	for _, C in ipairs(Convexes) do
 		if OverBudget() then Yield() end
-		MarkSharpness(C)
+		if not C.TSharp then MarkSharpness(C) end
 	end
 
 	-- Wings need exposure too, and decide which faces the drag leaves alone
@@ -491,7 +526,7 @@ local function Bake(State)
 	Flight.BakeWash(State, Wings)
 
 	-- Bin it, remembering what each convex put where
-	local Aero = { Sums = {}, Bins = {}, ByConvex = {}, Wetted = 0, Wings = Wings, Lifters = {} }
+	local Aero = { Sums = {}, Bins = {}, ByConvex = {}, Wetted = 0, Wings = Wings, Lifters = {}, Built = Built, Poses = Poses }
 
 	for _, W in ipairs(Wings) do
 		for _, P in ipairs(W.Panels) do Aero.Lifters[P.Ent] = true end
@@ -584,15 +619,19 @@ function Flight.RemoveAeroConvex(Aero, Convex)
 end
 
 --- Starts a new bake for the aircraft unless one is already running. The old result is used until it finishes.
-function Flight.StartAeroBake(State)
+--- Moving is for wings on the move, that one only looks at the parts that did
+function Flight.StartAeroBake(State, Moving)
 	if State.AeroJob then
-		State.AeroAgain = true
+		State.AeroAgain     = true
+		State.AeroAgainFull = State.AeroAgainFull or not Moving
 		return
 	end
 
-	State.AeroDirty = false
-	State.AeroAgain = false
-	State.AeroJob   = coroutine.create(Bake)
+	State.AeroDirty     = false
+	State.AeroAgain     = false
+	State.AeroAgainFull = false
+	State.AeroPartial   = Moving and State.AeroLast and true or false
+	State.AeroJob       = coroutine.create(Bake)
 	State.AeroStart = SysTime()
 end
 
@@ -652,9 +691,14 @@ local function FinishJob(State, Result)
 	State.AeroSteps = 0
 	State.AeroWork  = 0
 
+	State.AeroLast = Result
+
 	Flight.SwapAero(State, Result)
 
-	if State.AeroAgain then Flight.StartAeroBake(State) end
+	-- The full one that settles it once nothing moves anymore
+	if State.AeroPartial then State.AeroDirty = true end
+
+	if State.AeroAgain then Flight.StartAeroBake(State, not State.AeroAgainFull) end
 end
 
 --- Runs the bake jobs of every aircraft for up to Budget seconds, starting with a different one each tick.
@@ -677,7 +721,7 @@ function Flight.RunAeroJobs(Aircraft, Budget)
 		local State = Jobs[(Rotation + I) % Count + 1]
 		local Job   = State.AeroJob
 		local Start = SysTime()
-		local Ok, Result = coroutine.resume(Job, State)
+		local Ok, Result = coroutine.resume(Job, State, State.AeroPartial and State.AeroLast)
 
 		State.AeroSteps = (State.AeroSteps or 0) + 1
 		State.AeroWork  = (State.AeroWork or 0) + SysTime() - Start

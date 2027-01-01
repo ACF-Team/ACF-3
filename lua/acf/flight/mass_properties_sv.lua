@@ -145,7 +145,10 @@ local function UpdatePose(State, Ent, Entry)
 		State.AeroDirty = true
 
 		-- A wing on the move, sweeping or folding. Waiting for the next round would have it fly as it was seconds ago
-		if State.Aero and State.Aero.Lifters and State.Aero.Lifters[Ent] then Flight.StartAeroBake(State) end
+		if State.Aero and State.Aero.Lifters and State.Aero.Lifters[Ent] then
+			State.WingMoved = CurTime()
+			Flight.StartAeroBake(State, true)
+		end
 	end
 end
 

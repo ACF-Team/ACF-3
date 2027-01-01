@@ -64,7 +64,7 @@ local function Register(Base)
 
 	-- Shape changes get rebaked, but no more often than this
 	ACF.AugmentedTimer(function()
-		if State.AeroDirty then Flight.StartAeroBake(State) end
+		if State.AeroDirty and CurTime() - (State.WingMoved or -math.huge) > 2 then Flight.StartAeroBake(State) end
 	end, function() return Aircraft[Base] == State end, nil, { MinTime = 2, MaxTime = 4 })
 end
 
