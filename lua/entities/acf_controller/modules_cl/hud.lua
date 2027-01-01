@@ -524,7 +524,7 @@ return function(State)
             if Dist < MinTargetDist then MinTargetDist = Dist MinTargetID = ID end
 
             DrawOutlinedRect(SP.x - radius, SP.y - radius, radius * 2, radius * 2, 1)
-            DrawText("ID: " .. ID, Font, SP.x, SP.y + radius + 2 * Scale, Col2, TEXT_ALIGN_CENTER)
+            DrawText(math.Round(Data[1]:Distance(State.MyController:GetPos()) * 0.0254) .. " m", Font, SP.x, SP.y + radius + 2 * Scale, Col2, TEXT_ALIGN_CENTER)
             DrawText(Data[2], Font, SP.x, SP.y - radius - 15 * Scale, Col2, TEXT_ALIGN_CENTER)
 
             -- Lead indicator for currently selected target
