@@ -30,6 +30,8 @@ ACF.Menu.RegisterPage({
 		Menu:AddField(Jet, "Nozzle")
 		Menu:AddField(Jet, "Design")
 
+		Menu:AddLabel("#acf.menu.jets.boost_desc")
+
 		local Stats = Menu:AddLabel()
 
 		local function Update()
@@ -38,9 +40,16 @@ ACF.Menu.RegisterPage({
 			local S = ACF.JetSpecs(Jet:Get("Type"), Jet:Get("Bypass"), Jet:Get("Thrust"), Jet:Get("Era"), Jet:Get("Afterburner"), Jet:Get("Compressor"))
 			local Cruise = S.Static * ACF.JetLapse(S, 0.8)
 			local Burn = S.Static * S.Fuel / 3600 / 0.8 * 60
+			local Lit = ""
+
+			if S.Afterburner then
+				Lit = language.GetPhrase("acf.menu.jets.with_burner"):format(S.Static * S.Boost / 1000, S.Boost, Burn * S.BurnerFuel)
+			elseif Jet:Get("Afterburner") then
+				Lit = language.GetPhrase("acf.menu.jets.no_burner"):format(ACF.JetBurnerBypass)
+			end
 
 			Stats:SetText(language.GetPhrase("acf.menu.jets.stats"):format(
-				S.Static / 1000, Cruise / 1000, Burn, S.Afterburner and language.GetPhrase("acf.menu.jets.with_burner") or "",
+				S.Static / 1000, Cruise / 1000, Burn, Lit,
 				S.Mass, S.Diameter * 39.37, S.Length * 39.37, ACF.FormatCost(ACF.JetCost(S))))
 		end
 
