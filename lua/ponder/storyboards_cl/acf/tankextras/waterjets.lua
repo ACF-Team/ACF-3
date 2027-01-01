@@ -24,7 +24,7 @@ local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankextras.wat
 Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankextras.waterjets.01"}))
 Chapter:AddDelay(Chapter:AddInstruction("PlaceModels", {
     Length = 0.5,
-    Models = { {Name = "Water Jet", IdentifyAs = "#acf.ponder.identify.water_jet", Model = "models/maxofs2d/thruster_propeller.mdl", Angles = Angle(90, -90, 0), Position = Vector(0, -140, -15), ComeFrom = Vector(0, 0, 50), Scale = Vector(1.5, 1.5, 1.5), Material = "models/maxofs2d/thruster_propeller.mdl", ParentTo = "Base", },
+    Models = { {Name = "Water Jet", IdentifyAs = "#acf.ponder.identify.water_jet", Model = "models/maxofs2d/thruster_propeller.mdl", Angles = Angle(90, -90, 0), Position = Vector(0, -140, -15), ComeFrom = Vector(0, 0, 50), Scale = Vector(1.5, 1.5, 1.5), ParentTo = "Base", },
     }
 }))
 
