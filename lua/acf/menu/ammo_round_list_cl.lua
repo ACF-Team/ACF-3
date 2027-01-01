@@ -303,6 +303,14 @@ do -- MARK: Rows
 			local Name = Row:Add("DTextEntry")
 			Name:SetFont(ENTRY_FONT)
 			Name:SetUpdateOnType(true)
+			Name:SetTooltip("Custom name for this round, leave blank for the automatic one")
+
+			-- Drawn here, some spawnmenu skins never draw the vgui placeholder
+			function Name:PaintOver(_, H)
+				if self:GetText() ~= "" then return end
+
+				draw.SimpleText(self.AutoName, ENTRY_FONT, 3, H * 0.5, self:GetPlaceholderColor(), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+			end
 
 			-- The base one gives the spawn menu keyboard focus
 			function Name:OnGetFocus()
@@ -415,7 +423,7 @@ do -- MARK: Rows
 
 			Row:SetTooltip(Kind.Invalid or false)
 			Row.Icon:SetImage(Kind.Icon ~= "" and Kind.Icon or "icon16/bullet_white.png")
-			Row.Name:SetPlaceholderText(Kind.AutoName or "")
+			Row.Name.AutoName = Kind.AutoName or ""
 
 			if not Row.Name:HasFocus() then Row.Name:SetText(Kind.Name or "") end
 			if not Row.Count:HasFocus() then Row.Count:SetText(Kind.Invalid and "-" or tostring(Kind.Count or 0)) end
