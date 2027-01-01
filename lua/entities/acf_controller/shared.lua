@@ -87,6 +87,7 @@ function ENT:SetupDataTables()
 	self:NetworkVar( "Float", "ReloadAngle", { KeyName = "reloadangle", Edit = { type = "Float", order = 109, category = "Miscellaneous", min = -30, max = 30, tooltip = "If nonzero, Elevates the primary weapon to this angle when loading" } } )
 	self:NetworkVar( "Float", "ReloadAngleHorizontal", { KeyName = "reloadangle2", Edit = { type = "Float", order = 110, category = "Miscellaneous", min = -30, max = 30, tooltip = "If nonzero, Rotates the primary weapon to this angle when firing" } } )
 	self:NetworkVar( "Bool", "DisableTurretLock", { KeyName = "disableturretlock", Edit = { type = "Bool", order = 111, category = "Miscellaneous", tooltip = "Disables the turret lock toggle, keeping turrets always active while in the seat instead of toggled with Reload" } } )
+	self:NetworkVar( "Bool", "DisableCCIP", { KeyName = "disableccip", Edit = { type = "Bool", order = 112, category = "Miscellaneous", tooltip = "Aircraft: hides the mark where the picked gun, rocket or bomb would land" } } )
 
 	self:NetworkVar( "Float", "ZoomSpeed", { KeyName = "zoomspeed", Edit = { type = "Float", order = 200, category = "Camera Settings", min = 0.001, max = 90, tooltip = "FOV zoom rate with scroll"  } } )
 	self:NetworkVar( "Float", "ZoomMin", { KeyName = "zoommin", Edit = { type = "Float", order = 201, category = "Camera Settings" , min = 0.001, max = 90, tooltip = "FOV when zoomed in (closer to 0)"  } } )

@@ -513,6 +513,7 @@ return function(State)
         if Aircraft then
             State.DrawFlightHUD(State.MyController, Aircraft, Col, Font, Scale)
             State.DrawFlightWeapons(State.MyController, DrawPictograph, Col, Font, Scale)
+            State.DrawCCIP(State.MyController, Aircraft, Col, Font, Scale)
         end
 
         local ColData2 = State.MyController:GetHUDColor2()

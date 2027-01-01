@@ -24,7 +24,7 @@ function ENT:HasWeaponSelection(SelfTbl)
 end
 
 -- Racks all look alike, what counts is what hangs on them
-local function GetStore(SelfTbl, Rack)
+local function GetStore(Entity, SelfTbl, Rack)
 	local Stores  = SelfTbl.RackStores
 	local Missile = Rack.MountPoints and Rack.MountPoints[Rack.PointIndex] and Rack.MountPoints[Rack.PointIndex].Missile
 
@@ -35,7 +35,7 @@ local function GetStore(SelfTbl, Rack)
 	end
 
 	if IsValid(Missile) and (not Stores[Rack] or Stores[Rack].Missile ~= Missile) then
-		Stores[Rack] = { Missile = Missile, Name = Missile.Name, Ammo = Missile.BulletData.AmmoType, Rocket = ROCKETS[Missile.ShortName] or false }
+		Stores[Rack] = { Missile = Missile, Name = Missile.Name, Ammo = Missile.BulletData.AmmoType, Rocket = ROCKETS[Missile.ShortName] or false, Ballistics = Entity:GetStoreBallistics(Missile) }
 	end
 
 	return Stores[Rack]
@@ -54,7 +54,7 @@ function ENT:ListFlightWeapons(SelfTbl)
 	for Weapon in pairs(SelfTbl.Weapons) do
 		if IsValid(Weapon) and not SelfTbl.GunsSmoke[Weapon] then
 			local IsGun = Weapon:GetClass() == "acf_gun"
-			local Store = not IsGun and GetStore(SelfTbl, Weapon)
+			local Store = not IsGun and GetStore(self, SelfTbl, Weapon)
 			local Name  = IsGun and Weapon.Name or Store and Store.Name
 
 			if Name then
@@ -97,6 +97,10 @@ local function GetPicked(SelfTbl)
 	for Index, Group in ipairs(SelfTbl.FlightWeapons) do
 		if Group.Name == SelfTbl.FlightWeapon then return Group, Index end
 	end
+end
+
+function ENT:GetPickedWeapon(SelfTbl)
+	return (GetPicked(SelfTbl))
 end
 
 --- Picks a weapon by name, nil puts it on safe
@@ -212,6 +216,8 @@ function ENT:ResetFlightWeapons(SelfTbl)
 	SelfTbl.FlightWaitFire    = true
 	SelfTbl.FlightTrigger     = false
 	SelfTbl.FlightWeaponsSent = nil
+	SelfTbl.CCIPFall          = nil
+	SelfTbl.CCIPSent          = nil
 
 	RecacheBindOutput(self, SelfTbl, "Weapon", "")
 	RecacheBindOutput(self, SelfTbl, "WeaponIndex", -1)

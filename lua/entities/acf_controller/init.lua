@@ -18,6 +18,7 @@ AddCSLuaFile("modules_cl/camera.lua")
 AddCSLuaFile("modules_cl/hud.lua")
 AddCSLuaFile("modules_cl/flight_hud.lua")
 AddCSLuaFile("modules_cl/weapons_hud.lua")
+AddCSLuaFile("modules_cl/ccip_hud.lua")
 AddCSLuaFile("modules_cl/diagnostics.lua")
 AddCSLuaFile("modules/defaults.lua") -- Read by the ponder proxy of the settings menu
 
@@ -126,6 +127,7 @@ RegisterServerModule(include("modules/fire_control.lua"))
 RegisterServerModule(include("modules/drivetrain.lua"))
 RegisterServerModule(include("modules/ammo.lua"))
 RegisterServerModule(include("modules/weapons.lua")) -- Fires through the two above
+RegisterServerModule(include("modules/ccip.lua"))
 RegisterServerModule(include("modules/receivers.lua"))
 RegisterServerModule(include("modules/radar.lua"))
 RegisterServerModule(include("modules/hud.lua"))
@@ -310,6 +312,7 @@ do
 		-- Aircraft fly every tick and leave the ground drivetrain alone
 		self:ProcessFlight(SelfTbl)
 		if iters % 6 == 0 then self:ProcessFlightReadouts(SelfTbl) end
+		if SelfTbl.Flying or SelfTbl.CCIPSent then self:ProcessCCIP(SelfTbl) end
 		if SelfTbl.Diagnosing and iters % 4 == 0 then self:SendDiagnostics(SelfTbl) end
 
 		-- Process cameras
