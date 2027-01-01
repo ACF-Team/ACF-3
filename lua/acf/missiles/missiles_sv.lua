@@ -218,6 +218,10 @@ function Missiles.Launch(Missile, Options)
 	Missile.LaunchPos    = Position
 	Missile.LaunchAng    = Direction:Angle()
 
+	local Launcher = CallLauncher(Missile, "GetEntity")
+
+	Missile.Carrier = IsValid(Launcher) and Launcher:CFW_GetContraption() and Launcher:GetAncestor() or nil
+
 	Missile.ACF_InvisibleToBallistics = false
 	Missile.ACF_InvisibleToTrace = false
 

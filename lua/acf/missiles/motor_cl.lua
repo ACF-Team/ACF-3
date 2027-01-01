@@ -15,7 +15,31 @@ local LightColor = Color(255, 128, 48)
 local Burning    = {}
 
 do -- The server moves missiles by hand, once a tick. The game doesn't smooth that, it looks like they skip
-	local Tick = engine.TickInterval()
+	local Tick   = engine.TickInterval()
+	local Settle = 3 -- seconds after launch until it's drawn where it really is
+
+	-- What launched it is drawn a bit in the past like everything the game smooths, missiles aren't. At the speed of a jet that's
+	-- tens of meters, so they'd show up far in front of their rack. They're held back as much at first and catch up from there
+	local function HoldBack(Missile, Flight, Pos, Now)
+		local Mount = Missile.Mount
+		local Share = Mount and (Now - Mount.Time) / Settle or 1
+
+		if Share >= 1 or not IsValid(Mount.Parent) then return end
+
+		local Behind
+
+		if Flight.Moved then
+			local Carrier = Mount.Parent
+
+			while IsValid(Carrier:GetParent()) do Carrier = Carrier:GetParent() end
+
+			Behind = Pos + Carrier:GetPos() - Carrier:GetNetworkOrigin()
+		else
+			Behind = Mount.Parent:LocalToWorld(Mount.Pos) -- Let go, but it hasn't moved yet
+		end
+
+		Flight.Shown = LerpVector(math.ease.InOutQuad(Share), Behind, Flight.Shown)
+	end
 
 	--- Glides the missile from tick to tick. Call it every frame
 	function ACF.SmoothFlight(Missile)
@@ -26,6 +50,12 @@ do -- The server moves missiles by hand, once a tick. The game doesn't smooth th
 
 		-- Still on its rack
 		if IsValid(Missile:GetParent()) then
+			local Mount = Missile.Mount or {}
+
+			Mount.Parent   = Missile:GetParent()
+			Mount.Pos      = Missile:GetLocalPos()
+			Mount.Time     = CurTime()
+			Missile.Mount  = Mount
 			Missile.Flight = nil
 
 			return
@@ -35,7 +65,11 @@ do -- The server moves missiles by hand, once a tick. The game doesn't smooth th
 		local Now = CurTime()
 
 		if not Flight or Pos:DistToSqr(Flight.To) > 16000000 then
-			Missile.Flight = { From = Pos, To = Pos, Shown = Pos, Time = Now, Span = Tick }
+			Flight = { From = Pos, To = Pos, Shown = Pos, Time = Now, Span = Tick }
+			Missile.Flight = Flight
+
+			HoldBack(Missile, Flight, Pos, Now)
+			Missile:SetRenderOrigin(Flight.Shown)
 
 			return
 		end
@@ -44,16 +78,18 @@ do -- The server moves missiles by hand, once a tick. The game doesn't smooth th
 			-- Ticks come in on whatever frame is next, these go by an even clock
 			local Last = max(Flight.Time, Now - Tick * 4)
 
-			Flight.Span = max(math.Round((Now - Last) / Tick), 1) * Tick
-			Flight.Time = Lerp(0.1, Last + Flight.Span, Now)
-			Flight.From = Flight.To
-			Flight.To   = Pos
+			Flight.Span  = max(math.Round((Now - Last) / Tick), 1) * Tick
+			Flight.Time  = Lerp(0.1, Last + Flight.Span, Now)
+			Flight.From  = Flight.To
+			Flight.To    = Pos
+			Flight.Moved = true
 		end
 
 		-- One tick behind, there's always somewhere to go then
 		local Share = math.Clamp(1 + (Now - Tick - Flight.Time) / Flight.Span, -0.5, 1.6)
 
 		Flight.Shown = Flight.From + (Flight.To - Flight.From) * Share
+		HoldBack(Missile, Flight, Pos, Now)
 		Missile:SetRenderOrigin(Flight.Shown)
 	end
 end
