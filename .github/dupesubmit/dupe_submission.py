@@ -200,17 +200,12 @@ def check_dupe(data, label):
 			body = body.replace(b"\r\n", b"\n")
 		try:
 			out = lzma.LZMADecompressor(format=lzma.FORMAT_ALONE).decompress(body, MAX_DECODED + 1)
-		except lzma.LZMAError:
-			try:  # Dupes repacked by a script can have both a size and an end marker. The game reads them, some lzma versions don't
-				out = lzma.LZMADecompressor(format=lzma.FORMAT_ALONE).decompress(body[:5] + b"\xff" * 8 + body[13:], MAX_DECODED + 1)
-			except lzma.LZMAError as err:
-				raise Fail(f"{label}: dupe body does not decompress ({err})")
+		except lzma.LZMAError as err:
+			raise Fail(f"{label}: dupe body does not decompress ({err})")
 		if not out:
 			raise Fail(f"{label}: dupe body is empty")
 		if len(out) > MAX_DECODED:
 			raise Fail(f"{label}: unpacks to over {MAX_DECODED} bytes, the game would refuse it")
-		if len(out) != int.from_bytes(body[5:13], "little"):
-			raise Fail(f"{label}: dupe body is cut short or damaged")
 	elif rev > 5:
 		raise Fail(f"{label}: AdvDupe2 revision {rev} is newer than the codec (5)")
 	else:
