@@ -48,6 +48,7 @@ local LoadMargin  = 0.8 -- of the weakest wing joint's limit
 local FlapStages  = { [0] = 0, 0.5, 1 } -- up, takeoff and landing, as a share of a flap's travel
 local FlapShare   = 0.5 -- of that on a surface that steers too, or it couldn't go any further down
 local FlapRate    = rad(10) -- a second
+local MeasureTicks = 12 -- ticks it takes over measuring the surfaces again
 
 -- Fastest rate the keys and Wire ask for, rad/s
 local MaxRate = { rad(120), rad(45), rad(25) }
@@ -174,7 +175,8 @@ end
 
 -- Every control surface on the aircraft and what it does to roll, pitch and yaw per radian, measured straight ahead at RefSpeed
 -- Elevons, ruddervators, canards, flaps and stabilators all come out of the mix on their own
-local function MeasureSurfaces(State, Extra)
+-- Called from a coroutine it waits after every look at the lift, so it doesn't all land in one tick
+local function MeasureSurfaces(State, Extra, Wait)
 	local Aero, MP = State.Aero, State.MassProperties
 	local Wings, Real = Aero.Wings, MP.Real
 	local Surfaces, Seen = {}, {}
@@ -195,13 +197,37 @@ local function MeasureSurfaces(State, Extra)
 	local Override = {}
 	for _, S in ipairs(Surfaces) do Override[S.Ent] = 0 end
 
-	Flight.DeflectionOverride = Override
+	local Kept = {}
 
 	local function Torque(Slip, Wx, Wy, Wz)
 		local Vx, Vy = RefSpeed, 0
 		if Slip then Vx, Vy = RefSpeed * math.cos(Slip), RefSpeed * math.sin(Slip) end
 
+		if Wait then Wait() end
+
+		for I, W in ipairs(Wings) do
+			local K = Kept[I] or {}
+
+			K[1], K[2], K[3], K[4] = W.CL, W.Alpha, W.StallUp, W.StallDown
+			Kept[I] = K
+
+			-- Each look starts from the same air
+			W.CL = 0
+		end
+
+		Flight.DeflectionOverride = Override
+
 		local _, _, _, Tx, Ty, Tz = Flight.EvaluateLift(State, Wings, Real.Cx, Real.Cy, Real.Cz, Vx, Vy, 0, Wx or 0, Wy or 0, Wz or 0, Flight.AirDensity, true)
+
+		Flight.DeflectionOverride = nil
+
+		-- Back to what they really did, the tail goes by the lift of the wing ahead of it
+		for I, W in ipairs(Wings) do
+			local K = Kept[I]
+
+			W.CL, W.Alpha, W.StallUp, W.StallDown = K[1], K[2], K[3], K[4]
+		end
+
 		return Tx, Ty, Tz
 	end
 
@@ -227,8 +253,6 @@ local function MeasureSurfaces(State, Extra)
 		S.D = { (X - X0) / TestAngle, (Y - Y0) / TestAngle, (Z - Z0) / TestAngle }
 	end
 
-	Flight.DeflectionOverride = nil
-
 	-- Autogyro rotor heads tilt like any other control
 	for _, C in ipairs(Extra or {}) do Surfaces[#Surfaces + 1] = C end
 
@@ -240,6 +264,8 @@ local function MeasureSurfaces(State, Extra)
 			local Most = rad(S.Ent.CyclicLimit)
 
 			S.Min, S.Max, S.Pace = -Most, Most, 10
+		elseif not IsValid(S.Ent) then
+			S.Min, S.Max, S.Pace = 0, 0, 1
 		else
 			S.Min, S.Max = -rad(S.Ent:ACF_GetUserVar("MaxUp")), rad(S.Ent:ACF_GetUserVar("MaxDown"))
 			S.Pace = rad(S.Ent:ACF_GetUserVar("Rate")) / max(S.Max - S.Min, rad(1)) * 2
@@ -618,6 +644,49 @@ local function MainWings(State)
 	return Best, All
 end
 
+local function UseSurfaces(SelfTbl, Aero, Heads, Surfaces, Own)
+	-- A rotor head answers through its flapping, a good deal slower than a control surface
+	local Rotary = false
+
+	for _, C in ipairs(Heads) do
+		if C.Kind ~= "Puffer" then Rotary = true end
+	end
+
+	SelfTbl.MixerAll, SelfTbl.MixerNatural = Surfaces, Own
+	SelfTbl.Mixer      = nil
+	SelfTbl.MixerAero  = Aero
+	SelfTbl.FlightPace = Rotary and 0.35 or 1
+end
+
+-- Measures the surfaces again after a bake, a bit every tick. Until it's done it steers by the last time
+local function RemeasureSurfaces(self, SelfTbl, Base, State)
+	local Job = SelfTbl.MixerJob
+
+	if not Job then
+		if SelfTbl.MixerAero == State.Aero then return end
+
+		local Aero, Heads = State.Aero, self:AutogyroChannels(Base, State)
+
+		Job = coroutine.create(function() UseSurfaces(SelfTbl, Aero, Heads, MeasureSurfaces(State, Heads, coroutine.yield)) end)
+
+		SelfTbl.MixerJob = Job
+	end
+
+	for _ = 1, math.ceil((#SelfTbl.MixerAll + 5) / MeasureTicks) do
+		local Ok, Err = coroutine.resume(Job)
+
+		if not Ok then
+			Flight.DeflectionOverride = nil
+			ErrorNoHalt("ACF control surface measuring failed: " .. tostring(Err) .. "\n")
+		end
+
+		if coroutine.status(Job) == "dead" then
+			SelfTbl.MixerJob = nil
+			return
+		end
+	end
+end
+
 --- Flies the aircraft: mouse aim instructor, keyboard and Wire, throttle. Runs every tick while someone's in the seat
 function ENT:ProcessFlight(SelfTbl)
 	local Base  = self:ACF_GetUserVar("Baseplate")
@@ -647,23 +716,19 @@ function ENT:ProcessFlight(SelfTbl)
 	UpdateBurners(SelfTbl, Base, State, Phys)
 	UpdateGear(SelfTbl)
 
-	if SelfTbl.MixerAero ~= State.Aero then
+	if not SelfTbl.MixerAll then
 		local Heads = self:AutogyroChannels(Base, State)
 
-		SelfTbl.MixerAll, SelfTbl.MixerNatural = MeasureSurfaces(State, Heads)
-		SelfTbl.Mixer = nil
+		UseSurfaces(SelfTbl, State.Aero, Heads, MeasureSurfaces(State, Heads))
+	end
 
-		-- A rotor head answers through its flapping, a good deal slower than a control surface
-		local Rotary = false
+	-- New wings don't know their angle until they've been flown for a tick
+	local Wings = State.Aero.Wings
 
-		for _, C in ipairs(Heads) do
-			if C.Kind ~= "Puffer" then Rotary = true end
-		end
-
-		SelfTbl.FlightPace = Rotary and 0.35 or 1
-		SelfTbl.MixerAero = State.Aero
+	if SelfTbl.MainAero ~= State.Aero and (not SelfTbl.MainAero or not Wings[1] or Wings[1].Alpha) then
+		SelfTbl.MainAero = State.Aero
 		SelfTbl.MainWing, SelfTbl.MainWings = MainWings(State)
-		SelfTbl.FlightLastAlpha = nil -- the new wing starts out at its own angle, that isn't the aircraft turning
+		SelfTbl.FlightLastAlpha = nil -- and start out at their own, that isn't the aircraft turning
 	end
 
 	UpdateMixer(SelfTbl)
@@ -1040,6 +1105,8 @@ function ENT:ProcessFlight(SelfTbl)
 
 	SelfTbl.FlightSpeed = Speed
 	SelfTbl.FlightAlpha = atan2(-V.z, V.x)
+
+	RemeasureSurfaces(self, SelfTbl, Base, State)
 end
 
 --- Readouts for the HUD and Wire, a few times a second

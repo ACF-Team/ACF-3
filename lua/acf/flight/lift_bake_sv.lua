@@ -725,9 +725,12 @@ function Flight.BakeLifting(Convexes, Real, Base, OverBudget, Yield)
 	for _, C in ipairs(Convexes) do
 		if OverBudget() then Yield() end
 
-		local P = MakePanel(C)
+		-- Most parts can't lift, and one kept from the last bake still won't
+		local P = not C.NoPanel and MakePanel(C)
 
-		if P then
+		if not P then
+			C.NoPanel = true
+		else
 			Panels[#Panels + 1] = P
 			C.TLift = P.Broad
 		end

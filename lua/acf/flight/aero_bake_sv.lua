@@ -354,6 +354,35 @@ local function MarkSharpness(C)
 	C.TSharp = Sharp
 end
 
+-- Sums up a convex's exposed triangles by the bin they belong in: area, area times position, area times normal, kind
+local function BinConvex(C)
+	local Binned = {}
+	local Exp, PX, PY, PZ, TNx, TNy, TNz, Sharp = C.TExp, C.TPX, C.TPY, C.TPZ, C.TNx, C.TNy, C.TNz, C.TSharp
+	local Lift = C.TLift
+
+	for J = 1, #Exp do
+		if J % 64 == 0 and OverBudget() then Yield() end
+
+		local A = Exp[J]
+
+		if A > 0 then
+			local Kind = (Lift and Lift[J]) and LIFTING or (Sharp[J] and SHARP or SMOOTH)
+			local Key  = BinKey(TNx[J], TNy[J], TNz[J], PX[J] / A, PY[J] / A, PZ[J] / A, Kind)
+			local P    = Binned[Key]
+
+			if not P then
+				P = { 0, 0, 0, 0, 0, 0, 0, Kind }
+				Binned[Key] = P
+			end
+
+			P[1], P[2], P[3], P[4] = P[1] + A, P[2] + PX[J], P[3] + PY[J], P[4] + PZ[J]
+			P[5], P[6], P[7] = P[5] + A * TNx[J], P[6] + A * TNy[J], P[7] + A * TNz[J]
+		end
+	end
+
+	C.Binned = Binned
+end
+
 -- Whether a part is still where the last bake had it
 local function IsStill(Pose, Was)
 	if not Was then return false end
@@ -537,43 +566,27 @@ local function Bake(State, Last)
 	for _, C in ipairs(Convexes) do
 		if OverBudget() then Yield() end
 
+		-- What it adds under each key is the same every time for a part that didn't move
+		if not C.Binned then BinConvex(C) end
+
 		local Parts = {}
-		local Exp, PX, PY, PZ, TNx, TNy, TNz, Sharp = C.TExp, C.TPX, C.TPY, C.TPZ, C.TNx, C.TNy, C.TNz, C.TSharp
-		local Lift = C.TLift
 
-		for J = 1, #Exp do
-			if J % 64 == 0 and OverBudget() then Yield() end
+		for Key, P in pairs(C.Binned) do
+			local B = Index[Key]
 
-			local A = Exp[J]
-
-			if A > 0 then
-				local X, Y, Z = PX[J] / A, PY[J] / A, PZ[J] / A
-				local Kind = (Lift and Lift[J]) and LIFTING or (Sharp[J] and SHARP or SMOOTH)
-				local Key  = BinKey(TNx[J], TNy[J], TNz[J], X, Y, Z, Kind)
-				local B    = Index[Key]
-
-				if not B then
-					NBins = NBins + 1
-					B = NBins
-					Index[Key] = B
-					Aero.Sums[B] = { 0, 0, 0, 0, 0, 0, 0, Kind }
-				end
-
-				local S = Aero.Sums[B]
-				S[1], S[2], S[3], S[4] = S[1] + A, S[2] + PX[J], S[3] + PY[J], S[4] + PZ[J]
-				S[5], S[6], S[7] = S[5] + A * TNx[J], S[6] + A * TNy[J], S[7] + A * TNz[J]
-
-				local P = Parts[B]
-				if not P then
-					P = { 0, 0, 0, 0, 0, 0, 0 }
-					Parts[B] = P
-				end
-
-				P[1], P[2], P[3], P[4] = P[1] + A, P[2] + PX[J], P[3] + PY[J], P[4] + PZ[J]
-				P[5], P[6], P[7] = P[5] + A * TNx[J], P[6] + A * TNy[J], P[7] + A * TNz[J]
-
-				Aero.Wetted = Aero.Wetted + A
+			if not B then
+				NBins = NBins + 1
+				B = NBins
+				Index[Key] = B
+				Aero.Sums[B] = { 0, 0, 0, 0, 0, 0, 0, P[8] }
 			end
+
+			local S = Aero.Sums[B]
+
+			for K = 1, 7 do S[K] = S[K] + P[K] end
+
+			Parts[B] = P
+			Aero.Wetted = Aero.Wetted + P[1]
 		end
 
 		if next(Parts) then Aero.ByConvex[C.Source] = Parts end
