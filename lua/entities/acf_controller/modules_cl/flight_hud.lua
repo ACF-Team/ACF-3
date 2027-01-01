@@ -109,12 +109,13 @@ return function(State)
 		local Span  = 110 * Scale
 		local Range = Span / (PerUnit * Scale)
 		local Align = Out < 0 and TEXT_ALIGN_RIGHT or TEXT_ALIGN_LEFT
+		local Floor = Out < 0 and 0 or -math.huge -- Altitude goes below sea level, speed has no negatives
 
 		SetDrawColor(Col)
 
 		for Mark = math.ceil((Value - Range) / Step) * Step, Value + Range, Step do
 			local Y = y - (Mark - Value) * PerUnit * Scale
-			if Mark < 0 or math.abs(Y - y) < 12 * Scale then continue end
+			if Mark < Floor or math.abs(Y - y) < 12 * Scale then continue end
 
 			local Long = Mark % Major == 0
 			local Size = (Long and 12 or 6) * Scale
@@ -197,17 +198,18 @@ return function(State)
 			DrawRect(Path.x, Path.y - r - 7 * Scale, 1, 7 * Scale)
 		end
 
-		local SpeedUnit = Controller:GetSpeedUnit() == 0 and "KPH" or "MPH"
+		local Feet = Controller:GetAltitudeUnit() == 1
 		local Left, Right = x - 260 * Scale, x + 260 * Scale
 
 		HeadingTape(Angles.y, x, y - 170 * Scale, Col, Font, Scale)
 		Tape(Controller:GetNWInt("AHS_IAS"), 10, 50, 1.5, -1, Left, y, Col, Font, Scale)
-		Tape(Controller:GetNWInt("AHS_Alt"), 20, 100, 0.75, 1, Right, y, Col, Font, Scale)
+		Tape(Controller:GetNWInt("AHS_Alt"), Feet and 50 or 20, Feet and 200 or 100, Feet and 0.3 or 0.75, 1, Right, y, Col, Font, Scale)
 		BankScale(Angles.r, x, y, Col, Scale)
 
-		DrawText(SpeedUnit, Font, Left, y - 128 * Scale, Col, TEXT_ALIGN_RIGHT)
-		DrawText("M AGL", Font, Right, y - 128 * Scale, Col, TEXT_ALIGN_LEFT)
+		DrawText(Controller:GetSpeedUnitInfo().Name, Font, Left, y - 128 * Scale, Col, TEXT_ALIGN_RIGHT)
+		DrawText(Feet and "FT MSL" or "M MSL", Font, Right, y - 128 * Scale, Col, TEXT_ALIGN_LEFT)
 
+		DrawText(("MACH %.2f"):format(Controller:GetNWFloat("AHS_Mach")), Font, Left, y - 166 * Scale, Col, TEXT_ALIGN_RIGHT)
 		DrawText(("G %.1f"):format(Controller:GetNWFloat("AHS_G")), Font, Left, y - 148 * Scale, Col, TEXT_ALIGN_RIGHT)
 		DrawText(AoA and ("AOA %.1f"):format(AoA) or "AOA -", Font, Left, y + 120 * Scale, Col, TEXT_ALIGN_RIGHT)
 		DrawText("THR " .. Controller:GetNWInt("AHS_Throttle") .. "%", Font, Left, y + 138 * Scale, Col, TEXT_ALIGN_RIGHT)

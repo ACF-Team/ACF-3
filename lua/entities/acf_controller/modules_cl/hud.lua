@@ -424,7 +424,7 @@ return function(State)
                 Poly(TurretYaw, {{6, 0}, {26, 0}}) -- Barrel
 
                 -- Speed, Gear, Fuel, Crew
-                local unit = State.MyController:GetSpeedUnit() == 0 and " KPH" or " MPH"
+                local unit = " " .. State.MyController:GetSpeedUnitInfo().Name
 
                 DrawText("SPD: " .. State.MyController:GetNWFloat("AHS_Speed") .. unit, Font, x + 310 * Scale, y + 210 * Scale, Col, TEXT_ALIGN_LEFT)
                 DrawText("Gear: " .. State.MyController:GetNWFloat("AHS_Gear"), Font, x + 310 * Scale, y + 230 * Scale, Col, TEXT_ALIGN_LEFT)
@@ -524,7 +524,7 @@ return function(State)
             if Dist < MinTargetDist then MinTargetDist = Dist MinTargetID = ID end
 
             DrawOutlinedRect(SP.x - radius, SP.y - radius, radius * 2, radius * 2, 1)
-            DrawText("ID: " .. ID, Font, SP.x, SP.y + radius + 2 * Scale, Col2, TEXT_ALIGN_CENTER)
+            DrawText(State.MyController:FormatDistance(Data[1]:Distance(State.MyController:GetPos()) * 0.0254), Font, SP.x, SP.y + radius + 2 * Scale, Col2, TEXT_ALIGN_CENTER)
             DrawText(Data[2], Font, SP.x, SP.y - radius - 15 * Scale, Col2, TEXT_ALIGN_CENTER)
 
             -- Lead indicator for currently selected target
