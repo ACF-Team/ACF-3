@@ -24,6 +24,7 @@ ACF.Menu.RegisterPage({
 
 		Menu:AddField(Prop, "Diameter")
 		Menu:AddField(Prop, "Blades")
+		Menu:AddField(Prop, "BladeWidth")
 		Menu:AddField(Prop, "PitchMode")
 		Menu:AddField(Prop, "Pitch")
 		Menu:AddField(Prop, "Design")

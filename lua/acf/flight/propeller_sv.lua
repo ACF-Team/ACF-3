@@ -1,7 +1,7 @@
 local ACF    = ACF
 local Flight = ACF.Flight
 
--- Propeller thrust and power from blade element momentum theory, worked out once per blade count
+-- Propeller thrust and power from blade element momentum theory, worked out once per blade count and blade width
 -- Coefficients over blade angle at 3/4 radius and advance ratio J = V / (n D), so any diameter and RPM reads the same table
 -- T = CT rho n^2 D^4, P = CP rho n^3 D^5
 
@@ -16,7 +16,11 @@ local BetaStep  = 2.5 -- degrees
 local BetaCount = 25  -- 0 to 60
 local JStep     = 0.1
 local JCount    = 41  -- 0 to 4
+local JMost     = (JCount - 1) * JStep
 local Budget    = 0.001 -- seconds of table work per tick
+local TipMach   = 0.9   -- where the tips start losing to shock waves
+local MinSpin   = 30    -- RPM, slower than this a loose propeller is as good as standing still
+local Bearing   = 60    -- RPM a loose propeller loses to friction per second
 
 -- Clark Y blade section
 local Alpha0    = rad(-3)
@@ -29,9 +33,9 @@ local Tables = Flight.PropTables or {}
 local Jobs   = Flight.PropJobs or {}
 Flight.PropTables, Flight.PropJobs = Tables, Jobs
 
--- Typical blade planform, activity factor around 95
-local function ChordRatio(X)
-	return 0.085 - 0.03 * X
+-- Typical blade planform, activity factor around 95. Width makes it wider all the way along
+local function ChordRatio(X, Width)
+	return (0.085 - 0.03 * X) * (Width or 1)
 end
 
 -- Drag climbs steeply near the stall
@@ -84,7 +88,8 @@ local function Element(B, X, Beta, V, Vi, Wt, U, R, C, DR)
 end
 
 --- Thrust and power coefficients of a B bladed propeller at blade angle Beta75 (radians, at 3/4 radius) and advance ratio J
-function Flight.SolvePropeller(B, Beta75, J)
+--- Width is the blade's against the usual narrow one
+function Flight.SolvePropeller(B, Beta75, J, Width)
 	local PD = 0.75 * pi * math.tan(Beta75) -- geometric pitch over diameter, one helix for the whole blade
 	local DX = (1 - RootX) / Elements
 	local T, Q = 0, 0
@@ -93,7 +98,7 @@ function Flight.SolvePropeller(B, Beta75, J)
 		local X    = RootX + (I - 0.5) * DX
 		local R    = 0.5 * X
 		local U    = 2 * pi * R
-		local C    = ChordRatio(X)
+		local C    = ChordRatio(X, Width)
 		local Beta = atan(PD / (pi * X))
 		local DR   = 0.5 * DX
 
@@ -133,12 +138,24 @@ function Flight.SolvePropeller(B, Beta75, J)
 	return T * 0.96, 2 * pi * Q
 end
 
-local function FileName(B)
-	return ("%s/v%d_b%d.json"):format(Folder, Version, B)
+-- Widths share a table in steps this size, or every one anybody tries would need its own
+local WidthStep = 0.1
+
+local function TableKey(B, Width)
+	local Step = floor((Width or 1) / WidthStep + 0.5)
+
+	return B * 100 + Step, Step
 end
 
-local function Load(B)
-	local Data = file.Read(FileName(B), "DATA")
+-- The usual width keeps the name it had before there were others
+local function FileName(B, Step)
+	if Step * WidthStep == 1 then return ("%s/v%d_b%d.json"):format(Folder, Version, B) end
+
+	return ("%s/v%d_b%d_w%d.json"):format(Folder, Version, B, Step)
+end
+
+local function Load(Name)
+	local Data = file.Read(Name, "DATA")
 	if not Data then return end
 
 	local Tab = util.JSONToTable(Data)
@@ -147,7 +164,7 @@ local function Load(B)
 	return Tab
 end
 
-local function Build(B)
+local function Build(B, Step)
 	local Tab = { CT = {}, CP = {} }
 	local CT, CP = Tab.CT, Tab.CP
 
@@ -157,30 +174,31 @@ local function Build(B)
 		for JI = 1, JCount do
 			local Index = (BI - 1) * JCount + JI
 
-			CT[Index], CP[Index] = Flight.SolvePropeller(B, Beta, (JI - 1) * JStep)
+			CT[Index], CP[Index] = Flight.SolvePropeller(B, Beta, (JI - 1) * JStep, Step * WidthStep)
 			coroutine.yield()
 		end
 	end
 
 	file.CreateDir(Folder)
-	file.Write(FileName(B), util.TableToJSON(Tab))
+	file.Write(FileName(B, Step), util.TableToJSON(Tab))
 
 	return Tab
 end
 
---- The coefficient table for B blades, nil while it's still being worked out (a few seconds the first time on a server)
-function Flight.GetPropTable(B)
-	local Tab = Tables[B]
+--- The coefficient table for B blades of a width, nil while it's still being worked out (a few seconds the first time on a server)
+function Flight.GetPropTable(B, Width)
+	local Key, Step = TableKey(B, Width)
+	local Tab = Tables[Key]
 	if Tab then return Tab end
 
-	Tab = Load(B)
+	Tab = Load(FileName(B, Step))
 
 	if Tab then
-		Tables[B] = Tab
+		Tables[Key] = Tab
 		return Tab
 	end
 
-	if not Jobs[B] then Jobs[B] = coroutine.create(Build) end
+	if not Jobs[Key] then Jobs[Key] = coroutine.create(function() return Build(B, Step) end) end
 end
 
 hook.Add("Tick", "ACF_PropellerTables", function()
@@ -188,19 +206,19 @@ hook.Add("Tick", "ACF_PropellerTables", function()
 
 	local Deadline = SysTime() + Budget
 
-	for B, Job in pairs(Jobs) do
+	for Key, Job in pairs(Jobs) do
 		while SysTime() < Deadline do
-			local Ok, Result = coroutine.resume(Job, B)
+			local Ok, Result = coroutine.resume(Job)
 
 			if not Ok then
-				Jobs[B] = nil
-				ErrorNoHalt("ACF propeller table for " .. B .. " blades failed: " .. tostring(Result) .. "\n")
+				Jobs[Key] = nil
+				ErrorNoHalt("ACF propeller table for " .. floor(Key / 100) .. " blades failed: " .. tostring(Result) .. "\n")
 				break
 			end
 
 			if coroutine.status(Job) == "dead" then
-				Jobs[B] = nil
-				Tables[B] = Result
+				Jobs[Key] = nil
+				Tables[Key] = Result
 				break
 			end
 		end
@@ -228,22 +246,47 @@ function Flight.PropCoefficients(Tab, J, Beta)
 end
 
 --- Thrust (N) and shaft torque (N m) of a propeller turning at RPM with the air coming in at V (m/s, along its axis)
---- D in meters, Beta in degrees at 3/4 radius
+--- D in meters, Beta in degrees at 3/4 radius. Negative torque means the air is turning it
 function Flight.PropellerForces(Tab, D, Beta, RPM, V, Rho)
 	local N = RPM / 60
 	if N < 0.5 or not Tab then return 0, 0 end
 
-	local CT, CP = Flight.PropCoefficients(Tab, max(V, 0) / (N * D), Beta)
+	local J = max(V, 0) / (N * D)
+	local CT, CP = Flight.PropCoefficients(Tab, J, Beta)
 
-	-- Tips past Mach 0.85 or so lose thrust and soak up power
+	-- Hardly turning for how fast the air comes in, past the end of the table. It's the air's speed that counts there, not the blades'
+	if J > JMost then
+		local Over = (J / JMost) ^ 2
+
+		CT, CP = CT * Over, CP * Over
+	end
+
+	-- Tips near the speed of sound lose thrust and soak up power. NACA TN 2859 has the efficiency about 21% down from Mach 0.9 to 1.15
 	local Tip = sqrt((pi * N * D) ^ 2 + V * V) / 343
 
-	if Tip > 0.85 then
-		CT = CT * max(0.3, 1 - 1.5 * (Tip - 0.85))
-		CP = CP * (1 + 2 * (Tip - 0.85))
+	if Tip > TipMach then
+		local Loss = Tip - TipMach
+
+		CT = CT * max(0.3, 1 - 0.5 * Loss)
+		CP = CP + abs(CP) * 0.5 * Loss
 	end
 
 	local N2 = N * N
 
 	return CT * Rho * N2 * D ^ 4, CP * Rho * N2 * D ^ 5 / (2 * pi)
+end
+
+--- One tick of a propeller nothing is driving: the air turns it like a windmill. Returns its new RPM, and its thrust, which is drag
+function Flight.Windmill(Tab, D, Beta, RPM, V, Rho, Inertia, Dt)
+	-- Standing still the blades are out of the table, they start off as if they just turned
+	local Thrust, Torque = Flight.PropellerForces(Tab, D, Beta, max(RPM, MinSpin), V, Rho)
+	local Step = -Torque / Inertia * Dt * 30 / pi
+	local Most = max(RPM * 0.2, MinSpin)
+
+	RPM = max(RPM + math.Clamp(Step - Bearing * Dt, -Most, Most), 0)
+
+	-- Not enough wind to keep it going
+	if RPM < MinSpin and Step <= Bearing * Dt then RPM = 0 end
+
+	return RPM, min(Thrust, 0)
 end

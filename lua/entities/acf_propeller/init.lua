@@ -10,7 +10,6 @@ local MobilityObj = Mobility.Objects
 
 local InchToMeter = 0.0254
 local DrivenFor   = 0.15 -- seconds without the engine asking before it counts as unpowered
-local SpinDown    = 0.5  -- share of RPM lost per second once unpowered
 local GroundMask  = bit.bor(MASK_SOLID_BRUSHONLY, MASK_WATER)
 local StrikeMask  = bit.bor(MASK_SOLID, MASK_WATER)
 local StrikeRays  = 2
@@ -26,6 +25,7 @@ end
 function ENT:ACF_PostUpdateEntityData()
 	local D      = self:ACF_GetUserVar("Diameter")
 	local Blades = math.Round(self:ACF_GetUserVar("Blades"))
+	local Width  = self:ACF_GetUserVar("BladeWidth")
 	local Mode   = self:ACF_GetUserVar("PitchMode")
 
 	if Mode ~= "Variable" and Mode ~= "ConstantSpeed" then Mode = "Fixed" end
@@ -49,7 +49,7 @@ function ENT:ACF_PostUpdateEntityData()
 	local Dm    = D * InchToMeter
 	local Fixed = Mode == "Fixed"
 	local Ducted = self:ACF_GetUserVar("Ducted")
-	local Mass  = (Fixed and 1.2 or 2.2) * Blades * Dm ^ 2.5 + (Fixed and 1 or 15) + (Ducted and 6 * Dm * Dm or 0)
+	local Mass  = (Fixed and 1.2 or 2.2) * Blades * Width * Dm ^ 2.5 + (Fixed and 1 or 15) + (Ducted and 6 * Dm * Dm or 0)
 
 	self.PropDucted = Ducted
 
@@ -57,6 +57,7 @@ function ENT:ACF_PostUpdateEntityData()
 
 	self.PropDiameter = Dm
 	self.PropBlades   = Blades
+	self.PropWidth    = Width
 	self.PropMode     = Mode
 	self.PropMass     = Mass
 	self.PropInertia  = 0.8 * Mass * (0.5 * Dm) ^ 2 / 3 -- blades as rods
@@ -95,11 +96,12 @@ function ENT:ACF_PostUpdateEntityData()
 
 	self:SetNW2Int("ACF_PropBlades", Blades)
 	self:SetNW2Float("ACF_PropDiameter", D)
+	self:SetNW2Float("ACF_PropWidth", Width)
 	self:SetNW2Float("ACF_PropPitch", self.BladeAngle)
 	self:SetNW2Int("ACF_PropSpin", self.PropSpin)
 	self:SetNW2Bool("ACF_PropDucted", Ducted)
 
-	Flight.GetPropTable(Blades)
+	Flight.GetPropTable(Blades, Width)
 end
 
 do -- Linking to gearboxes, same as waterjets
@@ -191,8 +193,11 @@ function ENT:Calc(InputRPM)
 
 	if ACF.IsDestroyed(self, SelfTbl) then return 0 end
 
-	local Tab = Flight.GetPropTable(SelfTbl.PropBlades)
+	local Tab = Flight.GetPropTable(SelfTbl.PropBlades, SelfTbl.PropWidth)
 	local _, Torque = Flight.PropellerForces(Tab, SelfTbl.PropDiameter, SelfTbl.BladeAngle, abs(InputRPM), SelfTbl.AxialSpeed or 0, SelfTbl.AirDensity or Flight.AirDensity)
+
+	-- The air is turning it faster than that. Like a wheel rolling faster than its engine, it runs free until the engine catches up
+	if Torque < 0 and InputRPM > 0 then return 0 end
 
 	return Torque * sqrt(HealthScale(SelfTbl)) * SelfTbl.BladeHealth / Flight.ShaftDrives(SelfTbl)
 end
@@ -246,16 +251,6 @@ function ENT:ACF_FlightTick(State)
 	local Dt      = engine.TickInterval()
 
 	local Driven = SelfTbl.DrivenTime and SelfTbl.CalcTime and Now - SelfTbl.DrivenTime < DrivenFor and Now - SelfTbl.CalcTime < DrivenFor
-	local RPM
-
-	if Driven and not ACF.IsDestroyed(self, SelfTbl) then
-		RPM = (SelfTbl.ShaftRPM or 0) * (SelfTbl.Clutch or 1)
-	else
-		RPM = (SelfTbl.SpinRPM or 0) * (1 - SpinDown * Dt)
-		if abs(RPM) < 30 then RPM = 0 end
-	end
-
-	SelfTbl.SpinRPM = RPM
 
 	-- Plain numbers from here on, this runs every tick
 	local Axis = self:GetUp()
@@ -269,19 +264,38 @@ function ENT:ACF_FlightTick(State)
 	SelfTbl.AxialSpeed = VA
 	SelfTbl.AirDensity = State.AirDensity or Flight.AirDensity
 
-	UpdatePitch(SelfTbl, abs(RPM), Dt)
-
+	local Tab = Flight.GetPropTable(SelfTbl.PropBlades, SelfTbl.PropWidth)
+	local RPM = SelfTbl.SpinRPM or 0
 	local Thrust, Torque = 0, 0
 
-	if Driven and RPM ~= 0 then
-		local Tab    = Flight.GetPropTable(SelfTbl.PropBlades)
+	if Driven and not ACF.IsDestroyed(self, SelfTbl) then
+		local Shaft = (SelfTbl.ShaftRPM or 0) * (SelfTbl.Clutch or 1)
+
+		Thrust, Torque = Flight.PropellerForces(Tab, SelfTbl.PropDiameter, SelfTbl.BladeAngle, abs(Shaft), VA, SelfTbl.AirDensity)
+
+		-- The engine can't hold it back, only push it. Backwards it's always the engine's doing
+		if Torque < 0 and Shaft > 0 then Driven = false else RPM = Shaft end
+	else
+		Driven = false
+	end
+
+	if not Driven then
+		RPM, Thrust = Flight.Windmill(Tab, SelfTbl.PropDiameter, SelfTbl.BladeAngle, abs(RPM), VA, SelfTbl.AirDensity, SelfTbl.PropInertia, Dt)
+		Torque = 0 -- on a loose shaft nothing twists the aircraft back
+	end
+
+	SelfTbl.SpinRPM  = RPM
+	SelfTbl.Windmill = not Driven and Thrust < 0
+
+	UpdatePitch(SelfTbl, abs(RPM), Dt)
+
+	if Thrust ~= 0 or Torque ~= 0 then
 		local Health = sqrt(HealthScale(SelfTbl))
 
-		Thrust, Torque = Flight.PropellerForces(Tab, SelfTbl.PropDiameter, SelfTbl.BladeAngle, abs(RPM), VA, SelfTbl.AirDensity)
 		Thrust, Torque = Thrust * Health * SelfTbl.BladeHealth, Torque * Health * SelfTbl.BladeHealth
 
 		-- A shroud stops the tips spilling air: a third more standing still, a little less going fast
-		if SelfTbl.PropDucted and RPM ~= 0 then
+		if SelfTbl.PropDucted and Driven and RPM ~= 0 then
 			local J = math.abs(VA) / (math.abs(RPM) / 60 * SelfTbl.PropDiameter)
 
 			Thrust = Thrust * (1.3 - 0.4 * math.min(J / 1.2, 1))
@@ -473,8 +487,8 @@ function ENT:ACF_UpdateOverlayState(State)
 	local D     = self:ACF_GetUserVar("Diameter")
 	local Pitch = 0.75 * math.pi * D * math.tan(math.rad(self.BladeAngle or 0))
 
-	State:AddKeyValue("Size", ("%s in x %s in pitch, %d blades"):format(math.Round(D), math.Round(Pitch), self.PropBlades or 2))
-	State:AddNumber("RPM", math.Round(abs(self.SpinRPM or 0)))
+	State:AddKeyValue("Size", ("%s in x %s in pitch, %d blades, %.1fx wide"):format(math.Round(D), math.Round(Pitch), self.PropBlades or 2, self.PropWidth or 1))
+	State:AddNumber("RPM", math.Round(abs(self.SpinRPM or 0)), self.Windmill and " (windmilling)" or "")
 	State:AddNumber("Thrust", math.Round(self.Thrust or 0), " N")
 	State:AddNumber("Blade Angle", math.Round(self.BladeAngle or 0, 1), " deg")
 	State:AddNumber("Mass", math.Round(self.PropMass or 0, 1), " kg")
