@@ -395,6 +395,33 @@ local function IsStill(Pose, Was)
 		and abs(math.AngleDifference(A.r, B.r)) < StillTurn
 end
 
+-- How big the body is for its length, for the shock waves it makes: 9 pi / 2 times its thickest cross section over its length, squared.
+-- The cross section is halfway between what it shows from the front, where parts one behind the other count more than once,
+-- and from behind, where open jet pipes don't count
+local function MeasureBody(Aero)
+	local Bins = Aero.Bins
+	local Front, Rear, SumY, SumZ = 0, 0, 0, 0
+
+	for I = 1, Aero.NBins, Stride do
+		local Facing = Bins[I] * Bins[I + 4]
+
+		if Bins[I + 7] == LIFTING then
+			Facing = 0
+		elseif Facing > 0 then
+			Front = Front + Facing
+			SumY, SumZ = SumY + Facing * Bins[I + 2], SumZ + Facing * Bins[I + 3]
+		else
+			Rear = Rear - Facing
+		end
+	end
+
+	local Section = (Front + Rear) * 0.5
+
+	Aero.Shock  = Aero.Lx > 0 and 4.5 * math.pi * (Section / Aero.Lx) ^ 2 or 0
+	Aero.ShockY = Front > 0 and SumY / Front or 0
+	Aero.ShockZ = Front > 0 and SumZ / Front or 0
+end
+
 --- With Last, only what moved since that bake gets looked at again and the rest is taken from it.
 --- What a moving wing covers or lays bare on the fuselage waits for the full bake once it stops
 local function Bake(State, Last)
@@ -607,6 +634,8 @@ local function Bake(State, Last)
 	Aero.Lx       = (MaxX - MinX) * InchToMeter
 	Aero.Ly       = (MaxY - MinY) * InchToMeter
 	Aero.Lz       = (MaxZ - MinZ) * InchToMeter
+
+	MeasureBody(Aero)
 
 	return Aero
 end

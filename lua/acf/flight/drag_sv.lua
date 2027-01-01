@@ -38,17 +38,28 @@ function Flight.SkinFriction(Speed, Length)
 	return 0.455 / log10(Re) ^ 2.58
 end
 
---- Drag force and torque about C for a body moving at V and spinning at W, all in the baseplate frame.
---- C in meters, V in m/s, W in rad/s. Returns newtons and newton meters.
---- Transonic drag rise: shock waves past about Mach 0.75, worst just over Mach 1, easing off a little beyond
+--- What blunt faces and sharp edges drag near Mach 1 against slow. The air piles up more in front and sucks harder behind.
+--- What the shock waves off the whole body cost is in BodyWave
 function Flight.WaveDrag(Mach)
 	if Mach <= 0.75 then return 1 end
 
 	local Rise = math.min((Mach - 0.75) / 0.3, 1)
 
-	return 1 + 1.6 * Rise * Rise * (3 - 2 * Rise) - 0.5 * math.Clamp((Mach - 1.05) / 0.45, 0, 1)
+	return 1 + 0.6 * Rise * Rise * (3 - 2 * Rise) - 0.2 * math.Clamp((Mach - 1.05) / 0.45, 0, 1)
 end
 
+--- Drag from the shock waves off a body, over the dynamic pressure, in m^2. Aero.Shock is what a perfectly smooth one this long and thick
+--- has past Mach 1 (Sears-Haack), real aircraft have about twice that (Raymer). Long thin ones hardly feel it, short fat ones hit a wall
+function Flight.BodyWave(Aero, Mach)
+	if Mach <= 0.85 or not Aero.Shock then return 0 end
+
+	local Rise = min((Mach - 0.85) / 0.25, 1)
+
+	return 2 * Aero.Shock * Rise * Rise * (3 - 2 * Rise) * (1 - 0.2 * min(max(Mach - 1.1, 0) / 0.5, 1))
+end
+
+--- Drag force and torque about C for a body moving at V and spinning at W, all in the baseplate frame.
+--- C in meters, V in m/s, W in rad/s. Returns newtons and newton meters.
 function Flight.EvaluateDrag(Aero, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 	local Speed2 = Vx * Vx + Vy * Vy + Vz * Vz
 	local Spin2  = Wx * Wx + Wy * Wy + Wz * Wz
@@ -83,10 +94,9 @@ function Flight.EvaluateDrag(Aero, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 				local C  = Nx * Ux + Ny * Uy + Nz * Uz
 				local Kind = Bins[I + 7]
 
-				-- How much shock waves cost a wing depends on its sweep, so the lift code adds that
-				local Q = HalfRho * V2 * Area * (Kind == 2 and 1 or Wave)
+				local Q = HalfRho * V2 * Area
 
-				-- Friction along the surface, against the motion
+				-- Friction along the surface, against the motion. Shock waves don't add to that
 				local Friction = -Cf * Q
 				local Gx = Friction * (Ux - C * Nx)
 				local Gy = Friction * (Uy - C * Ny)
@@ -110,7 +120,7 @@ function Flight.EvaluateDrag(Aero, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 				end
 
 				if Cp ~= 0 then
-					local P = -Cp * Q
+					local P = -Cp * Q * Wave
 					Gx, Gy, Gz = Gx + P * Nx, Gy + P * Ny, Gz + P * Nz
 				end
 
@@ -120,6 +130,18 @@ function Flight.EvaluateDrag(Aero, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 				Tz = Tz + Rx * Gy - Ry * Gx
 			end
 		end
+	end
+
+	-- The shock waves off the whole body, wings have their own in the lift code. Only going forward, it's nothing like slender sideways
+	local Shock = Vx > 0 and Flight.BodyWave(Aero, Speed / 340) or 0
+
+	if Shock > 0 then
+		local Push = -HalfRho * Speed * Shock * (Vx / Speed) ^ 2
+		local Gx, Gy, Gz = Push * Vx, Push * Vy, Push * Vz
+		local Ry, Rz = Aero.ShockY - Cy, Aero.ShockZ - Cz
+
+		Fx, Fy, Fz = Fx + Gx, Fy + Gy, Fz + Gz
+		Tx, Ty, Tz = Tx + Ry * Gz - Rz * Gy, Ty + Rz * Gx, Tz - Ry * Gx
 	end
 
 	return Fx, Fy, Fz, Tx, Ty, Tz
