@@ -7,10 +7,11 @@ include("modules/spawning.lua")
 include("modules/linking.lua")
 include("modules/checks.lua")
 include("modules/overlay.lua")
-
--- Local variables ---------------------------------
+include("modules/commands.lua")
 
 local ACF         	 = ACF
+local Mobility    	 = ACF.Mobility
+local Drivetrain  	 = Mobility.Drivetrain
 local Utilities   	 = ACF.Utilities
 local Clock       	 = Utilities.Clock
 local WireIO      	 = Utilities.WireIO
@@ -18,48 +19,14 @@ local Clamp       	 = math.Clamp
 local abs         	 = math.abs
 local min         	 = math.min
 local max         	 = math.max
+-- Nm on each wheel, more than locks a heavy tank's wheels, so it only caps bad wire input
+local MAX_BRAKE      = 1e6
 
 local ENTITY         = FindMetaTable("Entity")
-local VECTOR         = FindMetaTable("Vector")
-local PHYSOBJ        = FindMetaTable("PhysObj")
 
 local IsEntityValid  = ACF.Optimizations.IsEntityValid
-local IsPhysObjValid = ACF.Optimizations.IsPhysObjValid
 
 local ENT_ApplyBrakes
-
-local function CalcWheel(Entity, Link, Wheel, SelfWorld)
-	local EntityTable = ENTITY.GetTable(Entity)
-
-	local WheelPhys   = ENTITY.GetPhysicsObject(Wheel)
-	local WorldAxis   = PHYSOBJ.LocalToWorldVector(WheelPhys, Link.Axis)
-	local BaseRPM     = VECTOR.Dot(PHYSOBJ.GetAngleVelocity(WheelPhys), Link.Axis) - VECTOR.Dot(SelfWorld, WorldAxis)
-	local GearRatio   = EntityTable.GearRatio
-	Link.Vel = BaseRPM
-
-	-- Reused by the link when it applies torque to the wheel later in the tick
-	Link.Phys      = WheelPhys
-	Link.WorldAxis = WorldAxis
-
-	if GearRatio == 0 then return 0 end
-
-	-- Reported BaseRPM is in angle per second and in the wrong direction, so we convert and add the gear ratio
-	return BaseRPM / GearRatio / -6
-end
-
--- A vehicle's physics object and spin, read once per tick for all of its gearboxes as they come right after each other
-local function GetBoxSpin(Cache, Box)
-	if Cache.Box ~= Box or Cache.Time ~= Clock.CurTime then
-		local Phys = ENTITY.GetPhysicsObject(Box)
-
-		Cache.Box  = Box
-		Cache.Time = Clock.CurTime
-		Cache.Phys = Phys
-		Cache.Spin = IsPhysObjValid(Phys) and PHYSOBJ.LocalToWorldVector(Phys, PHYSOBJ.GetAngleVelocity(Phys)) or nil
-	end
-
-	return Cache.Phys, Cache.Spin
-end
 
 do -- Inputs -------------------------------------------
 	local function SetCanApplyBrakes(Gearbox)
@@ -117,9 +84,17 @@ do -- Inputs -------------------------------------------
 		Entity.RClutch = Clamp(1 - Value, 0, 1)
 	end)
 
+	ACF.AddInputAction("acf_gearbox", "Lock", function(Entity, Value)
+		if not Entity.ClassData.CanLock then return end
+
+		Entity.DiffLocked = Value ~= 0
+
+		Entity:UpdateOverlay()
+	end)
+
 	ACF.AddInputAction("acf_gearbox", "Brake", function(Entity, Value)
-		Entity.LBrake = Clamp(Value, 0, 10000)
-		Entity.RBrake = Clamp(Value, 0, 10000)
+		Entity.LBrake = Clamp(Value, 0, MAX_BRAKE)
+		Entity.RBrake = Clamp(Value, 0, MAX_BRAKE)
 
 		SetCanApplyBrakes(Entity)
 	end)
@@ -127,7 +102,7 @@ do -- Inputs -------------------------------------------
 	ACF.AddInputAction("acf_gearbox", "Left Brake", function(Entity, Value)
 		if not Entity.DualClutch then return end
 
-		Entity.LBrake = Clamp(Value, 0, 10000)
+		Entity.LBrake = Clamp(Value, 0, MAX_BRAKE)
 
 		SetCanApplyBrakes(Entity)
 	end)
@@ -135,7 +110,7 @@ do -- Inputs -------------------------------------------
 	ACF.AddInputAction("acf_gearbox", "Right Brake", function(Entity, Value)
 		if not Entity.DualClutch then return end
 
-		Entity.RBrake = Clamp(Value, 0, 10000)
+		Entity.RBrake = Clamp(Value, 0, MAX_BRAKE)
 
 		SetCanApplyBrakes(Entity)
 	end)
@@ -164,6 +139,16 @@ do -- Inputs -------------------------------------------
 
 		Entity.ShiftScale = Clamp(Value, 0.1, 1.5)
 	end)
+
+	-- Any input may change its gearing or clutches, which its drivetrain doesn't read again unless flagged.
+	-- Wrapped in the class's own table, so gearboxes that already cached it get this too.
+	for Name, Action in pairs(ACF.GetInputActions("acf_gearbox")) do
+		ACF.AddInputAction("acf_gearbox", Name, function(Entity, Value)
+			Action(Entity, Value)
+
+			Entity.ACF_GearingDirty = true
+		end)
+	end
 end ----------------------------------------------------
 
 do -- Gear Shifting ------------------------------------
@@ -214,223 +199,84 @@ do -- Gear Shifting ------------------------------------
 end ----------------------------------------------------
 
 do -- Movement -----------------------------------------
-	local deg         = math.deg
+	-- ACF.Mobility.Drivetrain decides the torque passed. The gearbox keeps its gearing current and records
+	-- the result.
 
-	local DriveCache  = {}
-
-	function ENT:Calc(InputRPM, InputInertia)
-		local SelfTbl = self:GetTable()
-		if not ACF.IsOperational(self, SelfTbl) then return 0 end
-		if SelfTbl.LastActive == Clock.CurTime then return SelfTbl.TorqueOutput end
-
+	--- A gear change takes its switch time before it is in gear again.
+	function ENT:UpdateShift(SelfTbl)
 		if SelfTbl.ChangeFinished < Clock.CurTime then
 			SelfTbl.InGear = true
 		end
-
-		local BoxPhys, SelfWorld = GetBoxSpin(DriveCache, self:GetAncestor())
-		local Gear = SelfTbl.Gear
-
-		if SelfTbl.CVT and Gear == 1 then
-			local Gears = SelfTbl.Gears
-
-			if SelfTbl.CVTRatio > 0 then
-				Gears[1] = SelfTbl.CVTRatio
-			else
-				local MinRPM  = SelfTbl.MinRPM
-				Gears[1] = Clamp((InputRPM - MinRPM) / (SelfTbl.MaxRPM - MinRPM), 0.05, 1)
-			end
-
-			local GearRatio = Gears[1] * SelfTbl.FinalDrive
-			SelfTbl.GearRatio = GearRatio
-
-			if SelfTbl.LastRatio ~= GearRatio then self:SendRatio() end
-		end
-
-		if SelfTbl.Automatic and SelfTbl.Drive == 1 and SelfTbl.InGear then
-			local PhysVel = BoxPhys:GetVelocity():Length()
-
-			if not SelfTbl.Hold and Gear ~= SelfTbl.MaxGear and PhysVel > (SelfTbl.ShiftPoints[Gear] * SelfTbl.ShiftScale) then
-				self:ChangeGear(Gear + 1)
-			elseif PhysVel < (SelfTbl.ShiftPoints[Gear - 1] * SelfTbl.ShiftScale) then
-				self:ChangeGear(Gear - 1)
-			end
-		end
-
-		local TorqueOutput = 0
-		local TotalReqTq = 0
-		local LClutch = SelfTbl.LClutch
-		local RClutch = SelfTbl.RClutch
-		local GearRatio = SelfTbl.GearRatio
-
-		if GearRatio == 0 then return 0 end
-
-		for Ent, Link in pairs(SelfTbl.ACF_LiveData.GearboxOut) do
-			local Clutch = Link.Side == 0 and LClutch or RClutch
-
-			Link.ReqTq = 0
-
-			if not Ent.Disabled then
-				local Inertia = 0
-
-				if GearRatio ~= 0 then
-					Inertia = InputInertia / GearRatio
-				end
-
-				Link.ReqTq = abs(Ent:Calc(InputRPM * GearRatio, Inertia) * GearRatio) * Clutch
-				TotalReqTq = TotalReqTq + abs(Link.ReqTq)
-			end
-		end
-
-		local DoubleDiff = SelfTbl.DoubleDiff
-		local SteerRate  = SelfTbl.SteerRate
-
-		for Wheel, Link in pairs(SelfTbl.ACF_LiveData.Wheels) do
-			Link.ReqTq = 0
-
-			if GearRatio ~= 0 then
-				local RPM = CalcWheel(self, Link, Wheel, SelfWorld)
-				local Clutch = Link.Side == 0 and LClutch or RClutch
-				local OnRPM = ((InputRPM > 0 and RPM < InputRPM) or (InputRPM < 0 and RPM > InputRPM))
-
-				if Clutch > 0 and OnRPM then
-					local Multiplier = 1
-
-					if DoubleDiff and SteerRate ~= 0 then
-						local Rate = SteerRate * 2
-
-						-- this actually controls the RPM of the wheels, so the steering rate is correct
-						if Link.Side == 0 then
-							Multiplier = min(0, Rate) + 1
-						else
-							Multiplier = -max(0, Rate) + 1
-						end
-					end
-
-					if abs(InputRPM * Multiplier) > abs(RPM) then -- removing this check causes the wheels to constantly invert their rotation
-						Link.ReqTq = (InputRPM * Multiplier - RPM) * InputInertia * Clutch
-						TotalReqTq = TotalReqTq + abs(Link.ReqTq)
-					end
-				end
-			end
-		end
-
-		for Effector, Link in pairs(SelfTbl.ACF_LiveData.Effectors) do
-			local Clutch = Link.Side == 0 and LClutch or RClutch
-
-			Link.ReqTq = 0
-
-			if not Effector.Disabled then
-				local Inertia = 0
-
-				if GearRatio ~= 0 then
-					Inertia = InputInertia / GearRatio
-				end
-
-				Link.ReqTq = abs(Effector:Calc(InputRPM * GearRatio, Inertia) * GearRatio) * Clutch
-				TotalReqTq = TotalReqTq + abs(Link.ReqTq)
-			end
-		end
-
-		SelfTbl.TotalReqTq = TotalReqTq
-		TorqueOutput = min(TotalReqTq, SelfTbl.MaxTorque)
-
-		-- Sampled by the clock to tell when the torque rating keeps holding the vehicle back
-		SelfTbl.LoadTicks = (SelfTbl.LoadTicks or 0) + 1
-		if TotalReqTq > SelfTbl.MaxTorque then SelfTbl.CappedTicks = (SelfTbl.CappedTicks or 0) + 1 end
-		SelfTbl.TorqueOutput = TorqueOutput
-
-		self:UpdateOverlay()
-
-		return TorqueOutput
 	end
 
-	function ENT:Act(Torque, DeltaTime, MassRatio, FlyRPM)
-		local SelfTbl = ENTITY.GetTable(self)
-		if not ACF.IsOperational(self, SelfTbl) then return end
+	function ENT:GetEfficiency(SelfTbl)
+		SelfTbl = SelfTbl or self:GetTable()
 
-		if Torque == 0 then
-			SelfTbl.LastActive = Clock.CurTime
-			return
+		local Health = SelfTbl.ACF.Health
+
+		if not Health then return SelfTbl.RatedEfficiency end -- Its overlay updates before it's first activated
+
+		-- Internal torque loss from damage
+		local Loss = Clamp(((1 - 0.4) / 0.5) * ((Health / SelfTbl.ACF.MaxHealth) - 1) + 1, 0.4, 1)
+
+		return Loss * SelfTbl.RatedEfficiency
+	end
+
+	function ENT:GetRatedEfficiency()
+		return self.RatedEfficiency -- Undamaged, as a gearbox is sized for when it is whole
+	end
+
+	--- Ratio of the gear that multiplies torque most, ignoring double differential steering.
+	function ENT:GetLowestRatio()
+		local SelfTbl = self:GetTable()
+		local Class   = SelfTbl.ClassData
+		local Lowest  = math.huge
+
+		for I = 1, SelfTbl.GearCount do
+			local Gear = Class:GetGearBounds(SelfTbl, I)
+
+			if Gear > 0 then Lowest = min(Lowest, Gear) end
 		end
 
-		DriveCache.Box = nil -- Torque changes the vehicle's spin
+		return Lowest * abs(SelfTbl.FinalDrive)
+	end
 
-		local Loss = Clamp(((1 - 0.4) / 0.5) * ((SelfTbl.ACF.Health / SelfTbl.ACF.MaxHealth) - 1) + 1, 0.4, 1) -- Internal torque loss from damage
-		local Slop = SelfTbl.Automatic and 0.9 or 1 -- Internal torque loss from inefficiency
-		local ReactTq = 0
-		-- Calculate the ratio of total requested torque versus what's available, and then multiply it by the current gear ratio
-		local AvailTq = 0
-		local GearRatio = SelfTbl.GearRatio
+	--- Ratio of the gear the output turns fastest in.
+	function ENT:GetHighestRatio()
+		local SelfTbl = self:GetTable()
+		local Class   = SelfTbl.ClassData
+		local Highest = 0
 
-		if Torque ~= 0 and GearRatio ~= 0 then
-			AvailTq = min(abs(Torque) / SelfTbl.TotalReqTq, 1) / GearRatio * -(-Torque / abs(Torque)) * Loss * Slop
+		for I = 1, SelfTbl.GearCount do
+			local _, Gear = Class:GetGearBounds(SelfTbl, I)
+
+			Highest = max(Highest, Gear)
 		end
 
-		for Ent, Link in pairs(SelfTbl.ACF_LiveData.GearboxOut) do
-			Link:TransferGearbox(Ent, Link.ReqTq * AvailTq, DeltaTime, MassRatio, FlyRPM)
-			--Ent:Act(Link.ReqTq * AvailTq, DeltaTime, MassRatio)
-		end
+		return Highest * abs(SelfTbl.FinalDrive)
+	end
 
-		local Braking = SelfTbl.Braking
-		local DriverCrewMod = SelfTbl.DriverCrewMod or 1
+	--- @param Torque number
+	--- @param Capped boolean
+	--- @param LeftSlip boolean
+	--- @param RightSlip boolean
+	function ENT:RecordTorque(Torque, Capped, LeftSlip, RightSlip, SelfTbl)
+		SelfTbl = SelfTbl or self:GetTable()
 
-		for Ent, Link in pairs(SelfTbl.ACF_LiveData.Wheels) do
-			-- If the gearbox is braking, always
-			if not Braking or not Link.IsBraking then
-				-- Applied here, not to AvailTq, so gearbox-to-gearbox transfer stays unaffected
-				local WheelTorque = Link.ReqTq * AvailTq * DriverCrewMod
-				ReactTq = ReactTq + WheelTorque
+		SelfTbl.TorqueOutput  = Torque
+		SelfTbl.TotalReqTq    = Torque -- Read by acfTorqueOut
+		SelfTbl.InputCapped   = Capped
+		SelfTbl.LeftSlipping  = LeftSlip
+		SelfTbl.RightSlipping = RightSlip
 
-				Link:TransferWheel(Ent, WheelTorque, DeltaTime)
-				--ActWheel(Link, Ent, WheelTorque, DeltaTime)
-			end
-		end
+		-- Already queued for when the cooldown ends
+		if SelfTbl.OverlayCooldown and SelfTbl.QueueOverlay then return end
 
-		if ReactTq ~= 0 then
-			local BoxPhys = ENTITY.GetPhysicsObject(ENTITY.GetAncestor(self))
-
-			if IsPhysObjValid(BoxPhys) then
-				local RightDir = ENTITY.GetRight(self)
-				VECTOR.Mul(RightDir, Clamp(2 * deg(ReactTq * MassRatio) * DeltaTime, -500000, 500000))
-				PHYSOBJ.ApplyTorqueCenter(BoxPhys, RightDir)
-			end
-		end
-
-		for Effector, Link in pairs(SelfTbl.ACF_LiveData.Effectors) do
-			Link:TransferEffector(Effector, Link.ReqTq * AvailTq * DriverCrewMod, DeltaTime, MassRatio, FlyRPM)
-		end
-
-		SelfTbl.LastActive = Clock.CurTime
+		self:UpdateOverlay()
 	end
 end ----------------------------------------------------
 
 do -- Braking ------------------------------------------
-	local BrakeCache    = {}
-	local AngleVelocity = Vector()
-
-	local function BrakeWheel(Link, Brake)
-		local Phys      = Link.Phys -- Just set by CalcWheel
-		local AntiSpazz = 1
-
-		if not PHYSOBJ.IsMotionEnabled(Phys) then return end -- skipping entirely if its frozen
-
-		if Brake > 100 then
-			local Overshot = abs(Link.LastVel - Link.Vel) > abs(Link.LastVel) -- Overshot the brakes last tick?
-			local Rate     = Overshot and 0.2 or 0.002 -- If we overshot, cut back agressively, if we didn't, add more brakes slowly
-
-			Link.AntiSpazz = (1 - Rate) * Link.AntiSpazz + (Overshot and 0 or Rate) -- Low pass filter on the antispazz
-
-			AntiSpazz = min(Link.AntiSpazz * 10000 / Brake, 1) -- Anti-spazz relative to brake power
-		end
-
-		Link.LastVel = Link.Vel
-
-		VECTOR.Set(AngleVelocity, Link.Axis)
-		VECTOR.Mul(AngleVelocity, -Link.Vel * AntiSpazz * Brake * 0.01)
-
-		PHYSOBJ.AddAngleVelocity(Phys, AngleVelocity)
-	end
-
 	-- Gearboxes that keep braking next tick, which share one timer
 	local Queue, Running, QueueCount = {}, {}, 0
 
@@ -447,30 +293,19 @@ do -- Braking ------------------------------------------
 		end
 	end
 
-	function ENT_ApplyBrakes(self) -- This is just for brakes
+	-- Braking only has to keep the drivetrain stepping, which applies each side's brake torque to its wheels.
+	-- An engine steps its own, but a gearbox without one has nothing else to. The chain runs while Braking is
+	-- set, so relinking, a paste or a repair can't leave Brake set with no brakes working.
+	function ENT_ApplyBrakes(self)
 		local SelfTbl = ENTITY.GetTable(self)
 
-		if SelfTbl.Disabled then return end -- Illegal brakes man
-		if not SelfTbl.Braking then return end -- Kills the whole thing if its not supposed to be running
-		if not next(SelfTbl.ACF_LiveData.Wheels) then return end -- No brakes for the non-wheel users
-		if SelfTbl.LastBrake == Clock.CurTime then return end -- Don't run this twice in a tick
-
-		local _, SelfWorld = GetBoxSpin(BrakeCache, ENTITY.GetAncestor(self))
-		if not SelfWorld then return end -- Fixes an issue I had where deleting a contraption while driving it threw an error
-
-		for Wheel, Link in pairs(SelfTbl.ACF_LiveData.Wheels) do
-			local Brake = Link.Side == 0 and SelfTbl.LBrake or SelfTbl.RBrake
-
-			if Brake > 0 then -- regular ol braking
-				Link.IsBraking = true
-				CalcWheel(self, Link, Wheel, SelfWorld) -- Updating the link velocity
-				BrakeWheel(Link, Brake)
-			else
-				Link.IsBraking = false
-			end
-		end
+		if not SelfTbl.Braking then return end
+		-- Queued once per tick, however often braking starts
+		if SelfTbl.LastBrake == Clock.CurTime then return end
 
 		SelfTbl.LastBrake = Clock.CurTime
+
+		if next(SelfTbl.ACF_LiveData.Wheels) then Drivetrain.Run(self, SelfTbl) end
 
 		if QueueCount == 0 then timer.Simple(Clock.DeltaTime, RunQueue) end
 
@@ -528,10 +363,7 @@ do -- Miscellaneous ------------------------------------
 		for Wheel in pairs(self:ACF_GetUserVar("Wheels") or {}) do
 			self:Unlink(Wheel)
 
-			-- Only when no other gearbox drives it, since a defined axis is shared by all of a wheel's gearboxes
-			if IsValid(Wheel) and Wheel.ACF_TorqueAxis and not next(Wheel.ACF_Gearboxes or {}) then
-				ACF.SetWheelTorqueAxis(Wheel, nil)
-			end
+			ACF.ReleaseWheelTorqueAxis(Wheel)
 		end
 
 		for Gearbox in pairs(self.GearboxIn) do

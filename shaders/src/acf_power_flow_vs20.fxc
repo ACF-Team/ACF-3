@@ -1,0 +1,32 @@
+// Passes each vertex's position and normal on in world space, for acf_power_flow_ps20b
+
+const float4   cEyePosWaterZ : register(c2); // Set by the engine for every vertex shader
+const float4x4 cViewProj     : register(c8);
+const float4x3 cModel0       : register(c58);
+
+struct VS_INPUT
+{
+	float4 vPos    : POSITION;
+	float3 vNormal : NORMAL;
+};
+
+struct VS_OUTPUT
+{
+	float4 vProjPos  : POSITION;
+	float3 vWorldPos : TEXCOORD0;
+	float3 vNormal   : TEXCOORD1;
+	float3 vToEye    : TEXCOORD2;
+};
+
+VS_OUTPUT main(const VS_INPUT v)
+{
+	VS_OUTPUT o;
+	float3 vWorld = mul(float4(v.vPos.xyz, 1.0f), cModel0);
+
+	o.vProjPos  = mul(float4(vWorld, 1.0f), cViewProj);
+	o.vWorldPos = vWorld;
+	o.vNormal   = mul(v.vNormal, (float3x3)cModel0);
+	o.vToEye    = cEyePosWaterZ.xyz - vWorld;
+
+	return o;
+}

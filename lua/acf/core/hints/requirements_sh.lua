@@ -451,8 +451,8 @@ do -- MARK: Link requirements
 
 			return Text
 		end,
-		Help   = "Move the marked entities back into place and link them again. Links break when stretched too far or bent past "
-			.. "the driveshaft angle limit.",
+		Help   = "Move the marked entities back into place and link them again. Links break when stretched too far, bent past "
+			.. "the driveshaft angle limit, or when an update makes them impossible.",
 		Ponder = "acf.tankbasics.drivetrain",
 	}, {
 		Draw = function(Debug, Entity, Data, Life)

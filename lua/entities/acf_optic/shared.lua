@@ -48,5 +48,14 @@ function ENT:ClampLook(Dir)
 	return ACF.ClampToCone(Dir, self:GetNW2Float("ACF_OpticGimbal", 180))
 end
 
-function ENT:LocalToWorldDir(Dir) return (LocalToWorld(Dir, angle_zero, vector_origin, self:GetAngles())) end
-function ENT:WorldToLocalDir(Dir) return (WorldToLocal(Dir, angle_zero, vector_origin, self:GetAngles())) end
+function ENT:LocalToWorldDir(Dir)
+	local Pos = LocalToWorld(Dir, angle_zero, vector_origin, self:GetAngles())
+
+	return Pos
+end
+
+function ENT:WorldToLocalDir(Dir)
+	local Pos = WorldToLocal(Dir, angle_zero, vector_origin, self:GetAngles())
+
+	return Pos
+end

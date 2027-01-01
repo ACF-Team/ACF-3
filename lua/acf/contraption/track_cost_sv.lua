@@ -162,7 +162,9 @@ do	-- Actual cost functions
 		if IsValid(Vehicle) and Vehicle.CFW_GetContraption then
 			local Contraption = Vehicle:CFW_GetContraption()
 			if Contraption then
-				return (CostSystem.CalcCostsFromContraption(Contraption))
+				local Cost = CostSystem.CalcCostsFromContraption(Contraption)
+
+				return Cost
 			end
 		end
 

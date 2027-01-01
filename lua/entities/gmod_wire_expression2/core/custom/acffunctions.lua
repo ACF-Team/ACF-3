@@ -110,9 +110,11 @@ e2function number acfInfoRestricted()
 	return ACF.RestrictInfo and 1 or 0
 end
 
--- Returns the internal torque multiplier
+-- Engines push their listed torque, so this is always 1
+-- ExtPP only accepts letters, digits, spaces and underscores in an attribute message
+[deprecated = "ACF no longer multiplies engine torque and this always returns 1"]
 e2function number acfTorqueMult()
-	return ACF.TorqueMult or 1
+	return 1
 end
 
 __e2setcost(5)
@@ -526,23 +528,13 @@ end
 e2function number entity:acfPowerbandMin()
 	if not IsACFEntity(this) then return 0 end
 	if RestrictInfo(self, this) then return 0 end
-	if not this.PeakMinRPM then return 0 end
-
-	if this.IsElectric and this.IdleRPM then
-		return math.max(this.IdleRPM, this.PeakMinRPM)
-	end
-
-	return this.PeakMinRPM
+	return this.PeakMinRPM or 0
 end
 
 -- Returns the powerband max of an ACF engine
 e2function number entity:acfPowerbandMax()
 	if not IsACFEntity(this) then return 0 end
 	if RestrictInfo(self, this) then return 0 end
-
-	if this.IsElectric and this.LimitRPM then
-		return floor(this.LimitRPM * 0.5)
-	end
 
 	return this.PeakMaxRPM or 0
 end
@@ -661,16 +653,8 @@ e2function number entity:acfInPowerband()
 	if RestrictInfo(self, this) then return 0 end
 	if not this.FlyRPM then return 0 end
 
-	local PowerbandMin
-	local PowerbandMax
-
-	if this.IsElectric then
-		PowerbandMin = this.IdleRPM
-		PowerbandMax = floor((this.LimitRPM or 0) * 0.5)
-	else
-		PowerbandMin = this.PeakMinRPM
-		PowerbandMax = this.PeakMaxRPM
-	end
+	local PowerbandMin = this.PeakMinRPM
+	local PowerbandMax = this.PeakMaxRPM
 
 	if not PowerbandMin then return 0 end
 	if not PowerbandMax then return 0 end
@@ -714,7 +698,7 @@ e2function number entity:acfNumGears()
 	return this.GearCount or 0
 end
 
--- Returns the final ratio for an ACF gearbox
+-- Returns the final ratio for an ACF gearbox, in the legacy format
 e2function number entity:acfFinalRatio()
 	if not IsACFEntity(this) then return 0 end
 	if RestrictInfo(self, this) then return 0 end
@@ -722,7 +706,7 @@ e2function number entity:acfFinalRatio()
 	return this.FinalDrive or 0
 end
 
--- Returns the total ratio (current gear * final) for an ACF gearbox
+-- Returns the total ratio (current gear * final) for an ACF gearbox, in the legacy format
 e2function number entity:acfTotalRatio()
 	if not IsACFEntity(this) then return 0 end
 	if RestrictInfo(self, this) then return 0 end
@@ -764,7 +748,7 @@ e2function number entity:acfInGear()
 	return this.InGear and 1 or 0
 end
 
--- Returns the ratio for a specified gear of an ACF gearbox
+-- Returns the ratio for a specified gear of an ACF gearbox, in the legacy format
 e2function number entity:acfGearRatio(number Gear)
 	if not IsACFEntity(this) then return 0 end
 	if RestrictInfo(self, this) then return 0 end
@@ -773,7 +757,7 @@ e2function number entity:acfGearRatio(number Gear)
 	return this.Gears[floor(Gear)] or 0
 end
 
--- Returns whether a gearbox is using realistic or legacy ratios
+-- Returns whether the wires of a gearbox use realistic ratios. Functions always use legacy ones
 e2function number entity:acfIsRealisticRatio()
 	if not IsACFEntity(this) then return 0 end
 	if RestrictInfo(self, this) then return 0 end
@@ -789,12 +773,14 @@ e2function number entity:acfTorqueOut()
 	return math.min(this.TotalReqTq or 0, this.MaxTorque or 0) / (this.GearRatio or 1)
 end
 
--- Sets the gear ratio of a CVT, set to 0 to use built-in algorithm
+-- Sets the gear ratio of a CVT in the legacy format, set to 0 to use built-in algorithm
 e2function void entity:acfCVTRatio(number Ratio)
 	if not IsACFEntity(this) then return end
 	if not isOwner(self, this) then return end
 
-	this:TriggerInput("CVT Ratio", math.Clamp(Ratio, 0, 1))
+	if not this.CVT then return end
+
+	this:SetCVTRatio(math.Clamp(Ratio, 0, 1))
 end
 
 -- Sets the current gear for an ACF gearbox
@@ -959,14 +945,14 @@ e2function number entity:acfFuelUse()
 	return this.FuelUsage or 0 -- Last tick's burn rate, already per minute
 end
 
--- Returns the peak fuel consumption in liters per minute or kilowatts of an engine at powerband max, for the current fuel type the engine is using
+-- Returns the peak fuel consumption in liters per minute or kilowatts of an engine at peak power, for the
+-- current fuel type the engine is using
 e2function number entity:acfPeakFuelUse()
 	if not IsACFEntity(this) then return 0 end
 	if RestrictInfo(self, this) then return 0 end
-	if not this.GetConsumption then return 0 end
-	if not this.LimitRPM then return 0 end
+	if not this.GetPeakConsumption then return 0 end
 
-	return this:GetConsumption(1, this.LimitRPM) * 60
+	return this:GetPeakConsumption() * 60
 end
 
 __e2setcost(20)

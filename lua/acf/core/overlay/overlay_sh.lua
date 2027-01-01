@@ -392,6 +392,8 @@ do
             self.ElementSlots = {}
             self.NumElements = 0
             self.ReliantStack = {}
+            self.IsDetail = false
+            self.HasDetails = false
 
             self.ChangedSinceLastUpdate = false
         end
@@ -399,12 +401,26 @@ do
         -- Prepares a write to the state.
         function State:Begin()
             self.NumElements = 0
+            self.IsDetail = false
+            self.HasDetails = false
             table.Empty(self.ReliantStack)
         end
 
         -- Ends a write to the state.
         function State:End()
-            -- Currently does nothing, but its a good principle to have this in case its needed later.
+            if not self.HasDetails then return end
+
+            self:SetDetails(false)
+            self:AddElement("DetailsToggle")
+        end
+
+        -- Sets whether the elements added from here on are details, which the simple overlay leaves out.
+        function State:SetDetails(IsDetail)
+            if self.IsDetail == IsDetail then return end
+
+            self.IsDetail = IsDetail
+            self.HasDetails = true
+            self:AddElement("Details", IsDetail)
         end
 
         local function ClearSlot(Slot)

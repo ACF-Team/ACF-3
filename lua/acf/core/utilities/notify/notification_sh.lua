@@ -230,6 +230,14 @@ do
             ACF.OpenWikiArticle(Article)
         end
     end
+
+    do
+        local Dismiss = Notify.RegisterAction("Dismiss")
+
+        function Dismiss.DoClickCL(Context)
+            Context:GetNotifyPanel().StartTime = 0 -- Expired, so the notice list removes it on its next pass
+        end
+    end
 end
 
 -- Some useful helper functions
@@ -242,6 +250,11 @@ do
     function Notify.AddWikiArticleButton(WikiArticle)
         Notify.AddButton("Wiki Article...")
             :WithAction("OpenWiki", WikiArticle)
+    end
+
+    function Notify.AddDismissButton()
+        Notify.AddButton("Dismiss")
+            :WithAction("Dismiss")
     end
 end
 

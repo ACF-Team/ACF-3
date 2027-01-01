@@ -651,7 +651,7 @@ ACF.Entities.RegisterCompatPatch("acf_gearbox", 2026110701, function(Data)
 	UserData.FinalDrive = Invert(UserData.FinalDrive)
 	UserData.Reverse    = Invert(UserData.Reverse)
 
-	-- Keep showing these gearboxes the way their builder saw them, which also keeps wired Ratio outputs unchanged
+	-- Keep their wires in the format their builder saw, so what they are wired to still works
 	UserData.GearboxRealisticRatio = LegacyFlag == nil or not tobool(LegacyFlag)
 end)
 

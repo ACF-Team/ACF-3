@@ -10,7 +10,9 @@ local function SetStatsText(GearboxStats)
 	local Mass, Torque, TorqueRating = ACF.GetGearboxStats(Current.Mass, Current.Scale, Current.MaxTorque)
 	local Cost = ACF.FormatCost(ACF.GetGearboxCost(Current.Group, TorqueRating, Current.GearCount))
 
-	GearboxStats:SetText(StatsText:format(ACF.FormatMass(Mass), TorqueRating * ACF.TorqueMult, Torque * ACF.TorqueMult, Cost))
+	-- Torque is nominal, as engine torque is shown. Efficiency comes last, so translations without it ignore it.
+	GearboxStats:SetText(StatsText:format(ACF.FormatMass(Mass), TorqueRating, Torque, Cost,
+		math.Round(Current.Efficiency * 100)))
 end
 
 local CreateSubMenu
@@ -30,17 +32,24 @@ local function Build(Menu, Contexts)
 
 	local GearboxPanel = Menu:AddPanel("ACF_Panel")
 
-	-- Rebuild the sub-menu whenever the realistic-ratio toggle changes (it changes the ratio limits).
-	function GearboxInverted:OnChange(Value)
-		Ctx:Set("GearboxRealisticRatio", Value)
-
+	local function BuildSubMenu(Value)
+		GearboxInverted:SetChecked(Value)
 		GearboxPanel:ClearTemporal()
 		GearboxPanel:StartTemporal()
 		CreateSubMenu(GearboxPanel, Entries, Value, Ctx)
 		GearboxPanel:EndTemporal()
 	end
 
-	GearboxInverted:SetValue(Ctx:Get("GearboxRealisticRatio") and true or false)
+	function GearboxInverted:OnChange(Value)
+		if ACF.DisableClientData then return BuildSubMenu(Value) end -- A tutorial's menu only shows it
+
+		ACF.SetRealisticRatios(Value)
+	end
+
+	-- It changes the ratio limits. A gearbox's overlay can switch it too
+	hook.Add("ACF_OnRatioFormatChanged", GearboxInverted, function() BuildSubMenu(ACF.UsesRealisticRatios()) end)
+
+	BuildSubMenu(ACF.UsesRealisticRatios())
 end
 
 CreateSubMenu = function(Menu, Entries, UseRealisticRatios, Ctx)
@@ -52,6 +61,7 @@ CreateSubMenu = function(Menu, Entries, UseRealisticRatios, Ctx)
 	local GearboxDesc    = Base:AddLabel()
 	local GearboxPreview = Base:AddModelPreview(nil, true, "Primary")
 	local GearboxStats   = Base:AddLabel()
+	Base:AddHelp("#acf.menu.gearboxes.torque_help")
 	local GearboxScale   = Base:AddSlider("#acf.menu.gearboxes.scale", ACF.GearboxMinSize, ACF.GearboxMaxSize, 2)
 	local GearAmount     = Base:AddSlider("#acf.menu.gearboxes.gear_amount", 3, 10, 0)
 
@@ -78,6 +88,7 @@ CreateSubMenu = function(Menu, Entries, UseRealisticRatios, Ctx)
 		Current.Group     = GearboxClass.Selected
 		Current.Mass      = Data.Mass
 		Current.MaxTorque = Data.MaxTorque
+		Current.Efficiency = Data.Efficiency
 		-- From the saved values, as the sliders are set before their handlers exist. A group may fix its gear
 		-- count.
 		Current.Scale     = Ctx:Get("GearboxScale") or 1

@@ -9,6 +9,7 @@ function ENT:ACF_PostUpdateEntityData()
 	local Mass = self:GetPhysicsObject():GetMass()
 	self:SetSize(self.BaseplateSize)
 	self:GetPhysicsObject():SetMass(Mass)
+	Con.ClearEntityDamping(self) -- The new physics object starts with damping and drag
 
 	local BPTypeInst = self:ACF_GetUserVar("BaseplateType")
 	if BPTypeInst and BPTypeInst.OnInitialize then
@@ -74,10 +75,15 @@ function ENT:ACF_PostSpawn(Owner, _, _, ClientData)
 		end
 	end)
 
+	timer.Create("ACF Baseplate Estimate " .. self:EntIndex(), 3, 0, function()
+		if IsValid(Baseplate) then Baseplate:UpdateVehicleEstimate() end
+	end)
+
 	self:CallOnRemove("ACF_RemovePickupHooks", function()
 		hook.Remove("PhysgunPickup", "ACFBaseplatePickup" .. self:EntIndex())
 		hook.Remove("PhysgunDrop", "ACFBaseplateDrop" .. self:EntIndex())
 		timer.Remove("ACFPhysicalChecks" .. self:EntIndex())
+		timer.Remove("ACF Baseplate Estimate " .. self:EntIndex())
 	end)
 
 	ACF.AugmentedTimer(function(cfg) self:UpdateDriverMod(cfg) end, function() return IsValid(self) end, nil, {MinTime = 0.1, MaxTime = 0.25})
@@ -103,7 +109,9 @@ function ENT:ACF_PostSpawn(Owner, _, _, ClientData)
 	end)
 end
 
-function ENT:PostEntityPaste()
+function ENT:PostEntityPaste(_, _, CreatedEntities)
+	Con.ClearPastedDamping(CreatedEntities)
+
 	if not self:ACF_GetUserVar("AlreadyHasSeat") then return end
 
 	local Owner = self:CPPIGetOwner()

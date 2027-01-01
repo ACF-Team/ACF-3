@@ -16,12 +16,16 @@ local function InitGearbox(Gearbox)
 	WireLib.TriggerOutput(Gearbox, "Max Target RPM", Gearbox.MaxRPM)
 end
 
-Classes.DefineClass("ACF.Gearboxes.CVT", "ACF.Gearboxes.BaseGearbox", function(CLASS)
+Classes.DefineClass("ACF.Gearboxes.CVT", "ACF.Gearboxes.BaseGearbox", function(CLASS, BASE)
 	CLASS.Name		= "CVT"
 	-- Linear in rating, as it gives any engine speed at any road speed and big ones are rare
 	CLASS.Cost		= { Base = 2, PerGear = 0, PerKNm = 1.5, Exponent = 1 }
-	CLASS.LowestRatio = 0.05 -- Lowest gear it picks for itself; a wired ratio goes down to ACF.MinCVTRatioLegacy
+	CLASS.ShiftsItself = true -- Its ratio follows its speed
+	CLASS.Efficiency = 0.87 -- The belt and its clamping pump cost more than an automatic's locked-up gearsets
+	CLASS.LowestRatio = ACF.MinCVTRatioLegacy
 	CLASS.CreateMenu	= ACF.CVTGearboxMenu
+	CLASS.GearRatios	= { Min = 1, Max = 10 } -- A real one overdrives itself, which this leaves to its final drive
+	CLASS.FinalRatios	= { Min = 0.4, Max = 6 }
 	CLASS.Gears = {
 		Min		= 0,
 		Max		= 2,
@@ -31,7 +35,7 @@ Classes.DefineClass("ACF.Gearboxes.CVT", "ACF.Gearboxes.BaseGearbox", function(C
 	CLASS.VerifyData = function(Data)
 		local Min, Max = Data.MinRPM, Data.MaxRPM
 
-		Data.Gears[1] = 0.01
+		Data.Gears[1] = ACF.MinCVTRatioLegacy
 
 		if not Min then
 			Min = ACF.CheckNumber(Data.Gear3, 3000)
@@ -49,7 +53,7 @@ Classes.DefineClass("ACF.Gearboxes.CVT", "ACF.Gearboxes.BaseGearbox", function(C
 		Data.MaxRPM = math.Clamp(Max, Data.MinRPM + 100, 10000)
 	end
 	CLASS.SetupInputs = function(_, List)
-		List[#List + 1] = "CVT Ratio (Manually sets the gear ratio on the gearbox.)"
+		List[#List + 1] = "CVT Ratio (Manually sets the gear ratio on the gearbox.\nIn the legacy format, unless the overlay says its wires use realistic ratios.)"
 	end
 	CLASS.SetupOutputs = function(_, List)
 		local Count = #List
@@ -64,12 +68,73 @@ Classes.DefineClass("ACF.Gearboxes.CVT", "ACF.Gearboxes.BaseGearbox", function(C
 	CLASS.WriteGearOverlay = function(Gearbox, State)
 		local Text    = "%s - %s RPM"
 		local Gears   = Gearbox.Gears
-		local Reverse = ACF.ConvertGearRatio(Gears[2], Gearbox.GearboxRealisticRatio)
 		local Min     = math.Round(Gearbox.MinRPM)
 		local Max     = math.Round(Gearbox.MaxRPM)
 
-		State:AddGearRatio("Reverse Gear", Reverse, "", not Gearbox.GearboxRealisticRatio, true)
+		State:AddGearRatio("Reverse Gear", Gears[2])
 		State:AddKeyValue("Target", Text:format(Min, Max))
+	end
+
+	if SERVER then -- MARK: Drivetrain
+		local Clamp = math.Clamp
+		local abs   = math.abs
+		local sqrt  = math.sqrt
+
+		local RPM_TO_RADS = ACF.RPMToRadS
+
+		function CLASS:OnBuilt(Adapter)
+			Adapter.HeldOutput = false -- Output rpm its engaged outputs last set
+		end
+
+		--- Its ratio follows the speed its engaged outputs turn it at. While they hold, its input tells that best: the
+		--- ground slows the wheels again after every tick, and in a low gear that is enough input rpm to leave the engine
+		--- at its limiter. With none engaged it keeps the output speed they last set, as a free engine revving up would
+		--- otherwise shift it tall and leave it there when they engage again.
+		function CLASS:UpdateGearing(Adapter, Entity, EntTbl)
+			local Gears           = EntTbl.Gears
+			local LockedRPM, Held = Adapter:GetLockedRPM()
+
+			if Held then LockedRPM = Adapter.Input.Omega / RPM_TO_RADS end
+
+			if LockedRPM then
+				Adapter.HeldOutput = LockedRPM * Gears[1]
+			elseif Adapter.HeldOutput and Gears[1] > 0 then
+				LockedRPM = Adapter.HeldOutput / Gears[1]
+			end
+
+			EntTbl.UpdateShift(Entity, EntTbl)
+
+			if EntTbl.Gear ~= 1 then return end
+
+			if EntTbl.CVTRatio > 0 then
+				Gears[1] = EntTbl.CVTRatio
+			else
+				local MinRPM = EntTbl.MinRPM
+				local Range  = EntTbl.MaxRPM - MinRPM
+
+				-- Solves r * (MinRPM + r * Range) = output RPM, so the input runs from MinRPM to MaxRPM as r
+				-- rises. Locked, the input only turns as fast as the ratio sets. A motor driving it backwards
+				-- shifts it alike. Rolling against its drive, it takes its lowest gear to stop that.
+				local InputRPM  = LockedRPM or Adapter.Input.Omega / RPM_TO_RADS
+				local OutputRPM = InputRPM * Adapter:GetDriveSign() < 0 and 0 or abs(InputRPM * Gears[1])
+
+				Gears[1] = Clamp((sqrt(MinRPM * MinRPM + 4 * Range * OutputRPM) - MinRPM) / (2 * Range),
+					self.LowestRatio, 1)
+			end
+
+			local GearRatio = Gears[1] * EntTbl.FinalDrive
+
+			EntTbl.GearRatio = GearRatio
+
+			if EntTbl.LastRatio ~= GearRatio then Entity:SendRatio() end
+		end
+
+		--- Its first gear runs from the lowest it picks for itself, or a wire may set, to the tallest.
+		function CLASS:GetGearBounds(EntTbl, Index)
+			if Index ~= 1 then return BASE.GetGearBounds(self, EntTbl, Index) end
+
+			return self.LowestRatio, ACF.MaxCVTRatioLegacy
+		end
 	end
 end)
 

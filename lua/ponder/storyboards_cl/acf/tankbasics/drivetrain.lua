@@ -1,7 +1,7 @@
 local Storyboard = Ponder.API.NewStoryboard("acf", "tankbasics", "drivetrain")
 Storyboard:WithName("acf.ponder.tankbasics.drivetrain.name")
 Storyboard:WithBaseEntity(nil)
-Storyboard:WithModelIcon("models/engines/v12l.mdl")
+Storyboard:WithModelIcon("models/engines/v12m.mdl")
 Storyboard:WithDescription("acf.ponder.tankbasics.drivetrain.desc")
 Storyboard:WithIndexOrder(99)
 
@@ -44,16 +44,20 @@ Chapter:AddInstruction("ACF.SelectMenuTreeNode", {Name = "MainMenuCPanel", Selec
 Chapter:AddInstruction("ACF.ScrollToMenuPanel", {Name = "MainMenuCPanel", Scroll = "#acf.menu.engines.engine_info"}):DelayByLength()
 
 Chapter:AddDelay(1)
-Chapter:AddInstruction("ACF.SetPanelComboBox", {Name = "MainMenuCPanel", Choice = "V12 Engine"}):DelayByLength()
+Chapter:AddInstruction("ACF.SetPanelComboBox", {Name = "MainMenuCPanel", Choice = "V Engine"}):DelayByLength()
 Chapter:AddDelay(1)
-Chapter:AddInstruction("ACF.SetPanelComboBox", {Name = "MainMenuCPanel", Choice = "21.0L V12 Diesel"}):DelayByLength()
+Chapter:AddInstruction("ACF.SetPanelComboBox", {Name = "MainMenuCPanel", Choice = "V12"}):DelayByLength()
+Chapter:AddDelay(1)
+Chapter:AddInstruction("ACF.SetPanelComboBox", {Name = "MainMenuCPanel", Choice = "Generic Diesel Engine"}):DelayByLength()
+Chapter:AddDelay(1)
+Chapter:AddInstruction("ACF.SetPanelSlider", {Name = "MainMenuCPanel", SliderName = "#acf.menu.engines.displacement", Value = 21}):DelayByLength()
 Chapter:AddDelay(1)
 
 Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.drivetrain.03"}))
 
 Chapter:AddInstruction("PlaceModel", {
     Name = "Engine1",
-    Model = "models/engines/v12l.mdl",
+    Model = "models/engines/v12m.mdl", -- The V12 layout's model
     Position = Vector(96, 0, 0),
     Angles = Angle(0, 0, 0),
 }):DelayByLength()

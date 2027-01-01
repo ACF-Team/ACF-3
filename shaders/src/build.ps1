@@ -13,7 +13,7 @@ Copy-Item (Join-Path $Source "*.fxc") $Work
 
 try {
 	foreach ($File in Get-ChildItem $Work -Filter "*.fxc") {
-		$Version = if ($File.BaseName -like "*_ps20b") { "20b" } else { "30" }
+		$Version = if ($File.BaseName -like "*_ps20b" -or $File.BaseName -like "*_vs20") { "20b" } else { "30" }
 
 		& $ShaderCompile -ver $Version -shaderpath $Work $File.Name
 

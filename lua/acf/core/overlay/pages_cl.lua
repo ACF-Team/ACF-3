@@ -4,10 +4,7 @@
 local Overlay = ACF.Overlay or {}
 ACF.Overlay = Overlay
 
-local HiddenSlots   = {}
-local PageArrows    = {} -- Click areas of this frame's arrows, in screen space once their overlay is placed
-local NumPageArrows = 0
-local FirstArrow    = 1 -- First arrow of the overlay being drawn
+local HiddenSlots = {}
 
 do -- MARK: Paging
 	function Overlay.GetShownPage(Target, Title, Pages)
@@ -19,8 +16,6 @@ do -- MARK: Paging
 	--- Marks the slots of every page but the shown ones as hidden, returns the reused set of them
 	function Overlay.BeginPages(State, Target)
 		local Page, Shown
-
-		FirstArrow = NumPageArrows + 1
 
 		for Idx, ElementSlot in State:IterateElementSlots() do
 			local Marker = Overlay.GetElementType(ElementSlot.Type).PageMarker
@@ -42,64 +37,15 @@ do -- MARK: Paging
 end
 
 do -- MARK: Arrows
-	--- Adds the click area of a page arrow button at X, Y on the slot being rendered, moving Delta pages
-	function Overlay.AddPageArrow(Target, Title, Pages, Delta, X, Y, W, H)
-		if not IsValid(Target) then return end -- Previews draw overlays of no entity
-
-		NumPageArrows = NumPageArrows + 1
-
-		local Arrow = PageArrows[NumPageArrows] or {}
-		PageArrows[NumPageArrows] = Arrow
-
-		Arrow.Target, Arrow.Title, Arrow.Pages, Arrow.Delta = Target, Title, Pages, Delta
-		Arrow.X, Arrow.Y, Arrow.W, Arrow.H = X, Y + Overlay.GetSlotY(), W, H
-	end
-
-	--- Moves the arrows of the overlay just laid out to where it is drawn on screen
-	function Overlay.PlacePageArrows(XScale, YScale)
-		local Offset = Overlay.GetOverlayOffset()
-
-		for I = FirstArrow, NumPageArrows do
-			local Arrow = PageArrows[I]
-
-			Arrow.X, Arrow.Y = Offset.x + Arrow.X * XScale, Offset.y + Arrow.Y * YScale
-			Arrow.W, Arrow.H = Arrow.W * XScale, Arrow.H * YScale
-		end
-	end
-
-	--- Called once per frame before the overlays render
-	function Overlay.ResetPageArrows()
-		NumPageArrows = 0
-	end
-
-	local function PageArrowAt(X, Y)
-		for I = 1, NumPageArrows do
-			local Arrow  = PageArrows[I]
-			local Inside = X >= Arrow.X and X <= Arrow.X + Arrow.W and Y >= Arrow.Y and Y <= Arrow.Y + Arrow.H
-
-			if Inside and IsValid(Arrow.Target) then return Arrow end
-		end
-	end
-
-	-- The context menu frees the cursor, and the overlay stays up while it moves off the entity
-	hook.Add("GUIMousePressed", "ACF_OverlayPageArrows", function(Code)
-		if Code ~= MOUSE_LEFT then return end
-
-		local Arrow = PageArrowAt(gui.MousePos())
-
-		if not Arrow then return end
-
-		local Target = Arrow.Target
-		local Shown  = Overlay.GetShownPage(Target, Arrow.Title, Arrow.Pages)
+	local function TurnPage(Target, Title, Pages, Delta)
+		local Shown = Overlay.GetShownPage(Target, Title, Pages)
 
 		Target.ACF_OverlayPages = Target.ACF_OverlayPages or {}
-		Target.ACF_OverlayPages[Arrow.Title] = (Shown - 1 + Arrow.Delta) % Arrow.Pages + 1
+		Target.ACF_OverlayPages[Title] = (Shown - 1 + Delta) % Pages + 1
+	end
 
-		surface.PlaySound("garrysmod/ui_click.wav")
-	end)
-
-	-- Keeps the click from also reaching the held weapon through the context menu's world clicker
-	hook.Add("PreventScreenClicks", "ACF_OverlayPageArrows", function()
-		if PageArrowAt(gui.MousePos()) then return true end
-	end)
+	--- Adds the click area of a page arrow button at X, Y on the slot being rendered, moving Delta pages
+	function Overlay.AddPageArrow(Target, Title, Pages, Delta, X, Y, W, H)
+		Overlay.AddButton(Target, X, Y, W, H, TurnPage, Title, Pages, Delta)
+	end
 end

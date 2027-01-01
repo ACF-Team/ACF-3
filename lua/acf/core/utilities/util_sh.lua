@@ -223,10 +223,36 @@ do -- Mobility functions
 		return Cost.Base + Cost.PerGear * (Gears or 0) + Cost.PerKNm * (Rating * 1e-3) ^ Cost.Exponent
 	end
 
-	--- Returns the minimum and max gear ratio limits depending on whether realistic ratios are used.
-	function ACF.GetGearRatioLimits(UseRealisticRatios)
-		if UseRealisticRatios then return ACF.MinGearRatio, ACF.MaxGearRatio end
-		return ACF.MinGearRatioLegacy, ACF.MaxGearRatioLegacy
+	--- @param PeakPower number kW
+	--- @param Volume number m^3 of the engine's box
+	--- @return number
+	function ACF.GetEngineCost(PeakPower, Volume)
+		local Density = Volume and Volume > 0 and PeakPower / Volume / ACF.EngineDensityRef or 1
+
+		return ACF.EngineCostRef * (PeakPower / ACF.EnginePowerRef) ^ ACF.EnginePowerExp
+			* Density ^ ACF.EngineDensityExp
+	end
+
+	--- @param Limits table # GearRatios or FinalRatios of a gearbox class
+	--- @param UseRealisticRatios boolean
+	--- @return number # Lowest value for a slider, which is the highest in reverse
+	--- @return number # Highest
+	function ACF.GetGearRatioLimits(Limits, UseRealisticRatios)
+		local Most = UseRealisticRatios and Limits.Max or 1 / Limits.Min
+
+		return -Most, Most
+	end
+
+	--- Brings a stored (legacy) ratio within what a gearbox can have. 0 stays, as that is neutral.
+	--- @param Ratio number
+	--- @param Limits table # GearRatios or FinalRatios of a gearbox class
+	--- @return number
+	function ACF.ClampGearRatio(Ratio, Limits)
+		if Ratio == 0 then return 0 end
+
+		local Size = math.Clamp(math.abs(Ratio), 1 / Limits.Max, 1 / Limits.Min)
+
+		return math.Round(Ratio < 0 and -Size or Size, ACF.GearRatioDecimals)
 	end
 
 	--- Optionally converts a gear ratio to the realistic format of 1/x, and avoids converting 0. Storage

@@ -107,9 +107,27 @@ end
 
 do -- MARK: Mobility hints
 	Register("engine_no_gearbox", {
-		Title  = "No Gearbox",
-		Detail = "This engine is not linked to a gearbox.",
-		Help   = "Link the engine to a gearbox.",
+		Title  = "No Output",
+		Detail = "This engine drives nothing.",
+		Help   = "Link the engine to a gearbox, a wheel or another engine.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
+	Register("engine_weak", {
+		Title  = "Too Weak",
+		Detail = function(Data)
+			return "Engine too weak for this weight, aim for about ~" .. (Data.Power or "?") .. " kW" ..
+				(Data.IsShared and " in total." or ".")
+		end,
+		Help   = "Use a stronger engine/make the vehicle lighter.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
+	Register("engine_stalled", {
+		Title  = "Stalled",
+		Detail = "Stalled under load.",
+		Help   = "A heavy load stalls an engine, such as stopping in gear. Give this engine a launch clutch in the " ..
+			"ACF menu, which slips instead. Without one, open the clutch or shift to neutral to stop.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
@@ -127,12 +145,60 @@ do -- MARK: Mobility hints
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
-	Register("gearbox_overloaded", {
-		Title  = "Overloaded",
+	local function SizingExceeded(Data)
+		return "Rating exceeded by " .. ((Data.Percent or 0) - 100) .. "%"
+	end
+
+	-- Data.Source is the gearbox ahead whose reduction multiplies the most torque into this one
+	local function SizingCause(Data)
+		local Source = Data.Source
+
+		if not IsValid(Source) then return "" end
+
+		return " Gearbox [" .. Source:EntIndex() .. "] multiplies torque by " .. (Data.Multiplier or "?") .. "x."
+	end
+
+	Register("gearbox_undersized", {
+		Title  = "Undersized",
 		Detail = function(Data)
-			return "The load exceeds this gearbox's " .. (Data.Rating or "?") .. " Nm rating " .. (Data.Percent or "?") .. "% of the time, capping delivery."
+			return SizingExceeded(Data) .. ", set scale to " .. (Data.Scale or "?") .. "." .. SizingCause(Data)
 		end,
-		Help   = "Torque past the limit is lost, so increase the gearbox scale, use fewer gears or split the load between more gearboxes.",
+		Help   = "Increase this gearbox's scale, or move the reduction from the gearboxes before it into this gearbox or a later one.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
+	-- No scale is sufficient here, so the detail leaves the scale out
+	Register("gearbox_undersized_max", {
+		Title  = "Undersized at Max Scale",
+		Detail = function(Data)
+			return SizingExceeded(Data) .. " at max scale." .. SizingCause(Data)
+		end,
+		Help   = "Move the reduction from the gearboxes before it into this gearbox or a later one, or split the load between several gearboxes.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
+	Register("gearbox_oversized", {
+		Title  = "Oversized",
+		Detail = function(Data)
+			return "Uses " .. (Data.Percent or "?") .. "% of its rating, scale " .. (Data.Scale or "?") .. " is enough."
+		end,
+		Help   = "Lower its scale to save on mass and cost.",
+		Ponder = "acf.tankbasics.drivetrain",
+	})
+
+	Register("cvt_wrong_target", {
+		Title  = "Wrong Target RPM",
+		Detail = function(Data)
+			local Held = (Data.Low or "?") .. " - " .. (Data.High or "?") .. " RPM"
+
+			if (Data.Speedup or 1) ~= 1 then
+				return "Input turns " .. Data.Speedup .. "x as fast as the engine, holding it at " .. Held .. "."
+			end
+
+			return "Holds the engine at " .. Held .. ", set the target to " .. (Data.PeakMin or "?") .. " - " .. (Data.PeakMax or "?") .. "."
+		end,
+		Help   = "Set this CVT's target RPM to the engine's powerband, and any gearboxes between them to a ratio of 1. " ..
+			"Put the reduction in the gearboxes after the CVT instead.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
@@ -164,6 +230,20 @@ do -- MARK: Mobility hints
 		Detail = "No reverse gear.",
 		Help   = "Give the main gearbox a gear with a negative ratio, or put a gearbox with a negative second " ..
 			"gear, such as a transfer case, between it and the wheels.",
+		Ponder = "acf.tankbasics.baseplates",
+	})
+
+	Register("controller_backward", {
+		Title  = "Drives Backward",
+		Detail = function(Data)
+			local Gearbox = Data.Gearbox
+			local Which   = Data.Count == 1 and IsValid(Gearbox) and "Gearbox [" .. Gearbox:EntIndex() .. "] turns its"
+				or (Data.Count or "Some") .. " gearboxes turn their"
+
+			return Which .. " wheels backward when driving forward."
+		end,
+		Help   = "Change the sign of that gearbox's Final Drive, or turn the gearbox around. Fix My Drivetrain can do this " ..
+			"too, right click an engine or gearbox in the context menu.",
 		Ponder = "acf.tankbasics.baseplates",
 	})
 

@@ -39,14 +39,24 @@ local function Phrase(Text)
 	return language.GetPhrase(Text)
 end
 
+local DrawnBottom, DrawnFrame = 0, 0
+
+--- How far down the screen the instructions reach, 0 when they aren't drawn.
+function ACF.Menu.GetInstructionsBottom()
+	return FrameNumber() - DrawnFrame <= 1 and DrawnBottom or 0
+end
+
 --- Draws a list of instruction lines (each a list of pieces) as a HUD panel.
 function ACF.Menu.DrawInstructions(Instructions)
 	if not Instructions or #Instructions == 0 then return end
 
 	local Gradient = surface.GetTextureID("gui/gradient")
 	local Y = 160
+	local H = #Instructions * 26
 
-	draw.TexturedQuad({ texture = Gradient, x = 0, y = Y, w = ScrW() / 3, h = #Instructions * 26, color = Color(0, 0, 0, 230) })
+	DrawnBottom, DrawnFrame = Y + H, FrameNumber()
+
+	draw.TexturedQuad({ texture = Gradient, x = 0, y = Y, w = ScrW() / 3, h = H, color = Color(0, 0, 0, 230) })
 
 	for I, Instruction in ipairs(Instructions) do
 		local YO = (Y + ((I - 1) * 24)) + 2
@@ -125,7 +135,7 @@ end
 
 --- Instruction lines shown while the player has entities selected for linking (linking mode). These
 --- replace the page's normal lines so the HUD reflects the select-then-link hand-off.
-function ACF.Menu.BuildLinkInstructions(Count, HasGearbox)
+function ACF.Menu.BuildLinkInstructions(Count, HasDriver)
 	local Noun = Count == 1 and "entity" or "entities"
 
 	local Lines = {
@@ -135,7 +145,7 @@ function ACF.Menu.BuildLinkInstructions(Count, HasGearbox)
 		{ { Type = IPTYPE_ICON, Icon = "cancel" },             { Type = IPTYPE_TEXT, Text = "Aim at the world to clear the selection" } },
 	}
 
-	if HasGearbox then
+	if HasDriver then
 		table.insert(Lines, 2, { { Type = IPTYPE_INPUT, Combo = { "ALT", "rmb" } }, { Type = IPTYPE_TEXT, Text = "Link a wheel along the direction you're facing (hold ALT to preview)" } })	end
 
 	return Lines
@@ -157,7 +167,7 @@ function ACF.Menu.GetHUDInstructions()
 
 	local Count = ACF.Menu.LinkSelected or 0
 	if Count > 0 and PageSupportsLink(Page) then
-		return ACF.Menu.BuildLinkInstructions(Count, next(ACF.Menu.LinkGearboxes) ~= nil)
+		return ACF.Menu.BuildLinkInstructions(Count, next(ACF.Menu.LinkDrivers) ~= nil)
 	end
 
 	return ACF.Menu.ActiveInstructions

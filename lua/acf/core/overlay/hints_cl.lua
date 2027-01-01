@@ -5,6 +5,9 @@ ACF.Overlay = Overlay
 local INLINE_W     = 340
 local INLINE_GAP   = 2
 local EXPAND_SPEED = 6
+local PONDER_TEXT  = "Explain this in Ponder"
+local WIKI_TEXT    = "Open the wiki page"
+local BUTTON_GAP   = 4
 local FOOTER_SLOT  = 1024 -- Past any real element slot, so the footer gets its own slot cache
 
 local TAP_PERIOD   = 1.8 -- Seconds between taps of the footer key
@@ -68,12 +71,56 @@ local function Wrap(Text, Font, Width)
 	return Lines
 end
 
--- Names where to read more about a diagnostic, its Ponder storyboard when Ponder is installed or its wiki article
-local function GetPointer(Def)
-	local Storyboard = Def.Ponder and Ponder and Ponder.API.RegisteredStoryboards[Def.Ponder]
+local function HasStoryboard(Def)
+	return Def.Ponder and Ponder and Ponder.API.RegisteredStoryboards[Def.Ponder] ~= nil
+end
 
-	if Storyboard then return "More in the \"" .. Storyboard.Name .. "\" Ponder." end
-	if Def.Wiki then return "More in the wiki: " .. Def.Wiki .. "." end
+local function OpenPonder(_, Storyboard)
+	Ponder.Open(Storyboard)
+end
+
+local function OpenWiki(_, Article)
+	ACF.OpenWikiArticle(Article)
+end
+
+local function GetButtonSize(Text)
+	local W, H = Overlay.GetTextSize(Overlay.BOLD_TEXT_FONT, Text)
+
+	return W + 24, H + 6
+end
+
+local function RenderButton(Target, Text, X, Y, Alpha, OnClick, Argument)
+	local W, H = GetButtonSize(Text)
+
+	Overlay.DrawRect(X, Y, W, H, NextColor(Overlay.COLOR_SECONDARY_COLOR, Alpha))
+	Overlay.DrawOutlinedRect(X, Y, W, H, NextColor(Overlay.COLOR_PRIMARY_COLOR, Alpha), 1)
+	Overlay.SimpleText(Text, Overlay.BOLD_TEXT_FONT, X + W / 2, Y + 3, NextColor(Overlay.COLOR_TEXT, Alpha), TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+	Overlay.AddButton(Target, X, Y, W, H, OnClick, Argument)
+end
+
+-- Where to read more about a diagnostic. Sits under the help text and opens with it
+local function RenderHelpButtons(Target, Def)
+	if Expand == 0 then return end
+
+	local HasPonder, HasWiki = HasStoryboard(Def), Def.Wiki ~= nil
+	if not HasPonder and not HasWiki then return end
+
+	local PonderW, H = GetButtonSize(PONDER_TEXT)
+	local WikiW      = GetButtonSize(WIKI_TEXT)
+	local Width      = (HasPonder and PonderW or 0) + (HasWiki and WikiW or 0) + (HasPonder and HasWiki and BUTTON_GAP or 0)
+	local Ease       = math.ease.OutCubic(Expand)
+	local _, Bottom  = Overlay.GetSlotSize()
+	local X, Y       = -Width / 2, Bottom + BUTTON_GAP
+
+	if HasPonder then
+		RenderButton(Target, PONDER_TEXT, X, Y, Ease, OpenPonder, Def.Ponder)
+
+		X = X + PonderW + BUTTON_GAP
+	end
+
+	if HasWiki then RenderButton(Target, WIKI_TEXT, X, Y, Ease, OpenWiki, Def.Wiki) end
+
+	Overlay.AppendSlotSize(Width, Bottom + (BUTTON_GAP + H) * Ease)
 end
 
 --- Called by an element after laying out its own content.
@@ -104,13 +151,13 @@ function Overlay.RenderInlineHelp(Text, LabelW, LabelH)
 end
 
 -- Called by the Warning and Error elements after their label, with the help of the diagnostic they show
-function Overlay.RenderHelp(Slot, LabelW, LabelH)
+function Overlay.RenderHelp(Target, Slot, LabelW, LabelH)
 	local Def = ACF.Diagnostics.GetHelp(Slot:GetElementData(2))
 	if not Def then return end
 
-	local Pointer = GetPointer(Def)
+	Overlay.RenderInlineHelp(Def.Help, LabelW, LabelH)
 
-	Overlay.RenderInlineHelp(Pointer and Def.Help .. " " .. Pointer or Def.Help, LabelW, LabelH)
+	RenderHelpButtons(Target, Def)
 end
 
 -- How far the footer key is pushed down, 0 to 1: a short tap every TAP_PERIOD, held down while the help is open

@@ -15,6 +15,8 @@ Classes.DefineClass("ACF.Gearboxes.Clutch", "ACF.Gearboxes.BaseGearbox", functio
 	-- Simple enough to stay cheap at any size
 	CLASS.Cost      = ACF.GearSetCost
 	CLASS.CreateMenu	= ACF.ManualGearboxMenu
+	CLASS.GearRatios	= { Min = 1, Max = 1 }
+	CLASS.FinalRatios	= { Min = 1, Max = 1 }
 	CLASS.Gears = {
 		Min	= 0,
 		Max	= 1,

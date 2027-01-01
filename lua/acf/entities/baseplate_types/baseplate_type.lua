@@ -3,6 +3,8 @@ local LastBaseplateExplosions     = {}
 local TIME_BETWEEN_HE_EXPLOSIONS  = 10
 
 ACF.Classes.DefineClass("ACF.Baseplates.BaseplateType", function(CLASS)
+	CLASS.Flies = false -- Whether it is built to fly, with drag its builder sets and no use for ground figures
+
 	function CLASS.BP_PhysicsCollideExplosion(Entity, Data)
 		local CanExplode = hook.Run("ACF_PreExplodeBaseplate", Entity)
 		if not CanExplode then return end

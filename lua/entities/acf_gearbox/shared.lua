@@ -13,7 +13,11 @@ ACF.Entities.AutoRegister(2026091001, function(CLASS)
 	MENU_FIELD("Number",  "MinRPM",                {Title = "#acf.menu.fields.acf_gearbox.min_rpm", Min = 1, Max = 9900, Default = 3000, Decimals = 0})
 	MENU_FIELD("Number",  "MaxRPM",                {Title = "#acf.menu.fields.acf_gearbox.max_rpm", Min = 1, Max = 10000, Default = 5000, Decimals = 0})
 	MENU_FIELD("Boolean", "DualClutch",            {Title = "#acf.menu.fields.acf_gearbox.dual_clutch", Default = false})
-	MENU_FIELD("Boolean", "GearboxRealisticRatio", {Title = "#acf.menu.fields.acf_gearbox.gearbox_realistic_ratio", Default = false})
+	-- Differentials only: 1 open, 0 locked. Also for differentials saved without it, as cars turn better with it open
+	MENU_FIELD("Number",  "DiffSlip",              {Title = "#acf.menu.fields.acf_gearbox.diff_slip", Min = 0, Max = 1, Default = 1, Decimals = 2})
+	-- Whether its wires use realistic ratios. Only gearboxes from before every new one used legacy ratios do, for what
+	-- they are wired to. Not in the menu, so updating them keeps it
+	FIELD("Boolean", "GearboxRealisticRatio", {Default = false})
 	LINKED_ENTITY_ARRAY_FIELD("Wheels")
 	LINKED_ENTITY_ARRAY_FIELD("GearboxOut", {AcceptableClasses = {acf_gearbox = true}})
 	LINKED_ENTITY_ARRAY_FIELD("Effectors")
@@ -37,7 +41,7 @@ ENT.ACF_StaticWireInputs = {
 
 ENT.ACF_StaticWireOutputs = {
 	"Current Gear (Returns the gear currently in use.)",
-	"Ratio (Returns the current gear ratio, based on the current gear and final drive.)",
+	"Ratio (Returns the current gear ratio, based on the current gear and final drive.\nIn the legacy format, unless the overlay says its wires use realistic ratios.)",
 	"Entity (The gearbox itself.) [ENTITY]",
 }
 

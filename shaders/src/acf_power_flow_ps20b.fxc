@@ -1,0 +1,28 @@
+// Light running through a drivetrain part, from where power enters it to where it leaves
+
+const float4 cInput  : register(c0); // Where power enters in xyz, where the light is in w: 0 there and 1 at the outputs
+const float4 cLeft   : register(c1); // An output in xyz, opacity in w
+const float4 cRight  : register(c2); // The other output in xyz, opacity without the light in w
+const float4 cColor  : register(c3); // Color in xyz, radius in w for a part that spreads it evenly instead, such as a wheel
+
+struct PS_INPUT
+{
+	float3 vWorldPos : TEXCOORD0;
+	float3 vNormal   : TEXCOORD1;
+	float3 vToEye    : TEXCOORD2;
+};
+
+float4 main(const PS_INPUT i) : COLOR
+{
+	float fIn    = distance(i.vWorldPos, cInput.xyz);
+	float fOut   = min(distance(i.vWorldPos, cLeft.xyz), distance(i.vWorldPos, cRight.xyz));
+	float fAlong = cColor.w > 0.0f ? fIn / max(cColor.w, 0.001f) : fIn / (fIn + fOut + 0.001f);
+	float fPast  = cInput.w - fAlong; // How long ago the light was here
+	float fLight = fPast < 0.0f ? saturate(1.0f + fPast * 6.0f) : saturate(1.0f - fPast * 0.45f);
+	float fRim   = 1.0f - abs(dot(normalize(i.vNormal), normalize(i.vToEye)));
+
+	fLight *= fLight;
+	fRim   *= fRim * fRim;
+
+	return float4(lerp(cColor.xyz, 1.0f, fLight * 0.6f), saturate(cRight.w + fLight * 0.5f + fRim * 0.35f) * cLeft.w);
+}
