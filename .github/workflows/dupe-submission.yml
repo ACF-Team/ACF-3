@@ -1,0 +1,94 @@
+name: Dupe Submission
+
+# Turns the zip from the wiki's submission page into a pull request. GitHub only runs this from the default branch
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+permissions: {}
+
+concurrency: dupe-submission-${{ github.event.issue.number }}
+
+jobs:
+  # Opens the untrusted zip, so it gets no write access
+  check:
+    if: github.repository == 'ACF-Team/ACF-3' && startsWith(github.event.issue.title, '[Dupe Submission]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: dev
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Check the submission
+        env:
+          ISSUE: ${{ github.event.issue.number }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          AUTHOR: ${{ github.event.issue.user.login }}
+          ASSOCIATION: ${{ github.event.issue.author_association }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          pip install --quiet pillow==11.0.0
+          python .github/dupesubmit/from_issue.py "$RUNNER_TEMP/out"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dupe-submission
+          path: ${{ runner.temp }}/out
+
+  # Opens or updates the issue's pull request, or replies with what's wrong
+  submit:
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    env:
+      BRANCH: bot/dupe-submission-${{ github.event.issue.number }}
+      ISSUE: ${{ github.event.issue.number }}
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: dev
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: dupe-submission
+          path: ${{ runner.temp }}/out
+
+      - name: Open a pull request or reply
+        run: |
+          OUT="$RUNNER_TEMP/out"
+          if [ ! -f "$OUT/changes.patch" ]; then
+            gh issue comment "$ISSUE" --body-file "$OUT/message.md"
+            exit 0
+          fi
+
+          git apply --index --whitespace=nowarn --include='data_static/acf_public_dupes/*' --include='materials/acf_public_dupes/*' "$OUT/changes.patch"
+          pack="$(git diff --cached --name-only | sed -nE 's|.*/acf_public_dupes/([a-z0-9_-]+)/.*|\1|p' | sort -u | paste -sd ' ')"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git commit --quiet -F "$OUT/commit.txt"
+          git push --force origin "$BRANCH"
+
+          url="$(gh pr list --head "$BRANCH" --state open --json url --jq '.[].url')"
+          if [ -n "$url" ]; then
+            gh pr edit "$url" --body-file "$OUT/message.md"
+            gh issue comment "$ISSUE" --body "Updated $url with the new zip."
+          else
+            url="$(gh pr create --base dev --head "$BRANCH" --title "Update public dupes: $pack" --body-file "$OUT/message.md")"
+            gh issue close "$ISSUE" --comment "Thanks! Your dupes are waiting for review in $url. To change something, edit this issue and replace the zip."
+          fi
