@@ -66,7 +66,7 @@ local function DisableContraption(Player, Ent, Call)
 end
 
 local function PreCheck()
-    if not ACF.LegalityDetours then return true end
+    if not ACF.EnforceChipRules then return true end
 end
 
 local function IsOnACFContraption(Ent)

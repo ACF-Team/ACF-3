@@ -9,7 +9,7 @@ end
 
 -- Purpose: Hook into all lethals pre-fire, check valid parent state
 hook.Add("ACF_PreFireWeapon", "ACF_PreventBadParentChain", function(Ent)
-    if not ACF.LegalChecks or ACF.AllowArbitraryParents or ACF.IsParentChainStateOK(Ent) then return end
+    if not ACF.EnforceBuildRules or ACF.IsParentChainStateOK(Ent) then return end
 
     ACF.Legality.Report(Ent, "parent_chain")
 

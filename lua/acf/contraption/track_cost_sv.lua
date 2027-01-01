@@ -270,7 +270,7 @@ do -- Cost limit enforcement
 		if not Setting then return end
 
 		local CostLimit = ACF[Setting]
-		if CostLimit == 0 then return end
+		if not ACF.EnforceLimits or CostLimit == 0 then return end
 
 		if TypeID == "ACF.Baseplates.Aircraft" and Contraption.ACF_UsedApplyForce then
 			CostSystem.GetAircraftArmorInfo(Contraption)

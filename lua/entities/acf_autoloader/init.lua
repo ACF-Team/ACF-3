@@ -110,7 +110,7 @@ end)
 
 ACF.RegisterClassLinkCheck("acf_autoloader", "acf_ammo", function(This, Ammo)
 	if Ammo:GetPos():DistToSqr(This:GetPos()) > MaxDistance then return false, "This crate is too far from the autoloader." end
-	if not ACF.AllowArbitraryParents and Ammo:GetParent() ~= This:GetParent() then return false, "Autoloader and ammo must share the same parent." end
+	if ACF.EnforceBuildRules and Ammo:GetParent() ~= This:GetParent() then return false, "Autoloader and ammo must share the same parent." end
 
 	local BulletData = Ammo.SlotBulletData or Ammo.BulletData -- The biggest kind of round in the crate
 	local Caliber = BulletData.CaseDiameter -- Necked cases are wider than their bore, so the case is what has to fit
@@ -192,7 +192,7 @@ function ENT:GetReloadEffAuto(Gun, Ammo)
 	-- ...but ram shells in the same direction the gun fires them
 	local RamAngle = math.deg(math.acos(math.Clamp(self:GetForward():Dot(GunForward), -1, 1)))
 	local GunArmAngle = PositionAngle + RamAngle
-	local GunArmAngleAligned = GunArmAngle < ACF.AutoloaderMaxAngleDiff
+	local GunArmAngleAligned = not ACF.EnforceRequirements or GunArmAngle < ACF.AutoloaderMaxAngleDiff
 	self:SetRequirement("autoloader_breech_alignment", GunArmAngleAligned,
 		{ Angle = math.Round(GunArmAngle), Limit = ACF.AutoloaderMaxAngleDiff, Weapon = Gun })
 
@@ -206,14 +206,14 @@ function ENT:GetReloadEffAuto(Gun, Ammo)
 	TraceConfig.start = AutoloaderPos
 	TraceConfig.endpos = BreechPos
 	local TraceResult = TraceLine(TraceConfig)
-	self:SetRequirement("autoloader_path_breech", not TraceResult.Hit,
+	self:SetRequirement("autoloader_path_breech", not (ACF.EnforceRequirements and TraceResult.Hit),
 		TraceResult.Hit and { Blocker = TraceResult.Entity, HitPos = self:WorldToLocal(TraceResult.HitPos), Target = Gun })
 
 	-- Check LOS from arm to ammo is unobstructed
 	TraceConfig.start = AutoloaderPos
 	TraceConfig.endpos = AmmoPos
 	TraceResult = TraceLine(TraceConfig)
-	self:SetRequirement("autoloader_path_ammo", not TraceResult.Hit,
+	self:SetRequirement("autoloader_path_ammo", not (ACF.EnforceRequirements and TraceResult.Hit),
 		TraceResult.Hit and { Blocker = TraceResult.Entity, HitPos = self:WorldToLocal(TraceResult.HitPos), Target = Ammo })
 
 	ACF.Hints.Set(self, "autoloader_mount_points", Gun.IsACFRack and table.Count(Gun.MountPoints) ~= 1)

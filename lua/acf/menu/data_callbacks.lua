@@ -13,6 +13,8 @@ function ACF.__OnDefinedSetting(Key, Default, TextWhenChanged, Callback)
 
 		ACF[Key] = Value
 
+		hook.Run("ACF_OnSettingChanged", Key, Value)
+
 		if CLIENT and not IsValid(Player) then return end
 
 		if TextWhenChanged then

@@ -7,7 +7,7 @@ ACF.Mobility.Fuel = Fuel
 
 --- Flags an engine that has no tank linked while the server requires fuel.
 function Fuel.Refresh(Engine)
-	local Missing = ACF.RequireFuel and not next(Engine.ACF_LiveData.FuelTanks)
+	local Missing = ACF.EnforceRequirements and not next(Engine.ACF_LiveData.FuelTanks)
 
 	Engine:SetRequirement("engine_no_fuel", not Missing)
 end

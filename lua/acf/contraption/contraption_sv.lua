@@ -476,7 +476,7 @@ do -- ASSUMING DIRECT CONTROL
 
 	-- If allowed, will remove existing makespherical dupe modifiers on ACF entities
 	hook.Add("OnEntityCreated", "ACF Exploitables Stubbing", function(Entity)
-		if not ACF.LegalChecks then return end
+		if not ACF.EnforceBuildRules then return end
 		if not IsValid(Entity) then return end
 		if not Entity.IsACFEntity then return end
 
@@ -486,7 +486,7 @@ do -- ASSUMING DIRECT CONTROL
 
 	-- This, if allowed, will prevent physical clips from happening on ACF entities, except for procedural armor
 	hook.Add("ProperClippingCanPhysicsClip", "ACF Block PhysicsClip", function(Entity)
-		if not ACF.LegalChecks then return true end
+		if not ACF.EnforceBuildRules then return true end
 		if Entity.IsACFArmor then return true end
 		if Entity.IsACFEntity then return false end
 	end)
@@ -494,7 +494,7 @@ do -- ASSUMING DIRECT CONTROL
 	-- This, if allowed, will prevent ImprovedClipping (e.g. via its E2 functions) from putting clips on any ACF entities, except for procedural armor
 	-- and entities that allow it (ACF_Clippable)
 	hook.Add("ImprovedClipping_CanClip", "ACF Block ImprovedClipping", function(Entity)
-		if not ACF.LegalChecks then return end
+		if not ACF.EnforceBuildRules then return end
 		if Entity.IsACFArmor or Entity.ACF_Clippable then return end
 		if Entity.IsACFEntity then return false end
 	end)
@@ -503,7 +503,7 @@ do -- ASSUMING DIRECT CONTROL
 	-- This, if allowed, will block ProperClipping/ImprovedClipping from putting clips on any ACF entities, except for procedural armor
 	-- ACF_Clippable entities may only take ImprovedClipping
 	hook.Add("CanTool", "ACF Block ProperClipping", function(_, Trace, Tool)
-		if not ACF.LegalChecks then return end
+		if not ACF.EnforceBuildRules then return end
 
 		if not BlockedTools[Tool] then return end
 
@@ -607,10 +607,10 @@ do -- ASSUMING DIRECT CONTROL
 				return IsVehicle(self)
 			end
 
-			-- All of these should prevent the relevant functions from occurring on ACF entities, but only if LegalChecks are enabled
+			-- All of these should prevent the relevant functions from occurring on ACF entities, but only if build rules are enforced
 			-- Will also call ACF.CheckLegal at the same time as preventing the function usage, because likely something else is amiss
 			function ENT:PhysicsInitSphere(...)
-				if self.IsACFEntity and ACF.LegalChecks then ACF.CheckLegal(self) return false end
+				if self.IsACFEntity and ACF.EnforceBuildRules then ACF.CheckLegal(self) return false end
 
 				self._IsSpherical	= true
 
@@ -618,19 +618,19 @@ do -- ASSUMING DIRECT CONTROL
 			end
 
 			function ENT:SetCollisionBounds(...)
-				if self.IsACFEntity and ACF.LegalChecks then ACF.CheckLegal(self) return end
+				if self.IsACFEntity and ACF.EnforceBuildRules then ACF.CheckLegal(self) return end
 
 				SetCollisionBounds(self, ...)
 			end
 
 			function ENT:SetCollisionGroup(Group)
-				if self.IsACFEntity and ACF.LegalChecks and (BlockedGroups[Group] == true) then ACF.CheckLegal(self) return end
+				if self.IsACFEntity and ACF.EnforceBuildRules and (BlockedGroups[Group] == true) then ACF.CheckLegal(self) return end
 
 				SetCollisionGroup(self, Group)
 			end
 
 			function ENT:SetNoDraw(...)
-				if self.IsACFEntity and ACF.LegalChecks then ACF.CheckLegal(self) return end
+				if self.IsACFEntity and ACF.EnforceBuildRules then ACF.CheckLegal(self) return end
 
 				SetNoDraw(self, ...)
 			end
@@ -638,7 +638,7 @@ do -- ASSUMING DIRECT CONTROL
 			function ENT:SetNotSolid(...)
 				-- NOTE: Slight delay added to this check in order to account for baseplate conversion otherwise failing
 				if not IsValid(self) then return end
-				if self.IsACFEntity and ACF.LegalChecks then
+				if self.IsACFEntity and ACF.EnforceBuildRules then
 					timer.Simple(0, function() if not IsValid(self) then return end ACF.CheckLegal(self) end)
 				end
 

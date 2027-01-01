@@ -26,22 +26,19 @@ do
 	-- standard for a specific type; see ACF.BooleanDataCallback, FloatDataCallback, etc for examples of how that
 	-- behavior works.
 
-	-- UnrestrictedValue denotes the value that should be used if restrictions are removed.
-
-	function ACF.DefineSetting(Key, Default, TextWhenChanged, Callback, UnrestrictedValue)
+	function ACF.DefineSetting(Key, Default, TextWhenChanged, Callback)
 		ACF[Key] = Default
 
 		SettingData.Key             = Key
 		SettingData.Default         = Default
 		SettingData.TextWhenChanged = TextWhenChanged
 		SettingData.Callback        = Callback
-		SettingData.UnrestrictedValue = UnrestrictedValue
 
 		ACF.__DefinedSettings[Key]  = SettingData
 		SettingData                 = {}
 
 		if ACF.__OnDefinedSetting then
-			ACF.__OnDefinedSetting(Key, Default, TextWhenChanged, Callback, UnrestrictedValue)
+			ACF.__OnDefinedSetting(Key, Default, TextWhenChanged, Callback)
 		end
 	end
 
@@ -120,21 +117,23 @@ do -- ACF global vars
 	ACF.ModelData            = ACF.ModelData or { Models = {} }
 
 	-- General Settings
+	ACF.MaxDriveshaftAngle = 85 -- Max deviation of a driveshaft from its input and output directions, 180 when build rules are off
+	ACF.MaxArmorVolumeAir  = 44000 -- Aircraft armor volume budget, 0 (no limit) when vehicle limits are off
+
+	-- Restriction categories, every new restriction belongs to one so servers that turned it off are unaffected
+	ACF.DefineSetting("EnforceBuildRules",    true,   "Build rule restrictions have been %s.", ACF.BooleanDataCallback(function(Value) ACF.MaxDriveshaftAngle = Value and 85 or 180 end))
+	ACF.DefineSetting("EnforceChipRules",     true,   "Chip and tool restrictions have been %s.", ACF.BooleanDataCallback())
+	ACF.DefineSetting("EnforceRequirements",  true,   "Crew, fuel and player requirements have been %s.", ACF.BooleanDataCallback(function(Value) ACF.CrewFallbackCoef = Value and 0.1 or 1 end))
+	ACF.DefineSetting("EnforceLimits",        true,   "Vehicle limits have been %s.", ACF.BooleanDataCallback(function(Value) ACF.MaxArmorVolumeAir = Value and 44000 or 0 end))
+
 	ACF.DefineSetting("AllowAdminData",       false,  "Admin server data access has been %s.", ACF.BooleanDataCallback())
-	ACF.DefineSetting("RestrictInfo",         true,   "Entity information restrictions have been %s.", ACF.BooleanDataCallback())
-	ACF.DefineSetting("LegalChecks",          true,   "Legality checks for ACF entities has been %s.", ACF.BooleanDataCallback(), false)
-	ACF.DefineSetting("NameAndShame",         true,   "Console messages for failed legality checks have been %s.", ACF.BooleanDataCallback(), false)
-	ACF.DefineSetting("CostLimitGround",      500,    "Ground vehicle cost limit has been set to %s.", ACF.FloatDataCallback(0, 5000, 0), 0)
-	ACF.DefineSetting("CostLimitAir",         200,    "Aircraft cost limit has been set to %s.", ACF.FloatDataCallback(0, 2000, 0), 0)
-	ACF.DefineSetting("MaxArmorVolumeAir",    44000,  "Aircraft max armor volume has been set to %s.", ACF.FloatDataCallback(0, 100000, 0), 0)
-	ACF.DefineSetting("VehicleLegalChecks",   true,   "Legality checks for vehicles has been %s.", ACF.BooleanDataCallback(), false)
-	ACF.DefineSetting("LegalityDetours",      true,   "Legality detours have been %s.", ACF.BooleanDataCallback(), false)
-	ACF.DefineSetting("AllowWireFLIR",        false,  "Wiremod FLIR has been %s.", ACF.BooleanDataCallback(), true)
+	ACF.DefineSetting("NameAndShame",         true,   "Console messages for failed legality checks have been %s.", ACF.BooleanDataCallback())
+	ACF.DefineSetting("CostLimitGround",      500,    "Ground vehicle cost limit has been set to %s.", ACF.FloatDataCallback(0, 5000, 0))
+	ACF.DefineSetting("CostLimitAir",         200,    "Aircraft cost limit has been set to %s.", ACF.FloatDataCallback(0, 2000, 0))
 
 	ACF.DefineSetting("GunsCanFire",          true,   "Gunfire has been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("GunsCanSmoke",         true,   "Gun sounds and particles have been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("RacksCanFire",         true,   "Missile racks have been %s.", ACF.BooleanDataCallback())
-	ACF.DefineSetting("RequireFuel",          true,   "Engine fuel requirements have been %s.", ACF.BooleanDataCallback(), false)
 	ACF.DefineSetting("AllowBaseplateDamage", false,  "Non-ACF damage while driving baseplates has been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("SquishyDamageMult",    1,      "Player/NPC damage multiplier has been set to a factor of %.2f.", ACF.FloatDataCallback(0.1, 2, 2))
 
@@ -155,11 +154,8 @@ do -- ACF global vars
 	ACF.DefineSetting("KEPush",               true,   "Kinetic energy entity pushing has been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("RecoilPush",           true,   "Recoil entity pushing has been %s.", ACF.BooleanDataCallback())
 
-	ACF.DefineSetting("AllowFunEnts",              true,     "Fun Entities have been %s.", ACF.BooleanDataCallback(), true)
-	ACF.DefineSetting("AllowArbitraryParents",     false,    "Arbitrary parenting has been %s.", ACF.BooleanDataCallback(), true)
-	ACF.DefineSetting("AllowDynamicLinking",       false,    "Dynamic ACF linking has been %s.", ACF.BooleanDataCallback(), true)
-	ACF.DefineSetting("LethalEntityPlayerChecks",  true,     "Lethal entity player checks have been %s.", ACF.BooleanDataCallback(), false)
-	ACF.DefineSetting("ShowFunMenu",               true,     "The Fun Entities menu option has been %s.", ACF.BooleanDataCallback(), true)
+	ACF.DefineSetting("AllowFunEnts",              true,     "Fun Entities have been %s.", ACF.BooleanDataCallback())
+	ACF.DefineSetting("ShowFunMenu",               true,     "The Fun Entities menu option has been %s.", ACF.BooleanDataCallback())
 
 	ACF.DefineSetting("WorkshopContent",      true,   "Workshop content downloading has been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("WorkshopExtras",       false,  "Extra Workshop content downloading has been %s.", ACF.BooleanDataCallback())
@@ -170,9 +166,6 @@ do -- ACF global vars
 
 	ACF.DefineSetting("EnableSafezones",      true,   "Safezones have been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("NoclipOutsideZones",   true,   "Noclipping outside safezones has been %s.", ACF.BooleanDataCallback())
-
-	-- The deviation of the input direction from the shaft + the output direction from the shaft cannot exceed this
-	ACF.DefineSetting("MaxDriveshaftAngle",   85,    nil, ACF.FloatDataCallback(85, 180, 0), 360)
 
 	ACF.DefineSetting("EnableKillFeedCost",   true,   "Kill feed cost display has been %s.", ACF.BooleanDataCallback())
 	ACF.DefineSetting("KillLogFlushInterval", 30,    "Kill log disk-write interval has been set to %s seconds.", ACF.FloatDataCallback(15, 600, 0))
@@ -387,9 +380,7 @@ do -- ACF global vars
 
 	-- Crew
 	-- Total efficiency = clamp(CommanderEff * CommanderCoef + SelfEff * SelfCoef, FallBackCoef, 1)
-	ACF.CrewFallbackCoef = 0.1 -- Minimum possible efficiency, becomes 1 when crew is not required
-	ACF.DefineSetting("CrewRequired", true, "Crew requirement has been %s.", ACF.BooleanDataCallback(function(Value) ACF.CrewFallbackCoef = Value and 0.1 or 1 end), false)
-	ACF.DefineSetting("CrewMoraleDeathEnabled", true, "Morale deaths have been %s.", ACF.BooleanDataCallback(), false)
+	ACF.CrewFallbackCoef = 0.1 -- Minimum possible efficiency, becomes 1 when requirements are off
 	ACF.CrewCommanderCoef 	= 0.3	-- Portion of a crew's efficiency the commander provides
 	ACF.CrewSelfCoef 		= 1.0	-- Portion of a crew's efficiency they provide
 

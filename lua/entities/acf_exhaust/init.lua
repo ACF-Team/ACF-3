@@ -42,7 +42,7 @@ local function GetFuelSource(Entity)
 			if Tank:CanConsume() then return Engine, Tank end
 		end
 
-		if not ACF.RequireFuel then return Engine end
+		if not ACF.EnforceRequirements then return Engine end
 	end
 end
 

@@ -113,10 +113,12 @@ do
 			ACF.Debug.Line(tr.HitPos, BreechPos, 1, Red, true)
 		end
 
-		ACF.Hints.Set(Crew, "crew_breech_los", tr.Hit, tr.Hit and { Gun = Rack, Blocker = tr.Entity } or nil)
+		local LOSBlocked = ACF.EnforceRequirements and tr.Hit
+
+		ACF.Hints.Set(Crew, "crew_breech_los", LOSBlocked, LOSBlocked and { Gun = Rack, Blocker = tr.Entity } or nil)
 		Crew:UpdateOverlay()
 		-- A crew member who can't reach the breech contributes nothing
-		if tr.Hit then
+		if LOSBlocked then
 			BlockedCrew = BlockedCrew + 1
 			return 0
 		end
@@ -154,7 +156,7 @@ do
 		-- Check space behind breech
 		local IsBlocked, Room = false, nil
 
-		if ACF.LegalChecks and self.BulletData --[[ useless? and self.BulletData.AmmoType ~= "Empty"]] and self.ClassData.BreechConfigs then
+		if ACF.EnforceBuildRules and self.BulletData --[[ useless? and self.BulletData.AmmoType ~= "Empty"]] and self.ClassData.BreechConfigs then
 			local IdName      = self.BulletData.WeaponType
 			local IdClass     = GetMissileClass(IdName)
 			if not IdClass then return end

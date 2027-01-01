@@ -131,7 +131,7 @@ do -- Random timer crew stuff
 		local SelfTbl = ENTITY.GetTable(self)
 		SelfTbl.CrewsByType = SelfTbl.CrewsByType or {}
 
-		if not ACF.CrewRequired then -- No crew needed, so skip control propagation
+		if not ACF.EnforceRequirements then -- No crew needed, so skip control propagation
 			SelfTbl.IsControlled = true
 			self:SetRequirement("turret_aim_control", true)
 
@@ -913,7 +913,7 @@ do	-- Spawn and Update funcs
 		local MotorDistance = IsValid(Motor) and (Motor.CompSize * 7.5) or 0
 		local MaxDistance 	= (((SelfTbl.TurretData.RingSize / 2) * 1.2) + 12 + MotorDistance) ^ 2
 
-		if IsValid(Motor) and Motor:GetPos():DistToSqr(self:GetPos()) > MaxDistance then
+		if ACF.EnforceBuildRules and IsValid(Motor) and Motor:GetPos():DistToSqr(self:GetPos()) > MaxDistance then
 			local USound = UnlinkSound:format(math.random(1, 3))
 
 			Sounds.SendSound(self, USound, 70, 100, 1)
@@ -1124,7 +1124,7 @@ do -- Metamethods
 			if IsValid(This:ACF_GetUserVar("Motor")) then return false, "This turret already has a motor linked!" end
 			if IsValid(Motor.Turret) and (Motor.Turret ~= This) then return false, "This motor is already linked to different turret!" end
 			if IsValid(Motor.Turret) and (Motor.Turret == This) then return false, "This motor is already linked to this turret!" end
-			if This:GetPos():DistToSqr(Motor:GetPos()) > ((((This.TurretData.RingSize / 2) * 1.2) + 12 + Motor.CompSize * 7.5) ^ 2) then return false, "This motor is too far from the turret!" end
+			if ACF.EnforceBuildRules and This:GetPos():DistToSqr(Motor:GetPos()) > ((((This.TurretData.RingSize / 2) * 1.2) + 12 + Motor.CompSize * 7.5) ^ 2) then return false, "This motor is too far from the turret!" end
 
 			This:ACF_SetUserVar("Motor", Motor)
 			Motor.Turret	= This

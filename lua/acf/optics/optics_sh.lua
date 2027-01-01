@@ -194,7 +194,7 @@ end
 
 do -- MARK: Wiremod FLIR restriction
 	-- Blocks Wiremod's FLIR view, which highlights every prop, unless the server allows it; thermal vision comes from acf_optic
-	local function IsAllowed() return ACF.GetServerBool("AllowWireFLIR", false) end
+	local function IsAllowed() return not ACF.EnforceChipRules end
 
 	-- Covers the wire camera controller, the AIO's FLIR input and the flir_toggle command, which all go through FLIR.start
 	local function Detour()
@@ -211,8 +211,8 @@ do -- MARK: Wiremod FLIR restriction
 	hook.Add("Initialize", "ACF Wire FLIR Restriction", Detour)
 
 	-- Turns off a FLIR view that was already running when the server disallows it
-	hook.Add("ACF_OnUpdateServerData", "ACF Wire FLIR Restriction", function(_, Key, Value)
-		if Key ~= "AllowWireFLIR" or tobool(Value) then return end
+	hook.Add("ACF_OnSettingChanged", "ACF Wire FLIR Restriction", function(Key, Value)
+		if Key ~= "EnforceChipRules" or not Value then return end
 		if FLIR and FLIR.enabled then FLIR.stop() end
 	end)
 end

@@ -213,7 +213,7 @@ local function EnforceLimits(crew)
 	local CrewsByType = Contraption.CrewsByType or {}
 
 	local Limit = CrewType.LimitConVar
-	if Limit then
+	if Limit and ACF.EnforceLimits then
 		local Crews = CrewsByType[CrewTypeID]
 		local Count = Crews and table.Count(Crews) or 0
 
@@ -223,7 +223,7 @@ local function EnforceLimits(crew)
 		end
 	end
 
-	if CrewType.EnforceLimits then CrewType.EnforceLimits(crew) end
+	if CrewType.EnforceLimits and ACF.EnforceBuildRules then CrewType.EnforceLimits(crew) end
 end
 
 local Vector0  = Vector(0, 0, 0)
@@ -838,7 +838,7 @@ do
 		end
 
 		-- Destroy the vehicle once all crew are dead, or after enough are dead at once to discourage spamming disposable crew.
-		if Alive <= 0 or (ACF.CrewMoraleDeathEnabled and Dead >= ACF.CrewMoraleDeathCount) then
+		if Alive <= 0 or (ACF.EnforceRequirements and Dead >= ACF.CrewMoraleDeathCount) then
 			local Baseplate = Contraption.ACF_Baseplate
 			local Position = IsValid(Baseplate) and Baseplate:GetPos() or self:GetPos()
 

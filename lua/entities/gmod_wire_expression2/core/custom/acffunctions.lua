@@ -30,7 +30,7 @@ local function IsACFEntity(Entity)
 end
 
 local function RestrictInfo(Player, Entity)
-	if not ACF.RestrictInfo then return false end
+	if not ACF.EnforceChipRules then return false end
 
 	return not isOwner(Player, Entity)
 end
@@ -107,7 +107,7 @@ end
 
 -- Returns 1 if functions returning sensitive info are restricted to owned props
 e2function number acfInfoRestricted()
-	return ACF.RestrictInfo and 1 or 0
+	return ACF.EnforceChipRules and 1 or 0
 end
 
 -- Returns the internal torque multiplier
@@ -395,7 +395,7 @@ end
 
 --allows e2 to perform ACF links
 e2function number entity:acfLinkTo(entity Target, number ShouldNotify)
-	if not ACF.AllowDynamicLinking then
+	if ACF.EnforceChipRules then
 		if ShouldNotify ~= 0 then
 			Notify.EntityWarningToPlayer(Target, self.player, "Dynamic linking has been disabled on this server.")
 		end

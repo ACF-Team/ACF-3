@@ -67,7 +67,7 @@ end
 
 -- Purpose: Hook into all lethals pre-fire, check valid player contraption state
 hook.Add("ACF_PreFireWeapon", "ACF_CheckPlayerContraptionLethals", function(Ent)
-    if not ACF.LethalEntityPlayerChecks then return end
+    if not ACF.EnforceRequirements then return end
 
     local ValidPlayerContraptionState, Contraption = PlayerContraptionCheck(Ent)
     if ValidPlayerContraptionState ~= OK then

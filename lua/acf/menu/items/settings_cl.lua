@@ -164,57 +164,54 @@ end
 do -- Serverside settings
 	ACF.AddMenuItem(101, "#acf.menu.settings", "#acf.menu.settings.server", "server", ACF.GenerateServerSettings)
 
-	local function SetDefinedServerSettingsToPreset(UseUnrestricted)
-		for SettingKey, SettingData in pairs(ACF.__DefinedSettings) do
-			if SettingData.UnrestrictedValue ~= nil then
-				local Value = SettingData.Default
-				if UseUnrestricted then Value = SettingData.UnrestrictedValue end
-				if Value ~= nil then ACF.SetServerData(SettingKey, Value, true) end
-			end
-		end
-	end
-
 	ACF.AddServerSettings(1, "#acf.menu.settings.general", function(Base)
-		Base:AddButton("#acf.menu.settings.general.default_values", function()
-			SetDefinedServerSettingsToPreset(false)
-		end)
-
-		Base:AddButton("#acf.menu.settings.general.unrestricted_values", function()
-			SetDefinedServerSettingsToPreset(true)
-		end)
-
 		Base:AddCheckBox("#acf.menu.settings.general.allow_admin"):          LinkToServerData("ServerDataAllowAdmin")
 			Base:AddHelp("#acf.menu.settings.general.allow_admin_desc")
 
-		Base:AddCheckBox("#acf.menu.settings.general.restrict_info"):          LinkToServerData("RestrictInfo")
-			Base:AddHelp("#acf.menu.settings.general.restrict_info_desc")
-
-		Base:AddCheckBox("#acf.menu.settings.general.require_fuel"):           LinkToServerData("RequireFuel")
-
-		Base:AddCheckBox("#acf.menu.settings.general.allow_dynamic_linking"):LinkToServerData("AllowDynamicLinking")
-			Base:AddHelp("#acf.menu.settings.general.allow_dynamic_linking_desc")
+		Base:AddCheckBox("#acf.menu.settings.general.name_and_shame"):         LinkToServerData("NameAndShame")
 
 		Base:AddSlider("#acf.menu.settings.general.fuel_factor"):              LinkToServerData("FuelFactor")
-		Base:AddSlider("#acf.menu.settings.general.max_driveshaft_angle"):     LinkToServerData("MaxDriveshaftAngle")
-
-		Base:AddCheckBox("#acf.menu.settings.general.crew_required"):         LinkToServerData("CrewRequired")
-		Base:AddHelp("#acf.menu.settings.general.crew_required_desc")
-
-		Base:AddCheckBox("#acf.menu.settings.general.crew_morale_deaths"):     LinkToServerData("CrewMoraleDeathEnabled")
-		Base:AddHelp("#acf.menu.settings.general.crew_morale_deaths_desc")
 
 		Base:AddSlider("#acf.menu.settings.general.torque_multiplier"):        LinkToServerData("TorqueMult")
 			Base:AddHelp("#acf.menu.settings.general.torque_multiplier_desc")
 
 		Base:AddSlider("#acf.menu.settings.general.smoke_wind"):               LinkToServerData("SmokeWind")
 			Base:AddHelp("#acf.menu.settings.general.smoke_wind_desc")
+	end)
 
-		Base:AddSlider("#acf.menu.settings.general.cost_limit_ground"):        LinkToServerData("CostLimitGround")
+	-- Greys out a limit while vehicle limits are off
+	local function LinkLimit(Panel, Key)
+		function Panel:Think()
+			local Enforced = ACF.GetServerBool("EnforceLimits", true)
+
+			self:SetMouseInputEnabled(Enforced)
+			self:SetAlpha(Enforced and 255 or 80)
+		end
+
+		Panel:LinkToServerData(Key)
+	end
+
+	ACF.AddServerSettings(2, "#acf.menu.settings.restrictions", function(Base)
+		Base:AddHelp("#acf.menu.settings.restrictions.desc")
+
+		Base:AddCheckBox("#acf.menu.settings.restrictions.build"):LinkToServerData("EnforceBuildRules")
+			Base:AddHelp("#acf.menu.settings.restrictions.build_desc")
+
+		Base:AddCheckBox("#acf.menu.settings.restrictions.chips"):LinkToServerData("EnforceChipRules")
+			Base:AddHelp("#acf.menu.settings.restrictions.chips_desc")
+
+
+		Base:AddCheckBox("#acf.menu.settings.restrictions.requirements"):LinkToServerData("EnforceRequirements")
+			Base:AddHelp("#acf.menu.settings.restrictions.requirements_desc")
+
+
+		Base:AddCheckBox("#acf.menu.settings.restrictions.limits"):LinkToServerData("EnforceLimits")
+			Base:AddHelp("#acf.menu.settings.restrictions.limits_desc")
+
+		LinkLimit(Base:AddSlider("#acf.menu.settings.general.cost_limit_ground"), "CostLimitGround")
 			Base:AddHelp("#acf.menu.settings.general.cost_limit_ground_desc")
-		Base:AddSlider("#acf.menu.settings.general.cost_limit_air"):           LinkToServerData("CostLimitAir")
+		LinkLimit(Base:AddSlider("#acf.menu.settings.general.cost_limit_air"), "CostLimitAir")
 			Base:AddHelp("#acf.menu.settings.general.cost_limit_air_desc")
-		Base:AddSlider("#acf.menu.settings.general.max_armor_volume_air"):     LinkToServerData("MaxArmorVolumeAir")
-			Base:AddHelp("#acf.menu.settings.general.max_armor_volume_air_desc")
 	end)
 
 	ACF.AddServerSettings(51, "#acf.menu.settings.weapons", function(Base)
@@ -243,24 +240,6 @@ do -- Serverside settings
 		Base:AddCheckBox("#acf.menu.settings.entity_pushing.he_push"):       LinkToServerData("HEPush")
 		Base:AddCheckBox("#acf.menu.settings.entity_pushing.ke_push"):       LinkToServerData("KEPush")
 		Base:AddCheckBox("#acf.menu.settings.entity_pushing.recoil_push"):   LinkToServerData("RecoilPush")
-	end)
-
-	ACF.AddServerSettings(201, "#acf.menu.settings.legal_checks", function(Base)
-		Base:AddCheckBox("#acf.menu.settings.general.legal_checks"):                         LinkToServerData("LegalChecks")
-		Base:AddCheckBox("#acf.menu.settings.general.legal_checks_vehicle"):                 LinkToServerData("VehicleLegalChecks")
-		Base:AddCheckBox("#acf.menu.settings.general.name_and_shame"):                       LinkToServerData("NameAndShame")
-
-		Base:AddCheckBox("#acf.menu.settings.general.lethal_entity_player_checks"): LinkToServerData("LethalEntityPlayerChecks")
-			Base:AddHelp("#acf.menu.settings.general.lethal_entity_player_checks_desc")
-
-		Base:AddCheckBox("#acf.menu.settings.fun_menu.arbitrary_parents"):LinkToServerData("AllowArbitraryParents")
-			Base:AddHelp("#acf.menu.settings.fun_menu.arbitrary_parents_desc")
-
-		Base:AddCheckBox("#acf.menu.settings.general.legality_detours"):LinkToServerData("LegalityDetours")
-			Base:AddHelp("#acf.menu.settings.general.legality_detours_desc")
-
-		Base:AddCheckBox("#acf.menu.settings.general.allow_wire_flir"):LinkToServerData("AllowWireFLIR")
-			Base:AddHelp("#acf.menu.settings.general.allow_wire_flir_desc")
 	end)
 
 	ACF.AddServerSettings(301, "#acf.menu.settings.fun_menu", function(Base)
