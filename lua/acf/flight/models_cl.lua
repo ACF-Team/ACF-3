@@ -101,20 +101,25 @@ end
 local Tyre = { { 0.6, 8 }, { 1.6, 7.7 }, { 2.6, 6.5 } }
 local Twin = { { 3.8, 8 }, { 4.6, 7.7 }, { 5.3, 6.5 } }
 
---- How far out of the leg a leaning wheel has to come to still touch the ground, it'd hang over it otherwise
-function ACF.GetCamberDrop(Gear, Lean)
+--- How far out of the leg a leaning wheel has to come to still touch the ground, it'd hang over it or sink in otherwise
+--- The ground is met where the middle of an unleaned wheel would, straight down the leg, and that may be splayed
+function ACF.GetCamberDrop(Gear)
+	local Lean = Gear:GetNW2Float("ACF_GearLean", 0)
 	if Lean == 0 then return 0 end
 
 	local Scale = Gear:GetNW2Float("ACF_GearDiameter", 16) / 16
 	local Width = Gear:GetNW2Float("ACF_GearWidth", 5) / 5.12
-	local Sin, Cos = abs(sin(rad(Lean))), cos(rad(Lean))
+	local Splay = Gear:GetNW2Float("ACF_GearSplay", 0)
+	local Tilt  = rad(Lean - Splay) -- of the wheel, to the ground
+	local Sin, Cos = abs(sin(Tilt)), abs(cos(Tilt))
+	local Leg = max(cos(rad(Splay)), 0.5)
 	local Low = 0
 
 	for _, Edge in ipairs(Gear:GetNW2Int("ACF_GearTyres", 0) == 2 and Twin or Tyre) do
 		Low = max(Low, Edge[2] * Scale * Cos + Edge[1] * Width * Sin)
 	end
 
-	return 10.4 * Scale * (1 - Cos) + 8 * Scale - Low
+	return (18.4 * Scale - (10.4 * Scale * cos(Tilt) + Low) / Leg) * Gear:GetExtend()
 end
 
 --- Where a gear's wheel and fork are with the steering and the camber on them, from the wheel's middle and the leg's angles
@@ -122,7 +127,7 @@ end
 function ACF.PoseGearWheel(Gear, Pos, Ang, Steer)
 	local Crown = 10.4 / 16 * Gear:GetNW2Float("ACF_GearDiameter", 16)
 	local Lean  = ACF.GetGearLean(Gear)
-	local Top   = Pos + Ang:Up() * (Crown - ACF.GetCamberDrop(Gear, Lean))
+	local Top   = Pos + Ang:Up() * (Crown - ACF.GetCamberDrop(Gear))
 
 	Turned:Set(Ang)
 	Turned:RotateAroundAxis(Ang:Up(), -Steer)
@@ -143,7 +148,7 @@ function ACF.DrawGearLeg(Gear, Pos, Ang, Steer, UpperX, UpperZ)
 	local Skin    = Gear:GetSkin()
 	local Scale   = Radius / 8
 	local Crown   = 10.4 * Scale
-	local Drop    = ACF.GetCamberDrop(Gear, ACF.GetGearLean(Gear))
+	local Drop    = ACF.GetCamberDrop(Gear)
 
 	local ForkPos, ForkAng = ACF.PoseGearWheel(Gear, Pos, Ang, Steer)
 

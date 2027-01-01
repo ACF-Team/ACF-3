@@ -28,7 +28,7 @@ function ENT:Draw()
 	local Crown = Vector(0, 0, 10.4 / 16 * D)
 
 	-- The same pose as ACF.PoseGearWheel
-	if Lean ~= 0 then M:Translate(Vector(0, 0, -ACF.GetCamberDrop(Gear, Lean))) end
+	if Lean ~= 0 then M:Translate(Vector(0, 0, -ACF.GetCamberDrop(Gear))) end
 	M:Translate(Crown)
 	M:Rotate(Angle(0, -Steer, 0))
 	M:Rotate(Angle(0, 0, Lean))

@@ -10,7 +10,7 @@ local function Swing(self)
 
 	if not Full or Extend >= 1 then return angle_zero, Extend end
 
-	return Full * (1 - Extend), Extend
+	return Full * (self:GetNW2Float("ACF_GearSwingAngle", 90) / 90 * (1 - Extend)), Extend
 end
 
 function ENT:UpdateLeg()

@@ -87,6 +87,7 @@ function ENT:ACF_PostUpdateEntityData()
 
 	self:SetNW2Float("ACF_GearRate", 1 / self:ACF_GetUserVar("RetractTime"))
 	self:SetNW2String("ACF_GearSwing", IsLeg and "Fold" or Retract)
+	self:SetNW2Float("ACF_GearSwingAngle", self:ACF_GetUserVar("RetractAngle") or 90)
 	self:SetNW2Float("ACF_GearReach", Specs.Reach or 0)
 	self:SetNW2Float("ACF_GearLength", Specs.Length)
 	self:SetNW2Float("ACF_GearDiameter", Specs.Radius * 2)
@@ -199,18 +200,24 @@ end
 -- aircraft, so it depends on the side it's on and which way round the gear was put there. Only for looks, the tyre grips the same
 local function UpdateCamber(self, Root)
 	local Side = IsValid(Root) and not self.Specs.IsLeg and Root:WorldToLocal(self:GetPos()).y or 0
-	local Lean = 0
+	local Lean, Splay = 0, 0
 
 	if abs(Side) > CenterLine then
 		local Out = Root:GetRight() * (Side < 0 and 1 or -1)
 
 		Lean = (self:ACF_GetUserVar("Camber") or 0) * (self:GetRight():Dot(Out) < 0 and -1 or 1)
+
+		-- Which way is up for the aircraft, seen from the leg. One that's splayed out needs as much camber for its wheel to stand upright
+		local Up = Root:GetUp()
+
+		Splay = math.Round(math.deg(math.atan2(Up:Dot(self:GetRight()), Up:Dot(self:GetUp()))), 1)
 	end
 
-	if Lean == self.Lean then return end
+	if Lean == self.Lean and Splay == self.Splay then return end
 
-	self.Lean = Lean
+	self.Lean, self.Splay = Lean, Splay
 	self:SetNW2Float("ACF_GearLean", Lean)
+	self:SetNW2Float("ACF_GearSplay", Splay)
 end
 
 -- Shot off, or removed by something else: the gear has to be made whole again
