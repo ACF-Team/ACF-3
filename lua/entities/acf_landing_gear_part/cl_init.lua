@@ -24,7 +24,7 @@ function ENT:Draw()
 	self.ACF_RollTime, self.ACF_RollPos = Now, Pos
 
 	local M = Matrix()
-	local Lean = IsValid(Gear) and Gear:GetNW2Float("ACF_GearLean", 0) or 0
+	local Lean = IsValid(Gear) and ACF.GetGearLean(Gear) or 0
 	local Crown = Vector(0, 0, 10.4 / 16 * D)
 
 	-- The same pose as ACF.PoseGearWheel

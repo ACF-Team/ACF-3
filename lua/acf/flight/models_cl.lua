@@ -91,6 +91,11 @@ end
 local Origin = Vector()
 local Turned = Angle()
 
+--- How far a gear's wheel leans right now. It straightens out as the gear folds, so it still fits where it went without camber
+function ACF.GetGearLean(Gear)
+	return Gear:GetNW2Float("ACF_GearLean", 0) * Gear:GetExtend()
+end
+
 --- Where a gear's wheel and fork are with the steering and the camber on them, from the wheel's middle and the leg's angles
 --- They lean from the top of the fork, so that stays on the piston
 function ACF.PoseGearWheel(Gear, Pos, Ang, Steer)
@@ -99,7 +104,7 @@ function ACF.PoseGearWheel(Gear, Pos, Ang, Steer)
 
 	Turned:Set(Ang)
 	Turned:RotateAroundAxis(Ang:Up(), -Steer)
-	Turned:RotateAroundAxis(Turned:Forward(), Gear:GetNW2Float("ACF_GearLean", 0))
+	Turned:RotateAroundAxis(Turned:Forward(), ACF.GetGearLean(Gear))
 
 	return Top - Turned:Up() * Crown, Turned
 end
