@@ -35,6 +35,8 @@ ACF.Menu.RegisterPage({
 		local WheelOnly = {
 			Menu:AddField(Gear, "Steerable"),
 			Menu:AddField(Gear, "MaxSteer"),
+			Menu:AddField(Gear, "Camber"),
+			Menu:AddLabel("#acf.menu.landing_gear.camber_desc"),
 			Menu:AddField(Gear, "TaxiDrive"),
 		}
 

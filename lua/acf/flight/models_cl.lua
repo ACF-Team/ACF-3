@@ -91,6 +91,19 @@ end
 local Origin = Vector()
 local Turned = Angle()
 
+--- Where a gear's wheel and fork are with the steering and the camber on them, from the wheel's middle and the leg's angles
+--- They lean from the top of the fork, so that stays on the piston
+function ACF.PoseGearWheel(Gear, Pos, Ang, Steer)
+	local Crown = 10.4 / 16 * Gear:GetNW2Float("ACF_GearDiameter", 16)
+	local Top   = Pos + Ang:Up() * Crown
+
+	Turned:Set(Ang)
+	Turned:RotateAroundAxis(Ang:Up(), -Steer)
+	Turned:RotateAroundAxis(Turned:Forward(), Gear:GetNW2Float("ACF_GearLean", 0))
+
+	return Top - Turned:Up() * Crown, Turned
+end
+
 --- Piston, fork and scissor links between a gear's cylinder and its wheel
 --- Pos is the wheel's middle, Ang the leg's, UpperX and UpperZ where the scissor sits on the cylinder in the leg's frame from there
 function ACF.DrawGearLeg(Gear, Pos, Ang, Steer, UpperX, UpperZ)
@@ -104,15 +117,14 @@ function ACF.DrawGearLeg(Gear, Pos, Ang, Steer, UpperX, UpperZ)
 	local Scale   = Radius / 8
 	local Crown   = 10.4 * Scale
 
-	Turned:Set(Ang)
-	Turned:RotateAroundAxis(Ang:Up(), -Steer)
+	local ForkPos, ForkAng = ACF.PoseGearWheel(Gear, Pos, Ang, Steer)
 
 	Origin:Set(Ang:Up())
 	Origin:Mul(Crown)
 	Origin:Add(Pos)
 
 	ACF.DrawAircraftModel("gear_piston", Origin, Ang, Leg * 0.5, Leg * 0.5, max(Piston - Crown, 0.5) / 10, Color_)
-	ACF.DrawAircraftModel("gear_fork", Pos, Turned, Scale, Width, Scale, Color_, Skin, { [1] = Gear:GetNW2Int("ACF_GearLegType", 0), [2] = Gear:GetNW2Bool("ACF_GearDriven", false) and 1 or 0 })
+	ACF.DrawAircraftModel("gear_fork", ForkPos, ForkAng, Scale, Width, Scale, Color_, Skin, { [1] = Gear:GetNW2Int("ACF_GearLegType", 0), [2] = Gear:GetNW2Bool("ACF_GearDriven", false) and 1 or 0 })
 
 	-- Two links that fold as the piston goes in
 	local LowerX, LowerZ = 2.2 * Scale, 9.1 * Scale

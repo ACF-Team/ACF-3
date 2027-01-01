@@ -34,6 +34,7 @@ local TaxiSpeed  = 15   -- m/s, the taxi drive gives out past this
 local TaxiPush   = 0.15 -- of the weight on the wheel
 local GearDrag   = 1.0  -- Cd of the wheel and leg, on their frontal area
 local SteerRate  = 90   -- deg/s
+local CenterLine = 2    -- inches, a wheel closer to the middle than this has no outside to lean to
 local AnchorPull = 4    -- 1/s, how fast a foot or a braked wheel gets pulled back to where it stopped
 local Settle     = 0.5  -- share of a slide the tyre takes out each tick, split between the wheels on the ground
 
@@ -194,6 +195,24 @@ function ENT:RemoveWheel()
 	self.Load, self.Compression = 0, 0
 end
 
+-- Which way the camber leans this wheel, degrees to the gear's own right. Positive camber leans the top of it away from the middle of the
+-- aircraft, so it depends on the side it's on and which way round the gear was put there. Only for looks, the tyre grips the same
+local function UpdateCamber(self, Root)
+	local Side = IsValid(Root) and not self.Specs.IsLeg and Root:WorldToLocal(self:GetPos()).y or 0
+	local Lean = 0
+
+	if abs(Side) > CenterLine then
+		local Out = Root:GetRight() * (Side < 0 and 1 or -1)
+
+		Lean = (self:ACF_GetUserVar("Camber") or 0) * (self:GetRight():Dot(Out) < 0 and -1 or 1)
+	end
+
+	if Lean == self.Lean then return end
+
+	self.Lean = Lean
+	self:SetNW2Float("ACF_GearLean", Lean)
+end
+
 -- Shot off, or removed by something else: the gear has to be made whole again
 -- Removal only lands at the end of the frame, so an old wheel can report in after the new one is made. That one doesn't count
 function ENT:OnPartRemoved(Part)
@@ -206,6 +225,8 @@ end
 
 function ENT:Think()
 	local Extend = self:GetExtend()
+
+	if self.Specs then UpdateCamber(self, FindRoot(self)) end
 
 	if self.Specs and self.Specs.IsLeg then
 		self.Planted = self.Down and Extend >= 1 and not self.Collapsed and not ACF.IsDestroyed(self)

@@ -24,7 +24,14 @@ function ENT:Draw()
 	self.ACF_RollTime, self.ACF_RollPos = Now, Pos
 
 	local M = Matrix()
+	local Lean = IsValid(Gear) and Gear:GetNW2Float("ACF_GearLean", 0) or 0
+	local Crown = Vector(0, 0, 10.4 / 16 * D)
+
+	-- The same pose as ACF.PoseGearWheel
+	M:Translate(Crown)
 	M:Rotate(Angle(0, -Steer, 0))
+	M:Rotate(Angle(0, 0, Lean))
+	M:Translate(-Crown)
 	M:Rotate(Angle(self.ACF_Roll, 0, 0))
 	M:Scale(Vector(D / 16, W / 5.12, D / 16))
 
