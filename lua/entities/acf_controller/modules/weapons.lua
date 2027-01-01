@@ -1,9 +1,11 @@
 local Clock             = ACF.Utilities.Clock
 local RecacheBindOutput = ENT.RecacheBindOutput
-local min, max          = math.min, math.max
+local abs, min, max     = math.abs, math.min, math.max
 
 local MAX_WEAPONS = 9    -- as many as there are number keys
 local RELEASE_GAP = 0.12 -- seconds between two rounds of a ripple
+local RELEASE_TRY = 0.5  -- seconds a press keeps trying, for racks that are still busy with their last one
+local BELOW       = Vector(100, 40, 6) -- units along, across and down. Racks this close under another one are in the way of what it drops
 local SINGLE, PAIR, RIPPLE = 1, 2, 3
 local IS_MODE     = { [SINGLE] = true, [PAIR] = true, [RIPPLE] = true }
 local ROCKETS     = { UAR = true, FFAR = true, ARTY = true } -- These start out in ripple
@@ -110,6 +112,7 @@ function ENT:PickFlightWeapon(SelfTbl, Name)
 	SelfTbl.FlightWeapon   = Name
 	SelfTbl.FlightWaitFire = true -- A trigger that's already down has to be let go first
 	SelfTbl.FlightTrigger  = false
+	SelfTbl.FlightOwed     = nil
 	self:FireWeapons(SelfTbl.FlightGunState, false, {})
 	self:SendFlightWeapons(SelfTbl)
 end
@@ -146,16 +149,33 @@ local function NextMode(Entity, SelfTbl)
 	Entity:SendFlightWeapons(SelfTbl)
 end
 
+-- Whether there's still one of the same hanging right under it, like in a bomb bay
+local function IsAbove(Spots, Pos)
+	for _, Other in pairs(Spots) do
+		if Pos.z - Other.z > BELOW.z and abs(Pos.x - Other.x) < BELOW.x and abs(Pos.y - Other.y) < BELOW.y then return true end
+	end
+
+	return false
+end
+
 -- Lets one store go: off the fullest rack, and from the other side than the last one if it can, so it stays level
 local function Release(Entity, SelfTbl, Group)
 	local Base = Entity:ACF_GetUserVar("Baseplate")
 	if not IsValid(Base) then return false end
 
+	local Spots = {}
+
+	for _, Rack in ipairs(Group.Mounts) do
+		if IsValid(Rack) and Rack.State == "Loaded" then Spots[Rack] = Base:WorldToLocal(Rack:GetPos()) end
+	end
+
 	local Best, BestScore, BestSide = nil, -1, nil
 
 	for _, Rack in ipairs(Group.Mounts) do
-		if IsValid(Rack) and Rack.State == "Loaded" and not Rack.RetryShoot then
-			local Side  = Base:WorldToLocal(Rack:GetPos()).y >= 0 and 1 or -1
+		local Pos = Spots[Rack]
+
+		if Pos and not Rack.RetryShoot and not IsAbove(Spots, Pos) then
+			local Side  = Pos.y >= 0 and 1 or -1
 			local Score = Rack.CurrentShot * 2 + (Side ~= SelfTbl.FlightLastSide and 1 or 0)
 
 			if Score > BestScore then Best, BestScore, BestSide = Rack, Score, Side end
@@ -203,9 +223,18 @@ function ENT:ProcessFlightWeapons(SelfTbl, Trigger)
 				SelfTbl.FlightNextRelease = Clock.CurTime + RELEASE_GAP
 			end
 		elseif Pressed then
-			Release(self, SelfTbl, Group)
+			SelfTbl.FlightOwed      = Group.Mode == PAIR and 2 or 1
+			SelfTbl.FlightOwedUntil = Clock.CurTime + RELEASE_TRY
+		end
+	end
 
-			if Group.Mode == PAIR then Release(self, SelfTbl, Group) end
+	while SelfTbl.FlightOwed do
+		if not Group or Group.IsGun or Clock.CurTime > SelfTbl.FlightOwedUntil then
+			SelfTbl.FlightOwed = nil
+		elseif Release(self, SelfTbl, Group) then
+			SelfTbl.FlightOwed = SelfTbl.FlightOwed > 1 and SelfTbl.FlightOwed - 1 or nil
+		else
+			break
 		end
 	end
 end
@@ -215,6 +244,7 @@ function ENT:ResetFlightWeapons(SelfTbl)
 	SelfTbl.FlightWeapon      = nil
 	SelfTbl.FlightWaitFire    = true
 	SelfTbl.FlightTrigger     = false
+	SelfTbl.FlightOwed        = nil
 	SelfTbl.FlightWeaponsSent = nil
 	SelfTbl.CCIPFall          = nil
 	SelfTbl.CCIPSent          = nil
