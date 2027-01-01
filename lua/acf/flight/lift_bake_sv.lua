@@ -60,6 +60,109 @@ local function Project(T, NT, Ax, Ay, Az)
 	return Lo, Hi
 end
 
+-- Outline of a convex seen along the lift, its corners in order as chord and span. Its box says little about a panel turned to the
+-- flow: a wing swung back only meets the box at its corners
+local function MakeOutline(T, NT, Cx, Cy, Cz, Sx, Sy, Sz)
+	local Points = {}
+
+	for I = 1, NT, 3 do
+		Points[#Points + 1] = { T[I] * Cx + T[I + 1] * Cy + T[I + 2] * Cz, T[I] * Sx + T[I + 1] * Sy + T[I + 2] * Sz }
+	end
+
+	table.sort(Points, function(A, B)
+		if A[1] ~= B[1] then return A[1] < B[1] end
+
+		return A[2] < B[2]
+	end)
+
+	local Outline = {}
+
+	-- One side of it there, the other one back
+	for Way = 1, 2 do
+		local Start = #Outline
+
+		for K = 1, #Points do
+			local P = Points[Way == 1 and K or #Points + 1 - K]
+
+			while #Outline >= Start + 2 do
+				local A, B = Outline[#Outline - 1], Outline[#Outline]
+				if (B[1] - A[1]) * (P[2] - A[2]) - (B[2] - A[2]) * (P[1] - A[1]) > 1e-6 then break end
+
+				Outline[#Outline] = nil
+			end
+
+			Outline[#Outline + 1] = P
+		end
+
+		Outline[#Outline] = nil -- the other way starts with it
+	end
+
+	return Outline
+end
+
+-- Trailing and leading edge of a panel where a place along its span crosses it
+local function GetSection(P, Span)
+	local Outline  = P.Outline
+	local Rear, Front = math.huge, -math.huge
+
+	Span = math.Clamp(Span, P.S0, P.S1)
+
+	for I, A in ipairs(Outline) do
+		local B = Outline[I % #Outline + 1]
+		local S0, S1 = min(A[2], B[2]), max(A[2], B[2])
+
+		if Span >= S0 - 1e-4 and Span <= S1 + 1e-4 then
+			if S1 - S0 < 1e-4 then
+				Rear, Front = min(Rear, A[1], B[1]), max(Front, A[1], B[1])
+			else
+				local Edge = A[1] + (B[1] - A[1]) * math.Clamp((Span - A[2]) / (B[2] - A[2]), 0, 1)
+
+				Rear, Front = min(Rear, Edge), max(Front, Edge)
+			end
+		end
+	end
+
+	if Rear > Front then return P.C0, P.C1 end
+
+	return Rear, Front
+end
+
+-- Widest gap between two outlines, below zero where they overlap. B sits at BC, BS on A's axes
+local function GetGap(A, B, BC, BS)
+	local OffC, OffS = BC - (B.C0 + B.C1) * 0.5, BS - (B.S0 + B.S1) * 0.5
+	local Gap = -math.huge
+
+	for Turn = 1, 2 do
+		local Outline = Turn == 1 and A.Outline or B.Outline
+
+		for I, P in ipairs(Outline) do
+			local Q = Outline[I % #Outline + 1]
+			local Nc, Ns = Q[2] - P[2], P[1] - Q[1] -- points out of it
+			local Length = sqrt(Nc * Nc + Ns * Ns)
+
+			if Length > 0.1 then
+				Nc, Ns = Nc / Length, Ns / Length
+
+				local Far, Near = -math.huge, math.huge
+
+				for _, V in ipairs(A.Outline) do
+					local D = V[1] * Nc + V[2] * Ns
+					if Turn == 1 then Far = max(Far, D) else Near = min(Near, D) end
+				end
+
+				for _, V in ipairs(B.Outline) do
+					local D = (V[1] + OffC) * Nc + (V[2] + OffS) * Ns
+					if Turn == 1 then Near = min(Near, D) else Far = max(Far, D) end
+				end
+
+				Gap = max(Gap, Near - Far)
+			end
+		end
+	end
+
+	return Gap
+end
+
 -- Direction a convex is thinnest along, which is always one of its face normals
 -- Exact for a box however it was cut into triangles
 local function ThinnestAxis(C)
@@ -230,22 +333,11 @@ local function MakePanel(C)
 	local Back0, Back1 = Ends[1].Hi > Ends[1].Lo and Ends[1].Lo or C0, Ends[2].Hi > Ends[2].Lo and Ends[2].Lo or C0
 	local Chord0, Chord1 = LE0 - Back0, LE1 - Back1
 
-	-- Trailing edge at the root end and the tip end, a tapered or swept panel's is somewhere else along the span than its box says
-	local TE0, TE1 = math.huge, math.huge
-
-	for I = 1, NT, 3 do
-		local CP = T[I] * Cx + T[I + 1] * Cy + T[I + 2] * Cz
-		local SP = T[I] * Sx + T[I + 1] * Sy + T[I + 2] * Sz
-
-		if SP < S0 + 0.5 and CP < TE0 then TE0 = CP end
-		if SP > S1 - 0.5 and CP < TE1 then TE1 = CP end
-	end
-
 	return {
 		C = C, Convex = Convex, Ent = C.Ent, Broad = Broad,
 		Nx = Nx, Ny = Ny, Nz = Nz, Cx = Cx, Cy = Cy, Cz = Cz, Sx = Sx, Sy = Sy, Sz = Sz,
-		C0 = C0, C1 = C1, S0 = S0, S1 = S1, N0 = N0, N1 = N1, TE0 = TE0, TE1 = TE1, Chord0 = Chord0, Chord1 = Chord1,
-		LE0 = LE0, LE1 = LE1, Back0 = Back0, Back1 = Back1,
+		C0 = C0, C1 = C1, S0 = S0, S1 = S1, N0 = N0, N1 = N1, Chord0 = Chord0, Chord1 = Chord1,
+		Outline = MakeOutline(T, NT, Cx, Cy, Cz, Sx, Sy, Sz),
 		-- Middle of its box
 		Mx = (Cx * (C0 + C1) + Sx * (S0 + S1) + Nx * (N0 + N1)) * 0.5,
 		My = (Cy * (C0 + C1) + Sy * (S0 + S1) + Ny * (N0 + N1)) * 0.5,
@@ -271,17 +363,6 @@ local function Find(Parent, I)
 	return I
 end
 
--- Whether B starts behind A's real trailing edge where B sits. A swept or tapered panel's box reaches back to its root's trailing edge
--- all along the span, so a tail just behind the wing root looks like it overlaps it
-local function BehindEdge(A, B)
-	local BC = Dot(B.Mx, B.My, B.Mz, A.Cx, A.Cy, A.Cz)
-	local BS = Dot(B.Mx, B.My, B.Mz, A.Sx, A.Sy, A.Sz)
-	local Along = math.Clamp((BS - A.S0) / max(A.S1 - A.S0, 1e-6), 0, 1)
-	local Edge = A.TE0 + (A.TE1 - A.TE0) * Along
-
-	return BC + B.Chord * 0.5 < Edge - Touching - 1
-end
-
 local function SamePlaneAndTouching(A, B)
 	if Dot(A.Nx, A.Ny, A.Nz, B.Nx, B.Ny, B.Nz) < Parallel then return false end
 
@@ -293,7 +374,9 @@ local function SamePlaneAndTouching(A, B)
 	local OverlapS = min(A.S1, BS + B.Span * 0.5) - max(A.S0, BS - B.Span * 0.5)
 
 	if OverlapC < -Touching or OverlapS < -Touching then return false end
-	if BehindEdge(A, B) or BehindEdge(B, A) then return false end
+
+	-- A swept or tapered panel's box reaches well past it, a tail just behind the wing root isn't touching the wing
+	if GetGap(A, B, BC, BS) > Touching + 1 then return false end
 
 	-- Within each other's thickness: stacked plates, wedge airfoil halves, panels laid end to end
 	local Offset = abs((A.N0 + A.N1) * 0.5 - BN)
@@ -417,6 +500,27 @@ local function BuildWing(Panels, Real, Base, Index)
 	local Strips = {}
 	local RatioSum, RatioArea = 0, 0
 
+	-- Where a panel crosses a strip: how much of the strip, and the panel's trailing and leading edge in the middle of that
+	local function Cross(P, A, B)
+		local From, To = max(A, P.WS0), min(B, P.WS1)
+		if To <= From then return 0 end
+
+		local Rear, Front = GetSection(P, P.S0 + (From + To) * 0.5 - P.WS0)
+
+		return To - From, Rear, Front
+	end
+
+	-- The strips only see the middle of a panel's outline each, so they're measured against what they see together
+	for _, P in ipairs(Panels) do
+		P.Seen = 0
+
+		for K = 1, Count do
+			local Overlap, Rear, Front = Cross(P, S0 + (K - 1) * Width, S0 + K * Width)
+
+			if Overlap > 0 then P.Seen = P.Seen + Overlap * (Front - Rear) end
+		end
+	end
+
 	for K = 1, Count do
 		local A, B = S0 + (K - 1) * Width, S0 + K * Width
 		local SArea, SN, SZero = 0, 0, 0
@@ -425,14 +529,11 @@ local function BuildWing(Panels, Real, Base, Index)
 		local Shares, Controls = {}, {}
 
 		for PI, P in ipairs(Panels) do
-			local Overlap = min(B, P.WS1) - max(A, P.WS0)
+			local Overlap, Back, Lead = Cross(P, A, B)
 
 			if Overlap > 0 then
 				-- A tapered panel has more of its area where it's wider
-				local Along = math.Clamp(((A + B) * 0.5 - P.WS0) / max(P.WS1 - P.WS0, 1e-6), 0, 1)
-				local Mean  = (P.Chord0 + P.Chord1) * 0.5
-				local Here  = P.Chord0 + (P.Chord1 - P.Chord0) * Along
-				local Share = P.Area * Overlap / P.Span * (Mean > 0 and Here / Mean or 1)
+				local Share = P.Seen > 0 and P.Area * Overlap * (Lead - Back) / P.Seen or 0
 
 				SArea = SArea + Share
 				SN    = SN + Share * P.WN
@@ -440,15 +541,12 @@ local function BuildWing(Panels, Real, Base, Index)
 				Shares[#Shares + 1] = { PI, Share * InchToMeter * InchToMeter * (IsValid(P.Ent) and P.Ent.ACF_GridArea or 1) }
 
 				-- Chord points forward. Panels one behind the other add up to one longer chord
-				-- A swept or tapered panel's edges where this strip crosses it, not its box's
-				local Box   = P.WC - (P.C0 + P.C1) * 0.5
-				local PF    = Box + P.LE0 + (P.LE1 - P.LE0) * Along
-				local PR    = Box + P.Back0 + (P.Back1 - P.Back0) * Along
+				local Box = P.WC - (P.C0 + P.C1) * 0.5
 
-				Front, Rear = max(Front, PF), min(Rear, PR)
+				Front, Rear = max(Front, Box + Lead), min(Rear, Box + Back)
 				Low, High   = min(Low, P.WN - P.Thick * 0.5), max(High, P.WN + P.Thick * 0.5)
 
-				if P.Control then Controls[#Controls + 1] = { PI, Overlap / (B - A) } end
+				if P.Control then Controls[#Controls + 1] = { PI, Overlap / (B - A), Lead - Back } end
 			end
 		end
 
@@ -464,7 +562,7 @@ local function BuildWing(Panels, Real, Base, Index)
 
 			for _, Control in ipairs(Controls) do
 				local P = Panels[Control[1]]
-				local E = min(P.Chord / Chord, 1)
+				local E = min(Control[3] / Chord, 1)
 				local Tau, CmK, CDK = FlapFactors(E)
 
 				Flaps = Flaps or {}
