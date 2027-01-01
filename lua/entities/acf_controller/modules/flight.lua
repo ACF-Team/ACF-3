@@ -15,7 +15,11 @@ local TestRate     = 0.3         -- rad/s
 local ThrottleRate = 50          -- percent per second while the key is held
 local TurnPull     = 4           -- how hard the target pulls the lift round against gravity, per radian off the nose
 local AimLead      = 0.6         -- seconds, the instructor aims from where the nose is swinging to
-local MaxPush      = rad(4)      -- the instructor rolls and pulls to a target below, it only pushes for fine aim
+local PushLoad     = 3           -- g the instructor pushes off for a target below, so about two negative from level flight
+local RollOverFrom = rad(30)     -- and further below than this it rolls over and pulls instead
+local RollOverTo   = rad(12)     -- until it's this close
+local DiveNarrow   = 0.35        -- a target below counts as straight below from this far to the side, as a share of how far off it is
+local DiveWide     = 0.7         -- and until it's this far
 
 -- How hard each axis is pulled onto the target (rad/s) and how damped, roll pitch yaw
 local Natural  = { 5, 3.5, 2.5 }
@@ -758,6 +762,13 @@ function ENT:ProcessFlight(SelfTbl)
 	elseif Aiming and Side > 1e-6 then
 		-- Roll the lift towards the target plus one g of up: wings level for small corrections, banked hard for big turns,
 		-- and over the top for a target far below. No steeper than the wing can hold up
+		local Flat = sqrt(Level.y * Level.y + Level.z * Level.z)
+		local UpY, UpZ = 0, 1
+
+		if Flat > 0.05 then UpY, UpZ = Level.y / Flat, Level.z / Flat end
+
+		local Above  = (T.y * UpY + T.z * UpZ) / Side
+		local Beside = (T.y * UpZ - T.z * UpY) / Side
 		local Pull = min(Off * TurnPull, TurnPull)
 		local G    = (State.LiftZ or 0) / (Real.Mass * 9.81)
 
@@ -767,8 +778,27 @@ function ENT:ProcessFlight(SelfTbl)
 			Pull = min(Pull, sqrt(max(Most * Most - 1, 0.04)))
 		end
 
-		Errors[1] = -atan2(T.y / Side * Pull + Level.y, T.z / Side * Pull + Level.z)
-		Errors[2] = min(-T.z / Side * Off, MaxPush)
+		-- Somewhere below, the pull down cancels the one g of up and the least bit to the side would throw it from wing to wing.
+		-- So for a target about straight below it makes up its mind: wings level and push, or over the top if it's far
+		local Dive = SelfTbl.FlightDive
+
+		if Above > 0 or abs(Beside) > DiveWide or Dive == "Over" and Off < RollOverTo then
+			Dive = nil
+		elseif not Dive and abs(Beside) < DiveNarrow or Dive == "Push" then
+			Dive = -Above * Off > RollOverFrom and "Over" or "Push"
+		end
+
+		SelfTbl.FlightDive = Dive
+
+		local Lift, Turn = Above * Pull + Flat, Beside * Pull
+
+		-- There's less lift to turn with while it pushes, and past zero g a bank turns it the other way
+		if Dive == "Push" then Lift, Turn = max(Flat, 0.05), Turn * Clamp(G, 0, 1) end
+
+		local Bank = atan2(UpY, UpZ) + atan2(Turn, Lift)
+
+		Errors[1] = -atan2(math.sin(Bank), math.cos(Bank))
+		Errors[2] = min(-T.z / Side * Off, PushLoad * 9.81 / max(Speed, 30) * 2 * Damping / Natural[2])
 		Errors[3] = Clamp(T.y / Side * Off * YawShare, -MaxYawAim, MaxYawAim)
 	end
 
@@ -800,7 +830,9 @@ function ENT:ProcessFlight(SelfTbl)
 
 	-- Surfaces bite harder the faster it goes. Slow, or with small ones, the instructor can't ask for as much:
 	-- running them from stop to stop only sets it swinging
-	local Q     = (Speed * Speed) / (RefSpeed * RefSpeed)
+	-- Wings and surfaces alike lift more per degree as it gets near the speed of sound
+	local Squeeze = sqrt((1 - (RefSpeed / SoundSpeed) ^ 2) / (1 - min(Speed / SoundSpeed, 0.7) ^ 2))
+	local Q     = (Speed * Speed) / (RefSpeed * RefSpeed) * Squeeze
 	local K     = Flight.GetGravityScale()
 	local Mixer = SelfTbl.Mixer or {}
 	local Own   = SelfTbl.MixerNatural
@@ -889,7 +921,7 @@ function ENT:ProcessFlight(SelfTbl)
 
 	if State.MomentX and Own then
 		local Slip, RX, RY, RZ = Own.Slip, Own.RateX, Own.RateY, Own.RateZ
-		local SlipQ, Air = Beta * Q, Speed / RefSpeed
+		local SlipQ, Air = Beta * Q, Speed / RefSpeed * Squeeze
 		local P, R, Y = Rates[1] * Air, Rates[2] * Air, Rates[3] * Air
 		local Bx = State.MomentX - Slip[1] * SlipQ - RX[1] * P - RY[1] * R - RZ[1] * Y
 		local By = State.MomentY
@@ -906,7 +938,8 @@ function ENT:ProcessFlight(SelfTbl)
 				elseif S.Kind then
 					Delta = rad(S.Kind == "CyclicX" and Ent.CyclicX or Ent.CyclicY) * (Ent.Thrust or 0) / (Real.Mass * 9.81)
 				else
-					Delta = (rad(Ent:GetDeflection()) - S.Rest) * Q
+					-- Where it was for that moment, not where it's got to since. Moving fast, the difference would feed itself
+					Delta = ((State.Deflections and State.Deflections[Ent] or rad(Ent:GetDeflection())) - S.Rest) * Q
 				end
 
 				-- What it does on the side isn't in the mix, so that stays in here to be cancelled

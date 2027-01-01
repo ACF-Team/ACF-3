@@ -482,5 +482,14 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 		end
 	end
 
+	-- Where each surface was for this, by the time the AIO looks they've moved on
+	if not Measuring then
+		local Used = State.Deflections or {}
+
+		for Ent, D in pairs(Deflections) do Used[Ent] = D or nil end
+
+		State.Deflections = Used
+	end
+
 	return Fx, Fy, Fz, Tx, Ty, Tz
 end
