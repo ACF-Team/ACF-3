@@ -38,6 +38,12 @@ local CenterLine = 2    -- inches, a wheel closer to the middle than this has no
 local AnchorPull = 4    -- 1/s, how fast a foot or a braked wheel gets pulled back to where it stopped
 local Settle     = 0.5  -- share of a slide the tyre takes out each tick, split between the wheels on the ground
 
+-- Brakes only have so much room in a wheel, a heavy aircraft has more to stop with them for its weight on the wheels
+local BrakeHold  = 0.55 -- of the weight on the wheel, for an aircraft of BrakeMass
+local BrakeMass  = 2000 -- kg
+local BrakeFade  = 0.25 -- power it drops with as the aircraft gets heavier
+local BrakeSlow  = 3    -- m/s, under this they grab harder, and hold all the tyre grips standing still
+
 -- Tyres on the ground under them: grip and rolling drag. Anything else counts as a hard surface
 local Grounds = {
 	[MAT_GRASS]    = { Grip = 0.55, Roll = 0.06 },
@@ -302,6 +308,8 @@ local function ShareLoads(State)
 
 	local Weight = Real.Mass * Gravity
 
+	State.BrakeHold = BrakeHold * (BrakeMass / max(Real.Mass, 1)) ^ BrakeFade
+
 	-- A A^T, 3 by 3, for sum = W, moments zero. A little on the diagonal keeps one or two gears solvable
 	local S1, Sx, Sy, Sxx, Sxy, Syy = N, 0, 0, 0, 0, 0
 
@@ -461,7 +469,13 @@ local function Grip(self, SelfTbl, State, Force, Static, Up, Contact, Foot, K, D
 	local Grip  = Ground.Grip * Force
 
 	local FS = -(VS > 0 and 1 or -1) * min(StopS, Grip)
-	local Hold  = Ground.Roll * Force + Grip * Brake
+	local Most  = Grip
+
+	if not SelfTbl.Planted then
+		Most = min(Grip, Force * Lerp(abs(VF) / BrakeSlow, Ground.Grip, State.BrakeHold))
+	end
+
+	local Hold  = Ground.Roll * Force + Most * Brake
 	local FF = -(VF > 0 and 1 or -1) * min(StopF, Hold)
 
 	if StopF > Hold then SelfTbl.Anchor = nil end -- more than the brake holds, it rolls on and tries again from there
