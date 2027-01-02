@@ -27,7 +27,7 @@ local function AddStats(Card)
 	local Spool, Intake, Size       = Card:AddRow(Phrase("stats_spool")), Card:AddRow(Phrase("stats_intake")), Card:AddRow(Phrase("stats_size"))
 	local Mass, Cost                = Card:AddRow(Phrase("stats_mass")), Card:AddRow(Phrase("stats_cost"))
 
-	return function(Specs, WantsBurner)
+	return function(Specs)
 		local Burn = Specs.Static * Specs.Fuel / 3600 / 0.8 * 60 -- L/min
 		local Area = ACF.JetIntakeArea(Specs)
 
@@ -37,11 +37,9 @@ local function AddStats(Card)
 		if Specs.Afterburner then
 			Burner:SetValue(FormatThrust(Specs.Static * Specs.Boost), Phrase(Specs.Bypass > 0 and "note_boost" or "note_boost_turbojet"):format(Specs.Boost, Specs.Bypass))
 			Lit:SetValue(FormatFuel(Burn * Specs.BurnerFuel), Phrase("note_fuel_burner"):format(Specs.BurnerFuel))
-		elseif WantsBurner and Specs.Turbine then
-			Burner:SetValue(Phrase("none"), Phrase("note_no_burner"):format(ACF.JetBurnerBypass))
 		end
 
-		Burner:SetVisible(Specs.Afterburner or WantsBurner and Specs.Turbine or false)
+		Burner:SetVisible(Specs.Afterburner)
 		Lit:SetVisible(Specs.Afterburner)
 
 		Spool:SetValue(Phrase("seconds"):format(Specs.Spool), Phrase("note_spool"))
@@ -154,16 +152,15 @@ ACF.Menu.RegisterPage({
 			if not IsValid(Stats) then return end
 
 			local Specs  = GetSpecs(Jet)
-			local Type   = Jet:Get("Type")
-			local Fanned = Type == "LowBypass" or Type == "HighBypass"
+			local Range  = ACF.JetTypes[Jet:Get("Type")]
 
 			-- Only what does something for this kind of engine
-			Bypass:SetVisible(Fanned)
-			Burner:SetVisible(Specs.Turbine or false)
+			Bypass:SetVisible(Range and Range.Min ~= nil or false)
+			Burner:SetVisible(Specs.Turbine and Specs.Type ~= "HighBypass" or false)
 			Compressor:SetShown(Specs.Turbine or false)
 
 			TypeDesc:SetText(Phrase("types." .. Specs.Type))
-			ShowStats(Specs, Jet:Get("Afterburner"))
+			ShowStats(Specs)
 			GraphDesc:SetText(Phrase("graph_desc_" .. (Specs.Turbine and "turbine" or Specs.Type:lower())))
 
 			PlotThrust(Graph, Specs)
@@ -180,13 +177,28 @@ ACF.Menu.RegisterPage({
 			Menu:InvalidateLayout()
 		end
 
-		-- Picking a type puts the bypass where engines of that kind have it
-		local Defaults = { Turbojet = 0, LowBypass = 0.5, HighBypass = 5 }
+		-- Each kind of turbofan has its own range, sliding one into the other would take its afterburner away
+		local function SetRange()
+			local Now = Jet:Get("Bypass")
 
-		Jet:OnChange("JetType", "Type", function()
-			local Usual = Defaults[Jet:Get("Type")]
-			if Usual then Jet:Set("Bypass", Usual) end
-		end)
+			-- What both were called once
+			if Jet:Get("Type") == "Turbofan" then return Jet:Set("Type", ACF.JetFanType(Now)) end
+
+			local Type = ACF.JetTypes[Jet:Get("Type")]
+			if not (Type and Type.Min) then return end
+
+			Bypass:SetMinMax(Type.Min, Type.Max)
+
+			if Now < Type.Min or Now > Type.Max then Now = Type.Bypass end
+
+			Jet:Set("Bypass", Now)
+		end
+
+		-- One set up before that can have more than its kind goes up to now
+		if Jet:Get("Type") == "LowBypass" and Jet:Get("Bypass") > ACF.JetBurnerBypass then Jet:Set("Type", "HighBypass") end
+
+		Jet:OnChange("JetType", "Type", SetRange)
+		SetRange()
 
 		Jet:OnChange("JetStats", nil, Update)
 		Update()

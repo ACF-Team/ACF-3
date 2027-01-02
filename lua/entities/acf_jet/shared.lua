@@ -5,8 +5,8 @@ ENT.ACF_NoAeroBake = true -- the exhaust fills the nozzle, there's no dead air b
 
 local Types = {
 	Turbojet   = { Bypass = 0, Turbine = true },
-	LowBypass  = { Bypass = 0.5, Turbine = true },
-	HighBypass = { Bypass = 5, Turbine = true },
+	LowBypass  = { Bypass = 0.5, Min = 0.1, Max = 2.5, Turbine = true },
+	HighBypass = { Bypass = 5, Min = 3, Max = 10, Turbine = true },
 	Pulsejet   = { Bypass = 0 },
 	Motorjet   = { Bypass = 0 },
 	Ramjet     = { Bypass = 0 },
@@ -15,33 +15,39 @@ local Types = {
 local Eras = {
 	-- Thrust per weight, fuel per thrust (kg per N per hour), seconds idle to full, how thick for the thrust, and what a
 	-- centrifugal compressor does to the weight then. Jumo 004 1.2 and 0.14, Nene 3.1 and 0.11, J79 3.1 and 0.085, F100 4.7 and F135 7.7
-	Early   = { Weight = 1.25, Fuel = 0.14,  Spool = 12, Girth = 0.25, Flow = 420, Centrifugal = 2.4 },
-	ColdWar = { Weight = 3.0,  Fuel = 0.088, Spool = 6,  Girth = 0.14, Flow = 650, Centrifugal = 0.8 },
-	Modern  = { Weight = 5.5,  Fuel = 0.075, Spool = 4,  Girth = 0.11, Flow = 800, Centrifugal = 0.7 },
+	-- Burner is how much thrust an afterburner gives a turbojet. J47 1.38, J85 1.43 and J79 1.51
+	Early   = { Weight = 1.25, Fuel = 0.14,  Spool = 12, Girth = 0.25, Flow = 420, Centrifugal = 2.4, Burner = 1.35 },
+	ColdWar = { Weight = 3.0,  Fuel = 0.088, Spool = 6,  Girth = 0.14, Flow = 650, Centrifugal = 0.8, Burner = 1.5 },
+	Modern  = { Weight = 5.5,  Fuel = 0.075, Spool = 4,  Girth = 0.11, Flow = 800, Centrifugal = 0.7, Burner = 1.5 },
 }
 
 ACF.JetTypes = Types
 ACF.JetEras  = Eras
 
 -- The most bypass an engine can have and still fit an afterburner. The B-1's F101 has 2, and nobody ever built one with much more
-ACF.JetBurnerBypass = 2.5
+ACF.JetBurnerBypass = Types.LowBypass.Max
 
 -- How much thrust an afterburner gives against without it. The air that went round the core still has all its oxygen, so the more of it
--- the more there is to burn. J79 1.5, F404 1.6, F100 1.65, RB199 1.8 and the B-1's F101 1.77
-function ACF.JetBurnerBoost(Bypass)
-	return math.min(1.4 + 0.45 * Bypass, 1.85)
+-- the more there is to burn. F404 1.6, F100 1.63, RB199 1.8 and the B-1's F101 1.77
+function ACF.JetBurnerBoost(Bypass, Era)
+	return math.min((Eras[Era] or Eras.ColdWar).Burner + 0.25 * Bypass, 1.8)
+end
+
+--- Which kind of turbofan one with this much bypass is. The menu keeps each to its own range, this is for saves from before it did
+function ACF.JetFanType(Bypass)
+	return Bypass <= ACF.JetBurnerBypass and "LowBypass" or "HighBypass"
 end
 
 --- Everything about a jet from its settings, the same numbers in the menu and in flight
 --- Thrust in kN at sea level standing still (at Mach 1 for a ramjet). Returns a table in SI units
 function ACF.JetSpecs(Type, Bypass, Thrust, Era, Afterburner, Compressor)
-	local T = Types[Type] or Types.Turbojet
+	local T = Types[Type] or Type == "Turbofan" and Types.LowBypass or Types.Turbojet
 	local E = Eras[Era] or Eras.ColdWar
 	local B = T.Turbine and math.Clamp(Bypass or T.Bypass, 0, 10) or 0
 
-	if Type == "Turbojet" then B = 0 end
+	if Type == "Turbojet" then B = 0 elseif T.Turbine then Type = ACF.JetFanType(B) end
 
-	local Burner = Afterburner and T.Turbine and B <= ACF.JetBurnerBypass or false
+	local Burner = Afterburner and T.Turbine and Type ~= "HighBypass" or false
 	local Static = Thrust * 1000
 	local Weight, Fuel, Spool, Girth, Flow = E.Weight * (1 + 0.04 * B), E.Fuel / (1 + 0.22 * B), E.Spool + 0.4 * B, E.Girth, E.Flow / (1 + 0.35 * B)
 
@@ -62,7 +68,7 @@ function ACF.JetSpecs(Type, Bypass, Thrust, Era, Afterburner, Compressor)
 		if Era == "Early" then Fuel = Fuel * 0.8 end
 	end
 
-	local Boost = Burner and ACF.JetBurnerBoost(B) or 1
+	local Boost = Burner and ACF.JetBurnerBoost(B, Era) or 1
 
 	local Mass = Static / (9.81 * Weight) * (Burner and 1.05 or 1)
 	local Diameter = Girth * math.sqrt(Thrust) * (1 + B) ^ 0.25 * (Centrifugal and 1.3 or 1)
@@ -104,9 +110,18 @@ function ACF.JetLapse(Specs, M)
 		return math.max(1 + 0.2 * M - 0.9 * M * M, 0)
 	end
 
-	local B = Specs.Bypass
+	local B     = Specs.Bypass
+	local Low   = math.min(B, ACF.JetBurnerBypass)
+	local Lapse = 1 - (0.15 + 0.08 * Low) * M + (0.45 - 0.03 * Low) * M * M
 
-	return math.max(1 - (0.15 + 0.08 * B) * M + math.max(0.45 - 0.03 * B, 0.1) * M * M, 0.05)
+	-- Big fans blow their air out slowly, so they have less and less to add the faster it comes in, and choke past Mach 0.9
+	if B > Low then
+		local Fan = 0.568 + 0.25 * math.max(1.2 - M, 0) ^ 3 - 0.3 * math.max(M - 0.9, 0)
+
+		Lapse = Lapse + (Fan - Lapse) * math.min((B - Low) / 1.5, 1)
+	end
+
+	return math.max(Lapse, 0.05)
 end
 
 --- Thrust share in thinner air, from how thick it is against sea level. Turbines lose less than the air does because it gets colder
