@@ -98,11 +98,40 @@ local function MixFor(Surfaces, Locked)
 	end
 end
 
+-- How far each surface may go for an axis, from where the ones before it left it. Control rods have a travel of their own for every axis.
+-- Pitch goes first, but leaves what the roll and yaw are asking for right now, up to half of it. Without that a hard pull would leave a stabilator no roll
+local function SetRoom(Surfaces, Axis, Share, Mx, Mz)
+	for _, S in ipairs(Surfaces) do
+		local Travel = S.Axes and S.Axes.Travel
+		local Lo, Hi = S.Lo, S.Hi
+
+		if Travel then
+			local Bite = S.Bite or 1
+
+			if Mx and S.Shared then
+				local Roll = S.Used[1] ~= 0 and min(abs(S.G[1] * Mx), Travel[1] * Bite) or 0
+				local Yaw  = S.Used[3] ~= 0 and min(abs(S.G[3] * Mz), Travel[3] * Bite) or 0
+				local Keep = Roll + Yaw
+
+				Lo, Hi = Lo + min(Keep, -Lo * 0.5), Hi - min(Keep, Hi * 0.5)
+			end
+
+			Lo, Hi = max(Lo, S.X - Travel[Axis] * Bite), min(Hi, S.X + Travel[Axis] * Bite)
+		elseif Share and S.Shared then
+			Lo, Hi = Lo * Share, Hi * Share
+		end
+
+		S.From, S.To = Lo, Hi
+	end
+end
+
 -- Adds a moment about one axis to what the surfaces already do, S.X, as far as their travel goes.
 -- One that runs out, or a flap that only goes one way, stops there and the others make up for it.
 -- All of them scale back together, so what can't be done is left out instead of turning into another axis
-local function AddMoment(Surfaces, Axis, Moment, Share)
+local function AddMoment(Surfaces, Axis, Moment, Share, Mx, Mz)
 	if Moment == 0 then return 0 end
+
+	SetRoom(Surfaces, Axis, Share, Mx, Mz)
 
 	local Locked, Left = nil, 1
 
@@ -114,8 +143,7 @@ local function AddMoment(Surfaces, Axis, Moment, Share)
 			local Add = (Locked and S.Spare or S.G)[Axis] * Moment * Left
 
 			if Add ~= 0 then
-				local Use  = Share and S.Shared and Share or 1
-				local Room = max((Add > 0 and S.Hi * Use - S.X or S.X - S.Lo * Use) / abs(Add), 0)
+				local Room = max((Add > 0 and S.To - S.X or S.X - S.From) / abs(Add), 0)
 
 				if Room < Step then Step, Hit = Room, S end
 
@@ -157,7 +185,7 @@ local function AxisLimits(Surfaces, Axis)
 		local Huge = 0
 
 		for _, S in ipairs(Surfaces) do
-			S.X, S.Lo, S.Hi = 0, S.Min - S.Goal, S.Max - S.Goal
+			S.X, S.Lo, S.Hi, S.Bite = 0, S.Min - S.Goal, S.Max - S.Goal, 1
 			Huge = Huge + abs(S.Used[Axis]) * max(S.Hi, -S.Lo)
 		end
 
@@ -298,6 +326,7 @@ end
 local function FlapGoal(S, Stage)
 	local Axes = S.Axes
 	if not Axes or not Axes.Flaps then return 0 end
+	if Axes.Stages then return S.Sign * Axes.Stages[Stage] end
 
 	local Travel = S.Sign > 0 and S.Max or -S.Min
 
@@ -1088,7 +1117,7 @@ function ENT:ProcessFlight(SelfTbl)
 
 	-- Holding the nose up and out of a stall comes first, then keeping it straight, and what's left rolls it
 	-- On the wheels it's all for the pitch, they keep it level
-	local GotY = AddMoment(Mixer, 2, My, SelfTbl.FlightOnGround and 1 or PitchShare)
+	local GotY = AddMoment(Mixer, 2, My, SelfTbl.FlightOnGround and 1 or PitchShare, not SelfTbl.FlightOnGround and Mx, Mz)
 	local GotZ = AddMoment(Mixer, 3, Mz)
 	local GotX = AddMoment(Mixer, 1, Mx)
 

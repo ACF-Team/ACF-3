@@ -22,13 +22,13 @@ local abs, min, max, floor, sqrt, sin, cos = math.abs, math.min, math.max, math.
 
 Flight.Rods = Flight.Rods or {}
 
---- The closest control rod an entity hangs off, or nil
+--- The closest control rod an entity hangs off, or nil. Swing wings don't count, those really move and get measured where they are
 function Flight.GetRod(Ent)
 	if not next(Flight.Rods) then return end
 
 	for _ = 1, MaxDepth do
 		if not IsValid(Ent) then return end
-		if Ent.ACF_ControlRod then return Ent end
+		if Ent.ACF_ControlRod and not Ent.IsSweep then return Ent end
 
 		Ent = Ent:GetParent()
 	end
@@ -42,7 +42,7 @@ function Flight.GetNeutralPose(Ent)
 	local At = Ent
 
 	for _ = 1, MaxDepth do
-		if At.ACF_ControlRod and At.Turned ~= 0 then
+		if At.ACF_ControlRod and At.Turned ~= 0 and not At.IsSweep then
 			local RodPos, RodAng   = At:GetPos(), At:GetAngles()
 			local LocalPos, LocalAng = WorldToLocal(Pos, Ang, RodPos, RodAng)
 
@@ -221,11 +221,19 @@ function Flight.MeasureAirbrake(Rod, Base, Real, Wait)
 	}
 end
 
---- Gives every rod its positive way round: trailing edge down, or to the right on an upright one. However it was placed
+--- Gives every rod its positive way round, however it was placed: trailing edge down, or to the right on an upright one.
+--- A swing wing's goes back
 function Flight.FaceRod(Rod, Base)
 	local _, Ang = Flight.GetNeutralPose(Rod)
 	local Axis   = Base:WorldToLocal(Base:GetPos() + Ang:Up())
-	local Way    = (abs(Axis.y) > 0.1 and Axis.y < 0 or abs(Axis.y) <= 0.1 and Axis.z >= 0) and 1 or -1
+
+	if Rod.IsSweep then
+		local Left = Base:WorldToLocal(Rod:GetPos()).y >= 0 and 1 or -1
+
+		return Rod:SetWay(Axis.z * Left >= 0 and 1 or -1)
+	end
+
+	local Way = (abs(Axis.y) > 0.1 and Axis.y < 0 or abs(Axis.y) <= 0.1 and Axis.z >= 0) and 1 or -1
 
 	Rod:SetWay(Way)
 end

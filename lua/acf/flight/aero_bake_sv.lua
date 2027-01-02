@@ -460,6 +460,7 @@ local function Bake(State, Last)
 	-- Gather the live convexes
 	for _, Ent in ipairs(Ents) do
 		if OverBudget() then Yield() end
+		if IsValid(Ent) and Ent.IsSweep then Rods[Ent] = true end
 
 		local Mesh = IsValid(Ent) and IsValid(Base) and Ent.ACF_Volumetric_Mesh
 

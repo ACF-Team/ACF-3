@@ -7,6 +7,8 @@ local ACF    = ACF
 local Flight = ACF.Flight
 
 local InchToMeter = 0.0254
+local Knots       = 1.94384 -- to a m/s
+local SweepBack   = 0.93 -- of a step's speed it goes back at, or it'd swing to and fro right on it
 local HoldTime    = 0.5  -- seconds after the last write of a zero angle that the input still holds it
 local PasteWait   = 3    -- seconds a rod that was copied while turned stays there, so everything gets parented where it belongs
 local PushedBack  = 4    -- times its own rate the air turns it back at
@@ -14,24 +16,49 @@ local LeastTurn   = 0.05 -- degrees, smaller steps than this aren't worth moving
 
 local abs, rad, Clamp = math.abs, math.rad, math.Clamp
 
+local function FlapAngle(Entity, Name)
+	local function Get(Field) return Entity:ACF_GetUserVar(Field) end
+
+	return rad(ACF.ControlRodFlap(Get(Name), ACF.ControlRodSteering(Get), Get("MaxUp"), Get("MaxDown")))
+end
+
+-- Angle and speed in knots of each step of a swing wing, slowest first
+local function ReadSweep(Entity)
+	local Steps = {}
+
+	for I = 1, Entity:ACF_GetUserVar("SweepSteps") do
+		Steps[I] = { Angle = Entity:ACF_GetUserVar("Sweep" .. I), Speed = I > 1 and Entity:ACF_GetUserVar("Speed" .. I) or 0 }
+	end
+
+	table.sort(Steps, function(A, B) return A.Speed < B.Speed end)
+
+	Entity.SweepSteps = Steps
+end
+
 -- What the AIO may use it for. A new table every time, so the AIO sees it changed
 local function UpdateAxes(Entity)
 	local Names = {}
 	local Has   = {}
 
-	for _, Name in ipairs({ "Pitch", "Roll", "Yaw", "Flaps", "Airbrake" }) do
+	for _, Name in ipairs({ "Pitch", "Roll", "Yaw", "Flaps", "Airbrake", "Sweep" }) do
 		Has[Name] = Entity:ACF_GetUserVar(Name) or false
 
 		if Has[Name] then Names[#Names + 1] = Name end
 	end
 
-	-- An airbrake is nothing else, it's left out of the wings
-	if Has.Airbrake then Names = { "Airbrake" } end
+	-- A swing wing or an airbrake is nothing else, those don't steer
+	local Only = Has.Sweep and "Sweep" or Has.Airbrake and "Airbrake"
+	if Only then Names = { Only } end
 
-	Entity.IsAirbrake = Has.Airbrake
+	Entity.IsSweep    = Only == "Sweep"
+	Entity.IsAirbrake = Only == "Airbrake"
 
 	-- In the flight core's order, nil when it's left to the AIO
-	Entity.ACF_Axes     = Names[1] and not Has.Airbrake and { Has.Roll, Has.Pitch, Has.Yaw, Flaps = Has.Flaps, Steers = Has.Roll or Has.Pitch or Has.Yaw } or nil
+	Entity.ACF_Axes = Names[1] and not Only and {
+		Has.Roll, Has.Pitch, Has.Yaw, Flaps = Has.Flaps, Steers = Has.Roll or Has.Pitch or Has.Yaw,
+		Travel = { rad(Entity:ACF_GetUserVar("RollTravel")), rad(Entity:ACF_GetUserVar("PitchTravel")), rad(Entity:ACF_GetUserVar("YawTravel")) },
+		Stages = { [0] = 0, FlapAngle(Entity, "TakeoffAngle"), FlapAngle(Entity, "LandingAngle") },
+	} or nil
 	Entity.ACF_AxesText = Names[1] and table.concat(Names, ", ") or "Automatic"
 end
 
@@ -54,6 +81,7 @@ end
 function ENT:ACF_PostUpdateEntityData()
 	ACF.DressAircraftPart(self)
 	UpdateAxes(self)
+	ReadSweep(self)
 
 	local Mass, MaxBend, MaxTwist = ACF.ControlRodSpecs(self:ACF_GetUserVar("Diameter"), self:ACF_GetUserVar("Length"))
 
@@ -142,7 +170,12 @@ end
 function ENT:SetTargetDeflection(Degrees)
 	-- Finish the step toward the old target first
 	self:GetDeflection()
-	self.Wanted = Clamp(Degrees, -self:ACF_GetUserVar("MaxUp"), self:ACF_GetUserVar("MaxDown"))
+
+	if self.IsSweep then
+		self.Wanted = Clamp(Degrees, -45, 75)
+	else
+		self.Wanted = Clamp(Degrees, -self:ACF_GetUserVar("MaxUp"), self:ACF_GetUserVar("MaxDown"))
+	end
 end
 
 --- Opens or closes an airbrake, away from the aircraft or the only way it can go
@@ -170,9 +203,29 @@ function ENT:IsDeflectionHeld()
 	return self.ACF_InputDeflection ~= 0 or CurTime() - self.ACF_InputTime < HoldTime
 end
 
+--- Sweeps a wing by the airspeed, a step at a time. Every move of it has to be measured again, so it doesn't follow every knot
+function ENT:UpdateSweep(State)
+	self:GetDeflection()
+
+	if self:IsDeflectionHeld() then return end
+
+	local Steps = self.SweepSteps
+	local Speed = State.Phys:GetVelocity():Length() * InchToMeter * Knots
+	local At    = math.min(self.SweepStep or 1, #Steps)
+
+	while Steps[At + 1] and Speed > Steps[At + 1].Speed do At = At + 1 end
+	while At > 1 and Speed < Steps[At].Speed * SweepBack do At = At - 1 end
+
+	if At ~= self.SweepStep or self.Wanted ~= Steps[At].Angle then
+		self.SweepStep = At
+		self:SetTargetDeflection(Steps[At].Angle)
+	end
+end
+
 --- Called by the flight core every tick
 function ENT:ACF_FlightTick(State)
 	if self.Snapped then return end
+	if self.IsSweep then return self:UpdateSweep(State) end
 
 	local Push, Bend, Twist = self.Push, math.max(abs(self.Bend[1]), abs(self.Bend[2])), abs(self.Twist)
 
@@ -246,10 +299,16 @@ end
 
 function ENT:ACF_UpdateOverlayState(State)
 	State:AddNumber("Deflection", math.Round(self.Cur or 0, 1), " deg")
-	State:AddKeyValue("Limits", ("%s up, %s down"):format(self:ACF_GetUserVar("MaxUp"), self:ACF_GetUserVar("MaxDown")))
+
+	if self.IsSweep then
+		for I, Step in ipairs(self.SweepSteps or {}) do State:AddKeyValue("Step " .. I, I == 1 and ("%s deg"):format(Step.Angle) or ("%s deg from %s kt"):format(Step.Angle, Step.Speed)) end
+	else
+		State:AddKeyValue("Limits", ("%s up, %s down"):format(self:ACF_GetUserVar("MaxUp"), self:ACF_GetUserVar("MaxDown")))
+	end
+
 	State:AddKeyValue("Axes", self.ACF_AxesText or "Automatic")
 	State:AddNumber("Rate", self:ACF_GetUserVar("Rate"), " deg/s")
-	State:AddNumber("Load", math.Round((self.Stress or 0) * 100), "%")
+	if not self.IsSweep then State:AddNumber("Load", math.Round((self.Stress or 0) * 100), "%") end
 
 	if self.Plate then State:AddNumber("Airbrake area", math.Round(self.Plate.Area * 10.764, 1), " sq ft") end
 	if not IsValid(self:GetParent()) then State:AddWarning("Parent it to the aircraft, then props to it") end
