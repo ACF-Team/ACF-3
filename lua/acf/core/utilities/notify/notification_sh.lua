@@ -222,14 +222,6 @@ do
             Notify.ToggleHelpWindow(Context, Id)
         end
     end
-
-    do
-        local OpenWiki = Notify.RegisterAction("OpenWiki")
-
-        function OpenWiki.DoClickCL(_, Article)
-            ACF.OpenWikiArticle(Article)
-        end
-    end
 end
 
 -- Some useful helper functions
@@ -238,18 +230,13 @@ do
         Notify.AddButton("Ponder About...")
             :WithAction("OpenPonder", Ponder)
     end
-
-    function Notify.AddWikiArticleButton(WikiArticle)
-        Notify.AddButton("Wiki Article...")
-            :WithAction("OpenWiki", WikiArticle)
-    end
 end
 
 do
     --
     -- Disabled warnings
     --
-    function Notify.EntityDisabledToPlayer(Ent, Player, Reason, Ponder, WikiArticle, HelpId)
+    function Notify.EntityDisabledToPlayer(Ent, Player, Reason, Ponder, HelpId)
         if not IsValid(Ent) then return end
 
         local Name = (Ent.WireDebugName or Ent:GetClass()) .. " [" .. Ent:EntIndex() .. "]"
@@ -266,7 +253,6 @@ do
             :WithPulse()
 
         if Ponder then Notify.AddPonderButton(Ponder) end
-        if WikiArticle then Notify.AddWikiArticleButton(WikiArticle) end
 
         Notify.AddPlayer(Player)
         Notify.Transmit()
@@ -276,7 +262,7 @@ do
     --
     -- Warnings will play sounds
     --
-    function Notify.WarningToPlayer(Player, Title, Description, Ponder, WikiArticle)
+    function Notify.WarningToPlayer(Player, Title, Description, Ponder)
         if not IsValid(Player) then return end
 
         Notify.Start()
@@ -286,7 +272,6 @@ do
         if Description then Notify.WithDescription(Description) end
 
         if Ponder then Notify.AddPonderButton(Ponder) end
-        if WikiArticle then Notify.AddWikiArticleButton(WikiArticle) end
 
         Notify.AddPlayer(Player)
         Notify.Transmit()
@@ -294,7 +279,7 @@ do
         return true
     end
 
-    function Notify.EntityWarningToPlayer(Ent, Player, Title, Description, Ponder, WikiArticle)
+    function Notify.EntityWarningToPlayer(Ent, Player, Title, Description, Ponder)
         if not IsValid(Ent) then return end
         if not IsValid(Player) then return end
 
@@ -310,7 +295,6 @@ do
             :WithPulse()
 
         if Ponder then Notify.AddPonderButton(Ponder) end
-        if WikiArticle then Notify.AddWikiArticleButton(WikiArticle) end
 
         Notify.AddPlayer(Player)
         Notify.Transmit()
@@ -318,15 +302,15 @@ do
         return true
     end
 
-    function Notify.EntityWarning(Ent, Title, Description, Ponder, WikiArticle)
+    function Notify.EntityWarning(Ent, Title, Description, Ponder)
         if not IsValid(Ent) then return end
-        return Notify.EntityWarningToPlayer(Ent, Ent:CPPIGetOwner(), Title, Description, Ponder, WikiArticle)
+        return Notify.EntityWarningToPlayer(Ent, Ent:CPPIGetOwner(), Title, Description, Ponder)
     end
 
     --
     -- Notices won't play sounds.
     --
-    function Notify.NoticeToPlayer(Player, Title, Description, Ponder, WikiArticle)
+    function Notify.NoticeToPlayer(Player, Title, Description, Ponder)
         if not IsValid(Player) then return end
 
         Notify.Start()
@@ -334,7 +318,6 @@ do
         if Description then Notify.WithDescription(Description) end
 
         if Ponder then Notify.AddPonderButton(Ponder) end
-        if WikiArticle then Notify.AddWikiArticleButton(WikiArticle) end
 
         Notify.AddPlayer(Player)
         Notify.Transmit()
@@ -342,7 +325,7 @@ do
         return true
     end
 
-    function Notify.EntityNoticeToPlayer(Ent, Player, Title, Description, Ponder, WikiArticle)
+    function Notify.EntityNoticeToPlayer(Ent, Player, Title, Description, Ponder)
         if not IsValid(Ent) then return end
         if not IsValid(Player) then return end
 
@@ -356,7 +339,6 @@ do
             :WithPulse()
 
         if Ponder then Notify.AddPonderButton(Ponder) end
-        if WikiArticle then Notify.AddWikiArticleButton(WikiArticle) end
 
         Notify.AddPlayer(Player)
         Notify.Transmit()
@@ -364,8 +346,8 @@ do
         return true
     end
 
-    function Notify.EntityNotice(Ent, Title, Description, Ponder, WikiArticle)
+    function Notify.EntityNotice(Ent, Title, Description, Ponder)
         if not IsValid(Ent) then return end
-        return Notify.EntityNoticeToPlayer(Ent, Ent:CPPIGetOwner(), Title, Description, Ponder, WikiArticle)
+        return Notify.EntityNoticeToPlayer(Ent, Ent:CPPIGetOwner(), Title, Description, Ponder)
     end
 end

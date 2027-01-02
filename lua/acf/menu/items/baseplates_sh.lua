@@ -38,7 +38,6 @@ ACF.Menu.RegisterPage({
 		local Plate = Contexts.Plate
 
 		Menu:AddTitle("#acf.menu.baseplates.settings")
-		Menu:AddWikiLink("Baseplates", "docs/getting_started/first_tank/baseplate_aio.html")
 		Menu:AddLabel("#acf.menu.baseplates.desc")
 		Menu:AddPresets(Plate)
 

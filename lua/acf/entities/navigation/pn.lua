@@ -4,7 +4,7 @@ Classes.DefineClass("ACF.Missiles.Navigation.PN", "ACF.Missiles.Navigation", fun
 	CLASS.Name = "PN"
 
 	if CLIENT then
-		CLASS.Description = "Proportional navigation. Takes the relative position and velocity into account. Applicable to early generation missiles."
+		CLASS.Description = "#acf.descs.navigation.pn"
 	else
 		function CLASS:Configure() end
 

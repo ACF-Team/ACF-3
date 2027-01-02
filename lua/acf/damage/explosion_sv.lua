@@ -26,6 +26,7 @@ local ACFTrace   = ACF.trace
 local HEPower    = ACF.HEPower
 local InchToCm   = ACF.InchToCm
 local BlastAreaCoef = ACF.BlastAreaCoef
+local MIN_HIT_DIST  = 0.01 -- Inches; closer hits started on or inside the target
 
 -- Debugging
 local White      = Color(255, 255, 255)
@@ -311,7 +312,14 @@ function Damage.createExplosion(Position, FillerMass, FragMass, Filter, DmgInfo)
 
 		local Delta         = HitPos - Position
 		local Distance      = Delta:Length()
-		local Direction     = Delta / Distance -- Normalize without second sqrt
+		local Direction
+
+		if Distance < MIN_HIT_DIST then
+			-- Detonated on or inside the target's hull, the hit says nothing about direction
+			Direction = (Data.RandomPos - Position):GetNormalized()
+		else
+			Direction = Delta / Distance -- Normalize without second sqrt
+		end
 
 		-- Inverse-square spreading: the blast wavefront is a sphere whose area grows with distance.
 		-- The target catches the fraction of that wavefront its surface subtends (its solid angle),

@@ -39,24 +39,20 @@ net.Receive("ACF_UpdateLaserFilter", function()
 	end)
 end)
 
-hook.Add("Initialize", "ACF Wire FLIR Compatibility", function()
-	if FLIR then
-		local FlareMat = Material("sprites/orangeflare1")
-		local LaserMat = Material("cable/redlaser")
-		local Lasers = ACF.ActiveLasers
+do -- Lasers show through Wiremod's FLIR and the thermal view of acf_optic
+	local FlareMat = Material("sprites/orangeflare1")
+	local LaserMat = Material("cable/redlaser")
+	local Lasers = ACF.ActiveLasers
 
-		hook.Add("PostDrawOpaqueRenderables", "ACF Active Lasers", function()
-			if not FLIR.enabled then return end
+	hook.Add("PostDrawOpaqueRenderables", "ACF Active Lasers", function()
+		if not (FLIR and FLIR.enabled or ACF.Heat.Viewing) then return end
 
-			for _, Data in pairs(Lasers) do
-				render.SetMaterial(LaserMat)
-				render.DrawBeam(Data.Origin, Data.HitPos, 10, 0, 0)
+		for _, Data in pairs(Lasers) do
+			render.SetMaterial(LaserMat)
+			render.DrawBeam(Data.Origin, Data.HitPos, 10, 0, 0)
 
-				render.SetMaterial(FlareMat)
-				render.DrawSprite(Data.HitPos, 100, 100, Color(255, 255, 255))
-			end
-		end)
-	end
-
-	hook.Remove("Initialize", "ACF Wire FLIR Compatibility")
-end)
+			render.SetMaterial(FlareMat)
+			render.DrawSprite(Data.HitPos, 100, 100, Color(255, 255, 255))
+		end
+	end)
+end

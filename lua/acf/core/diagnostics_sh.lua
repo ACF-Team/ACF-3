@@ -28,7 +28,7 @@ function Diagnostics.GetIds(Type)
 end
 
 --- Registers a diagnostic, ids are unique across every type.
---- Fields: Title, Detail (string or function of the diagnostic data), Help (how to fix it, shown on hover), Ponder, Wiki.
+--- Fields: Title, Detail (string or function of the diagnostic data), Help (how to fix it, shown on hover), Ponder.
 --- Restriction behaviour is registered with ACF.Legality.RegisterRestriction instead.
 --- @param Type string "Warning" or "Error"
 --- @param Id string Unique identifier

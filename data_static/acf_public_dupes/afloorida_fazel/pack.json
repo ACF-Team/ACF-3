@@ -1,0 +1,79 @@
+{
+	"packid": "afloorida_fazel",
+	"name": "Afloorida Fazel",
+	"author": "juls",
+	"contact": "julshno",
+	"dupes": [
+		{
+			"path": "boomba_porjee_lt1",
+			"name": "Boomba Porjee LT1",
+			"type": "ATGM",
+			"mobility": "Boat",
+			"description": "WASD\nMouse 1 HMG\nMouse 2 ATGMs",
+			"preview": "The aliens have taken to the water.",
+			"measured": {
+				"cost": 190.68,
+				"weight": 3663,
+				"firepower": 162.95,
+				"mobility": 15.78,
+				"armor": 8.11,
+				"travel": {
+					"water": true
+				}
+			}
+		},
+		{
+			"path": "boomba_randee_lt1",
+			"name": "Boomba Randee LT1",
+			"type": "SPG",
+			"mobility": "Stationary",
+			"description": "",
+			"preview": "A makeshift mortar emplacement.",
+			"measured": {
+				"cost": 202.96,
+				"weight": 8938,
+				"firepower": 196.94,
+				"mobility": 0,
+				"armor": 1.02,
+				"travel": {}
+			}
+		},
+		{
+			"path": "bandidisonikgynaeboombalt2",
+			"name": "BandidiSonikGynaeBoombaLT2",
+			"type": "MBT",
+			"mobility": "Rotary Wing",
+			"description": "H to enable mouse aim mode\nSpace/Shift for collective\nW/S for pitch, ALT A/D for yaw\nMouse 1 guns, Mouse 2 rockets",
+			"preview": "A scrap-built helicopter with guns and rockets.",
+			"measured": {
+				"cost": 76.91,
+				"weight": 1853,
+				"firepower": 48.97,
+				"mobility": 15.25,
+				"armor": 2.68,
+				"travel": {
+					"air": true
+				}
+			}
+		},
+		{
+			"path": "didikruppididldoboombarolla_lt2",
+			"name": "didikruppididldoboombarolla LT2",
+			"type": "SPG",
+			"mobility": "Tracked",
+			"description": "",
+			"preview": "A scrap-built tracked gun with a machine gun and hydraulic suspension.",
+			"measured": {
+				"cost": 128.24,
+				"weight": 5363,
+				"firepower": 90.15,
+				"mobility": 19.58,
+				"armor": 13.5,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 43
+			}
+		}
+	]
+}

@@ -1,0 +1,27 @@
+name: Update Wiki Ponders
+
+# The wiki plays the in-game ponders, which also show menus, text and models. Its own workflow rebuilds them
+on:
+  push:
+    branches:
+      - dev
+    paths:
+    - 'lua/**'
+    - 'materials/**'
+    - 'models/**'
+    - 'sound/**'
+    - 'resource/localization/en/**'
+    - '!lua/tests/**'
+
+permissions: {}
+
+jobs:
+  update:
+    if: github.repository == 'ACF-Team/ACF-3'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Start the wiki's build
+        env:
+          GH_TOKEN: ${{ secrets.WIKI_DISPATCH_TOKEN }}
+        run: gh workflow run ponder.yml --repo ACF-Team/Wiki --ref main

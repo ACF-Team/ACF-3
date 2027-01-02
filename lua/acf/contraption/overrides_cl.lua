@@ -4,5 +4,8 @@ hook.Add("OnEntityCreated", "ACF Stub Exploitables", function(Entity)
 		if not Entity.IsACFEntity then return end
 
 		Entity.RenderOverride = nil
+
+		-- Improved Clipping draws clips through RenderOverride, so give back its own
+		if Entity.ACF_Clippable and Entity.ImprovedClipping then ImprovedClipping.Sync(Entity) end
 	end)
 end)

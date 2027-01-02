@@ -51,12 +51,18 @@ function InitializeCustomMenu:First(playback)
     panel.Base = panel
 end
 
+--- Menus can hold "#key" strings, so lookups compare what the player reads
+local function Shown(Text)
+    if Text and Text:StartsWith("#") then return language.GetPhrase(Text:sub(2)) end
+
+    return Text
+end
+
 --- Selecting a node in the menu tree by name
 
 local RecursiveFindNodeByName function RecursiveFindNodeByName(Parent, Select)
     for _, Node in ipairs(Parent:GetChildNodes()) do
-        local Text = Node:GetText()
-        if Text == Select then return Node end
+        if Shown(Node:GetText()) == Shown(Select) then return Node end
         local Subnode = RecursiveFindNodeByName(Node, Select)
         if Subnode then
             return Subnode
@@ -77,7 +83,7 @@ end
 
 local RecursiveFindPanelByText function RecursiveFindPanelByText(Parent, Select)
     for _, Panel in ipairs(Parent:GetChildren()) do
-        if Panel:GetText() == Select then return Panel end
+        if Shown(Panel:GetText()) == Shown(Select) then return Panel end
         local Subnode = RecursiveFindPanelByText(Panel, Select)
         if Subnode then return Subnode end
     end
@@ -119,7 +125,7 @@ local RecursiveFindComboByChoice function RecursiveFindComboByChoice(Parent, Cho
     for _, Panel in ipairs(Parent:GetChildren()) do
         if Panel.Choices then
             for Index, Text in ipairs(Panel.Choices) do
-                if Text == Choice then return Panel, Index end
+                if Shown(Text) == Shown(Choice) then return Panel, Index end
             end
         end
         local Combo, Index = RecursiveFindComboByChoice(Panel, Choice)

@@ -528,9 +528,8 @@ do
 
 		Entity.ACF.Model = CrewModel.Model
 
-		ACF.Activate(Entity, true)
-
-		local PhysObj = Entity.ACF.PhysObj
+		-- ACF.Activate(Entity, true) is invoked automatically by ACF_UpdateEntityData after this.
+		local PhysObj = Entity:GetPhysicsObject()
 		if IsValid(PhysObj) then
 			Contraption.SetMass(Entity, CrewType.Mass)
 		end

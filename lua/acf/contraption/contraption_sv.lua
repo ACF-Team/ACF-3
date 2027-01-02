@@ -86,9 +86,117 @@ function Contraption.GetAllChildren(Ent, Tab)
 	return Res
 end
 
---- Categorizes entities into Physical, Parented, and Detached sets.
+local AddPhysicalWithinReach
+
+do -- MARK: Physical mass reach
+	local min = math.min
+	local max = math.max
+
+	-- A box's eight corners, 0 picking its mins and 1 its maxs on an axis. In the vehicle's frame they bound
+	-- the box there.
+	local CORNERS = {
+		{ 0, 0, 0 }, { 1, 0, 0 }, { 0, 1, 0 }, { 1, 1, 0 },
+		{ 0, 0, 1 }, { 1, 0, 1 }, { 0, 1, 1 }, { 1, 1, 1 },
+	}
+
+	local function GetCorner(Lo, Hi, Pick)
+		return Vector(Pick[1] == 0 and Lo.x or Hi.x, Pick[2] == 0 and Lo.y or Hi.y,
+			Pick[3] == 0 and Lo.z or Hi.z)
+	end
+
+	local function GetFrame(Core)
+		for Ent in pairs(Core) do
+			if Ent:GetClass() == "acf_baseplate" then return Ent end
+		end
+	end
+
+	-- u, about a truck wheel: an unpowered trailer's wheels hang off its bed with none of them linked
+	local MIN_REACH = 40
+
+	--- The box, in the baseplate's frame, around the baseplate and the linked wheels on it, grown on every
+	--- side by the largest wheel. Road wheels, idlers and wheels slaved to a sprocket sit within it. Mass
+	--- dragged on a long chain doesn't, as it would add to the mass ratio without the vehicle having to move it.
+	--- @return Entity?, Vector, Vector # No baseplate, no box: a world-aligned one would grow and shrink as the vehicle turns
+	local function GetReach(Core)
+		local Frame = GetFrame(Core)
+
+		if not Frame then return end
+
+		local Lo, Hi  = Frame:OBBMins(), Frame:OBBMaxs()
+		local Longest = max(Hi.x - Lo.x, Hi.y - Lo.y, Hi.z - Lo.z)
+		local Margin  = 0
+
+		for Ent in pairs(Core) do
+			if Ent ~= Frame then
+				local Size = Ent:OBBMaxs() - Ent:OBBMins()
+
+				Margin = max(Margin, Size.x, Size.y, Size.z)
+			end
+		end
+
+		-- At most half the baseplate's longest side, or a huge prop linked as a wheel would reach over
+		-- everything around it
+		Margin = max(min(Margin, Longest * 0.5), MIN_REACH)
+
+		local Grow     = Vector(Margin, Margin, Margin)
+		local NearMins = Lo - Grow
+		local NearMaxs = Hi + Grow
+		local Mins     = Vector(Lo)
+		local Maxs     = Vector(Hi)
+
+		for Ent in pairs(Core) do
+			-- Only wheels on the vehicle widen it, not a linked prop dragged on a rope far behind
+			if Ent ~= Frame and Frame:WorldToLocal(Ent:GetPos()):WithinAABox(NearMins, NearMaxs) then
+				local ELo, EHi = Ent:OBBMins(), Ent:OBBMaxs()
+
+				for _, Pick in ipairs(CORNERS) do
+					local Pos = Frame:WorldToLocal(Ent:LocalToWorld(GetCorner(ELo, EHi, Pick)))
+
+					Mins.x, Mins.y, Mins.z = min(Mins.x, Pos.x), min(Mins.y, Pos.y), min(Mins.z, Pos.z)
+					Maxs.x, Maxs.y, Maxs.z = max(Maxs.x, Pos.x), max(Maxs.y, Pos.y), max(Maxs.z, Pos.z)
+				end
+			end
+		end
+
+		return Frame, Mins - Grow, Maxs + Grow
+	end
+
+	-- Constrained, as a set handed in directly needn't be a contraption. Not parented, as a parented prop
+	-- has no physics of its own.
+	local function IsWithinReach(Ent, Frame, Mins, Maxs)
+		if IsValid(Ent:GetParent()) or not Contraption.HasConstraints(Ent) then return false end
+
+		local Phys = Ent:GetPhysicsObject()
+
+		if not IsValid(Phys) then return false end
+
+		return Frame:WorldToLocal(Phys:LocalToWorld(Phys:GetMassCenter())):WithinAABox(Mins, Maxs)
+	end
+
+	--- Moves what is constrained close enough to the vehicle's core from Detached into Physical. Recounted
+	--- whenever the mass ratio is, so something that leaves the contraption or drifts away stops counting;
+	--- moving it back with a chip is already a legality violation for the whole contraption.
+	function AddPhysicalWithinReach(Physical, Detached)
+		if not next(Physical) or not next(Detached) then return end
+
+		local Frame, Mins, Maxs = GetReach(Physical)
+
+		if not Frame then return end
+
+		for Ent in pairs(Detached) do
+			if IsWithinReach(Ent, Frame, Mins, Maxs) then
+				Detached[Ent] = nil
+				Physical[Ent] = true
+			end
+		end
+	end
+end
+
+--- Categorizes entities into Physical, Parented, and Detached sets: Physical is what the vehicle has to move itself,
+--- its baseplate and linked wheels and whatever unparented is constrained close around them.
 --- Accepts either an entity (resolves its CFW contraption) or a pre-built ents set directly.
-function Contraption.GetEnts(EntOrSet)
+--- @param CoreOnly boolean? # Only the baseplate and its linked wheels count as Physical, nothing within reach of them
+function Contraption.GetEnts(EntOrSet, CoreOnly)
 	local EntsSet
 
 	if IsValid(EntOrSet) then
@@ -101,10 +209,18 @@ function Contraption.GetEnts(EntOrSet)
 	end
 
 	local AllFamilyChildren = {}
+	local SeenFamilies      = {}
 
+	-- Every member of a family returns the same set of its children, so each family is walked once
 	for K in pairs(EntsSet) do
-		for Child in pairs(K:GetFamilyChildren()) do
-			AllFamilyChildren[Child] = true
+		local Family = K:GetFamily()
+
+		if not Family or not SeenFamilies[Family] then
+			if Family then SeenFamilies[Family] = true end
+
+			for Child in pairs(K:GetFamilyChildren()) do
+				AllFamilyChildren[Child] = true
+			end
 		end
 	end
 
@@ -127,6 +243,8 @@ function Contraption.GetEnts(EntOrSet)
 			end
 		end
 	end
+
+	if not CoreOnly then AddPhysicalWithinReach(Phys, Dtch) end
 
 	return Phys, Pare, Dtch
 end
@@ -176,7 +294,7 @@ function Contraption.CalcMassRatioFromContraption(Con, Tally)
 	local Physical, Parented, Detached = Contraption.GetEnts(Con.ents)
 	local Constraints                  = {}
 
-	for K in ACF.DuplexPairs(Physical, ACF.DetachedPhysmassRatio and Detached or nil) do
+	for K in pairs(Physical) do
 		local Phys = K:GetPhysicsObject()
 
 		if not IsValid(Phys) then
@@ -208,13 +326,14 @@ function Contraption.CalcMassRatioFromContraption(Con, Tally)
 		end
 	end
 
-	for K in pairs(Parented) do
-		local Phys = K:GetPhysicsObject()
+	-- Parented and detached parts weigh nothing in the ratio, so only a tally needs to look at them
+	if Tally then
+		for K in pairs(Parented) do
+			local Phys = K:GetPhysicsObject()
 
-		if not IsValid(Phys) then
-			OthN = OthN + 1
-		else
-			if Tally then
+			if not IsValid(Phys) then
+				OthN = OthN + 1
+			else
 				local Class = K:GetClass()
 
 				if Class == "acf_engine" then
@@ -226,31 +345,18 @@ function Contraption.CalcMassRatioFromContraption(Con, Tally)
 				ParN = ParN + 1
 			end
 		end
+
+		for _ in pairs(Detached) do
+			OthN = OthN + 1
+		end
 	end
 
 	local TotMass = Con.totalMass or PhysMass
 
-	for _ in pairs(Detached) do
-		OthN = OthN + 1
-	end
-
-	for K in pairs(Physical) do
-		K.acfphystotal      = PhysMass
-		K.acftotal          = TotMass
-		K.acflastupdatemass = Time
-	end
-
-	for K in pairs(Parented) do
-		K.acfphystotal      = PhysMass
-		K.acftotal          = TotMass
-		K.acflastupdatemass = Time
-	end
-
-	for K in pairs(Detached) do
-		K.acfphystotal      = PhysMass
-		K.acftotal          = TotMass
-		K.acflastupdatemass = Time
-	end
+	-- Kept on the contraption, so everything that needs its mass shares one count
+	Con.ACF_PhysicalMass = PhysMass
+	Con.ACF_TotalMass    = TotMass
+	Con.ACF_MassTime     = Time
 
 	if Tally then
 		return Power, Fuel, PhysN, ParN, ConN, OthN, TotMass, PhysMass
@@ -269,12 +375,72 @@ function Contraption.HasConstraints(Ent)
 	return false
 end
 
+-- s a count stays fresh, as sorting a contraption's parts is slow and its mass rarely changes
+local MASS_PERIOD = 10
+
+do -- MARK: Recount on change
+	-- A part added, removed, parented or unparented, or a merge or split, ends MASS_PERIOD early
+	local function Stale(Con)
+		if Con then Con.ACF_MassTime = nil end
+	end
+
+	local function FamilyChanged(_, Ent)
+		if IsValid(Ent) then Stale(Ent:CFW_GetContraption()) end
+	end
+
+	hook.Add("cfw.contraption.entityAdded", "ACF_MassRecount", Stale)
+	hook.Add("cfw.contraption.entityRemoved", "ACF_MassRecount", Stale)
+	hook.Add("cfw.contraption.merged", "ACF_MassRecount", function(_, Into) Stale(Into) end)
+	hook.Add("cfw.contraption.split", "ACF_MassRecount",
+		function(Parent, Child) Stale(Parent) Stale(Child) end)
+	hook.Add("cfw.family.added", "ACF_MassRecount", FamilyChanged)
+	hook.Add("cfw.family.subbed", "ACF_MassRecount", FamilyChanged)
+end
+
+-- Its engines get the ratio of the mass their wheels have to move
+local function SetRatio(Con, PhysMass, TotMass)
+	Con.ACF_MassRatio = TotMass > 0 and PhysMass / TotMass or 1
+
+	if not Con.Engines then return end
+
+	for Engine in pairs(Con.Engines) do
+		if IsValid(Engine) then Engine:SetMassRatio(PhysMass, TotMass, Con.ACF_MassRatio) end
+	end
+end
+
+--- Recounts the entity's contraption unless it was counted within MASS_PERIOD, so its many callers share
+--- one count.
+--- @return table # What holds the count (ACF_PhysicalMass, ACF_TotalMass): the contraption, or the entity without one
+function Contraption.UpdateMassRatio(Ent)
+	local Holder = Ent:CFW_GetContraption() or Ent
+	local Last   = Holder.ACF_MassTime
+
+	if Last and CurTime() < Last + MASS_PERIOD then return Holder end
+
+	Contraption.CalcMassRatio(Ent)
+
+	return Holder
+end
+
 --- Delegates to CalcMassRatioFromContraption using the entity's CFW contraption, or a single-entity pseudo-contraption as fallback.
 function Contraption.CalcMassRatio(Ent, Tally)
 	local Con      = Ent:CFW_GetContraption()
 	local PseudoCon = Con or ACF.EntitiesToPseudoContraption({Ent})
 
 	local Power, Fuel, PhysN, ParN, ConN, OthN, TotMass, PhysMass = Contraption.CalcMassRatioFromContraption(PseudoCon, Tally)
+
+	-- Only a real contraption has engines to hand the ratio to. A pseudo one may be any selection of entities.
+	if Con then SetRatio(Con, Con.ACF_PhysicalMass, Con.ACF_TotalMass) end
+
+	if not Con then -- Its own count, as there's no contraption to keep it
+		Ent.ACF_PhysicalMass = PseudoCon.ACF_PhysicalMass
+		Ent.ACF_TotalMass    = PseudoCon.ACF_TotalMass
+		Ent.ACF_MassTime     = PseudoCon.ACF_MassTime
+
+		-- An engine constrained to nothing rides on no vehicle (a test stand), so its wheels move only
+		-- themselves
+		if Ent.SetMassRatio then Ent:SetMassRatio(Ent.ACF_PhysicalMass, Ent.ACF_TotalMass, 1) end
+	end
 
 	if Tally then
 		local Owner = Ent:CPPIGetOwner()
@@ -326,20 +492,23 @@ do -- ASSUMING DIRECT CONTROL
 	end)
 
 	-- This, if allowed, will prevent ImprovedClipping (e.g. via its E2 functions) from putting clips on any ACF entities, except for procedural armor
+	-- and entities that allow it (ACF_Clippable)
 	hook.Add("ImprovedClipping_CanClip", "ACF Block ImprovedClipping", function(Entity)
 		if not ACF.LegalChecks then return end
-		if Entity.IsACFArmor then return end
+		if Entity.IsACFArmor or Entity.ACF_Clippable then return end
 		if Entity.IsACFEntity then return false end
 	end)
 
 
 	-- This, if allowed, will block ProperClipping/ImprovedClipping from putting clips on any ACF entities, except for procedural armor
+	-- ACF_Clippable entities may only take ImprovedClipping
 	hook.Add("CanTool", "ACF Block ProperClipping", function(_, Trace, Tool)
 		if not ACF.LegalChecks then return end
 
 		if not BlockedTools[Tool] then return end
 
 		if Trace.Entity.IsACFArmor and (Tool == "proper_clipping" or Tool == "improved_clipping") then return true end
+		if Trace.Entity.ACF_Clippable and Tool == "improved_clipping" then return end
 
 		if Trace.Entity.IsACFEntity then return false end
 	end)
@@ -377,13 +546,16 @@ do -- ASSUMING DIRECT CONTROL
 
 			-- Convenience functions that will set the Mass/Model variables in the ACF table for the entity
 			function Contraption.SetMass(Entity, Mass)
+				local PhysObj = Entity:GetPhysicsObject()
+
 				Entity.ACF.Mass	=	 Mass
 
 				if Entity.ACF_OnMassChange then
-					Entity:ACF_OnMassChange(Entity:GetPhysicsObject():GetMass(), Mass)
+					Entity:ACF_OnMassChange(PhysObj:GetMass(), Mass)
 				end
 
-				SetMass(Entity:GetPhysicsObject(), Mass)
+				-- The entity spares CFW's mass tracking a PhysObj:GetEntity call, which costs several microseconds
+				SetMass(PhysObj, Mass, Entity)
 			end
 
 			function Contraption.SetModel(Entity, Model)
@@ -398,14 +570,14 @@ do -- ASSUMING DIRECT CONTROL
 				-- Required due for AD2 support, if this isn't present then entities will never get set to their required weight on dupe paste
 				if Ent.IsACFEntity and not Ent.ACF_UserWeighable and Ent.ACF then Contraption.SetMass(Ent, Ent.ACF.Mass) return end
 
-				if Ent.ACF_Volumetric_Mesh and not Ent.ACF_UserWeighable then
+				if Ent.ACF_Volumetric_Mesh then
 					local HasNonDefault = false
 					for _, MaterialID in pairs(Ent.ACF_Volumetric_Materials or {}) do
 						if MaterialID ~= "Default" then HasNonDefault = true break end
 					end
 
 					if HasNonDefault then
-						SetMass(self, Ent.ACF_Volumetric_Mesh.TotalMass)
+						SetMass(self, Ent.ACF_Volumetric_Mesh.TotalMass, Ent)
 						return
 					end
 				end
@@ -414,7 +586,7 @@ do -- ASSUMING DIRECT CONTROL
 					Ent:ACF_OnMassChange(self:GetMass(), Mass)
 				end
 
-				SetMass(self, Mass)
+				SetMass(self, Mass, Ent)
 			end
 
 			function ENT:SetModel(Model)

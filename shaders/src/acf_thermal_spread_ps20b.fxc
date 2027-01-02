@@ -1,0 +1,20 @@
+// Glow of one heat source on every stored surface around it, falling off as (1 - d / R) squared
+
+sampler Positions : register(s0); // $basetexture, written by acf_thermal_position_ps30
+
+const float4 cSource : register(c0); // Source position relative to the eye, glow brightness in w
+const float4 cParams : register(c1); // 1 / radius in x
+
+struct PS_INPUT
+{
+	float2 vTexCoord : TEXCOORD0;
+};
+
+float4 main(const PS_INPUT i) : COLOR
+{
+	float4 vSurface = tex2D(Positions, i.vTexCoord);
+	float  fFalloff = saturate(1.0f - distance(vSurface.xyz, cSource.xyz) * cParams.x);
+	float  fGlow    = cSource.w * fFalloff * fFalloff * vSurface.a; // Alpha is 0 where no surface was stored
+
+	return float4(fGlow, fGlow, fGlow, 1.0f);
+}

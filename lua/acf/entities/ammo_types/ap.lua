@@ -304,7 +304,8 @@ Classes.DefineClass("ACF.Ammunition.AP", "ACF.Ammunition.BaseAmmo", function(CLA
 
 					-- Remaining penetration capacity after the hit, converted back to speed to keep multi-layer penetration consistent
 					local RemainingPen = Bullet:GetPenetration() * (1 - HitRes.Loss)
-					local NewSpeed = self:CalcSpeed(Bullet, RemainingPen)
+					-- Never faster than it came in. APFSDS's CalcSpeed gives 1160 km/s near its max penetration
+					local NewSpeed = math.min(self:CalcSpeed(Bullet, RemainingPen), Speed * ACF.InchToMeter)
 
 					Bullet.Flight = Bullet.Flight:GetNormalized() * NewSpeed * ACF.MeterToInch
 

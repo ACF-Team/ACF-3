@@ -20,7 +20,7 @@ Classes.DefineClass("ACF.Missiles.Guidance.WireMCLOS", "ACF.Missiles.Guidance.Ra
 	end
 
 	if CLIENT then
-		CLASS.Description = "This guidance package allows you to manually control the direction of the missile."
+		CLASS.Description = "#acf.descs.guidance.wiremclos"
 	else
 		local SnapSound = "physics/metal/sawblade_stick%s.wav"
 

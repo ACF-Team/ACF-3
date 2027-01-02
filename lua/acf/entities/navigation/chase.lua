@@ -4,7 +4,7 @@ Classes.DefineClass("ACF.Missiles.Navigation.Chase", "ACF.Missiles.Navigation", 
 	CLASS.Name = "Chase"
 
 	if CLIENT then
-		CLASS.Description = "Simply steers itself towards the target. Applicable to anti radiation missiles, and others not needing lead."
+		CLASS.Description = "#acf.descs.navigation.chase"
 	else
 		function CLASS:Configure() end
 

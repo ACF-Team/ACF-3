@@ -2,7 +2,7 @@ local Classes = ACF.Classes
 
 Classes.DefineClass("ACF.Missiles.Fuze.Cluster", "ACF.Missiles.Fuze.Optical", function(CLASS, BASE)
     CLASS.Name = "Cluster"
-    CLASS.Description = "This fuze fires a beam directly ahead and releases bomblets when the beam hits something close by. Distance in inches."
+    CLASS.Description = "#acf.descs.fuzes.cluster"
 
     CLASS.Spread = 30
     CLASS.MinDistance = 500

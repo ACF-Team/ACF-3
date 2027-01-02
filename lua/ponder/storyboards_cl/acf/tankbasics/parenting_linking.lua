@@ -1,18 +1,18 @@
 local Storyboard = Ponder.API.NewStoryboard("acf", "tankbasics", "parenting_linking")
-Storyboard:WithName("Parenting & Linking")
+Storyboard:WithName("acf.ponder.tankbasics.parenting_linking.name")
 Storyboard:WithBaseEntity(nil)
 Storyboard:WithModelIcon("models/weapons/w_toolgun.mdl")
-Storyboard:WithDescription("Introducing parenting and linking")
+Storyboard:WithDescription("acf.ponder.tankbasics.parenting_linking.desc")
 Storyboard:WithIndexOrder(99.5)
 
 -------------------------------------------------------------------------------------------------
-local Chapter = Storyboard:Chapter("Setup")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.parenting_linking.chapter.setup"))
 Chapter:AddInstruction("MoveCameraLookAt", {Length = 1,  Angle = -225, Distance = 1600}):DelayByLength()
 
-Chapter:AddInstruction("PlaceModel", {Name = "Base", IdentifyAs = "Base", Model = "models/hunter/plates/plate2x5.mdl", Angles = Angle(0, 0, 0), Position = Vector(0, 0, 0), ComeFrom = Vector(0, 0, 50), Scale = Vector(1, 1.25, 1)}):DelayByLength()
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Now that you have a baseplate, let's give it a controller. Along the way you'll learn parenting and linking, which every other part of your tank needs."}))
+Chapter:AddInstruction("PlaceModel", {Name = "Base", IdentifyAs = "#acf.ponder.identify.base", Model = "models/hunter/plates/plate2x5.mdl", Angles = Angle(0, 0, 0), Position = Vector(0, 0, 0), ComeFrom = Vector(0, 0, 50), Scale = Vector(1, 1.25, 1)}):DelayByLength()
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.parenting_linking.01"}))
 
-local Chapter = Storyboard:Chapter("AIO Controller")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.parenting_linking.chapter.aio_controller"))
 Chapter:AddInstruction("ShowToolgun", {Tool = language.GetPhrase("tool.acf_menu.menu_name")}):DelayByLength()
 Chapter:AddInstruction("PlacePanel", {
     Name = "MainMenuCPanel",
@@ -24,29 +24,29 @@ Chapter:AddInstruction("PlacePanel", {
     },
     Length = 0.25,
 }):DelayByLength()
-Chapter:AddInstruction("ACF.CreateMenuCPanel", {Name = "MainMenuCPanel", Label = "ACF Menu"}):DelayByLength()
+Chapter:AddInstruction("ACF.CreateMenuCPanel", {Name = "MainMenuCPanel", Label = "#acf.ponder.panel.acf_menu"}):DelayByLength()
 Chapter:AddInstruction("ACF.InitializeMainMenu", {Name = "MainMenuCPanel"}):DelayByLength()
-Chapter:AddInstruction("ACF.SelectMenuTreeNode", {Name = "MainMenuCPanel", Select = "Controllers"}):DelayByLength()
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "An All In One (AIO) controller lets you drive and fight with your vehicle without any wiring. Select Controllers in the ACF menu."}))
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Press Mouse1 (Left Click) to spawn one on your baseplate."}))
+Chapter:AddInstruction("ACF.SelectMenuTreeNode", {Name = "MainMenuCPanel", Select = "#acf.menu.controllers"}):DelayByLength()
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.parenting_linking.02"}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.parenting_linking.03"}))
 Chapter:AddInstruction("MoveToolgunTo", {Target = "Base", Easing = math.ease.InOutQuad}):DelayByLength()
 Chapter:AddInstruction("ClickToolgun", {Target = "Base"}):DelayByLength()
-Chapter:AddInstruction("PlaceModel", {Name = "AIO", IdentifyAs = "AIO Controller", Model = "models/hunter/plates/plate025x025.mdl", Position = Vector(-30, 100, 3), ComeFrom = Vector(0, 0, 50), ParentTo = "Base"}):DelayByLength()
+Chapter:AddInstruction("PlaceModel", {Name = "AIO", IdentifyAs = "#acf.ponder.identify.aio_controller", Model = "models/hunter/plates/plate025x025.mdl", Position = Vector(-30, 100, 3), ComeFrom = Vector(0, 0, 50), ParentTo = "Base"}):DelayByLength()
 Chapter:AddDelay(1)
 Chapter:AddInstruction("RemovePanel", {Name = "MainMenuCPanel", Length = 0.5}):DelayByLength()
 Chapter:AddInstruction("HideToolgun", {}):DelayByLength()
 
 -------------------------------------------------------------------------------------------------
-local Chapter = Storyboard:Chapter("Parenting")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.parenting_linking.chapter.parenting"))
 Chapter:AddInstruction("ShowToolgun", {Tool = language.GetPhrase("tool.multi_parent.listname")}):DelayByLength()
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "The Multi Parent tool can parent two entities together."}))
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Parented entities will move and rotate together."}))
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Parenting is considerably more optimized than constraints like welds, so use it whenever possible."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.parenting_linking.04"}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.parenting_linking.05"}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.parenting_linking.06"}))
 
-local Chapter = Storyboard:Chapter("Parenting Menu")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.parenting_linking.chapter.parenting_menu"))
 
 function ParentCPanel( panel )
-    panel:AddControl( "Slider", {Label = "Auto Select Radius:", Type = "integer", Min = "64", Max = "1024", Command = ""} )
+    panel:AddControl( "Slider", {Label = "#acf.ponder.panel.auto_select_radius", Type = "integer", Min = "64", Max = "1024", Command = ""} )
     panel:AddControl( "Checkbox", {Label = "#tool.multi_parent.removeconstraints", Command = "", Help = true} )
     panel:AddControl( "Checkbox", {Label = "#tool.multi_parent.nocollide", Command = "", Help = true } )
     panel:AddControl( "Checkbox", {Label = "#tool.multi_parent.weld", Command = "", Help = true} )
@@ -66,10 +66,10 @@ Chapter:AddInstruction("PlacePanel", {
     },
     Length = 0.25,
 }):DelayByLength()
-Chapter:AddInstruction("ACF.CreateMenuCPanel", {Name = "MultiParentMenuCPanel", Label = "Parenting Menu"}):DelayByLength()
+Chapter:AddInstruction("ACF.CreateMenuCPanel", {Name = "MultiParentMenuCPanel", Label = "#acf.ponder.panel.parenting_menu"}):DelayByLength()
 Chapter:AddInstruction("ACF.InitializeCustomMenu", {Name = "MultiParentMenuCPanel", BuildCPanel = ParentCPanel}):DelayByLength()
 
-Chapter:AddInstruction("ACF.SetPanelSlider", {Name = "MultiParentMenuCPanel", SliderName = "Auto Select Radius:", Value = 512}):DelayByLength()
+Chapter:AddInstruction("ACF.SetPanelSlider", {Name = "MultiParentMenuCPanel", SliderName = "#acf.ponder.panel.auto_select_radius", Value = 512}):DelayByLength()
 Chapter:AddInstruction("ACF.SetPanelCheckBox", {Name = "MultiParentMenuCPanel", CheckBoxName = "#tool.multi_parent.removeconstraints", Value = true}):DelayByLength()
 Chapter:AddInstruction("ACF.SetPanelCheckBox", {Name = "MultiParentMenuCPanel", CheckBoxName = "#tool.multi_parent.nocollide", Value = false}):DelayByLength()
 Chapter:AddInstruction("ACF.SetPanelCheckBox", {Name = "MultiParentMenuCPanel", CheckBoxName = "#tool.multi_parent.weld", Value = false}):DelayByLength()
@@ -77,17 +77,17 @@ Chapter:AddInstruction("ACF.SetPanelCheckBox", {Name = "MultiParentMenuCPanel", 
 Chapter:AddInstruction("ACF.SetPanelCheckBox", {Name = "MultiParentMenuCPanel", CheckBoxName = "#tool.multi_parent.weight", Value = false}):DelayByLength()
 Chapter:AddInstruction("ACF.SetPanelCheckBox", {Name = "MultiParentMenuCPanel", CheckBoxName = "#tool.multi_parent.disableshadow", Value = false}):DelayByLength()
 
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "It is highly recommended to use the settings shown here."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.parenting_linking.07"}))
 
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "IMPORTANT: Make sure to have weld and nocollide disabled to keep your builds optimized!"}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.parenting_linking.08"}))
 
 Chapter:AddDelay(1)
 
 Chapter:AddInstruction("RemovePanel", {Name = "MultiParentMenuCPanel"}):DelayByLength()
 
-local Chapter = Storyboard:Chapter("Parenting Usage")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.parenting_linking.chapter.parenting_usage"))
 
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Left click every entity you want to parent, then right click the baseplate last. Here, that's just the controller."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.parenting_linking.09"}))
 
 Chapter:AddDelay(Chapter:AddInstruction("Tools.MultiParent", {
     Children = {"AIO"},
@@ -99,10 +99,10 @@ Chapter:AddInstruction("HideToolgun", {}):DelayByLength()
 
 Chapter:AddDelay(1)
 
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "The controller is now parented to the baseplate.\nMoving or rotating the baseplate will also move and rotate it."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.parenting_linking.10"}))
 
 Chapter:AddDelay(1)
-local Chapter = Storyboard:Chapter("Parenting Demonstration")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.parenting_linking.chapter.parenting_demonstration"))
 Chapter:AddInstruction("TransformModel", {
     Target = "Base",
     Position = Vector(0, 0, 100),
@@ -118,30 +118,30 @@ Chapter:AddInstruction("TransformModel", {
 }):DelayByLength()
 
 Chapter:AddDelay(1)
-local Chapter = Storyboard:Chapter("Linking")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.parenting_linking.chapter.linking"))
 Chapter:AddDelay(1)
 
 Chapter:AddInstruction("ShowToolgun", {Tool = language.GetPhrase("tool.acf_menu.menu_name")}):DelayByLength()
 
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Linking tells ACF entities how they work together. Parenting only holds them in place."}))
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "With the ACF Menu tool, right click the baseplate, then right click the controller, to link them."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.parenting_linking.11"}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.parenting_linking.12"}))
 
 Chapter:AddDelay(Chapter:AddInstruction("ACF Menu", {Children = {"Base"}, Target = "AIO", Easing = math.ease.InOutQuad, Length = 2}))
 
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Now the controller uses the baseplate's seat. Sit in it with Alt + E."}))
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "To link several entities at once, hold Shift while right clicking each of them, then right click the target."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.parenting_linking.13"}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.parenting_linking.14"}))
 
 Chapter:AddInstruction("HideToolgun", {}):DelayByLength()
 
 -------------------------------------------------------------------------------------------------
-local Chapter = Storyboard:Chapter("AIO Settings")
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Hold C and right click the controller to change its settings."}))
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.parenting_linking.chapter.aio_settings"))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.parenting_linking.15"}))
 Chapter:AddDelay(Chapter:AddInstruction("ACF.ShowAIOMenu", {Target = "AIO"}))
 Chapter:AddInstruction("ACF.SetAIOSetting", {Name = "AIOMenu", Setting = "Cam1Offset"}):DelayByLength()
 Chapter:AddInstruction("ACF.SetAIOSetting", {Name = "AIOMenu", Setting = "Cam1Orbit"}):DelayByLength()
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Cam1Offset and Cam1Orbit place the camera around the baseplate."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.parenting_linking.16"}))
 Chapter:AddInstruction("ACF.SetAIOSetting", {Name = "AIOMenu", Setting = "SpeedUnit"}):DelayByLength()
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "SpeedUnit picks how the baseplate's speed is shown on the HUD."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.parenting_linking.17"}))
 Chapter:AddInstruction("RemovePanel", {Name = "AIOMenu", Length = 0.5}):DelayByLength()
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Each of the following tutorials links its new parts to this controller."}))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.parenting_linking.18"}))
 Chapter:RecommendStoryboard("acf.tankbasics.drivetrain")

@@ -9,8 +9,11 @@ function ModelData.GetModelData(Model)
 	local Data = Models[Path]
 	if Data then return Data end
 
+	-- TODO: just replace this whole mess with .phy parsing probably
 	local EntTest = ents.CreateClientProp(Model)
 	EntTest:SetPos(Vector(0, 0, 0))
+	EntTest:SetNotSolid(true)
+	EntTest:SetCollisionGroup(COLLISION_GROUP_DEBRIS)
 	EntTest:Spawn()
 
 	local PhysObj = EntTest:GetPhysicsObject()

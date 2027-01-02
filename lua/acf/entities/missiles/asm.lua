@@ -2,7 +2,7 @@ local Classes = ACF.Classes
 Classes.DefineClass("ACF.Missiles.AntiTankGuided", "ACF.Missiles.BaseMissile", function(CLASS)
 	CLASS.Name			= "Anti-Tank Guided Missiles"
 	CLASS.ID			= "ATGM"
-	CLASS.Description	= "Missiles specialized on destroying heavily armored vehicles."
+	CLASS.Description	= "#acf.descs.missiles.antitankguided"
 	CLASS.Sound			= "acf_missiles/missiles/missile_rocket.mp3"
 	CLASS.Effect		= "Rocket Motor ATGM"
 	CLASS.Spread		= 1
@@ -16,7 +16,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.AntiTankGuided.AT-3", "ACF.Missiles.AntiTankGuided", function(CLASS)
 	CLASS.Name			= "9M14 Malyutka"
-	CLASS.Description	= "The 9M14 Malyutka (AT-3 Sagger) is a short-range wire-guided anti-tank missile."
+	CLASS.Description	= "#acf.descs.missiles.antitankguided_at_3"
 	CLASS.Model			= "models/missiles/at3.mdl"
 	CLASS.Length		= 86
 	CLASS.Caliber		= 125
@@ -62,7 +62,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.AntiTankGuided.BGM-71E", "ACF.Missiles.AntiTankGuided", function(CLASS)
 	CLASS.Name			= "BGM-71E TOW"
-	CLASS.Description	= "The BGM-71E TOW is a medium-range wire guided anti-tank missile."
+	CLASS.Description	= "#acf.descs.missiles.antitankguided_bgm_71e"
 	CLASS.Model			= "models/missiles/bgm_71e.mdl"
 	CLASS.Length		= 117	-- Length not counting the probe
 	CLASS.Caliber		= 152
@@ -106,7 +106,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.AntiTankGuided.AGM-114", "ACF.Missiles.AntiTankGuided", function(CLASS)
 	CLASS.Name			= "AGM-114 Hellfire"
-	CLASS.Description	= "The AGM-114 Hellfire is a heavy air-to-surface missile, used often by American aircraft."
+	CLASS.Description	= "#acf.descs.missiles.antitankguided_agm_114"
 	CLASS.Model			= "models/missiles/agm_114.mdl"
 	CLASS.Length		= 160
 	CLASS.Caliber		= 180
@@ -167,7 +167,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.AntiTankGuided.Ataka", "ACF.Missiles.AntiTankGuided", function(CLASS)
 	CLASS.Name			= "9M120 Ataka"
-	CLASS.Description	= "The 9M120 Ataka (AT-9 Spiral-2) is a heavy air-to-surface missile, used often by soviet helicopters and ground vehicles."
+	CLASS.Description	= "#acf.descs.missiles.antitankguided_ataka"
 	CLASS.Model			= "models/missiles/9m120.mdl"
 	CLASS.Length		= 183
 	CLASS.Caliber		= 130
@@ -215,7 +215,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.AntiTankGuided.9M133", "ACF.Missiles.AntiTankGuided", function(CLASS)
 	CLASS.Name			= "9M133 Kornet"
-	CLASS.Description	= "The 9M133 Kornet (AT-14 Spriggan) is an extremely powerful antitank missile."
+	CLASS.Description	= "#acf.descs.missiles.antitankguided_9m133"
 	CLASS.Model			= "models/kali/weapons/kornet/parts/9m133 kornet missile.mdl"
 	CLASS.Length		= 120
 	CLASS.Caliber		= 152
@@ -272,7 +272,7 @@ end)
 
 Classes.DefineClass("ACF.Missiles.AntiTankGuided.AT-2", "ACF.Missiles.AntiTankGuided", function(CLASS)
 	CLASS.Name			= "9M17 Fleyta"
-	CLASS.Description	= "The 9M17 Fleyta (AT-2 Sagger) is a powerful radio command medium-range antitank missile, intended for use on helicopters and anti tank vehicles. It has a more powerful warhead and longer range than the AT-3 at the cost of weight and agility."
+	CLASS.Description	= "#acf.descs.missiles.antitankguided_at_2"
 	CLASS.Model			= "models/missiles/at2.mdl"
 	CLASS.Length		= 116
 	CLASS.Caliber		= 148

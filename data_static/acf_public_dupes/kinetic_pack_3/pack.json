@@ -1,0 +1,113 @@
+{
+	"packid": "kinetic_pack_3",
+	"name": "Kinetic Pack 3",
+	"author": "Merydian9",
+	"contact": "allyforhire",
+	"dupes": [
+		{
+			"path": "apc_01_cheap",
+			"name": "APC-01",
+			"type": "APC",
+			"mobility": "Wheeled",
+			"description": "",
+			"preview": "A cheap wheeled armored carrier with a machine gun.",
+			"measured": {
+				"cost": 39.41,
+				"weight": 2408,
+				"firepower": 13.0,
+				"mobility": 13.15,
+				"armor": 10.27
+			}
+		},
+		{
+			"path": "ifv_01_mbthunter_optic_stripped",
+			"name": "IFV-01",
+			"type": "IFV",
+			"mobility": "Wheeled",
+			"description": "",
+			"preview": "A wheeled fighting vehicle with a 60 mm autocannon.",
+			"measured": {
+				"cost": 296.8,
+				"weight": 36301,
+				"firepower": 138.34,
+				"mobility": 39.04,
+				"armor": 114.42
+			}
+		},
+		{
+			"path": "lmbt_01_era_optic",
+			"name": "LMBT-01",
+			"type": "MBT",
+			"mobility": "Tracked",
+			"description": "",
+			"preview": "A main battle tank with a 105 mm cannon, machine gun and smoke launchers.",
+			"measured": {
+				"cost": 333.37,
+				"weight": 35013,
+				"firepower": 123.02,
+				"mobility": 39.28,
+				"armor": 164.06
+			}
+		},
+		{
+			"path": "mbt_02_big_mg_optic",
+			"name": "MBT-02",
+			"type": "MBT",
+			"mobility": "Tracked",
+			"description": "",
+			"preview": "A main battle tank with a 120 mm cannon and a machine gun.",
+			"measured": {
+				"cost": 347.03,
+				"weight": 39673,
+				"firepower": 116.87,
+				"mobility": 54.83,
+				"armor": 168.32
+			}
+		},
+		{
+			"path": "mbt_03_compartment",
+			"name": "MBT-03",
+			"type": "MBT",
+			"mobility": "Tracked",
+			"description": "",
+			"preview": "A main battle tank with a 125 mm cannon and a machine gun.",
+			"measured": {
+				"cost": 353.77,
+				"weight": 40778,
+				"firepower": 132.69,
+				"mobility": 39.68,
+				"armor": 175.4
+			}
+		},
+		{
+			"path": "spg_01_mouse_optic",
+			"name": "SPG-01",
+			"type": "SPG",
+			"mobility": "Tracked",
+			"description": "",
+			"preview": "A light self-propelled gun with a 75 mm cannon and a machine gun.",
+			"measured": {
+				"cost": 168.51,
+				"weight": 11677,
+				"firepower": 75.63,
+				"mobility": 24.04,
+				"armor": 63.84
+			}
+		},
+		{
+			"path": "spg_02_biggun",
+			"name": "SPG-02",
+			"type": "SPG",
+			"mobility": "Wheeled",
+			"description": "",
+			"preview": "A wheeled self-propelled gun with a 203 mm howitzer.",
+			"measured": {
+				"cost": 312.43,
+				"weight": 18686,
+				"firepower": 203.69,
+				"mobility": 29.95,
+				"armor": 72.78
+			}
+		}
+	]
+}

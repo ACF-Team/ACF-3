@@ -2,11 +2,16 @@ local Classes = ACF.Classes
 
 local NUM_WEAPONS = ENT.NUM_WEAPONS
 
-local function Init(Entity)
-	Entity.AmmoCountsByWeaponAndName = {}
+--- Forgets which counts were sent, so the driver is sent all of them again
+function ENT:ResetAmmoCounts()
+	self.AmmoCountsByWeaponAndName = {}
 	for WeaponSlot = 1, NUM_WEAPONS do
-		Entity.AmmoCountsByWeaponAndName[WeaponSlot] = {}
+		self.AmmoCountsByWeaponAndName[WeaponSlot] = {}
 	end
+end
+
+local function Init(Entity)
+	Entity:ResetAmmoCounts()
 end
 
 -- Rounds sharing an ammo type can still differ in penetration, so entries are named after both.
@@ -70,10 +75,9 @@ do
 
 		for WeaponSlot = 1, NUM_WEAPONS do
 			local Gun = self:GetWeapon(WeaponSlot)
-			if not IsValid(Gun) then continue end
 
 			local AmmoByName = {}
-			for Crate, _ in pairs(Gun:ACF_GetUserVar("Crates")) do
+			for Crate, _ in pairs(IsValid(Gun) and Gun:ACF_GetUserVar("Crates") or {}) do
 				if IsValid(Crate) then
 					for _, Kind in ipairs(Crate:GetRoundCounts()) do
 						local AmmoName, RoundID, MaxPen = GetAmmoName(Kind.BulletData, Kind.Ammo)
@@ -95,9 +99,23 @@ do
 					net.WriteEntity(self)
 					net.WriteUInt(WeaponSlot, 2)
 					net.WriteString(AmmoName)
+					net.WriteBool(true)
 					net.WriteString(Ammo.RoundID)
 					net.WriteUInt(Ammo.MaxPen, 16)
 					net.WriteUInt(Ammo.Count, 16)
+					net.Send(self.Driver)
+				end
+			end
+
+			-- Rounds that no linked crate holds anymore leave the list
+			for AmmoName in pairs(Counts) do
+				if not AmmoByName[AmmoName] then
+					Counts[AmmoName] = nil
+					net.Start("ACF_Controller_Ammo")
+					net.WriteEntity(self)
+					net.WriteUInt(WeaponSlot, 2)
+					net.WriteString(AmmoName)
+					net.WriteBool(false)
 					net.Send(self.Driver)
 				end
 			end

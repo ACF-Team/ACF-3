@@ -8,7 +8,7 @@ Classes.DefineClass("ACF.Missiles.Guidance.AntiMissile", "ACF.Missiles.Guidance.
 	end
 
 	if CLIENT then
-		CLASS.Description = "This guidance package uses a radar to detect missiles and guides the munition towards the most centered one it can find."
+		CLASS.Description = "#acf.descs.guidance.antimissile"
 	else
 		local Countermeasures = ACF.Countermeasures
 		CLASS.RadarDetects = "DetectMissiles" -- Radar flag this guidance needs set

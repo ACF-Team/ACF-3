@@ -16,6 +16,8 @@ end
 
 Classes.DefineClass("ACF.Gearboxes.DoubleDiff", "ACF.Gearboxes.BaseGearbox", function(CLASS)
 	CLASS.Name			= "Double Differential"
+	-- Regenerative steering is as involved as an automatic's shifting
+	CLASS.Cost			= { Base = 1, PerGear = 0, PerKNm = 0.3, Exponent = 0.5 }
 	CLASS.CreateMenu	= ACF.ManualGearboxMenu
 	CLASS.Gears = {
 		Min	= 0,
@@ -37,7 +39,8 @@ end)
 do -- Transaxial Gearboxes
 	Classes.DefineClass("ACF.Gearboxes.DoubleDiff-T", "ACF.Gearboxes.DoubleDiff", function(CLASS)
 		CLASS.Name			= "Double Differential"
-		CLASS.Description	= "A light duty regenerative steering transmission."
+		CLASS.ModelName		= "Transaxial"
+		CLASS.Description	= "#acf.descs.gearboxes.doublediff_t"
 		CLASS.ID			= "DoubleDiff-T"
 		CLASS.Model			= "models/engines/transaxial_s.mdl"
 		CLASS.Mass			= GearDDSW

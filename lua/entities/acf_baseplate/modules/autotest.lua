@@ -207,11 +207,17 @@ local function IsConvexArmored(Ent, ConvexID, Convex)
     return IsArmorSet(Convex.Material)
 end
 
+-- SProps detail models that don't need armor: light_a1 to light_d4, and antenna_32, 64 and 96
+local function IsArmorExempt(Model)
+    return string.match(Model, "^models/sprops/trans/lights/light_") or string.match(Model, "^models/sprops/trans/misc/antenna_")
+end
+
 -- Returns the IDs of an armorable entity's convexes that have no armor set
 local function GetUnarmoredConvexes(Ent)
     local Mesh      = Ent.ACF_Volumetric_Mesh
     local Unarmored = {}
-    if not Mesh or Ent.IsACFEntity or Ent.ACF_PreventArmoring or Ent:IsVehicle() then return Unarmored end
+    if not Mesh or Ent.IsACFEntity or Ent.ACF_PreventArmoring or Ent:IsVehicle() or IsArmorExempt(Ent:GetModel()) then return Unarmored end
+    if not IsValid(Ent:GetParent()) then return Unarmored end -- Physical entities like axles and wheels don't need armor
 
     for ConvexID, Convex in ipairs(Mesh.Convexes) do
         if not IsConvexArmored(Ent, ConvexID, Convex) then table.insert(Unarmored, ConvexID) end
@@ -295,11 +301,22 @@ end, function(Env)
     end
 end, "Ensure all guns and racks are linked to ammo crates, and all ammo crates are linked to guns or racks")
 
+-- Guidance types that steer from a computer, the others are unguided or have their own seeker
+local ComputerGuidance = {
+    ["Radio (MCLOS)"]  = true,
+    ["Radio (SACLOS)"] = true,
+    ["Wire (MCLOS)"]   = true,
+    ["Wire (SACLOS)"]  = true,
+    ["Laser"]          = true,
+    ["GPS Guided"]     = true,
+}
+
 RegisterTest("Links", "Guidance", "Links/Guidance", Severity.Functional, function(Env)
     local Faults = {}
     for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_rack, {"Computer"})) do
         for crate in pairs(e:ACF_GetUserVar("Crates") or {}) do
-            if crate.Guidance ~= "Dumb" then table.insert(Faults, {Ent = e, Msg = "Guided rack needs link to guidance computer"}) break end
+            local Missile = crate:ACF_GetUserVar("Weapon") -- Guidance is a setting of the crate's missile
+            if Missile and Missile.Guidance and ComputerGuidance[Missile.Guidance.Name] then table.insert(Faults, {Ent = e, Msg = "Guided rack needs link to guidance computer"}) break end
         end
     end
     for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_computer, {"Weapons"})) do table.insert(Faults, {Ent = e, Msg = "Guidance computer needs link to guns or racks"}) end
@@ -310,13 +327,34 @@ end, "Ensure all ground loaders are linked to racks and ammo crates")
 
 RegisterTest("Links", "Engines, Fuel and Gearboxes", "Links/Drivetrain", Severity.Functional, function(Env)
     local Faults = {}
-    for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_fueltank, {"Engines"})) do table.insert(Faults, {Ent = e, Msg = "Fuel Tank shares no parent with a compatible engine"}) end
-    for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_engine, {"FuelTanks"})) do table.insert(Faults, {Ent = e, Msg = "Engine shares no parent with a compatible fuel tank"}) end
+    for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_fueltank, {"Engines"})) do table.insert(Faults, {Ent = e, Msg = "Fuel Tank needs link to Engine"}) end
+    for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_engine, {"FuelTanks"})) do table.insert(Faults, {Ent = e, Msg = "Engine needs link to Fuel Tank"}) end
     for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_engine, {"Gearboxes"})) do table.insert(Faults, {Ent = e, Msg = "Engine needs link to Gearbox"}) end
     for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_gearbox, {"GearboxIn", "Engines"})) do table.insert(Faults, {Ent = e, Msg = "Gearbox missing Input link"}) end
     for _, e in ipairs(GetEntsMissingLinks(Env.Contraption.entsbyclass.acf_gearbox, {"GearboxOut", "Wheels", "Effectors"})) do table.insert(Faults, {Ent = e, Msg = "Gearbox missing Output link"}) end
     return #Faults == 0, Faults
-end, nil, "Ensure engines share a parent with compatible fuel tanks, engines are linked to gearboxes, and all gearboxes have proper input and output links")
+end, function(Env)
+    -- Lone engines and tanks link to each other first, so tanks already split between engines stay as they
+    -- are. Whatever is still unlinked then tries every partner, since a refused link fails silently.
+    local Classes     = Env.Contraption.entsbyclass
+    local Engines     = Classes.acf_engine or {}
+    local Tanks       = Classes.acf_fueltank or {}
+    local LoneEngines = GetEntsMissingLinks(Engines, {"FuelTanks"})
+    local LoneTanks   = GetEntsMissingLinks(Tanks, {"Engines"})
+
+    for _, Engine in ipairs(LoneEngines) do
+        for _, Tank in ipairs(LoneTanks) do Engine:Link(Tank) end
+    end
+
+    for _, Engine in ipairs(GetEntsMissingLinks(Engines, {"FuelTanks"})) do
+        for Tank in pairs(Tanks) do Engine:Link(Tank) end
+    end
+
+    for _, Tank in ipairs(GetEntsMissingLinks(Tanks, {"Engines"})) do
+        for Engine in pairs(Engines) do Engine:Link(Tank) end
+    end
+end, "Ensure engines are linked to fuel tanks and gearboxes, and all gearboxes have proper input and output " ..
+    "links. The fix only links fuel tanks")
 
 RegisterTest("Baseplate", "Orientation", "Baseplate/Orientation", Severity.Functional, function(Env)
     local Deviation = math.deg(math.acos(Env.Baseplate:GetForward():Dot(Vector(0, 1, 0))))

@@ -30,7 +30,10 @@ local function OnActiveChanged(Controller, Ply, Active)
 	Controller.Active = Active
 	Controller.Driver = Active and Ply or NULL
 	TrackDriver(Ply, Active and Controller or nil)
-	if Active then Controller:AnalyzeCams() end -- Recalculate filter for the cameras
+	if Active then
+		Controller:AnalyzeCams() -- Recalculate filter for the cameras
+		Controller:ResetAmmoCounts()
+	end
 
 	for Turret in pairs(Controller:ACF_GetUserVar("Turrets")) do
 		if IsValid(Turret) then Turret:TriggerInput("Active", Active and not Controller.TurretLocked) end
@@ -49,6 +52,11 @@ local function OnActiveChanged(Controller, Ply, Active)
 	for Gearbox in pairs(Controller.GearboxIntermediates) do
 		if IsValid(Gearbox) then Gearbox:TriggerInput("Gear", Active and 1 or 0) end
 	end
+
+	-- The gears above bypassed the cache of last sent inputs, so it is cleared to send everything again
+	Controller.LastInputs   = {}
+	Controller.LastGear     = 0
+	Controller.LastTrueGear = 0
 
 	-- Let the player know the controller is active or not
 	net.Start("ACF_Controller_Active")

@@ -11,6 +11,8 @@ local EXEMPT = {
     acf_baseplate = true,
     acf_waterjet = true,
     acf_controller = true,
+    acf_optic_controller = true,
+    acf_sensorsync = true,
     acf_turret = true,
 }
 

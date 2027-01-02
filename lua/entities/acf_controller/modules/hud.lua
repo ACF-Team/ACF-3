@@ -22,6 +22,11 @@ do
 
 	function ENT:ProcessHUDs(SelfTbl)
 		-- Network various statistics
+		local Radar = SelfTbl.ACF_LiveData.Radar
+		local RadarStatus = ""
+		if IsValid(Radar) and not Radar.Scanning then RadarStatus = Radar.Active and "RADAR STARTING" or "RADAR OFF" end
+		RecacheBindNW(self, SelfTbl, "AHS_Radar", RadarStatus, self.SetNWString)
+
 		local Primary = self:GetWeapon(1)
 		if IsValid(Primary) then
 			RecacheBindNW(self, SelfTbl, "AHS_Primary_SL", Primary.TotalAmmo or 0, self.SetNWInt)
@@ -64,15 +69,17 @@ do
 			RecacheBindNW(self, SelfTbl, "AHS_TurretComp_Status", Code, self.SetNWInt)
 		end
 
+		-- The compass needs the hull's heading, and user vars are server side only
+		RecacheBindNW(self, SelfTbl, "AHS_Baseplate", self:ACF_GetUserVar("Baseplate"), self.SetNWEntity)
 		RecacheBindNW(self, SelfTbl, "AHS_Speed", math.Round(SelfTbl.Speed or 0), self.SetNWInt)
 		if IsValid(SelfTbl.ACF_LiveData.Gearbox) then RecacheBindNW(self, SelfTbl, "AHS_Gear", SelfTbl.ACF_LiveData.Gearbox.Gear, self.SetNWInt) end
 
-		-- Read live: engines' tanks follow parenting, which can change after the drivetrain was analyzed
+		-- Read live: fuel links can change after the drivetrain was analyzed
 		local FuelLevel, FuelCapacity = 0, 0
 		local Conv = self:GetFuelUnit() == 0 and 1 or 0.264172 -- Liters / Gallons
 		for Engine in pairs(SelfTbl.Engines) do
 			if IsValid(Engine) then
-				for Fuel in pairs(Engine.FuelTanks) do
+				for Fuel in pairs(Engine.ACF_LiveData.FuelTanks) do
 					if not CountedFuels[Fuel] then
 						CountedFuels[Fuel] = true
 						FuelLevel    = FuelLevel + Fuel.Amount

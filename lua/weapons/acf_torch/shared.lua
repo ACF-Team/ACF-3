@@ -240,6 +240,7 @@ function SWEP:Think()
 	self:SetNWFloat("ConvexMaxHealth", MaxHealth)
 	self:SetNWFloat("EntHealth", EntHealth)
 	self:SetNWFloat("EntMaxHealth", EntMaxHealth)
+	self:SetNWBool("InCombat", MeshData and ACF.IsContraptionInCombat(Entity) or false)
 
 	self:NextThink(Clock.CurTime + 0.05)
 end
@@ -283,6 +284,7 @@ function SWEP:PrimaryAttack()
 
 		for _, Ent in ipairs(ents.FindInSphere(HitPos, self.RepairRadius)) do
 			if not ACF.Check(Ent) then continue end
+			if ACF.IsContraptionInCombat(Ent) then continue end -- No repairing mid-fight
 
 			local EntMeshData = Ent.ACF_Volumetric_Mesh
 			if not EntMeshData then continue end

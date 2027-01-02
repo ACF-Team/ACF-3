@@ -267,21 +267,20 @@ elseif SERVER then
 		local PhysObj = Target:GetPhysicsObject()
 		if not IsValid(PhysObj) then return false, "Entity is not physical" end
 
-		local EntsByIndex, Error = ACF.GetConversionEntities(Target)
-		if not EntsByIndex then return false, Error end
-
-		-- Perform the area copy and retrieve the dupe table
-		local Entities, Constraints = AdvDupe2.duplicator.AreaCopy(Player, EntsByIndex, vector_origin, false)
+		-- On failure, the second value is the error message
+		local Entities, Constraints = ACF.CopyForConversion(Player, Target)
+		if not Entities then return false, Constraints end
 
 		-- Convert legacy sprop armor entities into primitives within the captured dupe table
 		local BasePos = Target:GetPos() + Vector(0, 0, 24)
-		for index, ent in pairs(EntsByIndex) do
+		for index, data in pairs(Entities) do
+			local ent = Entity(index)
 			if ent:GetClass() == "prop_physics" and not ent._IsSpherical and IsValid(ent:GetParent()) then
 				-- ACF_Armor_Legacy_Thickness is in millimeters; geometry here is all in inches
 				local Thickness = ent.ACF_Armor_Legacy_Thickness and (ent.ACF_Armor_Legacy_Thickness / 25.4)
 				local Primitive = ACF.SpropToPrimitive(ent, Thickness, BasePos)
 				if Primitive then
-					ApplyPrimitiveToDupeEntry(Entities[index], ent, Primitive)
+					ApplyPrimitiveToDupeEntry(data, ent, Primitive)
 				else
 					Notify.WarningToPlayer(Player, string.format("[ACF Volumetrize] No primitive mapping for model '%s' (entity %d)", ent:GetModel(), index))
 				end

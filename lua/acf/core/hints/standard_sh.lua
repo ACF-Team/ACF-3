@@ -100,8 +100,8 @@ end
 do -- MARK: Fuel hints
 	Register("fueltank_leaking", {
 		Title  = "Leaking",
-		Detail = "This tank is leaking fuel.",
-		Help   = "The leak will seal itself over time, faster the less fuel is left.",
+		Detail = "Leaking fuel.",
+		Help   = "The leak will seal itself over time.",
 	})
 end
 
@@ -115,14 +115,14 @@ do -- MARK: Mobility hints
 
 	Register("gearbox_no_input", {
 		Title  = "No Input",
-		Detail = "This gearbox is not linked to an engine or another gearbox.",
+		Detail = "Nothing drives this gearbox.",
 		Help   = "Link an engine or another gearbox to this gearbox.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
 
 	Register("gearbox_no_output", {
 		Title  = "No Output",
-		Detail = "This gearbox is not linked to any wheels or gearboxes.",
+		Detail = "This gearbox drives nothing.",
 		Help   = "Link this gearbox to wheels or other gearboxes.",
 		Ponder = "acf.tankbasics.drivetrain",
 	})
@@ -161,8 +161,9 @@ do -- MARK: Mobility hints
 
 	Register("controller_no_reverse", {
 		Title  = "No Reverse",
-		Detail = "The main gearbox has no reverse gear.",
-		Help   = "Give the main gearbox a gear with a negative ratio, or reverse with transfer gearboxes.",
+		Detail = "No reverse gear.",
+		Help   = "Give the main gearbox a gear with a negative ratio, or put a gearbox with a negative second " ..
+			"gear, such as a transfer case, between it and the wheels.",
 		Ponder = "acf.tankbasics.baseplates",
 	})
 

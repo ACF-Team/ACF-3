@@ -1,16 +1,13 @@
 local ACF = ACF
 
 local function Build(Menu)
-	Menu:AddWikiLink("AIO Controllers", "docs/getting_started/first_tank/baseplate_aio.html")
-	Menu:AddWikiLink("AIO Car Steering", "docs/getting_started/first_car.html")
-
 	Menu:AddTitle("All-In-One Controllers")
 	Menu:AddLabel("Allows you to easily setup a tank without requiring a complex wiring setup.")
 
 	local Preview = Menu:AddModelPreview("models/hunter/plates/plate025x025.mdl", true, "Primary")
 	Preview:UpdateSettings({ FOV = 120, Height = 120 })
 
-	Menu:AddButton("Rebind Keys", function() ACF.OpenControllerBindsMenu() end)
+	Menu:AddButton("View/Change AIO Keybinds", function() ACF.OpenControllerBindsMenu() end)
 
 	local Instructions = Menu:AddCollapsible("Instructions", true, "icon16/computer_add.png")
 	Instructions:AddLabel("Place down the controller. Link each for the given effects: ")
@@ -46,7 +43,7 @@ end
 ACF.Menu.RegisterPage({
 	ID       = "acf_controller",
 	Category = "#acf.menu.entities",
-	Name     = "Controllers",
+	Name     = "#acf.menu.controllers",
 	Icon     = "joystick",
 	Order    = 62,
 

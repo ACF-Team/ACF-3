@@ -200,7 +200,6 @@ local function Build(Menu, Contexts)
 	end
 
 	Menu:AddTitle("#acf.menu.weapons.settings")
-	Menu:AddWikiLink("Weapons", "docs/acf_tutorials/weapons.html")
 
 	local WeaponBase = Menu:AddCollapsible("#acf.menu.weapons.weapon_info", true, "icon16/monitor_edit.png")
 
@@ -289,8 +288,8 @@ end
 
 ACF.Menu.RegisterPage({
 	ID       = "acf_gun",
-	Category = "#acf.menu.entities",
-	Name     = "#acf.menu.weapons",
+	Category = "#acf.menu.weaponry",
+	Name     = "#acf.menu.guns",
 	Icon     = "gun",
 	Order    = 1,
 

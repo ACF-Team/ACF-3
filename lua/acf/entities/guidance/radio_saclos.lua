@@ -7,7 +7,7 @@ Classes.DefineClass("ACF.Missiles.Guidance.RadioSACLOS", "ACF.Missiles.Guidance.
 	end
 
 	if CLIENT then
-		CLASS.Description = "This guidance package allows you to control the direction of the missile using a computer's aiming position."
+		CLASS.Description = "#acf.descs.guidance.radiosaclos"
 	else
 		local ZERO = Vector()
 

@@ -20,7 +20,7 @@ Classes.DefineClass("ACF.Missiles.Fuze.Timed", "ACF.Missiles.Fuze.Contact", func
 	end
 
 	if CLIENT then
-		CLASS.Description = "This fuze triggers upon direct contact, or when the timer ends. Delay in seconds."
+		CLASS.Description = "#acf.descs.fuzes.timed"
 
 		function CLASS:AddMenuControls(Base, ToolData, ...)
 			BASE.AddMenuControls(self, Base, ToolData, ...)

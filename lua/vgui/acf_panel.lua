@@ -424,6 +424,8 @@ function PANEL:AddNumberWang(Label, Min, Max, Decimals)
 	Wang:SetMinMax(Min, Max)
 	Wang:SetTall(20)
 	Wang:Dock(RIGHT)
+	-- Focusing the wang moves it after the label, which would dock the label first and squash the wang
+	Wang:SetZPos(-1)
 
 	local Text = Base:Add("DLabel")
 	Text:SetText(Label or "Text")
@@ -533,18 +535,6 @@ function PANEL:AddPonderAddonCategory(AddonID, CategoryID)
 
 		local UI = Ponder.UIWindow
 		UI:LoadAddonCategoriesIndex(AddonID, CategoryID)
-	end
-
-	return Button
-end
-
-function PANEL:AddWikiLink(Name, RelativeURL)
-	local Text = language.GetPhrase("See Wiki Page For %s")
-
-	local Button = self:AddButton(Text:format(Name))
-
-	function Button:DoClick()
-		ACF.OpenWikiArticle(RelativeURL)
 	end
 
 	return Button

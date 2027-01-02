@@ -21,6 +21,7 @@ local IsValid            = IsValid
 local render_SetMaterial = render.SetMaterial
 local cam_PushModelMatrix = cam.PushModelMatrix
 local cam_PopModelMatrix  = cam.PopModelMatrix
+local DrawDamage          = GetConVar("acf_drawdamage")
 
 local MaxTris       = 10000 -- per IMesh
 local CheckInterval = 0.5
@@ -282,7 +283,7 @@ local function CheckGroups()
 end
 
 local function RenderDamage(bDrawingDepth, _, isDraw3DSkybox)
-	if bDrawingDepth or isDraw3DSkybox then return end
+	if bDrawingDepth or isDraw3DSkybox or not DrawDamage:GetBool() then return end
 
 	local Now = RealTime()
 

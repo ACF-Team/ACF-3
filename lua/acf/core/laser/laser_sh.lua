@@ -3,6 +3,7 @@ local ACF       = ACF
 local Lasers    = ACF.ActiveLasers
 local Sources   = ACF.LaserSources
 local TraceData = { start = true, endpos = true, filter = true }
+local MaxTraceLength = ACF.MaxTraceLength
 
 local function GetVector(Entity, Data, Key, Default)
 	local Value = Data[Key]
@@ -21,11 +22,11 @@ local function GetLaserData(Entity, Data)
 	local Origin = Entity:LocalToWorld(Offset)
 
 	TraceData.start = Origin
-	TraceData.endpos = Entity:LocalToWorld(Offset + Direction * 50000)
+	TraceData.endpos = Entity:LocalToWorld(Offset + Direction * MaxTraceLength)
 	TraceData.filter = Data.Filter
 
 	local Result = ACF.ClipTraceToSmoke(Origin, ACF.trace(TraceData))
-	Result.Distance = Result.Fraction * 50000
+	Result.Distance = Result.Fraction * MaxTraceLength
 
 	return Origin, Result.HitPos, Result
 end

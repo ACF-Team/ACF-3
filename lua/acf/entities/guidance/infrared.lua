@@ -8,7 +8,7 @@ Classes.DefineClass("ACF.Missiles.Guidance.Infrared", "ACF.Missiles.Guidance.Ant
 	end
 
 	if CLIENT then
-		CLASS.Description = "This guidance package will detect a contraption in front of itself and guide the munition towards it."
+		CLASS.Description = "#acf.descs.guidance.infrared"
 	else
 
 		function CLASS:UpdateTarget(Missile)

@@ -4,7 +4,7 @@ local Classes   = ACF.Classes
 Classes.DefineClass("ACF.Ammunition.FLR", "ACF.Ammunition.AP", function(CLASS, BASE)
 	CLASS.Name		 = "Flare"
 	CLASS.SpawnIcon   = "acf/icons/shell_flare.png"
-	CLASS.Description = "A countermeasure for infrared guided munitions."
+	CLASS.Description = "#acf.descs.ammunition.flr"
 	CLASS.Blacklist = ACF.GetWeaponBlacklist({
 		["ACF.Guns.SmokeLauncher"] = true,
 		["ACF.Guns.FlareLauncher"] = true,

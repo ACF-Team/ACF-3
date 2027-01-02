@@ -928,7 +928,7 @@ e2function number entity:acfFuel()
 	return Round(Fuel, 2)
 end
 
--- Returns the amount of fuel in an ACF fuel tank or available to an engine as a percentage of capacity
+-- Returns the amount of fuel in an ACF fuel tank or linked to an engine as a fraction of capacity, 0 to 1
 e2function number entity:acfFuelLevel()
 	if not IsACFEntity(this) then return 0 end
 	if RestrictInfo(self, this) then return 0 end
@@ -945,6 +945,8 @@ e2function number entity:acfFuelLevel()
 		Capacity = Capacity + Tank.Capacity
 	end
 
+	if Capacity == 0 then return 0 end -- No tanks linked
+
 	return Round(Fuel / Capacity, 2)
 end
 
@@ -953,10 +955,8 @@ e2function number entity:acfFuelUse()
 	if not IsACFEntity(this) then return 0 end
 	if RestrictInfo(self, this) then return 0 end
 	if not this.GetConsumption then return 0 end
-	if not this.Throttle then return 0 end
-	if not this.FlyRPM then return 0 end
 
-	return this:GetConsumption(this.Throttle, this.FlyRPM) * 60
+	return this.FuelUsage or 0 -- Last tick's burn rate, already per minute
 end
 
 -- Returns the peak fuel consumption in liters per minute or kilowatts of an engine at powerband max, for the current fuel type the engine is using

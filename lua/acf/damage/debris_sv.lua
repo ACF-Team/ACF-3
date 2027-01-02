@@ -6,7 +6,11 @@ local ChildDebris = ACF.ChildDebris
 local Queue       = {}
 
 local function SendQueue()
+	local Count = 0
+
 	for Entity, Data in pairs(Queue) do
+		Count = Count + 1
+
 		net.Start("ACF_Debris")
 
 		net.WriteUInt(Data.ID, 13)
@@ -16,6 +20,7 @@ local function SendQueue()
 		net.WriteUInt(Data.Power, 16)
 		net.WriteBool(Data.CanGib)
 		net.WriteBool(Data.Ignite)
+		net.WriteBool(Count > ACF.SmokingDebris)
 
 		net.SendPVS(Data.Position)
 
@@ -39,6 +44,22 @@ local function DebrisNetter(Entity, Normal, Power, CanGib, Ignite)
 		CanGib   = CanGib or nil,
 		Ignite   = Ignite or nil,
 	}
+end
+
+-- Returns the largest of the given entities as a set, no more than the debris limit
+local function GetLargest(Entities)
+	local Sizes, Largest, Count = {}, {}, 0
+
+	for Entity in pairs(Entities) do Sizes[Entity] = Entity:BoundingRadius() end
+
+	for Entity in SortedPairsByValue(Sizes, true) do
+		if Count >= ChildDebris then break end
+
+		Count = Count + 1
+		Largest[Entity] = true
+	end
+
+	return Largest
 end
 
 function ACF.KillChildProps(Entity, BlastPos, Energy, DoNotExplode, DmgInfo)
@@ -66,11 +87,11 @@ function ACF.KillChildProps(Entity, BlastPos, Energy, DoNotExplode, DmgInfo)
 
 	-- HE kill the children of this ent, instead of disappearing them by removing parent
 	if next(Children) then
-		local DebrisChance 	= math.Clamp(ChildDebris / Count, 0, 1)
-		local Power 		= Energy / math.min(Count, 3)
+		local Largest	= GetLargest(Children)
+		local Power		= Energy / math.min(Count, 3)
 
 		for Ent in pairs( Children ) do
-			if math.random() < DebrisChance then
+			if Largest[Ent] then
 				ACF.HEKill(Ent, (Ent:GetPos() - BlastPos):GetNormalized(), Power, nil, DmgInfo)
 			else
 				constraint.RemoveAll(Ent)
@@ -180,13 +201,26 @@ function ACF.DestroyContraption(Contraption, Position, Normal, Energy, PlayEffec
 		ACF.KillPlayer(Player, Attacker, Inflictor)
 	end
 
-	for Entity in pairs(Contraption.ents) do
-		local Dir = Normal
+	local Entities = table.GetKeys(Contraption.ents) -- Breaking parts off removes them from the contraption
+	local Largest  = GetLargest(Contraption.ents)
 
-		if not Dir and Position then Dir = (Entity:GetPos() - Position):GetNormalized() end
-		if not Dir or Dir:IsZero() then Dir = vector_up end -- No blast origin to work from, or the entity sits on it
+	for _, Entity in ipairs(Entities) do
+		Entity.ACF_Killed = true -- Every part is handled below, so killing one mustn't kill its children too
+	end
 
-		ACF.HEKill(Entity, Dir, Energy, Position, nil, true)
+	for _, Entity in ipairs(Entities) do
+		if Largest[Entity] then
+			local Dir = Normal
+
+			if not Dir and Position then Dir = (Entity:GetPos() - Position):GetNormalized() end
+			if not Dir or Dir:IsZero() then Dir = vector_up end -- No blast origin to work from, or the entity sits on it
+
+			if ValidDebris[Entity:GetClass()] then Entity:SetParent() end
+			ACF.HEKill(Entity, Dir, Energy, Position, nil, true)
+		else
+			constraint.RemoveAll(Entity)
+			Entity:Remove()
+		end
 	end
 
 	if PlayEffect ~= false and Position then

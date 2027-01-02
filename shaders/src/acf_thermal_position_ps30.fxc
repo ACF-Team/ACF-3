@@ -1,0 +1,11 @@
+// Stores the surface position relative to the eye, alpha 1 where a surface was drawn
+
+struct PS_INPUT
+{
+	float3 vEyeToPos : TEXCOORD0;
+};
+
+float4 main(const PS_INPUT i) : COLOR
+{
+	return float4(i.vEyeToPos, 1.0f);
+}

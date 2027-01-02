@@ -224,7 +224,7 @@ do -- Updating
 
 		-- ACF.Activate(self, true) is invoked automatically by ACF_UpdateEntityData after this.
 
-		Contraption.SetMass(self, Class.Mass)
+		Contraption.SetMass(self, 1) -- Weightless and free like the AIO controller, which has no GetCost either
 	end
 end
 
@@ -234,10 +234,6 @@ end
 
 function ENT:ACF_OnDamage(DmgResult, DmgInfo)
 	return Damage.doPropDamage(self, DmgResult, DmgInfo)
-end
-
-function ENT:GetCost()
-	return ACF.SensorSyncCost
 end
 
 function ENT:Enable() end

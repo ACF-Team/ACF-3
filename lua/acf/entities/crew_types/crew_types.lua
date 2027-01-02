@@ -88,8 +88,8 @@ Classes.AddSboxLimit({
 Classes.DefineClass("ACF.CrewTypes.Loader", "ACF.CrewTypes.BaseCrewType", function(CLASS)
 	CLASS.Name        = "Loader"
 	CLASS.Icon		= "icon16/wand.png"
-	CLASS.Description = "Loaders affect the reload rate of your weapons. Link them to ACF Guns or Missile Racks. They prefer standing poses."
-	CLASS.ExtraNotes 	= "Loaders can link to multiple ACF Guns or Missile Racks at once, but this will spread their focus between the ones they're loading at the same time. Viewing loaders with the ACF Menu tool will visualize the space they need for peak performance in purple."
+	CLASS.Description = "#acf.descs.crewtypes.loader"
+	CLASS.ExtraNotes 	= "#acf.descs.crewtypes.loader_notes"
 	CLASS.Cost	= 1
 	CLASS.LimitConVar	= {			-- ConVar to limit the number of crew members of this type a player can have
 		Name	= "_acf_crew_loader",
@@ -142,8 +142,8 @@ end)
 Classes.DefineClass("ACF.CrewTypes.Gunner", "ACF.CrewTypes.BaseCrewType", function(CLASS)
 	CLASS.Name        = "Gunner"
 	CLASS.Icon		= "icon16/gun.png"
-	CLASS.Description = "Gunners provide control over weaponized turrets, letting them update their aim freely. Link them to ACF Horizontal Turrets. They prefer sitting poses."
-	CLASS.ExtraNotes	= "Gunners can only be linked to one turret, but can additionally be linked to ACF Guns or Missile Racks to serve as Loaders, which only takes their focus while one is being reloaded. Their control benefit can propagate to Vertical turrets which are parented to the Horizontal turret if the cumulative mass of the Horizontal turret is less than 250kg, the Gunner is directly parented to the Horizontal turret, or if the Gunner is also linked to a Remote Turret Controller."
+	CLASS.Description = "#acf.descs.crewtypes.gunner"
+	CLASS.ExtraNotes	= "#acf.descs.crewtypes.gunner_notes"
 	CLASS.Cost	= 1
 	CLASS.LimitConVar	= {
 		Name	= "_acf_crew_gunner",
@@ -208,8 +208,8 @@ end)
 Classes.DefineClass("ACF.CrewTypes.Driver", "ACF.CrewTypes.BaseCrewType", function(CLASS)
 	CLASS.Name        = "Driver"
 	CLASS.Icon		= "icon16/car.png"
-	CLASS.Description = "Drivers permit gearboxes to apply torque to wheels at full effect. They prefer sitting poses."
-	CLASS.ExtraNotes	= "Drivers affect all gearboxes on a contraption without needing to be linked, similar to how a Commander affects the crew. They must face the baseplate's forward (within a few degrees of yaw) to provide their benefit."
+	CLASS.Description = "#acf.descs.crewtypes.driver"
+	CLASS.ExtraNotes	= "#acf.descs.crewtypes.driver_notes"
 	CLASS.Cost	= 1
 	CLASS.LimitConVar	= {
 		Name	= "_acf_crew_driver",
@@ -262,8 +262,8 @@ end)
 Classes.DefineClass("ACF.CrewTypes.Commander", "ACF.CrewTypes.BaseCrewType", function(CLASS)
 	CLASS.Name        = "Commander"
 	CLASS.Icon		= "icon16/medal_gold_1.png"
-	CLASS.Description = "Commanders coordinate the crew, providing an efficiency bonus, which works without linking. They prefer sitting poses."
-	CLASS.ExtraNotes 	= "Commanders can additionally be linked to ACF Horizontal Turrets to serve as Gunners, or to ACF Guns or Missile Racks to serve as Loaders. However, more tasks reduces their focus to put towards each individual task, and their ability to coordinate other crew members. Guns and racks only take focus while being reloaded."
+	CLASS.Description = "#acf.descs.crewtypes.commander"
+	CLASS.ExtraNotes 	= "#acf.descs.crewtypes.commander_notes"
 	CLASS.Cost	= 2
 	CLASS.LimitConVar	= {
 		Name	= "_acf_crew_commander",
@@ -332,8 +332,8 @@ end)
 Classes.DefineClass("ACF.CrewTypes.Pilot", "ACF.CrewTypes.BaseCrewType", function(CLASS)
 	CLASS.Name        = "Pilot"
 	CLASS.Icon		= "icon16/weather_clouds.png"
-	CLASS.Description = "Pilots can sustain higher G-forces than other crew types, but weigh more to represent life support systems and a G-suit. Only usable on aircraft."
-	CLASS.ExtraNotes 	= "Pilots can perform either Driver duty when linked to an ACF Baseplate or Gunner duty when linked to an ACF Horizontal Turret, but can only perform one job."
+	CLASS.Description = "#acf.descs.crewtypes.pilot"
+	CLASS.ExtraNotes 	= "#acf.descs.crewtypes.pilot_notes"
 	CLASS.Cost	= 5
 	CLASS.LimitConVar	= {
 		Name	= "_acf_crew_pilot",

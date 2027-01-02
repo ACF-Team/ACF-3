@@ -15,6 +15,8 @@ local WindDrift = Vector(0.5, 0, 0) -- Inches per second per point of SmokeWind
 local Types     = {
 	Smoke = { Offset = 0, Bloom = 0.65, Settle = 0.75, BaseLife = 5, LifeScale = 0.125 }, -- Long lasting
 	WP    = { Offset = 1, Bloom = 0.75, Settle = 0.3, BaseLife = 2.5, LifeScale = 0.05 }, -- Quick build and dissipate
+	-- Fuel fog from an exhaust, already spread by the stream so it blooms fast and nearly full size, must match acf_smoke_exhaust
+	Exhaust = { Offset = 0, Bloom = 0.9, Settle = 0.25, BaseLife = 5, LifeScale = 0.125, IRClear = true },
 }
 
 -- Drives lifetime, which flattens out quickly with mass
@@ -33,7 +35,7 @@ function ACF.GetSmokeRadius(Mass)
 	return math.min(math.max(LogRadius, CubeRadius), MaxRadius)
 end
 
---- Returns the bloom radius, max radius, lifetime and settle time of a cloud of the given filler type ("Smoke" or "WP").
+--- Returns the bloom radius, max radius, lifetime and settle time of a cloud of the given filler type ("Smoke", "WP" or "Exhaust").
 function ACF.GetSmokeCloudStats(Mass, Type)
 	local Data   = Types[Type]
 	local Radius = ACF.GetSmokeRadius(Mass)
@@ -43,13 +45,13 @@ function ACF.GetSmokeCloudStats(Mass, Type)
 end
 
 --- Builds and registers the clouds of one smoke impact. Runs identically on the server and every client from the
---- same impact data, so only that data needs networking. Base holds Start, Color, Center, Normal, Grounded, Carry
---- and FloorZ.
+--- same impact data, so only that data needs networking. Base holds Start, Color, Center, Normal, Grounded, Carry,
+--- FloorZ and Filler, the cloud type of the filler ("Smoke" or "Exhaust").
 function ACF.AddSmokeClouds(ImpactID, Base, FillerMass, WPMass)
 	local Result = {}
 	local Drift  = WindDrift * (ACF.SmokeWind or 0)
 
-	for Type, Mass in pairs({ Smoke = FillerMass, WP = WPMass }) do
+	for Type, Mass in pairs({ [Base.Filler] = FillerMass, WP = WPMass }) do
 		if Mass <= 0 then continue end
 
 		local BloomRadius, MaxRadius, Life, Settle = ACF.GetSmokeCloudStats(Mass, Type)
@@ -65,6 +67,7 @@ function ACF.AddSmokeClouds(ImpactID, Base, FillerMass, WPMass)
 			FloorZ      = Base.FloorZ,
 			Start       = Base.Start,
 			Color       = Base.Color,
+			IRClear     = Types[Type].IRClear, -- Infrared sees through it
 			Drift       = Base.Grounded and Drift or Drift - Vector(0, 0, ACF.SmokeFallRate),
 			Life        = Life,
 			Settle      = Settle,
@@ -112,8 +115,8 @@ function ACF.GetSmokeCloudState(Cloud, Time)
 end
 
 --- Returns the fraction along Start -> End where the segment first enters a smoke cloud, or nil if it never does.
---- A segment starting inside a cloud returns 0.
-function ACF.TraceSmoke(Start, End)
+--- A segment starting inside a cloud returns 0. Infrared sensors pass Infrared to see through clouds infrared clears.
+function ACF.TraceSmoke(Start, End, Infrared)
 	if not next(Clouds) then return end
 
 	local Delta = End - Start
@@ -129,6 +132,8 @@ function ACF.TraceSmoke(Start, End)
 
 			continue
 		end
+
+		if Infrared and Cloud.IRClear then continue end
 
 		local Center, Radius = ACF.GetSmokeCloudState(Cloud, Time)
 		local Enter, Exit    = util.IntersectRayWithSphere(Start, Delta, Center, Radius)

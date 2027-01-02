@@ -7,7 +7,7 @@ function ACF.DupeTable(Value)
 end
 
 do -- Combat state
-	local CombatTimeout = 30 / engine.TickInterval() -- 30 seconds
+	local CombatTimeout = 15 / engine.TickInterval() -- 15 seconds
 
 	--- Whether an entity's contraption has fired a weapon or taken prop damage recently.
 	--- Shared by anything that should pause while a vehicle is actively fighting (crew health
@@ -16,6 +16,14 @@ do -- Combat state
 	function ACF.IsContraptionInCombat(Entity)
 		local Contraption = Entity:CFW_GetContraption()
 		return Contraption and Contraption.InCombat and (engine.TickCount() - Contraption.InCombat) < CombatTimeout
+	end
+
+	--- Seconds until an entity's contraption leaves combat, 0 if it isn't in it
+	--- @param Entity table Any entity belonging to the contraption to check
+	function ACF.GetCombatTimeLeft(Entity)
+		if not ACF.IsContraptionInCombat(Entity) then return 0 end
+
+		return (CombatTimeout - (engine.TickCount() - Entity:CFW_GetContraption().InCombat)) * engine.TickInterval()
 	end
 end
 
@@ -1063,14 +1071,14 @@ do -- Special squishy functions
 	end
 end
 
--- Method used for contraption_sv's GetEnts. Tl;dr: a filter for physical entities,
--- where the conditions are as follows:
+-- Method used for contraption_sv's GetEnts. Tl;dr: a filter for the core of the physical entities, which GetEnts
+-- then extends to whatever is constrained close around it. The conditions are as follows:
 --     - The entity must be parentless
 --     - The entity must be either a prop or a baseplate
 --     - If the entity is a prop, it must be connected to an ACF gearbox
 
--- This should solve most ways of doing weight boosting these days, since theres really no valid
--- reason for physical components beyond mobility (wheels) or exploits these days.
+-- Anything else counts only once GetEnts finds it constrained within the core's reach, so a weight held
+-- away from the vehicle on a constraint adds nothing.
 do
 	function ACF.IsEntityEligiblePhysmass(Entity)
 		if not IsValid(Entity) then return false end

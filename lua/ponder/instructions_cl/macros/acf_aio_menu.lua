@@ -51,7 +51,7 @@ function CreateAIOMenu:First(playback)
     local Notice = panel:Add("DLabel")
     Notice:Dock(TOP)
     Notice:DockMargin(5, 5, 5, 5)
-    Notice:SetText("Hover over an option to see its description.")
+    Notice:SetText("#acf.menu.aio.hover")
     Notice:SetDark(true)
     Notice:SetFont("ACF_Label")
     Notice:SizeToContents()
@@ -61,7 +61,7 @@ function CreateAIOMenu:First(playback)
 
     panel.AIORows = {}
     for _, Setting in ipairs(GetSettings()) do
-        local Row = Properties:CreateRow(Setting.Edit.category, Setting.Name)
+        local Row = Properties:CreateRow(Setting.Edit.category, Setting.Edit.title or Setting.Name)
         Row:Setup(Setting.Edit.type, Setting.Edit)
         Row:SetTooltip(Setting.Edit.tooltip or "")
         Row.PaintOver = PaintHighlight
@@ -142,8 +142,8 @@ function ShowAIOMenu:Run(chapter, parameters)
     if parameters.Target then
         Start = chapter:AddInstruction("ContextMenu", {
             Target = parameters.Target,
-            Append = {{Text = "Edit AIO Settings", Icon = "icon16/image_edit.png", Spacer = true}},
-            Select = "Edit AIO Settings",
+            Append = {{Text = "#acf.menu.aio.edit", Icon = "icon16/image_edit.png", Spacer = true}},
+            Select = "#acf.menu.aio.edit",
         })
     end
 
@@ -155,7 +155,7 @@ function ShowAIOMenu:Run(chapter, parameters)
             {Method = "SetSize", Args = {360, 600}},
             {Method = "SetPos", Args = {1440, 0}},
             {Method = "CenterVertical", Args = {}},
-            {Method = "SetTitle", Args = {"AIO Controller Settings"}},
+            {Method = "SetTitle", Args = {"#acf.menu.aio.window"}},
             {Method = "ShowCloseButton", Args = {false}},
             {Method = "SetDraggable", Args = {false}},
         },

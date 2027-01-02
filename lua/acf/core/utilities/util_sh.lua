@@ -193,24 +193,34 @@ do -- Mobility functions
 	--- @param BaseMass number The base mass value of the gearbox
 	--- @param Scale number The scale value of the gearbox
 	--- @param MaxTorque number The maximum torque value of the gearbox
-	--- @param GearCount number The number of gears present in the gearbox
 	--- @return number # The mass of the gearbox
 	--- @return number # The torque value of the gearbox in ft-lb
 	--- @return number # The torque rating of the gearbox in N/m
-	function ACF.GetGearboxStats(BaseMass, Scale, MaxTorque, GearCount)
+	function ACF.GetGearboxStats(BaseMass, Scale, MaxTorque)
 		local Mass = math.Round(BaseMass * (Scale ^ ACF.GearboxMassScale))
 
 		-- Torque calculations
 		local Torque, TorqueRating = 0, 0
 
-		if MaxTorque and GearCount then
-			local TorqueLoss = MaxTorque * (ACF.GearEfficiency ^ GearCount)
+		if MaxTorque then
 			local ScalingCurve = Scale ^ ACF.GearboxTorqueScale
-			TorqueRating = math.floor((TorqueLoss * ScalingCurve) / 10) * 10 -- Round to the nearest ten
+			TorqueRating = math.floor((MaxTorque * ScalingCurve) / 10) * 10 -- Round to the nearest ten
 			Torque = math.Round(TorqueRating * ACF.NmToFtLb)
 		end
 
 		return Mass, Torque, TorqueRating
+	end
+
+	--- @param Class table The gearbox's group class, which carries its Cost
+	--- @param Rating number Torque rating, Nm
+	--- @param Gears number Forward gears
+	--- @return number
+	function ACF.GetGearboxCost(Class, Rating, Gears)
+		local Cost = Class and Class.Cost
+
+		if not Cost then return 0 end
+
+		return Cost.Base + Cost.PerGear * (Gears or 0) + Cost.PerKNm * (Rating * 1e-3) ^ Cost.Exponent
 	end
 
 	--- Returns the minimum and max gear ratio limits depending on whether realistic ratios are used.
@@ -340,6 +350,25 @@ function ACF.RandomVector(Min, Max)
 	local Z = math.Rand(Min.z, Max.z)
 
 	return Vector(X, Y, Z)
+end
+
+do
+	local Forward = Vector(1, 0, 0)
+
+	--- @return vector # Dir, a local unit direction, moved back to the edge of a cone of Cone degrees around the forward axis if it points outside it
+	function ACF.ClampToCone(Dir, Cone)
+		local Limit = math.cos(math.rad(Cone))
+
+		if Dir.x >= Limit then return Dir end
+
+		local Side = Vector(0, Dir.y, Dir.z)
+
+		if Side:IsZero() then return Vector(Forward) end
+
+		Side:Normalize()
+
+		return Forward * Limit + Side * math.sin(math.rad(Cone))
+	end
 end
 
 do
@@ -1040,6 +1069,7 @@ do -- Crew related
 		InitFields(Config)
 
 		local RealLoop
+		local Starting   = true -- True only during the first, synchronous iteration
 		local Cancelled  = false
 		local Finished   = false
 		local Paused     = false
@@ -1113,6 +1143,10 @@ do -- Crew related
 			-- If time left then recurse, otherwise call Finish
 			if timeleft > engine.TickInterval() then
 				timer.Simple(timeleft, RealLoop)
+			elseif Starting then
+				-- Never finish inside the call that created the timer: a Finish that starts a new timer
+				-- (a gun firing and chambering its next round) would otherwise recurse until the stack overflows
+				timer.Simple(0, RealLoop)
 			else
 				if Finish and not Finished then Finished = true Finish(Config) end
 				return
@@ -1121,6 +1155,7 @@ do -- Crew related
 
 		if not Config.Delay then RealLoop()
 		else timer.Simple(Config.Delay, RealLoop) end
+		Starting = false
 
 		return ProxyObject
 	end
@@ -1289,10 +1324,7 @@ do -- Reload related
 	--- @param Model any The model of the seat
 	--- @return unknown Pod The generated seat
 	function ACF.GenerateLuaSeat(Entity, Player, Pos, Angle, Model)
-		if not Player:CheckLimit("vehicles") then return end
-
 		local Pod = ents.Create("prop_vehicle_prisoner_pod")
-		Player:AddCount("vehicles", Pod)
 		if IsValid(Pod) and IsValid(Player) then
 			Pod:SetAngles(Angle)
 			Pod:SetModel(Model)
@@ -1361,6 +1393,22 @@ do -- Reload related
 				return ACF_Starfall_DetourComponentRightClick(self, trace)
 			end
 		end
+
+		-- A pasted baseplate seat skips the vehicle limit, as sandbox checks and counts nothing without a player
+		if SERVER then
+			ACF.Sandbox_MakeSeat = ACF.Sandbox_MakeSeat or duplicator.FindEntityClass("prop_vehicle_prisoner_pod").Func
+
+			duplicator.RegisterEntityClass("prop_vehicle_prisoner_pod", function(Player, Pos, Ang, Model, Class, VName, Data)
+				-- Anyone can edit a dupe, so its mark only counts on the baseplate's model, up to the baseplate limit
+				local Free = IsValid(Player) and Model == "models/holograms/cube.mdl" and ACF.DupeTable(Data.ACF).LuaGeneratedSeat
+					and Player:GetCount("acf_seats") < GetConVar("sbox_max_acf_baseplate"):GetInt()
+				local Pod  = ACF.Sandbox_MakeSeat(not Free and Player or nil, Pos, Ang, Model, Class, VName, Data)
+
+				if Free and IsValid(Pod) then Player:AddCount("acf_seats", Pod) end
+
+				return Pod
+			end, "Pos", "Ang", "Model", "Class", "VehicleName", "Data")
+		end
 	end)
 
 	--- Configures a lua seat after it has been created.
@@ -1393,6 +1441,9 @@ do -- Reload related
 
 		Pod.ACF_InvisibleToBallistics = true
 		Pod.ACF_InvisibleToTrace = true
+
+		-- Announced to hooks only, as the gamemode would count it towards the vehicle limit
+		if IsValid(Player) then hook.Call("PlayerSpawnedVehicle", nil, Player, Pod) end
 	end
 end
 

@@ -1,0 +1,220 @@
+{
+	"packid": "norinco_ground",
+	"name": "Norinco Ground",
+	"author": "Len",
+	"contact": "lengthened_gradient",
+	"dupes": [
+		{
+			"path": "ifv10030",
+			"name": "IFV-10030",
+			"type": "IFV",
+			"mobility": "Tracked",
+			"description": "",
+			"preview": "A tracked fighting vehicle with a howitzer, autocannon and smoke launchers.",
+			"measured": {
+				"cost": 284.8,
+				"weight": 23163,
+				"firepower": 172.77,
+				"mobility": 22.07,
+				"armor": 83.96,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 30,
+				"speed": 525,
+				"turntime": 3.7
+			}
+		},
+		{
+			"path": "aa35",
+			"name": "AA-35",
+			"type": "AA",
+			"mobility": "Tracked",
+			"description": "",
+			"preview": "A tracked anti-air vehicle with twin guns, missiles and radar.",
+			"measured": {
+				"cost": 279.31,
+				"weight": 17869,
+				"firepower": 186.78,
+				"mobility": 28.65,
+				"armor": 59.88,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 31,
+				"speed": 555,
+				"turntime": 3.2
+			}
+		},
+		{
+			"path": "spg170",
+			"name": "SPG-170",
+			"type": "SPG",
+			"mobility": "Tracked",
+			"description": "",
+			"preview": "A tracked self-propelled gun with a cannon, machine gun and smoke launchers.",
+			"measured": {
+				"cost": 391.62,
+				"weight": 26007,
+				"firepower": 291.13,
+				"mobility": 28.65,
+				"armor": 64.84,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 31,
+				"speed": 545,
+				"turntime": 3.5
+			}
+		},
+		{
+			"path": "wcv105",
+			"name": "WCV-105",
+			"type": "Light Tank",
+			"mobility": "Wheeled",
+			"description": "",
+			"preview": "A wheeled light tank with a cannon, machine gun and smoke launchers.",
+			"measured": {
+				"cost": 188.35,
+				"weight": 13353,
+				"firepower": 121.22,
+				"mobility": 23.15,
+				"armor": 38.98,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 32,
+				"speed": 670,
+				"turntime": 3.8
+			}
+		},
+		{
+			"path": "wfv25",
+			"name": "WFV-25",
+			"type": "IFV",
+			"mobility": "Wheeled",
+			"description": "",
+			"preview": "A wheeled fighting vehicle with an autocannon, machine gun and smoke launchers.",
+			"measured": {
+				"cost": 133.86,
+				"weight": 11617,
+				"firepower": 70.02,
+				"mobility": 23.15,
+				"armor": 36.69,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 37,
+				"speed": 590,
+				"turntime": 3.3
+			}
+		},
+		{
+			"path": "wpv12",
+			"name": "WPV-12",
+			"type": "Transport",
+			"mobility": "Wheeled",
+			"description": "",
+			"preview": "A small wheeled transport with a machine gun.",
+			"measured": {
+				"cost": 42.08,
+				"weight": 4693,
+				"firepower": 9.36,
+				"mobility": 14.18,
+				"armor": 14.55,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 37,
+				"speed": 615,
+				"turntime": 4.4
+			}
+		},
+		{
+			"path": "wtv12",
+			"name": "WTV-12",
+			"type": "Transport",
+			"mobility": "Wheeled",
+			"description": "",
+			"preview": "A wheeled transport with a machine gun.",
+			"measured": {
+				"cost": 68.48,
+				"weight": 8861,
+				"firepower": 9.46,
+				"mobility": 24.53,
+				"armor": 29.49,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 43,
+				"speed": 485,
+				"turntime": 2.2
+			}
+		},
+		{
+			"path": "aa15",
+			"name": "AA15",
+			"type": "AA",
+			"mobility": "Tracked",
+			"description": "",
+			"preview": "A tracked anti-air vehicle with twin machine guns.",
+			"measured": {
+				"cost": 103.9,
+				"weight": 13525,
+				"firepower": 29.68,
+				"mobility": 15.07,
+				"armor": 54.15,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 31,
+				"speed": 455,
+				"turntime": 4.9
+			}
+		},
+		{
+			"path": "lt85",
+			"name": "LT-85",
+			"type": "Light Tank",
+			"mobility": "Tracked",
+			"description": "",
+			"preview": "An amphibious light tank with a cannon and a machine gun.",
+			"measured": {
+				"cost": 156.95,
+				"weight": 10286,
+				"firepower": 73.27,
+				"mobility": 16.8,
+				"armor": 60.87,
+				"travel": {
+					"ground": true,
+					"water": true
+				},
+				"maxslope": 31,
+				"swim": 2.2,
+				"speed": 320,
+				"turntime": 4.0
+			}
+		},
+		{
+			"path": "spg152",
+			"name": "SPG-152",
+			"type": "SPG",
+			"mobility": "Tracked",
+			"description": "",
+			"preview": "A tracked self-propelled howitzer with a machine gun.",
+			"measured": {
+				"cost": 238.83,
+				"weight": 19857,
+				"firepower": 145.4,
+				"mobility": 17.56,
+				"armor": 69.87,
+				"travel": {
+					"ground": true
+				},
+				"maxslope": 28,
+				"speed": 455,
+				"turntime": 3.3
+			}
+		}
+	]
+}

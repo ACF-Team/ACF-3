@@ -1,7 +1,7 @@
 local Storyboard = Ponder.API.NewStoryboard("acf", "tankbasics", "crew_basics")
-Storyboard:WithName("Crew Basics")
+Storyboard:WithName("acf.ponder.tankbasics.crew_basics.name")
 Storyboard:WithModelIcon("models/chairs_playerstart/sitpose.mdl")
-Storyboard:WithDescription("Learn the basics of crew.")
+Storyboard:WithDescription("acf.ponder.tankbasics.crew_basics.desc")
 Storyboard:WithIndexOrder(94)
 local Tank = ACF.PonderModelCaches.TankSkeleton
 
@@ -11,10 +11,10 @@ local TorsoOffsets = {
 }
 
 -------------------------------------------------------------------------------------------------
-local Chapter = Storyboard:Chapter("Disclaimer")
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {Text = "Some of the components shown have not been covered yet, e.g. motors. Ignore them for now. Parenting is not shown visually but mentioned in text."}))
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.crew_basics.chapter.disclaimer"))
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {Text = "#acf.storyboards.tankbasics.crew_basics.01"}))
 
-local Chapter = Storyboard:Chapter("Crew Menu")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.crew_basics.chapter.crew_menu"))
 Chapter:AddInstruction("PlacePanel", {
     Name = "MainMenuCPanel",
     Type = "DPanel",
@@ -26,16 +26,16 @@ Chapter:AddInstruction("PlacePanel", {
     Length = 0.25,
 }):DelayByLength()
 
-Chapter:AddInstruction("ACF.CreateMenuCPanel", {Name = "MainMenuCPanel", Label = "ACF Menu"}):DelayByLength()
+Chapter:AddInstruction("ACF.CreateMenuCPanel", {Name = "MainMenuCPanel", Label = "#acf.ponder.panel.acf_menu"}):DelayByLength()
 Chapter:AddInstruction("ACF.InitializeMainMenu", {Name = "MainMenuCPanel"}):DelayByLength()
 Chapter:AddInstruction("ACF.SelectMenuTreeNode", {Name = "MainMenuCPanel", Select = "#acf.menu.crew"}):DelayByLength()
 
-local Chapter = Storyboard:Chapter("Spawning")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.crew_basics.chapter.spawning"))
 
 -- Place crews
 Chapter:AddInstruction("PlaceModel", {
     Name = "Crew1",
-    IdentifyAs = "acf_crew (sitting)",
+    IdentifyAs = "#acf.ponder.identify.acf_crew_sitting",
     Model = "models/chairs_playerstart/sitpose.mdl",
     Position = Vector(0, -20, 0),
     ComeFrom = Vector(0, 0, 32)
@@ -43,7 +43,7 @@ Chapter:AddInstruction("PlaceModel", {
 Chapter:AddInstruction("MaterialModel", {Target = "Crew1", Material = "sprops/trans/lights/light_plastic"})
 Chapter:AddInstruction("PlaceModel", {
     Name = "Crew2",
-    IdentifyAs = "acf_crew (standing)",
+    IdentifyAs = "#acf.ponder.identify.acf_crew_standing",
     Model = "models/chairs_playerstart/standingpose.mdl",
     Angles = Angle(0, -90, 0),
     Position = Vector(-20, 0, 0),
@@ -57,7 +57,7 @@ Chapter:AddDelay(1)
 Chapter:AddInstruction("ShowText", {
     Name = "Explain",
     Dimension = "2D",
-    Text = "These are crew members. They can be spawned from the ACF menu under the Crew category. The model and type can be chosen in the menu.",
+    Text = "#acf.storyboards.tankbasics.crew_basics.02",
     Horizontal = TEXT_ALIGN_CENTER,
     PositionRelativeToScreen = true,
     Position = Vector(0.5, 0.5, 0)
@@ -67,11 +67,11 @@ Chapter:AddInstruction("HideText", {Name = "Explain"})
 Chapter:AddInstruction("RemovePanel", {Name = "MainMenuCPanel"}):DelayByLength()
 
 -------------------------------------------------------------------------------------------------
-local Chapter = Storyboard:Chapter("Models")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.crew_basics.chapter.models"))
 Chapter:AddDelay(1)
 
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {
-    Text = "Some crew prefer sitting.",
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.crew_basics.03",
     Horizontal = TEXT_ALIGN_RIGHT,
     Position = TorsoOffsets.Sitting,
     ParentTo = "Crew1",
@@ -79,8 +79,8 @@ Chapter:AddDelay(Chapter:AddInstruction("Caption", {
     UseEntity = true,
 }))
 
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {
-    Text = "Others prefer standing.",
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.crew_basics.04",
     Horizontal = TEXT_ALIGN_RIGHT,
     Position = TorsoOffsets.Standing,
     ParentTo = "Crew2",
@@ -93,7 +93,7 @@ Chapter:AddInstruction("RemoveModel", {Name = "Crew2"}):DelayByLength()
 Chapter:AddInstruction("RemoveModel", {Name = "Crew1"}):DelayByLength()
 
 -------------------------------------------------------------------------------------------------
-local Chapter = Storyboard:Chapter("Tank Example")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.crew_basics.chapter.tank_example"))
 Chapter:AddDelay(1)
 
 Chapter:AddInstruction("MoveCameraLookAt", {Length = 2,  Angle = -45, Distance = 2000}):DelayByLength()
@@ -103,26 +103,26 @@ Chapter:AddInstruction("TransformModel", {Target = "Base", Rotation = Angle(0, 3
 Chapter:AddInstruction("TransformModel", {Target = "TurretH", Rotation = Angle(0, 360, 0), Length = 2}):DelayByLength()
 Chapter:AddInstruction("TransformModel", {Target = "TurretH2", Rotation = Angle(0, 360, 0), Length = 2}):DelayByLength()
 
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {
-    Text = "This is an example tank we'll use for demonstration.",
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.crew_basics.05",
     Position = Vector(0.5, 0.15, 0)
 }))
 
 -------------------------------------------------------------------------------------------------
-local Chapter = Storyboard:Chapter("Crew Types")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.crew_basics.chapter.crew_types"))
 Chapter:AddDelay(1)
 
 Chapter:AddInstruction("MoveCameraLookAt", {Length = 2,  Angle = -30, Distance = 2000}):DelayByLength()
 
-Chapter:AddDelay(Chapter:AddInstruction("Caption", {
-    Text = "Most tanks have a Driver, Gunner, Loader and Commander.",
+Chapter:AddDelay(Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.crew_basics.06",
     Position = Vector(0.5, 0.15, 0),
     Horizontal = TEXT_ALIGN_CENTER,
 }))
 
 
-Chapter:AddInstruction("Caption", {
-    Text = "Driver",
+Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.crew_basics.07",
     Horizontal = TEXT_ALIGN_RIGHT,
     Position = TorsoOffsets.Sitting,
     ParentTo = "Driver",
@@ -130,16 +130,16 @@ Chapter:AddInstruction("Caption", {
     UseEntity = true,
 })
 
-Chapter:AddInstruction("Caption", {
-    Text = "Gunner",
+Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.crew_basics.08",
     Position = TorsoOffsets.Sitting,
     ParentTo = "Gunner",
     TextLength = 3,
     UseEntity = true,
 })
 
-Chapter:AddInstruction("Caption", {
-    Text = "Loader",
+Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.crew_basics.09",
     Horizontal = TEXT_ALIGN_RIGHT,
     Position = TorsoOffsets.Standing,
     ParentTo = "Loader",
@@ -147,8 +147,8 @@ Chapter:AddInstruction("Caption", {
     UseEntity = true,
 })
 
-Chapter:AddInstruction("Caption", {
-    Text = "Commander",
+Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.crew_basics.10",
     Horizontal = TEXT_ALIGN_RIGHT,
     Position = TorsoOffsets.Sitting,
     ParentTo = "Commander",
@@ -156,8 +156,8 @@ Chapter:AddInstruction("Caption", {
     UseEntity = true,
 })
 
-Chapter:AddInstruction("Caption", {
-    Text = "Extra Loader",
+Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.crew_basics.11",
     Position = TorsoOffsets.Standing,
     ParentTo = "Loader2",
     TextLength = 3,
@@ -169,11 +169,11 @@ Chapter:AddDelay(3)
 Chapter:AddInstruction("MoveCameraLookAt", {Length = 2,  Angle = -45, Distance = 2000}):DelayByLength()
 
 -------------------------------------------------------------------------------------------------
-local Chapter = Storyboard:Chapter("Drivers")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.crew_basics.chapter.drivers"))
 Chapter:AddDelay(1)
 
-local _, Name = Chapter:AddInstruction("Caption", {
-    Text = "Drivers let your gearboxes apply engine torque at full effect. They work without linking.\nParent them to your baseplate, and make sure they face its forward direction.",
+local _, Name = Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.crew_basics.12",
     Position = Vector(0.5, 0.15, 0),
     KeepText = true,
 })
@@ -183,11 +183,11 @@ Chapter:AddDelay(Chapter:AddInstruction("FlashModel", {Reps = 2, Models = {"Driv
 Chapter:AddInstruction("HideText", {Name = Name}):DelayByLength()
 
 -------------------------------------------------------------------------------------------------
-local Chapter = Storyboard:Chapter("Gunners")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.crew_basics.chapter.gunners"))
 Chapter:AddDelay(1)
 
-local _, Name = Chapter:AddInstruction("Caption", {
-    Text = "Gunners let a weaponized turret update its aim freely, instead of only once every few seconds.\nLink and parent them to your turret ring.\nThey can only be linked to one entity.",
+local _, Name = Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.crew_basics.13",
     Position = Vector(0.5, 0.15, 0),
     KeepText = true,
 })
@@ -199,11 +199,11 @@ Chapter:AddInstruction("HideToolgun", {}):DelayByLength()
 Chapter:AddInstruction("HideText", {Name = Name}):DelayByLength()
 
 -------------------------------------------------------------------------------------------------
-local Chapter = Storyboard:Chapter("Loaders")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.crew_basics.chapter.loaders"))
 Chapter:AddDelay(1)
 
-local _, Name = Chapter:AddInstruction("Caption", {
-    Text = "Loaders affect the reload speed of your guns. Link them to your gun(s). Parent them to the horizontal turret ring.",
+local _, Name = Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.crew_basics.14",
     Position = Vector(0.5, 0.15, 0),
     KeepText = true,
 })
@@ -215,11 +215,11 @@ Chapter:AddInstruction("HideToolgun", {}):DelayByLength()
 Chapter:AddInstruction("HideText", {Name = Name}):DelayByLength()
 
 -------------------------------------------------------------------------------------------------
-local Chapter = Storyboard:Chapter("Commanders")
+local Chapter = Storyboard:Chapter(language.GetPhrase("acf.ponder.tankbasics.crew_basics.chapter.commanders"))
 Chapter:AddDelay(1)
 
-local _, Name = Chapter:AddInstruction("Caption", {
-    Text = "Commanders affect the efficiency of your crew. They work without linking. Parent them to the horizontal turret ring.",
+local _, Name = Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.crew_basics.15",
     Position = Vector(0.5, 0.15, 0),
     KeepText = true,
 })
@@ -230,8 +230,8 @@ Chapter:AddInstruction("HideText", {Name = Name}):DelayByLength()
 
 Chapter:AddDelay(1)
 
-local _, Name = Chapter:AddInstruction("Caption", {
-    Text = "They can be linked to guns and turret rings to fill in as a Loader or Gunner.\nThis is for RWSes and the like, but it impacts their ability to command.",
+local _, Name = Chapter:AddInstruction("ACF.Caption", {
+    Text = "#acf.storyboards.tankbasics.crew_basics.16",
     Position = Vector(0.5, 0.15, 0),
     KeepText = true,
 })
