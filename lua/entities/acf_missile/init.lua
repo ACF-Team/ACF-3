@@ -12,6 +12,7 @@ local Damage       = ACF.Damage
 local Debug        = ACF.Debug
 local InputActions = ACF.GetInputActions("acf_missile")
 local hook         = hook
+local TICK         = engine.TickInterval()
 
 local function ApplyBodySubgroup(Missile, Group, Source, Phase)
 	local Target = Source.DataSource(Missile)
@@ -163,6 +164,7 @@ function ENT:DoFlight(ToPos, ToDir)
 
 	self:SetPos(NewPos)
 	self:SetAngles(NewDir:Angle())
+	self:SetFlightTick(math.Round(self.LastThink / TICK))
 
 	self.BulletData.Pos = NewPos
 end

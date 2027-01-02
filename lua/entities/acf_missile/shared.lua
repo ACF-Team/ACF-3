@@ -12,4 +12,5 @@ ENT.ACF_PreventArmoring = true -- Stops the mesh mass overwriting ForcedMass
 function ENT:SetupDataTables()
 	self:NetworkVar("String", "MotorType")
 	self:NetworkVar("Float", "MotorSize")
+	self:NetworkVar("Int", "FlightTick") -- The tick its position is from
 end
