@@ -268,8 +268,12 @@ return function(State)
         DrawRect(x - width / 2 * scale, y - height / 2 * scale, width * scale, height * scale)
     end
 
+    -- Not saved, nobody should wonder where the HUD went the next time
+    local ShowHUD = CreateClientConVar("acf_aio_hud", "1", false, false, "Whether the HUD of the AIO controller is shown", 0, 1)
+
     hook.Add( "HUDPaintBackground", "ACFAddonControllerHUD", function()
         if not IsValid(State.MyController) then return end
+        if not ShowHUD:GetBool() then return end
 
         -- Determine screen params
         local resx, resy = ScrW(), ScrH()

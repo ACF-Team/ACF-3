@@ -236,5 +236,12 @@ function ACF.DriveContrail(Fx, Key, Pos, Back, Radius, Burn)
 	local Cold = Air and Clamp((235 - Air.Heat) / 8, 0, 1) or 0
 
 	-- It's vapour a bit longer before it freezes
-	ACF.DriveSmoke(Fx, Key, "acf_contrail", Pos + Back * Radius * 24, Back, Radius, White, Fx.Speed > 1500 and Cold * min(Burn * 1.5, 1) or 0, true)
+	local Amount = Fx.Speed > 1500 and Cold * min(Burn * 1.5, 1) or 0
+
+	ACF.DriveSmoke(Fx, Key, "acf_contrail", Pos + Back * Radius * 24, Back, Radius, White, Amount, true)
+
+	-- The newest point of it is held at the engine until the next one comes, so they have to come at the same pace for everyone
+	local Effect = Fx:Get(Key)
+
+	if Effect then Set(Effect, 4, 1, Amount, 1) end
 end
