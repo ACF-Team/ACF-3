@@ -42,10 +42,10 @@
 			"description": "",
 			"preview": "A main battle tank with a 105 mm cannon, machine gun and smoke launchers.",
 			"measured": {
-				"cost": 332.27,
-				"weight": 34838,
+				"cost": 333.37,
+				"weight": 35013,
 				"firepower": 123.02,
-				"mobility": 38.19,
+				"mobility": 39.28,
 				"armor": 164.06
 			}
 		},
@@ -87,11 +87,11 @@
 			"description": "",
 			"preview": "A light self-propelled gun with a 75 mm cannon and a machine gun.",
 			"measured": {
-				"cost": 168.1,
-				"weight": 11653,
+				"cost": 168.51,
+				"weight": 11677,
 				"firepower": 75.63,
-				"mobility": 23.24,
-				"armor": 64.23
+				"mobility": 24.04,
+				"armor": 63.84
 			}
 		},
 		{
