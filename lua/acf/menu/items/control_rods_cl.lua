@@ -88,14 +88,14 @@ local function AddSteps(Card, Rod, Field, Limits, GetName)
 			Line:SetTall(22)
 			Line:DockMargin(0, 0, 0, 4)
 
-			AddText(Line, GetName(I, Steps), 66)
+			AddText(Line, GetName(I, Steps), 58)
 			AddWang(Line, Step.Angle, Limits.Min, Limits.Max, 1, function(Value) Step.Angle = Value Save(Steps) end)
 			AddText(Line, Phrase("deg"), 26)
 
 			if Limits.Speed and I > 1 then
 				AddText(Line, Phrase("from"), 30)
 				AddWang(Line, Step.Speed, 1, Limits.Speed, 0, function(Value) Step.Speed = Value Save(Steps) end)
-				AddText(Line, Phrase("knots"), 40)
+				AddText(Line, Phrase("knots"), 18)
 			end
 
 			if #Steps > 1 and not (Limits.Speed and I == 1) then
