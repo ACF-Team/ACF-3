@@ -217,7 +217,9 @@ return function(State)
 
 		local FuelUnit = Controller:GetFuelUnit() == 0 and " L" or " G"
 		DrawText("FUEL " .. Controller:GetNWFloat("AHS_Fuel") .. FuelUnit, Font, Left, y + 156 * Scale, Col, TEXT_ALIGN_RIGHT)
-		DrawText(("VS %+.1f"):format(Controller:GetNWFloat("AHS_VS")), Font, Right, y + 120 * Scale, Col, TEXT_ALIGN_LEFT)
+
+		local Climb = Controller:GetNWFloat("AHS_VS")
+		DrawText(Feet and ("VS %+d FPM"):format(math.Round(Climb * 196.85, -1)) or ("VS %+.1f M/S"):format(Climb), Font, Right, y + 120 * Scale, Col, TEXT_ALIGN_LEFT)
 
 		local Gear = GearStates[Controller:GetNWInt("AHS_LandingGear", -1)]
 		if Gear then DrawText("GEAR " .. Gear, Font, Right, y + 138 * Scale, Col, TEXT_ALIGN_LEFT) end
