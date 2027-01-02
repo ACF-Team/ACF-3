@@ -54,7 +54,7 @@ end
 -- @return True if the entity can be affected by explosions, false otherwise.
 function Damage.isValidTarget(Entity)
 	local EntTbl = Entity:GetTable()
-	if EntTbl.ACF_Killed or EntTbl.Exploding then return false end
+	if EntTbl.ACF_Killed or EntTbl.Exploding or EntTbl.BlastProof then return false end
 
 	local EntACF = EntTbl.ACF
 	local Type = EntACF and EntACF.Type or ACF.Check(Entity)
