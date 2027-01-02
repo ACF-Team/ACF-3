@@ -13,8 +13,9 @@ local RefSpeed     = 50          -- m/s, control surfaces are measured at this s
 local TestAngle    = rad(5)
 local TestRate     = 0.3         -- rad/s
 local ThrottleRate = 50          -- percent per second while the key is held
-local TurnPull     = 4           -- how hard the target pulls the lift round against gravity, per radian off the nose
-local AimLead      = 0.6         -- seconds, the instructor aims from where the nose is swinging to
+local TurnPull     = 4           -- g, how hard the target pulls the lift round against gravity at most
+local TurnRoll     = 12           -- and per radian it's off the nose
+local AimLead      = 0.3         -- seconds, the instructor aims from where the nose is swinging to
 local PushLoad     = 3           -- g the instructor pushes off for a target below, so about two negative from level flight
 local RollOverFrom = rad(10)     -- and further below than this it rolls over and pulls instead
 local RollOverTo   = rad(4)      -- until it's this close
@@ -28,6 +29,8 @@ local YawShare = 0.3 -- the instructor banks to turn, the rudder only helps
 local MaxYawAim  = rad(4) -- and never holds the nose further into a sideslip than this to get there
 local NoseShare  = 1.5     -- for small corrections it puts the nose on with the rudder, before the bank has turned it
 local MaxNoseAim = rad(8)
+local NosePull   = 1.4     -- same for pulling it up onto the target
+local KeepBank   = 0.5     -- with the target this much above the wings (as a sine) it pulls with the bank it has, and levels out after
 local NoseNear   = rad(5)  -- this close to the target it's all rudder
 local NoseFar    = rad(12) -- and from here it's only helping again
 local NoseFin    = 1       -- and it holds against all of the fin's push back into the wind meanwhile
@@ -47,7 +50,8 @@ local PullFull     = 0.95         -- and all of it from here
 local LevelSlow    = rad(6)      -- on target it levels the wings like it's only this far off, so slowly
 local LevelNear    = rad(3)      -- on target is this close
 local LevelFar     = rad(8)      -- and further off than this it rolls as quick as it can
-local LevelBank    = rad(45)     -- banked steeper than this the wing isn't holding it up, so down to here it's quick too
+local LevelBank    = rad(45)     -- banked steeper than this the wing isn't holding it up, so down to here it's quicker
+local LevelSteep   = 0.5        -- but not so quick that the roll drags the nose off again
 local StallMargin = 0.9 -- of the main wing's stall angle
 local StallPull   = 0.97 -- the mouse pulls right up to it. Any further and one wing lets go first, which throws it into a roll
 local StallDeep   = 1.3  -- and past this it's dropped out of hand, so it gets it flying again first
@@ -726,7 +730,7 @@ local function AimErrors(SelfTbl, State, T, Real, Off, Side, Level, Alpha, Limit
 
 	local Above  = (T.y * UpY + T.z * UpZ) / Side
 	local Beside = (T.y * UpZ - T.z * UpY) / Side
-	local Pull = min(Off * TurnPull, TurnPull)
+	local Pull = min(Off * TurnRoll, TurnPull)
 	local G    = (State.LiftZ or 0) / (State.MassProperties.Real.Mass * 9.81)
 
 	if Alpha > 0.01 and G > 0.2 then
@@ -737,12 +741,16 @@ local function AimErrors(SelfTbl, State, T, Real, Off, Side, Level, Alpha, Limit
 
 	-- Somewhere below, the pull down cancels the one g of up and the least bit to the side would throw it from wing to wing.
 	-- So for a target about straight below it makes up its mind: wings level and push if it's close, or over the top
-	local Dive = SelfTbl.FlightDive
+	local Dive  = SelfTbl.FlightDive
+	local Width = max(sqrt(Real.y * Real.y + Real.z * Real.z), 1e-6)
+	local Under = -(Real.y * UpY + Real.z * UpZ) / Width
+	local Aside = abs(Real.y * UpZ - Real.z * UpY) / Width
+	local Far   = atan2(Width, Real.x)
 
-	if Above > 0 or abs(Beside) > DiveWide or Dive == "Over" and Off < RollOverTo then
+	if Under < 0 or Aside > DiveWide or Dive == "Over" and Far < RollOverTo then
 		Dive = nil
-	elseif not Dive and abs(Beside) < DiveNarrow or Dive == "Push" then
-		Dive = -Above * Off > RollOverFrom and "Over" or "Push"
+	elseif not Dive and Aside < DiveNarrow or Dive == "Push" then
+		Dive = Under * Far > RollOverFrom and "Over" or "Push"
 	end
 
 	SelfTbl.FlightDive = Dive
@@ -761,27 +769,37 @@ local function AimErrors(SelfTbl, State, T, Real, Off, Side, Level, Alpha, Limit
 	local Roll  = Wrap(Want - Tilt)
 	local Pitch = min(-T.z / Side * Off, PushLoad * 9.81 / max(Speed, 30) * 2 * Damping / Natural[2])
 
+	-- Small corrections go straight at where the target is now, with the rudder and the elevator both
+	local Near = 1 - Clamp((Off - NoseNear) / (NoseFar - NoseNear), 0, 1)
+	local Yaw  = Clamp(T.y / Side * Off * YawShare, -MaxYawAim, MaxYawAim)
+	local Nose = Clamp(atan2(Real.y, max(Real.x, 0.1)) * NoseShare, -MaxNoseAim, MaxNoseAim)
+
+	local Up   = atan2(-Real.z, max(Real.x, 0.1)) * NosePull
+
+	-- Pulling doesn't brake for it from far off, the wing has more to give than that
+	if Up < 0 then Pitch = min(Pitch, Up) end
+
 	-- It doesn't push while it's still rolling over to pull
 	if Dive == "Over" then Pitch = min(Pitch, 0) end
 
-	-- Nor does it pull before it's rolled most of the way in, that only takes the nose up and then it has to come back down
-	if Pitch < 0 and Off > LevelNear then
-		local Ready = Clamp((math.cos(Roll) - PullFrom) / (PullFull - PullFrom), 0, 1)
+	-- Nor does it pull into a big turn before it's rolled most of the way in, that only takes the nose up and then it has to
+	-- come back down. Already banked with the target above the wings it's fine, and so are small corrections
+	if Pitch < 0 and Off > NoseNear then
+		local Ready = Clamp((max(math.cos(Roll), T.z / Side) - PullFrom) / (PullFull - PullFrom), 0, 1)
+		local Big   = Clamp((Off - NoseNear) / (NoseFar * 2 - NoseNear), 0, 1)
 
-		Pitch = max(Pitch, -LevelNear - (-Pitch - LevelNear) * Ready)
+		Pitch = Pitch * (1 - Big * (1 - Ready))
 	end
 
 	-- Once it's on target there's no hurry to get the wings level
 	if abs(Want) < abs(Tilt) then
-		local Most = LevelSlow + math.pi * Clamp((Off - LevelNear) / (LevelFar - LevelNear), 0, 1) + max(abs(Tilt) - LevelBank, 0)
+		local Most = LevelSlow + math.pi * Clamp((Off - LevelNear) / (LevelFar - LevelNear), 0, 1) + max(abs(Tilt) - LevelBank, 0) * LevelSteep
+
+		-- Or while the bank it has is still good for pulling the nose on
+		if Off < NoseFar * 2 and Off > LevelNear * 0.5 and Dive ~= "Over" then Most = Most + (LevelSlow - Most) * Clamp((T.z / Side - KeepBank) / 0.3, 0, 1) end
 
 		Roll = Clamp(Roll, -Most, Most)
 	end
-
-	-- Small corrections are the rudder's, straight at where the target is now
-	local Near = 1 - Clamp((Off - NoseNear) / (NoseFar - NoseNear), 0, 1)
-	local Yaw  = Clamp(T.y / Side * Off * YawShare, -MaxYawAim, MaxYawAim)
-	local Nose = Clamp(atan2(Real.y, max(Real.x, 0.1)) * NoseShare, -MaxNoseAim, MaxNoseAim)
 
 	return Roll, Pitch, Yaw + (Nose - Yaw) * Near, Near
 end
@@ -945,7 +963,8 @@ function ENT:ProcessFlight(SelfTbl)
 	-- Where the target will be against the nose a moment from now, so it eases off before it gets there
 	local T  = Base:WorldToLocal(Base:GetPos() + Aim:GetNormalized())
 	local Target = T
-	T = (T - W:Cross(T) * AimLead):GetNormalized()
+	-- Not with the roll, that only turns it round the nose
+	T = (T - Vector(0, W.y, W.z):Cross(T) * AimLead):GetNormalized()
 
 	local Ax = Clamp(T.x, -1, 1)
 	local Off = acos(Ax)
