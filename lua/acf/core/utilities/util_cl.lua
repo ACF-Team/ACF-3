@@ -21,6 +21,20 @@ do -- Custom fonts
 		weight = 550,
 		antialias = true,
 	})
+
+	surface.CreateFont("ACF_Bold", {
+		font = "Roboto",
+		size = 15,
+		weight = 900,
+		antialias = true,
+	})
+
+	surface.CreateFont("ACF_Note", {
+		font = "Roboto",
+		size = 13,
+		weight = 500,
+		antialias = true,
+	})
 end
 
 -- Wiki renderer
@@ -1432,5 +1446,30 @@ do -- Default turret menus
 				Last = Point
 			end
 		end
+	end
+end
+
+do -- Units aircraft are shown in
+	-- Scale is from knots. Step is how much faster every new step of a swing wing starts, Grid the lines of a graph
+	local Airspeeds = {
+		kph = { Name = "km/h", Scale = 1.852, Step = 200, Grid = 100 },
+		mph = { Name = "mph", Scale = 1.15078, Step = 100, Grid = 50 },
+		kts = { Name = "kt", Scale = 1, Step = 100, Grid = 50 },
+	}
+
+	-- Scale is from feet. Step is between the rows of a table going by altitude
+	local Altitudes = {
+		m  = { Name = "m", Scale = 0.3048, Step = 3000 },
+		ft = { Name = "ft", Scale = 1, Step = 10000 },
+	}
+
+	--- The airspeed unit picked in the client settings, or the one with that ID. Airspeeds are kept in knots, times Scale is what gets shown
+	function ACF.GetAirspeedUnit(ID)
+		return Airspeeds[ID or GetConVar("acf_airspeed_unit"):GetString()] or Airspeeds.kph
+	end
+
+	--- The same for altitudes, kept in feet
+	function ACF.GetAltitudeUnit(ID)
+		return Altitudes[ID or GetConVar("acf_altitude_unit"):GetString()] or Altitudes.m
 	end
 end

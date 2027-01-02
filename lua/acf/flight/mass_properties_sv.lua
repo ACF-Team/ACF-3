@@ -34,10 +34,12 @@ local function Classify(Ent)
 end
 
 local function ReadPose(Base, Ent, Entry)
-	local Pos = Base:WorldToLocal(Ent:LocalToWorld(Entry.MC))
-	local Ang = Ent == Base and angle_zero or Base:WorldToLocalAngles(Ent:GetAngles())
+	if Ent == Base then return Base:WorldToLocal(Ent:LocalToWorld(Entry.MC)), angle_zero end
 
-	return Pos, Ang
+	-- What's on a control rod counts as if it never turned
+	local Pos, Ang = Flight.GetNeutralPose(Ent)
+
+	return Base:WorldToLocal(LocalToWorld(Entry.MC, angle_zero, Pos, Ang)), Base:WorldToLocalAngles(Ang)
 end
 
 -- Position and own inertia in the baseplate frame (meters, kg m^2)
@@ -143,6 +145,12 @@ local function UpdatePose(State, Ent, Entry)
 		or abs(math.AngleDifference(Ang.p, Entry.AeroP)) > AeroTurn or abs(math.AngleDifference(Ang.y, Entry.AeroYaw)) > AeroTurn
 		or abs(math.AngleDifference(Ang.r, Entry.AeroR)) > AeroTurn then
 		State.AeroDirty = true
+
+		-- A wing on the move, sweeping or folding. Waiting for the next round would have it fly as it was seconds ago
+		if State.Aero and State.Aero.Lifters and State.Aero.Lifters[Ent] then
+			State.WingMoved = CurTime()
+			Flight.StartAeroBake(State, true)
+		end
 	end
 end
 

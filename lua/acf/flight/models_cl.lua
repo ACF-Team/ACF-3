@@ -3,6 +3,7 @@ local ACF    = ACF
 local Shared = {}
 
 local abs, max, min, sqrt, atan2, deg = math.abs, math.max, math.min, math.sqrt, math.atan2, math.deg
+local sin, cos, rad = math.sin, math.cos, math.rad
 
 --- One clientside model shared by every part that draws it by hand
 function ACF.GetAircraftModel(Name)
@@ -91,6 +92,50 @@ end
 local Origin = Vector()
 local Turned = Angle()
 
+--- How far a gear's wheel leans right now. It straightens out as the gear folds, so it still fits where it went without camber
+function ACF.GetGearLean(Gear)
+	return Gear:GetNW2Float("ACF_GearLean", 0) * Gear:GetExtend()
+end
+
+-- Outline of the tyres in the models, how far out from the middle and how far from the axle. The twin's are the outer one of the two
+local Tyre = { { 0.6, 8 }, { 1.6, 7.7 }, { 2.6, 6.5 } }
+local Twin = { { 3.8, 8 }, { 4.6, 7.7 }, { 5.3, 6.5 } }
+
+--- How far out of the leg a leaning wheel has to come to still touch the ground, it'd hang over it or sink in otherwise
+--- The ground is met where the middle of an unleaned wheel would, straight down the leg, and that may be splayed
+function ACF.GetCamberDrop(Gear)
+	local Lean = Gear:GetNW2Float("ACF_GearLean", 0)
+	if Lean == 0 then return 0 end
+
+	local Scale = Gear:GetNW2Float("ACF_GearDiameter", 16) / 16
+	local Width = Gear:GetNW2Float("ACF_GearWidth", 5) / 5.12
+	local Splay = Gear:GetNW2Float("ACF_GearSplay", 0)
+	local Tilt  = rad(Lean - Splay) -- of the wheel, to the ground
+	local Sin, Cos = abs(sin(Tilt)), abs(cos(Tilt))
+	local Leg = max(cos(rad(Splay)), 0.5)
+	local Low = 0
+
+	for _, Edge in ipairs(Gear:GetNW2Int("ACF_GearTyres", 0) == 2 and Twin or Tyre) do
+		Low = max(Low, Edge[2] * Scale * Cos + Edge[1] * Width * Sin)
+	end
+
+	return (18.4 * Scale - (10.4 * Scale * cos(Tilt) + Low) / Leg) * Gear:GetExtend()
+end
+
+--- Where a gear's wheel and fork are with the steering and the camber on them, from the wheel's middle and the leg's angles
+--- They lean from the top of the fork, so that stays on the piston
+function ACF.PoseGearWheel(Gear, Pos, Ang, Steer)
+	local Crown = 10.4 / 16 * Gear:GetNW2Float("ACF_GearDiameter", 16)
+	local Lean  = ACF.GetGearLean(Gear)
+	local Top   = Pos + Ang:Up() * (Crown - ACF.GetCamberDrop(Gear))
+
+	Turned:Set(Ang)
+	Turned:RotateAroundAxis(Ang:Up(), -Steer)
+	Turned:RotateAroundAxis(Turned:Forward(), Lean)
+
+	return Top - Turned:Up() * Crown, Turned
+end
+
 --- Piston, fork and scissor links between a gear's cylinder and its wheel
 --- Pos is the wheel's middle, Ang the leg's, UpperX and UpperZ where the scissor sits on the cylinder in the leg's frame from there
 function ACF.DrawGearLeg(Gear, Pos, Ang, Steer, UpperX, UpperZ)
@@ -103,19 +148,19 @@ function ACF.DrawGearLeg(Gear, Pos, Ang, Steer, UpperX, UpperZ)
 	local Skin    = Gear:GetSkin()
 	local Scale   = Radius / 8
 	local Crown   = 10.4 * Scale
+	local Drop    = ACF.GetCamberDrop(Gear)
 
-	Turned:Set(Ang)
-	Turned:RotateAroundAxis(Ang:Up(), -Steer)
+	local ForkPos, ForkAng = ACF.PoseGearWheel(Gear, Pos, Ang, Steer)
 
 	Origin:Set(Ang:Up())
-	Origin:Mul(Crown)
+	Origin:Mul(Crown - Drop)
 	Origin:Add(Pos)
 
-	ACF.DrawAircraftModel("gear_piston", Origin, Ang, Leg * 0.5, Leg * 0.5, max(Piston - Crown, 0.5) / 10, Color_)
-	ACF.DrawAircraftModel("gear_fork", Pos, Turned, Scale, Width, Scale, Color_, Skin, { [1] = Gear:GetNW2Int("ACF_GearLegType", 0), [2] = Gear:GetNW2Bool("ACF_GearDriven", false) and 1 or 0 })
+	ACF.DrawAircraftModel("gear_piston", Origin, Ang, Leg * 0.5, Leg * 0.5, max(Piston - Crown + Drop, 0.5) / 10, Color_)
+	ACF.DrawAircraftModel("gear_fork", ForkPos, ForkAng, Scale, Width, Scale, Color_, Skin, { [1] = Gear:GetNW2Int("ACF_GearLegType", 0), [2] = Gear:GetNW2Bool("ACF_GearDriven", false) and 1 or 0 })
 
 	-- Two links that fold as the piston goes in
-	local LowerX, LowerZ = 2.2 * Scale, 9.1 * Scale
+	local LowerX, LowerZ = 2.2 * Scale, 9.1 * Scale - Drop
 	local Dx, Dz = UpperX - LowerX, UpperZ - LowerZ
 	local Dist   = max(sqrt(Dx * Dx + Dz * Dz), 0.1)
 	local Full   = max(Length - LowerZ, Dist)

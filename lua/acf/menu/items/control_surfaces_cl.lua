@@ -2,10 +2,10 @@ local ACF = ACF
 
 ACF.Menu.RegisterPage({
 	ID       = "acf_control_surface",
-	Category = "#acf.menu.aviation",
+	Category = "#acf.menu.fun",
 	Name     = "#acf.menu.control_surfaces",
 	Icon     = "shape_rotate_clockwise",
-	Order    = 1,
+	Order    = 2,
 
 	Contexts = { Surface = "acf_control_surface" },
 
@@ -17,6 +17,7 @@ ACF.Menu.RegisterPage({
 		local Surface = Contexts.Surface
 
 		Menu:AddTitle("#acf.menu.control_surfaces.settings")
+		Menu:AddLabel("#acf.menu.control_surfaces.old")
 		Menu:AddLabel("#acf.menu.control_surfaces.desc")
 		Menu:AddPresets(Surface)
 
@@ -30,6 +31,13 @@ ACF.Menu.RegisterPage({
 		Menu:AddField(Surface, "MaxDown")
 		Menu:AddField(Surface, "MaxUp")
 		Menu:AddField(Surface, "Rate")
+
+		Menu:AddTitle("#acf.menu.control_surfaces.axes")
+		Menu:AddLabel("#acf.menu.control_surfaces.axes_desc")
+		Menu:AddField(Surface, "Pitch")
+		Menu:AddField(Surface, "Roll")
+		Menu:AddField(Surface, "Yaw")
+		Menu:AddField(Surface, "Flaps")
 
 		local Base    = Menu:AddCollapsible("#acf.menu.control_surfaces.info", nil, "icon16/shape_rotate_clockwise.png")
 		local Preview = Base:AddModelPreview(ACF.AircraftModels.control_surface, true, "Primary")

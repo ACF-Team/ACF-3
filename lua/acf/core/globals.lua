@@ -363,6 +363,7 @@ do -- ACF global vars
 		acf_waterjet = true,
 		acf_autoloader = true,
 		acf_control_surface = true,
+		acf_control_rod = true,
 		acf_propeller = true,
 		acf_rotor = true,
 		acf_jet = true,
@@ -516,6 +517,8 @@ if SERVER then
 	end)
 elseif CLIENT then
 	CreateClientConVar("acf_show_entity_info", 1, true, false, "Defines under what conditions the info bubble on ACF entities will be shown. 0 = Never, 1 = When not seated, 2 = Always", 0, 2)
+	CreateClientConVar("acf_airspeed_unit", "kph", true, false, "Unit the ACF menu shows and takes airspeeds in: kph, mph or kts.")
+	CreateClientConVar("acf_altitude_unit", "m", true, false, "Unit the ACF menu shows altitudes in: m or ft.")
 	CreateClientConVar("acf_cl_particlemul", 1, true, true, "Multiplier for the density of ACF effects.", 0.1, 1)
 	CreateClientConVar("acf_mobilityropelinks", 0, true, true, "Toggles the visibility of the links connecting mobility components.")
 	CreateClientConVar("acf_truevisuals_opacity", 1, true, false, "Below 1, draws the true visuals of contraptions: hittable entities are shown plainly and visual-only entities (p2m, base_anim, etc.) are drawn at this opacity. This applies to everything, not just ACF contraptions. Its purpose is to counter 'facades', where people will make physical armor smaller than the visual model of the contraption. 1 = disabled.", 0, 1)

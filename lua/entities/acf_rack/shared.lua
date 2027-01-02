@@ -1,5 +1,6 @@
 DEFINE_BASECLASS("acf_base_simple")
 
+ENT.ACF_NoLift = true -- rows of them in a bomb bay would each count as a thick little wing
 ENT.Author      = "Bubbus"
 ENT.IsACFWeapon = true
 

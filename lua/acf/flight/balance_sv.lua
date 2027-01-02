@@ -35,7 +35,7 @@ local function GetWingLift(State, Real)
 	local Saved, Centered = {}, {}
 
 	for I, W in ipairs(Wings) do
-		Saved[I] = { W.CL, W.Alpha, W.Ground, W.GroundSlope }
+		Saved[I] = { W.CL, W.Alpha, W.Ground, W.GroundSlope, W.StallUp, W.StallDown }
 		W.Ground, W.GroundSlope = nil, nil
 
 		for _, S in ipairs(W.Strips) do
@@ -62,7 +62,7 @@ local function GetWingLift(State, Real)
 
 		if abs(W.Nz) > Along and Share > Most then Main, Most = W, Share end
 
-		W.CL, W.Alpha, W.Ground, W.GroundSlope = unpack(Saved[I], 1, 4)
+		W.CL, W.Alpha, W.Ground, W.GroundSlope, W.StallUp, W.StallDown = unpack(Saved[I], 1, 6)
 	end
 
 	Flight.DeflectionOverride = nil

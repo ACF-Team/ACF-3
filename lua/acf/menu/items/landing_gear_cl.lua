@@ -29,12 +29,16 @@ ACF.Menu.RegisterPage({
 
 		Menu:AddField(Gear, "Stroke")
 		Menu:AddField(Gear, "Retract")
+		local Swing = Menu:AddField(Gear, "RetractAngle")
+
 		Menu:AddField(Gear, "RetractTime")
 		Menu:AddField(Gear, "StartRetracted")
 
 		local WheelOnly = {
 			Menu:AddField(Gear, "Steerable"),
 			Menu:AddField(Gear, "MaxSteer"),
+			Menu:AddField(Gear, "Camber"),
+			Menu:AddLabel("#acf.menu.landing_gear.camber_desc"),
 			Menu:AddField(Gear, "TaxiDrive"),
 		}
 
@@ -54,6 +58,7 @@ ACF.Menu.RegisterPage({
 			local IsLeg = Gear:Get("Kind") == "Leg"
 
 			if IsValid(Reach) then Reach:SetVisible(IsLeg) end
+			if IsValid(Swing) then Swing:SetVisible(not IsLeg) end
 
 			for _, Panel in ipairs(WheelOnly) do
 				if IsValid(Panel) then Panel:SetVisible(not IsLeg) end

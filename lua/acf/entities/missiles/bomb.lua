@@ -5,6 +5,7 @@ Classes.DefineClass("ACF.Missiles.FreeFallingBomb", "ACF.Missiles.BaseMissile", 
 	CLASS.Description	= "#acf.descs.missiles.freefallingbomb"
 	CLASS.Sound			= "acf_missiles/fx/clunk.mp3"
 	CLASS.NoThrust		= true
+	CLASS.BlastProof	= true -- Another explosion can't set it off
 	CLASS.Spread		= 1
 	CLASS.Blacklist		= { ["ACF.Ammunition.AP"] = true, ["ACF.Ammunition.APHE"] = true, ["ACF.Ammunition.HP"] = true, ["ACF.Ammunition.FL"] = true }
 	CLASS.LimitConVar	= {

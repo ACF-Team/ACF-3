@@ -220,8 +220,8 @@ local function KeyAxis(SelfTbl, Neg, Pos)
 	return (GetBindState(SelfTbl, Pos) and 1 or 0) - (GetBindState(SelfTbl, Neg) and 1 or 0)
 end
 
---- Flies a helicopter: space and shift climb and sink, A and D slide sideways. Mouse aim points the nose where you look, keyboard flies it
---- forward and back with W and S and turns it with the mouse. Wire and manual mode as for aircraft
+--- Flies a helicopter: the climb and descend keys climb and sink, the roll keys slide sideways. Mouse aim points the nose where you look, keyboard flies it
+--- forward and back with the pitch keys and turns it with the mouse. Wire and manual mode as for aircraft
 function ENT:ProcessHeli(SelfTbl, Base, State, Phys)
 	local Rotors = SelfTbl.FlightRotors
 	local Main   = SelfTbl.HeliMain
@@ -342,8 +342,8 @@ function ENT:ProcessHeli(SelfTbl, Base, State, Phys)
 
 	if SelfTbl.FlightMouseAim then
 		local Aim = SelfTbl.FlightWire.AimPos and (SelfTbl.FlightWire.AimPos - Base:GetPos()):Angle() or SelfTbl.CamAng or Angles
-		local Strafe = KeyAxis(SelfTbl, "YawLeft", "YawRight")
-		local Ahead  = KeyAxis(SelfTbl, "ThrottleDown", "ThrottleUp")
+		local Strafe = KeyAxis(SelfTbl, "RollLeft", "RollRight")
+		local Ahead  = KeyAxis(SelfTbl, "PitchUp", "PitchDown")
 		local Keys   = self:GetHeliControl() == 1
 
 		-- Leaning into the turn it wants once it moves. Leaning by the turn it's making feeds itself and rocks side to side
@@ -360,7 +360,7 @@ function ENT:ProcessHeli(SelfTbl, Base, State, Phys)
 		local Roll  = Clamp(Strafe * MaxStrafe - Lean + Slide, -45, 45)
 		local Pitch = Clamp(math.NormalizeAngle(Aim.p) + Ahead * KeyNose, -MaxNose, MaxNose)
 
-		-- Keyboard: W and S fly it forward and back, the camera only nudges the nose. Hands off it slows to a hover
+		-- Keyboard: the pitch keys fly it forward and back, the camera only nudges the nose. Hands off it slows to a hover
 		if Keys then
 			Pitch = Ahead * KeyNose + Clamp(math.NormalizeAngle(Aim.p), -MaxNose, MaxNose) * MouseNose
 

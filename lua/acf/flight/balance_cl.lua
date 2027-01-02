@@ -123,6 +123,9 @@ local function DrawArrow(A, B, Col)
 	Head(0, Col)
 end
 
+-- The diagnostics draw with these too
+ACF.DrawThickLine = DrawThickLine
+
 local function DrawText(Text, X, Y, Col)
 	draw.SimpleTextOutlined(Text, Font, X, Y, Col, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, Black)
 end

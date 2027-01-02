@@ -189,6 +189,8 @@ do
 		FireNext()
 	end
 
+	ENT.FireWeapons = HandleFire
+
 	function ENT:ProcessGuns(SelfTbl)
 		-- Consumed even with firing disabled, or old presses would fire once it's enabled
 		local Fires = {ConsumeBindState(SelfTbl, "Fire1"), ConsumeBindState(SelfTbl, "Fire2"), ConsumeBindState(SelfTbl, "Fire3")}
@@ -198,10 +200,15 @@ do
 
 		local Delays = {SelfTbl:GetFire1Delay(), SelfTbl:GetFire2Delay(), SelfTbl:GetFire3Delay()}
 
+		-- Aircraft have the one trigger, for whatever is picked
+		local Selecting = self:HasWeaponSelection(SelfTbl)
+
 		for i = 1, NUM_WEAPONS do
 			local Delay = Delays[i]
-			HandleFire(self, SelfTbl.FireState[i], Fires[i], SelfTbl.FireGroups[i], Delay > 0 and Delay or nil)
+			HandleFire(self, SelfTbl.FireState[i], Fires[i] and not Selecting, SelfTbl.FireGroups[i], Delay > 0 and Delay or nil)
 		end
+
+		if Selecting then self:ProcessFlightWeapons(SelfTbl, Fires[1]) end
 
 		local SmokeDelay = SelfTbl:GetSmokeDelay()
 		HandleFire(self, SelfTbl.FireState.Smoke, FireSmoke, SelfTbl.GunsSmoke, SmokeDelay > 0 and SmokeDelay or nil)

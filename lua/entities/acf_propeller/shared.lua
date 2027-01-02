@@ -2,9 +2,10 @@ DEFINE_BASECLASS("acf_base_scalable")
 
 ENT.ACF_Limit = 8
 
-ACF.Entities.AutoRegister(2026112202, function()
+ACF.Entities.AutoRegister(2027010101, function()
 	MENU_FIELD("Number",  "Diameter",    {Title = "#acf.menu.fields.acf_propeller.diameter", Min = 20, Max = 200, Default = 72, Decimals = 1})
 	MENU_FIELD("Number",  "Blades",      {Title = "#acf.menu.fields.acf_propeller.blades", Min = 2, Max = 6, Default = 2, Decimals = 0})
+	MENU_FIELD("Number",  "BladeWidth",  {Title = "#acf.menu.fields.acf_propeller.blade_width", Min = 0.5, Max = 2, Default = 1, Decimals = 1})
 	MENU_FIELD("String",  "PitchMode",   {Title = "#acf.menu.fields.acf_propeller.pitch_mode", Default = "Fixed", Choices = {
 		{ Value = "Fixed", Label = "#acf.menu.propellers.fixed" },
 		{ Value = "Variable", Label = "#acf.menu.propellers.variable" },

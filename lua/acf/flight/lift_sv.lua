@@ -5,6 +5,7 @@ local Flight = ACF.Flight
 -- Below the stall it's a finite wing lift slope, past it the wing turns into a flat plate
 -- A joint bent past what its panels can take for a few ticks in a row (or way past it once) tears off
 
+local InchToMeter  = 0.0254
 local SpeedOfSound = 343  -- m/s
 local Oswald       = 0.8
 local StallDrop    = math.rad(4)
@@ -21,6 +22,8 @@ local atan2 = math.atan2
 --- Lift and drag coefficients of a wing at an angle of attack (radians, any range) and Mach number.
 --- Straight up to 80% of the max lift, rounds over into it, then drops into a flat plate within a few degrees.
 --- Boost raises the max lift on its side, flaps do that.
+--- Also returns how far behind the quarter chord it all acts, as a share of the chord. None until it stalls, then it
+--- slides back past the middle, which is what drops the nose in a stall
 function Flight.WingCoefficients(Wing, Alpha, Mach, Boost)
 	local Slope = (Wing.GroundSlope or Wing.Slope) / sqrt(1 - min(Mach, 0.7) ^ 2)
 	local MaxCL = Wing.MaxCL
@@ -54,10 +57,34 @@ function Flight.WingCoefficients(Wing, Alpha, Mach, Boost)
 	local CL = (1 - Stalled) * Attached + Stalled * 0.6 * sin(2 * Alpha)
 	local CD = (1 - Stalled) * Attached * Attached * (Wing.Ground or 1) / (pi * Oswald * Wing.AspectRatio) + Stalled * 1.2 * sin(Alpha) ^ 2
 
-	return CL, CD
+	-- Center of pressure of a flat plate: a third of the chord back at small angles, the middle side on, two thirds flying backwards
+	local Shift = Stalled > 0 and Stalled * (0.25 - 0.175 * (1 - 2 * min(Angle, pi) / pi)) or 0
+
+	return CL, CD, Shift
 end
 
 local Coefficients = Flight.WingCoefficients
+
+--- Drag from shock waves on a wing, on its area. A thick straight wing runs into it well before Mach 1, a thin or swept one much later.
+--- Goes by simple sweep theory: only the air straight across the wing counts, and it sees a thicker section.
+--- Starts where Korn's equation puts the critical Mach number, and peaks with the 5/3 power of the thickness (transonic similarity)
+function Flight.WingWave(Wing, Mach, CL)
+	-- A grid fin has its own drag
+	if Mach < 0.5 or Wing.IsGrid then return 0 end
+
+	local Cos   = max(Wing.SweepCos or 1, 0.2)
+	local Thick = min((Wing.ThickRatio or 0.05) / Cos, 0.25)
+	local Cross = Mach * Cos
+	local Start = max(0.77 - Thick - 0.1 * min(abs(CL) / (Cos * Cos), 1), 0.4)
+
+	if Cross <= Start then return 0 end
+
+	local Rise = min((Cross - Start) / (1.05 - Start), 1)
+
+	return 3 * Thick ^ (5 / 3) * Cos ^ 3 * Rise * Rise * (3 - 2 * Rise) * (1 - 0.3 * min(max(Cross - 1.05, 0) / 0.45, 1))
+end
+
+local WingWave = Flight.WingWave
 
 -- Plain flaps lose a good part of their bite past 10 degrees or so, the flow comes off them
 local function FlapEfficiency(Angle)
@@ -106,75 +133,65 @@ local function Blown(Wash, Px, Py, Pz)
 end
 
 local GroundMask = bit.bor(MASK_SOLID_BRUSHONLY, MASK_WATER)
-local GroundRay  = { mask = GroundMask, output = {} }
-local Down       = Vector(0, 0, -1)
+local GroundRay  = { start = Vector(), endpos = Vector(), mask = GroundMask, output = {} }
 
-local function ClearGround(Wings)
-	for _, W in ipairs(Wings) do W.Ground, W.GroundSlope = nil, nil end
-end
-
---- Ground effect for one wing every few ticks, round robin. Close to the ground the wing loses less to its own downwash
---- (16h/b)^2 / (1 + (16h/b)^2) on the induced drag (McCormick), and lifts like a longer wing
+--- Ground effect, close to the ground a wing loses less to its own downwash: (16h/b)^2 / (1 + (16h/b)^2) of the induced drag
+--- is left (McCormick). It lifts like a longer wing, and what's behind it gets less of that downwash too
+--- One ray for the whole aircraft every few ticks, every wing's height comes from the flat ground it finds
 function Flight.UpdateGround(State, Wings)
-	local Count = #Wings
-	if Count == 0 then return end
-
 	local Wait = (State.GroundWait or 0) - 1
+
 	State.GroundWait = Wait
 	if Wait > 0 then return end
 
-	-- Higher than the widest wing is long, none of them feel the ground. One ray to check that
-	if (State.HighCheck or 0) <= 0 then
-		local Span = 0
-		for _, W in ipairs(Wings) do Span = math.max(Span, W.Span) end
+	-- Further up than the widest wing is long, none of them feel it
+	local Reach = 0
+	for _, W in ipairs(Wings) do Reach = max(Reach, W.FullSpan) end
 
-		local Start = State.Base:LocalToWorld(State.MassProperties.Real.COM)
+	local Base   = State.Base
+	local Cx, Cy, Cz = Base:LocalToWorld(State.MassProperties.Real.COM):Unpack()
+	local Length = (Reach + 5) / InchToMeter
 
-		GroundRay.start  = Start
-		GroundRay.endpos = Start + Down * (Span / 0.0254 + 200)
+	GroundRay.start:SetUnpacked(Cx, Cy, Cz)
+	GroundRay.endpos:SetUnpacked(Cx, Cy, Cz - Length)
 
-		State.High      = not util.TraceLine(GroundRay).Hit
-		State.HighCheck = 15
+	local Trace = util.TraceLine(GroundRay)
+	local Hit   = Trace.Hit and not Trace.StartSolid
 
-		if State.High then ClearGround(Wings) end
-	end
+	State.GroundWait = Hit and 6 or 30
 
-	State.HighCheck = State.HighCheck - 1
+	if not Hit then
+		if State.NearGround then
+			State.NearGround = nil
+			for _, W in ipairs(Wings) do W.Ground, W.GroundSlope = nil, nil end
+		end
 
-	if State.High then
-		State.GroundWait = 15
 		return
 	end
 
-	State.GroundWait = 3
+	State.NearGround = true
 
-	local I = (State.GroundCursor or 0) % Count + 1
-	State.GroundCursor = I
+	-- The ground's way up in the baseplate frame, and how high the baseplate is over it
+	local Normal = Trace.HitNormal
+	local Up     = Base:WorldToLocal(Base:GetPos() + Normal)
+	local Ux, Uy, Uz = Up:Unpack()
+	local Height = (Base:GetPos() - Trace.HitPos):Dot(Normal) * InchToMeter
 
-	local W    = Wings[I]
-	local Base = State.Base
-	local Up   = Base:LocalToWorld(Vector(W.Nx, W.Ny, W.Nz)) - Base:GetPos()
-	local Phi  = 1
+	for _, W in ipairs(Wings) do
+		local Phi = 1
 
-	-- Fins and other upright surfaces don't feel it
-	if math.abs(Up.z) > 0.7 then
-		local Start = Base:LocalToWorld(Vector(W.MidX, W.MidY, W.MidZ) / 0.0254)
-		local Reach = W.Span / 0.0254
+		-- Fins and other upright surfaces don't feel it
+		if abs(W.Nx * Ux + W.Ny * Uy + W.Nz * Uz) > 0.7 then
+			local X = (16 * max(Height + W.MidX * Ux + W.MidY * Uy + W.MidZ * Uz, 0) / W.FullSpan) ^ 2
 
-		GroundRay.start  = Start
-		GroundRay.endpos = Start + Down * Reach
-
-		local Trace = util.TraceLine(GroundRay)
-
-		if Trace.Hit and not Trace.StartSolid then
-			local X = (16 * Trace.Fraction) ^ 2
-
-			Phi = X / (1 + X)
+			Phi = max(X / (1 + X), 0.05)
 		end
-	end
 
-	W.Ground      = Phi < 0.999 and Phi or nil
-	W.GroundSlope = Phi < 0.999 and Flight.LiftSlope(W.AspectRatio / math.max(Phi, 0.05)) or nil
+		local Near = Phi < 0.99
+
+		W.Ground      = Near and Phi or nil
+		W.GroundSlope = Near and Flight.LiftSlope(W.AspectRatio / Phi) or nil
+	end
 end
 
 -- What a strip's control surfaces add: angle of attack, max lift, drag and pitching moment
@@ -234,11 +251,23 @@ end
 function Flight.BreakJoint(State, Wing, Joint)
 	local Base = State.Base
 	local Ents = {}
+	local Whole = {}
+
+	-- A control rod goes along if all that's on it does
+	for _, P in ipairs(Wing.Panels) do
+		if P.Rod then Whole[P.Rod] = (Whole[P.Rod] or 0) + 1 end
+	end
+
+	for _, PI in ipairs(Joint.Outboard) do
+		local P = Wing.Panels[PI]
+		if P.Rod then Whole[P.Rod] = Whole[P.Rod] - 1 end
+	end
 
 	for _, PI in ipairs(Joint.Outboard) do
 		local P = Wing.Panels[PI]
 		P.Broken = true
-		Ents[P.Ent] = true
+
+		if P.Rod and Whole[P.Rod] == 0 and IsValid(P.Rod) then Flight.SnapRod(State, P.Rod) else Ents[P.Ent] = true end
 	end
 
 	Joint.Broken = true
@@ -302,6 +331,40 @@ local function RefreshHealth(W)
 	W.Flat, W.FlapsAt, W.WashAt, W.Count = Flat, FlapsAt, WashAt, #W.Strips
 end
 
+-- What each control surface on a strip adds to its lift, for whoever's watching: the lift with all of them, less what it'd be without that one
+local function NoteSurfaces(Surfaces, Wing, Flaps, Lifting, Alpha, Mach, Boost, CL, Q)
+	for _, F in ipairs(Flaps) do
+		local L = Lifting[F.PI]
+		local D = L > 0 and DeflectionOf(F.Ent)
+
+		if D then
+			D = D * F.Sign
+
+			local Turn    = F.Tau * F.Frac * L * (F.Moving and 1 or FlapEfficiency(D)) * D
+			local Without = Coefficients(Wing, Alpha - Turn, Mach, F.Moving and Boost or Boost - FlapMaxCL * Wing.Slope * Turn)
+			local Push    = Q * (CL - Without)
+
+			Surfaces[F.Ent] = (Surfaces[F.Ent] or Vector()) + Vector(Wing.Nx * Push, Wing.Ny * Push, Wing.Nz * Push)
+		end
+	end
+end
+
+-- Adds what a strip's surfaces bend and twist their control rods by, for the next time those look
+local function LoadRods(Flaps, Lifting, Normal, Press, CL, Aft)
+	for _, F in ipairs(Flaps) do
+		local Rod = F.IsRod and F.Ent
+		local L   = Lifting[F.PI]
+
+		if Rod and L > 0 and IsValid(Rod) then
+			local Push, Bend, Twist = Flight.RodStripLoad(F, Normal, Press * L, CL, (DeflectionOf(Rod) or 0) * F.Sign, Aft)
+
+			Rod.Bend[F.Side] = Rod.Bend[F.Side] + Bend
+			Rod.Push  = Rod.Push + Push * F.Sign
+			Rod.Twist = Rod.Twist + Twist * F.Sign
+		end
+	end
+end
+
 --- Lift force and torque about C on an aircraft moving at V and spinning at W, all in the baseplate frame.
 --- C in meters, V in m/s, W in rad/s. Returns newtons and newton meters. Also checks every joint's bending.
 --- Measuring leaves the joints alone, for asking what the lift would be. Without it, asking could tear a wing off
@@ -309,6 +372,9 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 	local Fx, Fy, Fz, Tx, Ty, Tz = 0, 0, 0, 0, 0, 0
 	local HalfRho = 0.5 * Rho * (ACF.LiftScale or 1)
 	local Stamp   = State.HealthStamp or 0
+	local Watch   = not Measuring and State.Watch
+
+	if Watch then Watch.Surfaces = {} end
 
 	table.Empty(Deflections)
 	table.Empty(Washes)
@@ -326,21 +392,26 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 		local Eps = 0
 		for _, U in ipairs(W.Upstream) do
 			local Up = Wings[U[1]]
-			Eps = Eps + U[2] * 2 * (Up.CL or 0) / (pi * Up.AspectRatio)
+			Eps = Eps + U[2] * 2 * (Up.CL or 0) * (Up.Ground or 1) / (pi * Up.AspectRatio)
 		end
 
 		local Nx, Ny, Nz, Ux, Uy, Uz = W.Nx, W.Ny, W.Nz, W.Cx, W.Cy, W.Cz
-		local CLSum, AlphaSum, AreaSum = 0, 0, 0
+		local CLSum, AlphaSum, BoostSum, AreaSum = 0, 0, 0, 0
 
 		-- What the body between the roots lifts goes on with the wing, but only the wing's own share bends it
 		local Carry = W.Carry or 1
 		local Bends = W.WingShare or 1
+
+		-- Notes for whoever's watching: the wing's force, where it acts and how close each strip is to stalling
+		local Near, Gfx, Gfy, Gfz, Ax, Ay, Az, Pull = Watch and (W.Near or {}), 0, 0, 0, 0, 0, 0, 0
 
 		for I = 1, W.Count do
 			local K    = (I - 1) * Stride
 			local Area = Flat[K + 4]
 
 			Flat[K + 8] = 0
+
+			if Near then Near[I] = Area > 0 and 0 or -1 end
 
 			if Area > 0 then
 				local Rx, Ry, Rz = Flat[K + 1] - Cx, Flat[K + 2] - Cy, Flat[K + 3] - Cz
@@ -364,10 +435,10 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 					local V     = sqrt(V2)
 					local Alpha = atan2(-VN, VC) - Eps + Shift + Flat[K + 5]
 					local Mach  = sqrt(Px * Px + Py * Py + Pz * Pz) / SpeedOfSound
-					local CL, CD = Coefficients(W, Alpha, Mach, Boost)
+					local CL, CD, Aft = Coefficients(W, Alpha, Mach, Boost)
 					local Q = HalfRho * V2 * Area * Carry
 
-					CD = CD + FlapCD
+					CD = CD + FlapCD + WingWave(W, Mach, CL)
 
 					-- Lift across the airflow, drag along it, both in the chord/normal plane
 					local FC = Q * (CL * -VN - CD * VC) / V
@@ -383,19 +454,48 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 					Tz = Tz + Rx * Gy - Ry * Gx
 
 					-- A flap's extra lift sits behind the quarter chord, trailing edge down pitches the nose down
-					if FlapCm ~= 0 then
-						local M = Q * Flat[K + 6] * FlapCm
+					-- So does all of a stalled wing's
+					if FlapCm ~= 0 or Aft ~= 0 then
+						local M = Flat[K + 6] * (Q * FlapCm + FN * Aft)
 						Tx, Ty, Tz = Tx + M * W.Sx, Ty + M * W.Sy, Tz + M * W.Sz
 					end
 
+					-- What its control rods have to hold
+					if Flaps and W.HasRods and not Measuring then LoadRods(Flaps, Lifting, FN, HalfRho * V2, CL, Aft) end
+
+					if Near then
+						local Push = abs(FN)
+
+						Gfx, Gfy, Gfz = Gfx + Gx, Gfy + Gy, Gfz + Gz
+						Ax, Ay, Az, Pull = Ax + Flat[K + 1] * Push, Ay + Flat[K + 2] * Push, Az + Flat[K + 3] * Push, Pull + Push
+
+						if Flaps then NoteSurfaces(Watch.Surfaces, W, Flaps, Lifting, Alpha, Mach, Boost, CL, Q) end
+
+						-- A flap raises the stall on the side it helps. Parked, the angle is only noise
+						Near[I] = V2 < 25 and 0 or abs(Alpha) / (W.StallAngle + max(Alpha > 0 and Boost or -Boost, 0) / W.Slope)
+					end
+
 					Flat[K + 8] = FN * Bends
-					CLSum, AlphaSum, AreaSum = CLSum + CL * Area, AlphaSum + Alpha * Area, AreaSum + Area
+					CLSum, AlphaSum, BoostSum, AreaSum = CLSum + CL * Area, AlphaSum + Alpha * Area, BoostSum + Boost * Area, AreaSum + Area
 				end
 			end
 		end
 
+		if Near then
+			W.Near  = Near
+			W.Force = Vector(Gfx, Gfy, Gfz)
+			W.Acts  = Pull > 0 and Vector(Ax, Ay, Az) / Pull or nil
+		end
+
 		W.CL    = AreaSum > 0 and CLSum / AreaSum or 0
 		W.Alpha = AreaSum > 0 and AlphaSum / AreaSum or 0
+
+		-- The flaps' own angle is in Alpha, so the stall it's held against has to move with them too. Only on the side they help,
+		-- and ailerons working against each other cancel out
+		local Raised = AreaSum > 0 and BoostSum / AreaSum / W.Slope or 0
+
+		W.StallUp   = W.StallAngle + max(Raised, 0)
+		W.StallDown = W.StallAngle + max(-Raised, 0)
 
 		-- Bending at each joint from everything outboard of it
 		for _, J in ipairs(W.Joints) do
@@ -425,5 +525,26 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 		end
 	end
 
+	-- Where each surface was for this, by the time the AIO looks they've moved on
+	if not Measuring then
+		local Used = State.Deflections or {}
+
+		for Ent, D in pairs(Deflections) do Used[Ent] = D or nil end
+
+		State.Deflections = Used
+	end
+
 	return Fx, Fy, Fz, Tx, Ty, Tz
+end
+
+--- EvaluateLift, part way from the last bake's wings to this one's while it fades in. The joints only go by the new ones
+function Flight.GetFadedLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
+	local Fx, Fy, Fz, Tx, Ty, Tz = Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
+	local Share, From = Flight.GetAeroFade(State)
+
+	if not From then return Fx, Fy, Fz, Tx, Ty, Tz end
+
+	local Ox, Oy, Oz, Px, Py, Pz = Flight.EvaluateLift(State, From.Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho, true)
+
+	return Ox + (Fx - Ox) * Share, Oy + (Fy - Oy) * Share, Oz + (Fz - Oz) * Share, Px + (Tx - Px) * Share, Py + (Ty - Py) * Share, Pz + (Tz - Pz) * Share
 end

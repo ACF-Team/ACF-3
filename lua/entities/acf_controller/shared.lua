@@ -44,7 +44,7 @@ end
 -- The controller's live settings are NetworkVars (see below). AIOUseDefaults is a request for the default
 -- config, applied by init.lua's ACF_OnVerifyClientData on spawn (always true from the menu, matching the
 -- previous behavior).
-ACF.Entities.AutoRegister(2026111701, function()
+ACF.Entities.AutoRegister(2026123101, function()
 	MENU_FIELD("Boolean", "AIOUseDefaults", {Title = "#acf.menu.fields.acf_controller.aio_use_defaults", Default = true})
 
 	LINKED_ENTITY_FIELD("Seat",             {AcceptableClasses = {prop_vehicle_prisoner_pod = true}})
@@ -68,6 +68,9 @@ ACF.Entities.AutoRegister(2026111701, function()
 	FIELD("Entity", "Cam1Parent")
 	FIELD("Entity", "Cam2Parent")
 	FIELD("Entity", "Cam3Parent")
+
+	-- How the stores of an aircraft are released, JSON
+	FIELD("String", "WeaponModes", {Default = "", MaxLength = 1024, SingleLine = true})
 end, "Controller", "Controllers")
 
 ENT.Editable = true
@@ -84,6 +87,7 @@ function ENT:SetupDataTables()
 	self:NetworkVar( "Float", "ReloadAngle", { KeyName = "reloadangle", Edit = { type = "Float", order = 109, category = "Miscellaneous", min = -30, max = 30, tooltip = "If nonzero, Elevates the primary weapon to this angle when loading" } } )
 	self:NetworkVar( "Float", "ReloadAngleHorizontal", { KeyName = "reloadangle2", Edit = { type = "Float", order = 110, category = "Miscellaneous", min = -30, max = 30, tooltip = "If nonzero, Rotates the primary weapon to this angle when firing" } } )
 	self:NetworkVar( "Bool", "DisableTurretLock", { KeyName = "disableturretlock", Edit = { type = "Bool", order = 111, category = "Miscellaneous", tooltip = "Disables the turret lock toggle, keeping turrets always active while in the seat instead of toggled with Reload" } } )
+	self:NetworkVar( "Bool", "DisableCCIP", { KeyName = "disableccip", Edit = { type = "Bool", order = 112, category = "Miscellaneous", tooltip = "Aircraft: hides the mark where the picked gun, rocket or bomb would land" } } )
 
 	self:NetworkVar( "Float", "ZoomSpeed", { KeyName = "zoomspeed", Edit = { type = "Float", order = 200, category = "Camera Settings", min = 0.001, max = 90, tooltip = "FOV zoom rate with scroll"  } } )
 	self:NetworkVar( "Float", "ZoomMin", { KeyName = "zoommin", Edit = { type = "Float", order = 201, category = "Camera Settings" , min = 0.001, max = 90, tooltip = "FOV when zoomed in (closer to 0)"  } } )

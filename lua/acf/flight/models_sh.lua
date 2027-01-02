@@ -40,7 +40,7 @@ function ACF.GetJetModel(Specs)
 	if Specs.Type == "Motorjet" then return Models.jet_motor end
 	if Specs.Centrifugal then return Models.jet_centrifugal end
 
-	return Specs.Bypass >= 2 and Models.jet_turbofan or Models.jet_axial
+	return Specs.Type == "HighBypass" and Models.jet_turbofan or Models.jet_axial
 end
 
 --- Bodygroups of a jet

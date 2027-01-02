@@ -9,12 +9,12 @@ ACF.ControllerBinds = {
 	{ ID = "Fire1",            Label = "Fire Primary",    Default = { MOUSE_LEFT } },
 	{ ID = "Fire2",            Label = "Fire Secondary",  Default = { MOUSE_RIGHT } },
 	{ ID = "Fire3",            Label = "Fire Tertiary",   Default = { KEY_LALT } },
-	{ ID = "FireSmoke",        Label = "Fire Smoke",      Default = { KEY_LSHIFT } },
+	{ ID = "FireSmoke",        Label = "Fire Smoke",      Default = { KEY_T } },
 
 	{ ID = "ToggleTurretLock", Label = "Toggle Turret Lock", Default = { KEY_R } },
-	{ ID = "CameraCycle",      Label = "Cycle Camera",    Default = { KEY_LCONTROL }, Clientside = true },
+	{ ID = "CameraCycle",      Label = "Cycle Camera",    Default = { KEY_LCONTROL, KEY_F }, Clientside = true },
 	{ ID = "RadarLock",        Label = "Lock Radar Target", Default = { KEY_F }, Clientside = true },
-	{ ID = "ToggleRadar",      Label = "Toggle Radar",    Default = { KEY_H }, Clientside = true },
+	{ ID = "ToggleRadar",      Label = "Toggle Radar",    Default = { KEY_LALT, KEY_H }, Clientside = true },
 	{ ID = "Unflip",           Label = "Unflip Vehicle",  Default = { KEY_RALT, KEY_X }, Clientside = true },
 	{ ID = "Lase",             Label = "Lase Ballistic Computer", Default = { MOUSE_MIDDLE } },
 
@@ -23,28 +23,40 @@ ACF.ControllerBinds = {
 
 	-- Control the linked optic controller, see ENT.OPTIC_BINDS
 	{ ID = "CycleVision",      Label = "Cycle Optic Night Vision/Thermal", Default = { KEY_N }, Clientside = true },
-	{ ID = "PointTrack",       Label = "Toggle Optic Point Tracking", Default = { KEY_G }, Clientside = true },
+	{ ID = "PointTrack",       Label = "Toggle Optic Point Tracking", Default = { KEY_LCONTROL, KEY_G }, Clientside = true },
 
-	-- Aircraft, only read while the controller flies one. Sharing keys with driving is fine
-	{ ID = "ThrottleUp",       Label = "Throttle Up (aircraft)",   Default = { KEY_W } },
-	{ ID = "ThrottleDown",     Label = "Throttle Down (aircraft)", Default = { KEY_S } },
-	{ ID = "YawLeft",          Label = "Rudder Left (aircraft)",   Default = { KEY_A } },
-	{ ID = "YawRight",         Label = "Rudder Right (aircraft)",  Default = { KEY_D } },
-	{ ID = "RollLeft",         Label = "Roll Left (aircraft)",     Default = { KEY_Q } },
-	{ ID = "RollRight",        Label = "Roll Right (aircraft)",    Default = { KEY_E } },
-	{ ID = "PitchUp",          Label = "Pitch Up (aircraft)",      Default = { KEY_DOWN } },
-	{ ID = "PitchDown",        Label = "Pitch Down (aircraft)",    Default = { KEY_UP } },
-	{ ID = "FreeLook",         Label = "Free Look (aircraft)",     Default = { KEY_C } },
-	{ ID = "FlightMode",       Label = "Toggle Mouse Aim (aircraft)", Default = { KEY_V } },
+	-- Aircraft, only read while the controller flies one. Sharing keys with driving is fine, but not with anything above that works in the air.
+	-- Fire Secondary and Tertiary don't, an aircraft fires whatever is picked with Fire Primary
+	-- Q, E and C open menus or leave the seat, so flying stays off them
+	{ ID = "ThrottleUp",       Label = "Throttle Up (aircraft)",   Default = { KEY_LSHIFT } },
+	{ ID = "ThrottleDown",     Label = "Throttle Down (aircraft)", Default = { KEY_LCONTROL } },
+	{ ID = "YawLeft",          Label = "Rudder Left (aircraft)",   Default = { KEY_LALT, KEY_A } },
+	{ ID = "YawRight",         Label = "Rudder Right (aircraft)",  Default = { KEY_LALT, KEY_D } },
+	{ ID = "RollLeft",         Label = "Roll / Strafe Left (aircraft)",     Default = { KEY_A } },
+	{ ID = "RollRight",        Label = "Roll / Strafe Right (aircraft)",    Default = { KEY_D } },
+	{ ID = "PitchUp",          Label = "Pitch Up (aircraft)",      Default = { KEY_S } },
+	{ ID = "PitchDown",        Label = "Pitch Down (aircraft)",    Default = { KEY_W } },
+	{ ID = "FreeLook",         Label = "Free Look (aircraft)",     Default = { KEY_LALT } },
+	{ ID = "FlightMode",       Label = "Mouse Combat / Key Cruise (aircraft)", Default = { KEY_V } },
+	{ ID = "AltitudeHold",     Label = "Altitude Hold (aircraft)", Default = { KEY_LALT, KEY_B }, Networked = true },
 	{ ID = "LandingGear",      Label = "Raise / Lower Gear (aircraft)", Default = { KEY_G } },
-	{ ID = "Climb",            Label = "Climb (helicopter)",       Default = { KEY_SPACE } },
-	{ ID = "Descend",          Label = "Descend (helicopter)",     Default = { KEY_LSHIFT } },
+	{ ID = "Flaps",            Label = "Flaps Up / Takeoff / Landing (aircraft)", Default = { KEY_LALT, KEY_F } },
+	{ ID = "Airbrake",         Label = "Airbrakes In / Out (aircraft)", Default = { KEY_H }, Networked = true },
+	{ ID = "SweepBack",        Label = "Wing Sweep Next Step (aircraft)", Default = { KEY_UP }, Networked = true },
+	{ ID = "SweepForward",     Label = "Wing Sweep Last Step (aircraft)", Default = { KEY_DOWN }, Networked = true },
+	{ ID = "SweepAuto",        Label = "Automatic Wing Sweep (aircraft)", Default = { KEY_LALT, KEY_UP }, Networked = true },
+	{ ID = "NextWeapon",       Label = "Next Weapon (aircraft)",   Default = { KEY_B }, Clientside = true },
+	{ ID = "WeaponMode",       Label = "Release Mode / Gun Ammo (aircraft)", Default = { KEY_LALT, KEY_R }, Clientside = true },
+	{ ID = "Diagnostics",      Label = "Cycle Flight Diagnostics (aircraft)", Default = { KEY_J }, Clientside = true },
+	{ ID = "Climb",            Label = "Climb (helicopter, hot air)", Default = { KEY_SPACE } },
+	{ ID = "Descend",          Label = "Descend (helicopter, hot air)", Default = { KEY_LCONTROL } },
 }
 
 -- Bits used to network an action as its index into ACF.ControllerBinds instead of its ID string
-ACF.CONTROLLER_BIND_INDEX_BITS = 5
+ACF.CONTROLLER_BIND_INDEX_BITS = 6
 assert(#ACF.ControllerBinds <= 2 ^ ACF.CONTROLLER_BIND_INDEX_BITS - 1, "ACF.ControllerBinds has outgrown its networked index bit width")
 
+-- Networked ones are only toggles and get sent by themselves, there are more actions than the usercmd has room for.
 -- Held actions ride in the usercmd's MouseX, then MouseY once those 13 bits are full, tagged to tell them apart from real mouse movement
 local CMD_TAG         = 0x4000
 local CMD_TAG_MASK    = 0xE000
@@ -56,7 +68,7 @@ local CmdBinds = {}
 for Index, Bind in ipairs(ACF.ControllerBinds) do
 	Bind.Index = Index
 
-	if not Bind.Clientside then
+	if not Bind.Clientside and not Bind.Networked then
 		local Slot = #CmdBinds
 
 		Bind.Channel = Slot < CMD_CHANNEL_BITS and 1 or 2
@@ -123,10 +135,8 @@ if SERVER then
 		end
 	end)
 
-	-- Singleplayer only
+	-- Every action in singleplayer, only the networked ones otherwise
 	net.Receive("ACF_Controller_Action", function(_, ply)
-		if not game.SinglePlayer() then return end
-
 		local EntIndex = net.ReadUInt(MAX_EDICT_BITS)
 		local Index = net.ReadUInt(ACF.CONTROLLER_BIND_INDEX_BITS)
 		local Down = net.ReadBool()
@@ -136,7 +146,7 @@ if SERVER then
 		if Entity.Driver ~= ply then return end
 
 		local Bind = ACF.ControllerBinds[Index]
-		if not Bind then return end
+		if not Bind or not game.SinglePlayer() and not Bind.Networked then return end
 
 		SetAction(Entity, Entity:GetTable(), Bind, Down)
 	end)
@@ -237,8 +247,8 @@ if CLIENT then
 
 					if Bind.Clientside then
 						hook.Run("ACF_ControllerBindChanged", Bind.ID, Down)
-					elseif game.SinglePlayer() then
-						net.Start("ACF_Controller_Action", true)
+					elseif game.SinglePlayer() or Bind.Networked then
+						net.Start("ACF_Controller_Action", game.SinglePlayer())
 						net.WriteUInt(State.MyController:EntIndex(), MAX_EDICT_BITS)
 						net.WriteUInt(Bind.Index, ACF.CONTROLLER_BIND_INDEX_BITS)
 						net.WriteBool(Down)

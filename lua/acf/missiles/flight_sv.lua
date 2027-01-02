@@ -4,12 +4,43 @@ local Ballistics    = ACF.Ballistics
 local Clock         = ACF.Utilities.Clock
 local Debug         = ACF.Debug
 local TraceData     = { start = true, endpos = true, filter = true }
+local Tick          = engine.TickInterval()
 local GravityCvar   = GetConVar("sv_gravity")
 local GravityVector = Vector(0, 0, -GravityCvar:GetFloat())
 
 cvars.AddChangeCallback("sv_gravity", function(_, _, Value)
 	GravityVector.z = -Value
 end, "ACF Missile Gravity")
+
+-- What a missile really runs into, out of things that move along with it. They all move one after another in a tick, so its path goes
+-- through where the ones after it still are. What counts is the path as seen from there. Ahead is how long they still have to move
+local function TraceMoving(Missile, Velocity, Ahead, StartPos, EndPos, DeltaTime)
+	local Filter = TraceData.filter
+
+	TraceData.start  = StartPos + Velocity * (DeltaTime - Ahead)
+	TraceData.endpos = EndPos - Velocity * Ahead
+	TraceData.filter = Missile.Filter
+
+	local Hit = ACF.trace(TraceData).Entity
+
+	TraceData.start  = StartPos
+	TraceData.endpos = EndPos
+	TraceData.filter = Filter
+
+	return Hit
+end
+
+-- Whether it runs into the contraption it was launched from, that always moves last
+local function HitsCarrier(Missile, Carrier, StartPos, EndPos, DeltaTime)
+	local Hit = TraceMoving(Missile, Carrier:GetVelocity(), Tick, StartPos, EndPos, DeltaTime)
+
+	return IsValid(Hit) and not Hit.Launched and Hit:CFW_GetContraption() == Carrier:CFW_GetContraption() and Ballistics.TestFilter(Hit, Missile)
+end
+
+-- Whether it runs into another missile that came off the same carrier
+local function HitsSibling(Missile, Sibling, StartPos, EndPos, DeltaTime)
+	return TraceMoving(Missile, Sibling.LastVel, Missile.LastThink - Sibling.LastThink, StartPos, EndPos, DeltaTime) == Sibling
+end
 
 -- TODO: Missiles must base their movement off an ACF bullet
 --- Advances a launched missile by one think: guidance, navigation, motor, aerodynamics and hit detection.
@@ -100,9 +131,30 @@ function Missiles.CalcFlight(Missile)
 
 	local Result = ACF.trace(TraceData)
 
-	-- Skip entities ballistics ignores, so ghosted props do not stop missiles
-	while Result.Hit and not Result.HitWorld and not Ballistics.TestFilter(Result.Entity, Missile) do
-		Missile.Filter[#Missile.Filter + 1] = Result.Entity
+	local Carrier = IsValid(Missile.Carrier) and Missile.Carrier
+	local Passing -- Whether it's passing its own carrier this tick, nil until they meet
+
+	while Result.Hit and not Result.HitWorld do
+		local Entity = Result.Entity
+
+		if not Ballistics.TestFilter(Entity, Missile) then
+			-- Skip entities ballistics ignores, so ghosted props do not stop missiles
+			Missile.Filter[#Missile.Filter + 1] = Entity
+		elseif Carrier and Entity.Launched and Entity.Carrier == Carrier then
+			if HitsSibling(Missile, Entity, Pos, EndPos, DeltaTime) then break end
+		elseif Carrier and Entity:CFW_GetContraption() == Carrier:CFW_GetContraption() then
+			if Passing == nil then Passing = not HitsCarrier(Missile, Carrier, Pos, EndPos, DeltaTime) end
+
+			if not Passing then break end
+		else
+			break
+		end
+
+		-- Going past something only counts for this tick
+		if TraceData.filter == Missile.Filter then TraceData.filter = { unpack(Missile.Filter) } end
+
+		TraceData.filter[#TraceData.filter + 1] = Entity
+
 		Result = ACF.trace(TraceData)
 	end
 

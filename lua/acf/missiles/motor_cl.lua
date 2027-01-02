@@ -15,45 +15,81 @@ local LightColor = Color(255, 128, 48)
 local Burning    = {}
 
 do -- The server moves missiles by hand, once a tick. The game doesn't smooth that, it looks like they skip
-	local Tick = engine.TickInterval()
+	local Tick   = engine.TickInterval()
+	local Settle = 6 -- seconds after launch until it's drawn where it really is
+	local Interp = GetConVar("cl_interp")
+	local Ratio  = GetConVar("cl_interp_ratio")
+	local Rate   = GetConVar("cl_updaterate")
+
+	-- How far in the past the game draws everything it smooths itself, like what launched the missile
+	local function GetPast()
+		local Time = max(Interp:GetFloat(), Ratio:GetFloat() / max(Rate:GetFloat(), 1))
+
+		return (math.Round(Time / Tick) + 1) * Tick
+	end
+
+	-- At the speed of a jet the past is tens of meters away, a missile drawn in the present would show up far in front of its rack.
+	-- It starts out in the same past and catches up from there
+	local function GetDelay(Missile, Now)
+		local Mount = Missile.Mount
+		local Share = Mount and (Now - Mount.Time) / Settle or 1
+
+		if Share >= 1 then return Tick end
+
+		return Lerp(math.ease.InOutQuad(Share), GetPast(), Tick)
+	end
+
+	-- Where the missile was at some time
+	local function GetTrackPos(Missile, Track, Time)
+		while Track[3] and Track[2].Time <= Time do table.remove(Track, 1) end
+
+		local From, To = Track[1], Track[2]
+		local Mount    = Missile.Mount
+
+		-- It was still on its rack back then
+		if Time < From.Time and Mount and IsValid(Mount.Parent) then return Mount.Parent:LocalToWorld(Mount.Pos) end
+		if not To then return From.Pos end
+
+		-- Can be a bit past the last tick if the next one is late
+		local Share = math.Clamp((Time - From.Time) / (To.Time - From.Time), 0, 1.6)
+
+		return From.Pos + (To.Pos - From.Pos) * Share
+	end
 
 	--- Glides the missile from tick to tick. Call it every frame
 	function ACF.SmoothFlight(Missile)
 		local Flight = Missile.Flight
 
-		-- GetPos gives the render origin back when there's one
-		if Flight then Missile:SetRenderOrigin() end
-
 		-- Still on its rack
 		if IsValid(Missile:GetParent()) then
-			Missile.Flight = nil
+			local Mount = Missile.Mount or {}
+
+			Mount.Parent   = Missile:GetParent()
+			Mount.Pos      = Missile:GetLocalPos()
+			Mount.Time     = CurTime()
+			Missile.Mount  = Mount
+
+			if Flight then
+				Missile.Flight = nil
+				Missile:SetRenderOrigin()
+			end
 
 			return
 		end
 
-		local Pos = Missile:GetPos()
-		local Now = CurTime()
+		local Pos  = Missile:GetNetworkOrigin() -- GetPos can still be a few ticks old after a stutter
+		local Now  = CurTime()
+		local Time = Missile:GetFlightTick() * Tick
+		local Last = Flight and Flight.Track[#Flight.Track]
 
-		if not Flight or Pos:DistToSqr(Flight.To) > 16000000 then
-			Missile.Flight = { From = Pos, To = Pos, Shown = Pos, Time = Now, Span = Tick }
-
-			return
+		if not Last or Pos:DistToSqr(Last.Pos) > 16000000 then
+			Flight = { Track = { { Time = Time, Pos = Pos } } }
+			Missile.Flight = Flight
+		elseif Time > Last.Time then
+			table.insert(Flight.Track, { Time = Time, Pos = Pos })
 		end
 
-		if Pos ~= Flight.To then
-			-- Ticks come in on whatever frame is next, these go by an even clock
-			local Last = max(Flight.Time, Now - Tick * 4)
-
-			Flight.Span = max(math.Round((Now - Last) / Tick), 1) * Tick
-			Flight.Time = Lerp(0.1, Last + Flight.Span, Now)
-			Flight.From = Flight.To
-			Flight.To   = Pos
-		end
-
-		-- One tick behind, there's always somewhere to go then
-		local Share = math.Clamp(1 + (Now - Tick - Flight.Time) / Flight.Span, -0.5, 1.6)
-
-		Flight.Shown = Flight.From + (Flight.To - Flight.From) * Share
+		Flight.Shown = GetTrackPos(Missile, Flight.Track, Now - GetDelay(Missile, Now))
 		Missile:SetRenderOrigin(Flight.Shown)
 	end
 end

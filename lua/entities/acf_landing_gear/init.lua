@@ -34,8 +34,15 @@ local TaxiSpeed  = 15   -- m/s, the taxi drive gives out past this
 local TaxiPush   = 0.15 -- of the weight on the wheel
 local GearDrag   = 1.0  -- Cd of the wheel and leg, on their frontal area
 local SteerRate  = 90   -- deg/s
+local CenterLine = 2    -- inches, a wheel closer to the middle than this has no outside to lean to
 local AnchorPull = 4    -- 1/s, how fast a foot or a braked wheel gets pulled back to where it stopped
 local Settle     = 0.5  -- share of a slide the tyre takes out each tick, split between the wheels on the ground
+
+-- Brakes only have so much room in a wheel, a heavy aircraft has more to stop with them for its weight on the wheels
+local BrakeHold  = 0.55 -- of the weight on the wheel, for an aircraft of BrakeMass
+local BrakeMass  = 2000 -- kg
+local BrakeFade  = 0.25 -- power it drops with as the aircraft gets heavier
+local BrakeSlow  = 3    -- m/s, under this they grab harder, and hold all the tyre grips standing still
 
 -- Tyres on the ground under them: grip and rolling drag. Anything else counts as a hard surface
 local Grounds = {
@@ -86,6 +93,7 @@ function ENT:ACF_PostUpdateEntityData()
 
 	self:SetNW2Float("ACF_GearRate", 1 / self:ACF_GetUserVar("RetractTime"))
 	self:SetNW2String("ACF_GearSwing", IsLeg and "Fold" or Retract)
+	self:SetNW2Float("ACF_GearSwingAngle", self:ACF_GetUserVar("RetractAngle") or 90)
 	self:SetNW2Float("ACF_GearReach", Specs.Reach or 0)
 	self:SetNW2Float("ACF_GearLength", Specs.Length)
 	self:SetNW2Float("ACF_GearDiameter", Specs.Radius * 2)
@@ -194,6 +202,30 @@ function ENT:RemoveWheel()
 	self.Load, self.Compression = 0, 0
 end
 
+-- Which way the camber leans this wheel, degrees to the gear's own right. Positive camber leans the top of it away from the middle of the
+-- aircraft, so it depends on the side it's on and which way round the gear was put there. Only for looks, the tyre grips the same
+local function UpdateCamber(self, Root)
+	local Side = IsValid(Root) and not self.Specs.IsLeg and Root:WorldToLocal(self:GetPos()).y or 0
+	local Lean, Splay = 0, 0
+
+	if abs(Side) > CenterLine then
+		local Out = Root:GetRight() * (Side < 0 and 1 or -1)
+
+		Lean = (self:ACF_GetUserVar("Camber") or 0) * (self:GetRight():Dot(Out) < 0 and -1 or 1)
+
+		-- Which way is up for the aircraft, seen from the leg. One that's splayed out needs as much camber for its wheel to stand upright
+		local Up = Root:GetUp()
+
+		Splay = math.Round(math.deg(math.atan2(Up:Dot(self:GetRight()), Up:Dot(self:GetUp()))), 1)
+	end
+
+	if Lean == self.Lean and Splay == self.Splay then return end
+
+	self.Lean, self.Splay = Lean, Splay
+	self:SetNW2Float("ACF_GearLean", Lean)
+	self:SetNW2Float("ACF_GearSplay", Splay)
+end
+
 -- Shot off, or removed by something else: the gear has to be made whole again
 -- Removal only lands at the end of the frame, so an old wheel can report in after the new one is made. That one doesn't count
 function ENT:OnPartRemoved(Part)
@@ -206,6 +238,8 @@ end
 
 function ENT:Think()
 	local Extend = self:GetExtend()
+
+	if self.Specs then UpdateCamber(self, FindRoot(self)) end
 
 	if self.Specs and self.Specs.IsLeg then
 		self.Planted = self.Down and Extend >= 1 and not self.Collapsed and not ACF.IsDestroyed(self)
@@ -273,6 +307,8 @@ local function ShareLoads(State)
 	if N == 0 then return end
 
 	local Weight = Real.Mass * Gravity
+
+	State.BrakeHold = BrakeHold * (BrakeMass / max(Real.Mass, 1)) ^ BrakeFade
 
 	-- A A^T, 3 by 3, for sum = W, moments zero. A little on the diagonal keeps one or two gears solvable
 	local S1, Sx, Sy, Sxx, Sxy, Syy = N, 0, 0, 0, 0, 0
@@ -433,7 +469,13 @@ local function Grip(self, SelfTbl, State, Force, Static, Up, Contact, Foot, K, D
 	local Grip  = Ground.Grip * Force
 
 	local FS = -(VS > 0 and 1 or -1) * min(StopS, Grip)
-	local Hold  = Ground.Roll * Force + Grip * Brake
+	local Most  = Grip
+
+	if not SelfTbl.Planted then
+		Most = min(Grip, Force * Lerp(abs(VF) / BrakeSlow, Ground.Grip, State.BrakeHold or Ground.Grip))
+	end
+
+	local Hold  = Ground.Roll * Force + Most * Brake
 	local FF = -(VF > 0 and 1 or -1) * min(StopF, Hold)
 
 	if StopF > Hold then SelfTbl.Anchor = nil end -- more than the brake holds, it rolls on and tries again from there

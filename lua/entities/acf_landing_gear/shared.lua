@@ -3,7 +3,7 @@ DEFINE_BASECLASS("acf_base_scalable")
 ENT.ACF_Limit      = 16
 ENT.ACF_NoAeroBake = true
 
-ACF.Entities.AutoRegister(2026122701, function()
+ACF.Entities.AutoRegister(2026123102, function()
 	MENU_FIELD("String",  "Kind",           {Title = "#acf.menu.fields.acf_landing_gear.kind", Default = "Wheel", Choices = {
 		{ Value = "Wheel", Label = "#acf.menu.landing_gear.wheel" },
 		{ Value = "Leg", Label = "#acf.menu.landing_gear.leg" },
@@ -19,10 +19,12 @@ ACF.Entities.AutoRegister(2026122701, function()
 		{ Value = "Right", Label = "#acf.menu.landing_gear.right" },
 		{ Value = "Fixed", Label = "#acf.menu.landing_gear.fixed" },
 	}})
+	MENU_FIELD("Number",  "RetractAngle",   {Title = "#acf.menu.fields.acf_landing_gear.retract_angle", Min = 30, Max = 150, Default = 90, Decimals = 0})
 	MENU_FIELD("Number",  "RetractTime",    {Title = "#acf.menu.fields.acf_landing_gear.retract_time", Min = 1, Max = 15, Default = 4, Decimals = 1})
 	MENU_FIELD("Boolean", "StartRetracted", {Title = "#acf.menu.fields.acf_landing_gear.start_retracted", Default = false})
 	MENU_FIELD("Boolean", "Steerable",      {Title = "#acf.menu.fields.acf_landing_gear.steerable", Default = false})
 	MENU_FIELD("Number",  "MaxSteer",       {Title = "#acf.menu.fields.acf_landing_gear.max_steer", Min = 5, Max = 80, Default = 45, Decimals = 0})
+	MENU_FIELD("Number",  "Camber",         {Title = "#acf.menu.fields.acf_landing_gear.camber", Min = -60, Max = 60, Default = 0, Decimals = 1})
 	MENU_FIELD("Boolean", "TaxiDrive",      {Title = "#acf.menu.fields.acf_landing_gear.taxi_drive", Default = false})
 	MENU_FIELD("String",  "Design",         {Title = "#acf.menu.fields.design", Default = "US", Choices = ACF.AircraftDesignChoices})
 end, "Landing Gear")
@@ -42,7 +44,7 @@ ENT.ACF_StaticWireOutputs = {
 	"Entity (The landing gear itself.) [ENTITY]",
 }
 
--- Leg swing while it raises: pitch for forward and back, roll to the sides
+-- Leg swing while it raises: pitch for forward and back, roll to the sides. For 90 degrees, RetractAngle goes further or less far
 ACF.LandingGearSwing = {
 	Backward = Angle(90, 0, 0),
 	Forward  = Angle(-90, 0, 0),

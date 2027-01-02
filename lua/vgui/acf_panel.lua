@@ -163,6 +163,144 @@ function PANEL:AddHelp(Text)
 	return Panel
 end
 
+-- Small and out of the way, for what not everyone needs to read
+function PANEL:AddNote(Text)
+	local Panel = self:AddLabel(Text)
+	Panel:SetFont("ACF_Note")
+	Panel:SetAlpha(230)
+
+	return Panel
+end
+
+local function GetCardColor(Skin)
+	local Ink = Skin.Colours.Label.Dark
+
+	-- Dark skins have light text
+	return Ink.r + Ink.g + Ink.b < 384 and Color(255, 255, 255, 150) or Color(0, 0, 0, 60)
+end
+
+--- A padded box for things that belong together
+-- @param Title, Note What's in it, bold and then small under it. Both can be left out.
+function PANEL:AddCard(Title, Note)
+	local Card = self:AddPanel("ACF_Panel")
+	Card:DockPadding(12, 10, 12, 0)
+	Card:DockMargin(0, 0, 0, 12)
+
+	function Card:Paint(W, H)
+		self.Back = self.Back or GetCardColor(self:GetSkin())
+
+		draw.RoundedBox(6, 0, 0, W, H, self.Back)
+	end
+
+	function Card:PerformLayout()
+		local _, H = self:ChildrenSize()
+
+		self:SetTall(H + 12)
+	end
+
+	if Title then Card:AddTitle(Title):DockMargin(0, 0, 0, Note and 3 or 10) end
+	if Note then Card:AddNote(Note) end
+
+	return Card
+end
+
+--- A name on the left and its value in bold on the right, with room for a note under them
+function PANEL:AddRow(Name)
+	local Row  = self:AddPanel("ACF_Panel")
+	local Line = Row:AddPanel("Panel")
+	Row:DockMargin(0, 0, 0, 6)
+	Line:DockMargin(0, 0, 0, 1)
+	Line:SetTall(18)
+
+	local Value = Line:Add("DLabel")
+	Value:Dock(FILL)
+	Value:SetFont("ACF_Bold")
+	Value:SetContentAlignment(6)
+	Value:SetDark(true)
+	Value:SetText("-")
+
+	local Label = Line:Add("DLabel")
+	Label:SetPos(0, 1)
+	Label:SetFont("ACF_Control")
+	Label:SetDark(true)
+	Label:SetText(Name or "")
+	Label:SizeToContents()
+
+	local Note = Row:AddNote("")
+	Note:DockMargin(0, 0, 0, 0)
+	Note:SetVisible(false)
+
+	function Row:PerformLayout()
+		local _, H = self:ChildrenSize()
+
+		self:SetTall(H)
+	end
+
+	function Row:SetValue(Text, Small)
+		Value:SetText(Text)
+		Note:SetText(Small or "")
+		Note:SetVisible(Small ~= nil)
+		self:InvalidateLayout()
+	end
+
+	return Row
+end
+
+--- A box with a coloured edge, for something the player should notice
+function PANEL:AddCallout()
+	local Box = self:AddPanel("ACF_Panel")
+	Box:DockPadding(16, 8, 10, 0)
+	Box.Tint = Color(127, 127, 127)
+
+	local Title = Box:AddLabel("")
+	Title:SetFont("ACF_Bold")
+	Title:DockMargin(0, 0, 0, 3)
+
+	local Text = Box:AddNote("")
+	Text:DockMargin(0, 0, 0, 0)
+
+	function Box:Paint(W, H)
+		local Tint = self.Tint
+
+		surface.SetDrawColor(Tint.r, Tint.g, Tint.b, 40)
+		surface.DrawRect(0, 0, W, H)
+		surface.SetDrawColor(Tint)
+		surface.DrawRect(0, 0, 5, H)
+	end
+
+	function Box:PerformLayout()
+		local _, H = self:ChildrenSize()
+
+		self:SetTall(H + 9)
+	end
+
+	function Box:SetMessage(Tint, Header, Body)
+		self.Tint = Tint
+
+		Title:SetText(Header)
+		Text:SetText(Body)
+		self:InvalidateLayout()
+	end
+
+	return Box
+end
+
+--- A graph with some room around it
+function PANEL:AddPaddedGraph(Tall)
+	local Frame = self:AddPanel("Panel")
+	Frame:DockPadding(12, 12, 12, 12)
+	Frame:SetTall(Tall)
+
+	local Graph = self:AddGraph()
+	Graph:SetParent(Frame)
+	Graph:Dock(FILL)
+	Graph:DockMargin(0, 0, 0, 0)
+
+	function Frame:Paint(W, H) draw.RoundedBox(6, 0, 0, W, H, Graph:GetBGColor()) end
+
+	return Graph
+end
+
 function PANEL:InjectMenuFuncs(Menu)
 	Menu:SetAlpha(0)
 
@@ -713,7 +851,7 @@ function PANEL:AddGraph()
 		draw.SimpleText(self.XLabel, "ACF_Label", w, h - 2, self.FGColor, TEXT_ALIGN_RIGHT, TEXT_ALIGN_BOTTOM)
 		draw.SimpleText(self.YLabel, "ACF_Label", 2, 0, self.FGColor, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
 
-		local PosText = "(" .. math.floor(ScaledMouseX) .. "," .. math.floor(ScaledMouseY) ..  ")"
+		local PosText = "(" .. math.Round(ScaledMouseX, self.XRange < 10 and 2 or 0) .. "," .. math.floor(ScaledMouseY) ..  ")"
 		if Hovering then
 			if LocalMouseY < (h / 2) then
 				draw.SimpleText(PosText, "ACF_Label", w, 0, self.FGColor, TEXT_ALIGN_RIGHT, TEXT_ALIGN_TOP)

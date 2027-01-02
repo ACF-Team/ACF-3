@@ -59,6 +59,7 @@ function ENT:DrawTranslucent(...)
 	local Flip   = self:GetNW2Int("ACF_PropSpin", 1) < 0
 	local Color_ = self:GetColor()
 	local Scale  = D / 72 -- the models are for a 72 inch one
+	local Width  = self:GetNW2Float("ACF_PropWidth", 1)
 	local Root   = math.max(D * 0.12, 3) * 0.4
 	local Pos    = self:GetPos()
 	local Up     = self:GetUp()
@@ -76,7 +77,7 @@ function ENT:DrawTranslucent(...)
 		Ang:RotateAroundAxis(Up, Spin + I * 360 / Blades)
 		Ang:RotateAroundAxis(Ang:Forward(), Flip and -Pitch or Pitch)
 
-		ACF.DrawAircraftModel("prop_blade", Pos + Ang:Forward() * Root, Ang, Scale, Scale, Scale, Color_, 0, Groups, Flip)
+		ACF.DrawAircraftModel("prop_blade", Pos + Ang:Forward() * Root, Ang, Scale, Scale * Width, Scale, Color_, 0, Groups, Flip)
 	end
 
 	render.SetBlend(1)

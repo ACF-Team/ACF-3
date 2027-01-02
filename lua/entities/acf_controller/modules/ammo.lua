@@ -34,21 +34,10 @@ end
 
 -- Ammo related
 do
-	net.Receive("ACF_Controller_Ammo", function(_, ply)
-		local EntIndex = net.ReadUInt(MAX_EDICT_BITS)
-		local WeaponSlot = net.ReadUInt(2)
-		local SelectAmmoName = net.ReadString()
-		local ForceReload = net.ReadBool()
-		local Entity = Entity(EntIndex)
-		if not IsValid(Entity) then return end
-		if Entity.Driver ~= ply then return end
+	-- Crates loaded with the selected round feed only that round, the rest stop feeding
+	local function SelectRound(Gun, Name)
+		local function IsSelected(BulletData, Ammo) return GetAmmoName(BulletData, Ammo) == Name end
 
-		local Gun = Entity:GetWeapon(WeaponSlot)
-		if not IsValid(Gun) then return end
-
-		local function IsSelected(BulletData, Ammo) return GetAmmoName(BulletData, Ammo) == SelectAmmoName end
-
-		-- Crates loaded with the selected round feed only that round, the rest stop feeding
 		for Crate, _ in pairs(Gun:ACF_GetUserVar("Crates")) do
 			if IsValid(Crate) then
 				local HasRound = false
@@ -61,6 +50,51 @@ do
 				Crate:TriggerInput("Load", HasRound and 1 or 0)
 			end
 		end
+	end
+
+	--- Moves guns on to the round after Current, by name, out of what their crates hold. Returns its name
+	function ENT:CycleRounds(Guns, Current)
+		local Names, Seen = {}, {}
+
+		for _, Gun in ipairs(Guns) do
+			for Crate in pairs(IsValid(Gun) and Gun:ACF_GetUserVar("Crates") or {}) do
+				for _, Kind in ipairs(IsValid(Crate) and Crate:GetRoundCounts() or {}) do
+					local Name = GetAmmoName(Kind.BulletData, Kind.Ammo)
+
+					if not Seen[Name] then
+						Seen[Name] = true
+						Names[#Names + 1] = Name
+					end
+				end
+			end
+		end
+
+		if not Names[1] then return end
+
+		table.sort(Names)
+
+		local Name = Names[(table.KeyFromValue(Names, Current) or 0) % #Names + 1]
+
+		for _, Gun in ipairs(Guns) do
+			if IsValid(Gun) then SelectRound(Gun, Name) end
+		end
+
+		return Name
+	end
+
+	net.Receive("ACF_Controller_Ammo", function(_, ply)
+		local EntIndex = net.ReadUInt(MAX_EDICT_BITS)
+		local WeaponSlot = net.ReadUInt(2)
+		local SelectAmmoName = net.ReadString()
+		local ForceReload = net.ReadBool()
+		local Entity = Entity(EntIndex)
+		if not IsValid(Entity) then return end
+		if Entity.Driver ~= ply then return end
+
+		local Gun = Entity:GetWeapon(WeaponSlot)
+		if not IsValid(Gun) then return end
+
+		SelectRound(Gun, SelectAmmoName)
 		if ForceReload then Gun:TriggerInput("Reload", 1) end
 	end)
 

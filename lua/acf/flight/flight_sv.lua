@@ -64,7 +64,7 @@ local function Register(Base)
 
 	-- Shape changes get rebaked, but no more often than this
 	ACF.AugmentedTimer(function()
-		if State.AeroDirty then Flight.StartAeroBake(State) end
+		if State.AeroDirty and CurTime() - (State.WingMoved or -math.huge) > 2 then Flight.StartAeroBake(State) end
 	end, function() return Aircraft[Base] == State end, nil, { MinTime = 2, MaxTime = 4 })
 end
 
@@ -84,6 +84,24 @@ end
 
 function Flight.GetState(Base)
 	return Aircraft[Base]
+end
+
+--- Keeps notes on what pushes the aircraft for the next moment, in State.Watch and on its wings. Call it for as long as they're needed
+function Flight.Watch(State)
+	local Watch = State.Watch or { Drag = Vector(), Float = Vector() }
+
+	Watch.Until = CurTime() + 0.5
+	State.Watch = Watch
+
+	return Watch
+end
+
+-- Parts that only hold it back. Everything else that pushes counts as thrust
+local DragParts = { acf_landing_gear = true, acf_control_surface = true, acf_control_rod = true }
+
+-- What has pushed it so far this tick, without the ground
+local function GetPushes(State)
+	return Vector(State.Fx - State.GFx, State.Fy - State.GFy, State.Fz - State.GFz)
 end
 
 local function StartAccumulating(State)
@@ -135,6 +153,20 @@ function Flight.AddGroundForceRaw(Base, Fx, Fy, Fz, PosX, PosY, PosZ)
 	State.GTx, State.GTy, State.GTz = State.GTx + Tx, State.GTy + Ty, State.GTz + Tz
 end
 
+--- A kick from a gun or a hit, Push in kg in/s along Dir at a world position. It moves and turns the whole aircraft by what it really weighs.
+--- The AIO doesn't trim against it, it's over before that would do anything. False if it isn't an aircraft
+function Flight.Shove(Base, Pos, Dir, Push)
+	local State = Aircraft[Base]
+	if not State or not State.MassProperties or Push ~= Push then return false end
+
+	-- As a force that lasts until the next flush, which scales it to game gravity
+	local Force = Dir:GetNormalized() * (Push * InchToMeter / (TickInterval() * Flight.GetGravityScale()))
+
+	Flight.AddGroundForceRaw(Base, Force.x, Force.y, Force.z, Pos.x, Pos.y, Pos.z)
+
+	return true
+end
+
 --- Adds a torque in newton meters (world frame), for the next flush.
 function Flight.AddTorque(Base, Torque)
 	Flight.AddTorqueRaw(Base, Torque.x, Torque.y, Torque.z)
@@ -149,6 +181,31 @@ function Flight.AddTorqueRaw(Base, Tx, Ty, Tz)
 	State.Tx = State.Tx + Tx
 	State.Ty = State.Ty + Ty
 	State.Tz = State.Tz + Tz
+end
+
+local FullPower = 0.63 -- against sea level, the thinnest air a piston engine still gives all its power in. About 15000 ft, like a WWII fighter's
+
+--- Share of its power an engine gives in the air its aircraft is in. Piston engines hold it all up to a height like they're supercharged
+--- and lose it with the air from there, turbines lose some from the start, electric ones don't breathe. Always 1 for anything that isn't an aircraft
+function Flight.GetEnginePower(Engine, SelfTbl)
+	local Type = SelfTbl.EngineType -- IsElectric is no help, turbines are flagged as that too
+
+	if Type == "Electric" or not next(Aircraft) then return 1 end
+
+	local Con = Engine:CFW_GetContraption()
+	if not Con then return 1 end
+
+	for _, State in pairs(Aircraft) do
+		if State.Contraption == Con then
+			local Share = (State.AirDensity or Flight.AirDensity) / Flight.AirDensity
+
+			if Type == "Turbine" then return ACF.JetAltitude(true, Share) end
+
+			return math.min(Share / FullPower, 1)
+		end
+	end
+
+	return 1
 end
 
 --- Counts an engine driving a propeller or rotor, call it from Act
@@ -227,7 +284,7 @@ local function Flush(State, Base, Phys, MP, Dt)
 		local Vy = V.y * InchToMeter + Wz * Rx - Wx * Rz
 		local Vz = V.z * InchToMeter + Wx * Ry - Wy * Rx
 
-		local DFx, DFy, DFz, DTx, DTy, DTz = Flight.GetDrag(State, Aero, Real, Vx, Vy, Vz, Wx, Wy, Wz, State.AirDensity or Flight.AirDensity)
+		local DFx, DFy, DFz, DTx, DTy, DTz = Flight.GetFadedDrag(State, Aero, Real, Vx, Vy, Vz, Wx, Wy, Wz, State.AirDensity or Flight.AirDensity)
 
 		if DFx ~= 0 or DFy ~= 0 or DFz ~= 0 or DTx ~= 0 or DTy ~= 0 or DTz ~= 0 then
 			Fx, Fy, Fz = Fx + DFx, Fy + DFy, Fz + DFz
@@ -242,7 +299,7 @@ local function Flush(State, Base, Phys, MP, Dt)
 		if Wings and Wings[1] then
 			Flight.UpdateGround(State, Wings)
 
-			local LFx, LFy, LFz, LTx, LTy, LTz = Flight.EvaluateLift(State, Wings, Real.Cx, Real.Cy, Real.Cz, Vx, Vy, Vz, Wx, Wy, Wz, State.AirDensity or Flight.AirDensity)
+			local LFx, LFy, LFz, LTx, LTy, LTz = Flight.GetFadedLift(State, Wings, Real.Cx, Real.Cy, Real.Cz, Vx, Vy, Vz, Wx, Wy, Wz, State.AirDensity or Flight.AirDensity)
 
 			if LFx ~= 0 or LFy ~= 0 or LFz ~= 0 or LTx ~= 0 or LTy ~= 0 or LTz ~= 0 then
 				Fx, Fy, Fz = Fx + LFx, Fy + LFy, Fz + LFz
@@ -257,6 +314,8 @@ local function Flush(State, Base, Phys, MP, Dt)
 	-- Everything that pushed and turned the aircraft this tick but the ground, real N and N m about the COM in the baseplate frame. The AIO trims against it
 	State.ForceX, State.ForceY, State.ForceZ = Fx - GFx, Fy - GFy, Fz - GFz
 	State.MomentX, State.MomentY, State.MomentZ = Tx - GTx, Ty - GTy, Tz - GTz
+	State.GroundMomentY = GTy -- what the wheels do to the pitch, taking off has to beat it
+	State.GroundMomentZ = GTz -- and to the yaw, for the rudder to steer against
 
 	-- Gas cells drag the air around them along: added mass. Forces move it as if it were heavier,
 	-- and gravity, which only pulls the real mass, gets offset to match: F' = s F + (1 - s) m g up
@@ -353,7 +412,8 @@ hook.Add("Tick", "ACF_Flight", function()
 		local Phys = Base:GetPhysicsObject()
 
 		if IsValid(Phys) then
-			if Phys ~= State.Phys then
+			-- Resizing the baseplate replaces its physics object, and just comparing with the dead one is an error
+			if not IsValid(State.Phys) or Phys ~= State.Phys then
 				SetupPhys(State, Phys)
 				State.Queue[Base] = true
 			end
@@ -386,14 +446,33 @@ hook.Add("Tick", "ACF_Flight", function()
 			-- First bake as soon as every body is known
 			if State.Initialized and not State.Aero and not State.AeroJob and not next(State.Queue) then Flight.StartAeroBake(State) end
 
+			Flight.GetAeroFade(State) -- frozen ones fade too, or their markers would be stuck on the old shape
+
 			if State.MassProperties then
 				State.AirDensity = Flight.GetAirDensity(Base:GetPos())
 
+				local Watch = State.Watch
+
+				if Watch and Watch.Until < CurTime() then Watch, State.Watch = nil, nil end
+
+				local Before = Watch and GetPushes(State)
+				local Drag   = Watch and Vector()
+
 				for Ent in pairs(State.Providers or {}) do
 					if IsValid(Ent) then Ent:ACF_FlightTick(State) else State.Providers[Ent] = nil end
+
+					if Watch then
+						local After = GetPushes(State)
+
+						if IsValid(Ent) and DragParts[Ent:GetClass()] then Drag = Drag + After - Before end
+
+						Before = After
+					end
 				end
 
 				Flight.ApplyBuoyancy(State, Dt)
+
+				if Watch then Watch.Drag, Watch.Float = Phys:WorldToLocalVector(Drag), Phys:WorldToLocalVector(GetPushes(State) - Before) end
 
 				if Phys:IsMotionEnabled() and not Held then
 					Flush(State, Base, Phys, State.MassProperties, Dt)

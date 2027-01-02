@@ -9,6 +9,7 @@ local Round = math.Round
 return function(State)
 	local Warnings   = { "STALL", "OVERLOAD" }
 	local GearStates = { [0] = "UP", [1] = "MOVING", [2] = "DOWN" }
+	local FlapStates = { [0] = "UP", [1] = "TAKEOFF", [2] = "LANDING" }
 	local WarnColor  = Color(200, 0, 0, 255)
 
 	-- The aircraft we're flying, nil when not
@@ -216,16 +217,37 @@ return function(State)
 
 		local FuelUnit = Controller:GetFuelUnit() == 0 and " L" or " G"
 		DrawText("FUEL " .. Controller:GetNWFloat("AHS_Fuel") .. FuelUnit, Font, Left, y + 156 * Scale, Col, TEXT_ALIGN_RIGHT)
-		DrawText(("VS %+.1f"):format(Controller:GetNWFloat("AHS_VS")), Font, Right, y + 120 * Scale, Col, TEXT_ALIGN_LEFT)
+
+		local Climb = Controller:GetNWFloat("AHS_VS")
+		DrawText(Feet and ("VS %+d FPM"):format(math.Round(Climb * 196.85, -1)) or ("VS %+.1f M/S"):format(Climb), Font, Right + 70 * Scale, y - 7 * Scale, Col, TEXT_ALIGN_LEFT)
 
 		local Gear = GearStates[Controller:GetNWInt("AHS_LandingGear", -1)]
-		if Gear then DrawText("GEAR " .. Gear, Font, Right, y + 138 * Scale, Col, TEXT_ALIGN_LEFT) end
+		if Gear then DrawText("GEAR " .. Gear, Font, Right, y + 120 * Scale, Col, TEXT_ALIGN_LEFT) end
+
+		local Step, Steps = Controller:GetNWInt("AHS_Flaps", -1), Controller:GetNWInt("AHS_FlapSteps", 2)
+		local Flaps = Step > 0 and (Steps > 2 and ("%d / %d"):format(Step, Steps) or FlapStates[Step]) or FlapStates[Step]
+		if Flaps then DrawText("FLAPS " .. Flaps, Font, Right, y + 138 * Scale, Col, TEXT_ALIGN_LEFT) end
+
+		if Controller:GetNWBool("AHS_Airbrake") then DrawText("AIRBRAKE", Font, Right, y + 174 * Scale, Col, TEXT_ALIGN_LEFT) end
+
+		local Sweep = Controller:GetNWInt("AHS_Sweep", -99)
+		if Sweep ~= -99 then DrawText(("SWEEP %d%s"):format(Sweep, Controller:GetNWBool("AHS_SweepHeld") and " HELD" or ""), Font, Left, y + 174 * Scale, Col, TEXT_ALIGN_RIGHT) end
 
 		-- Where the instructor flies to
 		if Controller:GetNWBool("AHS_MouseAim", true) then
 			DrawCircle(x, y, 8 * Scale, Col)
 		else
-			DrawText("MANUAL", Font, x, y + 135 * Scale, Col, TEXT_ALIGN_CENTER)
+			local Text = "CRUISE"
+
+			-- What it holds with the keys let go
+			if Controller:GetNWBool("AHS_Holding") then
+				local Bank, Nose, Keep = Controller:GetNWInt("AHS_HoldBank"), Controller:GetNWInt("AHS_HoldNose"), Controller:GetNWInt("AHS_HoldAltitude", -99999)
+				local Side = Bank == 0 and "LEVEL" or ("BANK %d %s"):format(math.abs(Bank), Bank > 0 and "R" or "L")
+
+				Text = Text .. "  " .. Side .. "  " .. (Keep > -99999 and ("ALT HOLD %d"):format(Keep) or ("NOSE %+d"):format(Nose))
+			end
+
+			DrawText(Text, Font, x, y + 135 * Scale, Col, TEXT_ALIGN_CENTER)
 		end
 
 		local Warn = Warnings[Controller:GetNWInt("AHS_Warn", 0)]

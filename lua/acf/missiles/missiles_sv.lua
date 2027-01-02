@@ -119,6 +119,7 @@ function Missiles.Create(Spec, Options)
 	Missile.Motor           = Data.Motor or Class.Motor or ""
 	Missile.NoDamage        = Options.Protected or Data.NoDamage
 	Missile.HitDeviate      = Data.HitDeviate
+	Missile.BlastProof      = Data.BlastProof or Class.BlastProof
 	Missile.ExhaustPos      = Data.ExhaustPos or Vector()
 	Missile.Bodygroups      = Data.Bodygroups
 	Missile.RoundDef        = Round
@@ -218,6 +219,10 @@ function Missiles.Launch(Missile, Options)
 	Missile.LaunchPos    = Position
 	Missile.LaunchAng    = Direction:Angle()
 
+	local Launcher = CallLauncher(Missile, "GetEntity")
+
+	Missile.Carrier = IsValid(Launcher) and Launcher:CFW_GetContraption() and Launcher:GetAncestor() or nil
+
 	Missile.ACF_InvisibleToBallistics = false
 	Missile.ACF_InvisibleToTrace = false
 
@@ -240,6 +245,7 @@ function Missiles.Launch(Missile, Options)
 	Missile:SetNotSolid(false)
 	Missile:SetNoDraw(false)
 	Missile:SetParent()
+	Missile:NextThink(Clock.CurTime) -- It only thinks every 0.1 seconds on a rack. Waiting for that makes the first step of its flight a different size every time
 
 	Missile:DoFlight()
 

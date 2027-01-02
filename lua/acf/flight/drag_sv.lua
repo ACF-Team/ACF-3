@@ -23,10 +23,14 @@ local Viscosity = 1.46e-5 -- m^2/s at sea level
 
 Flight.AirDensity = Flight.AirDensity or 1.225 -- kg/m^3, sea level
 
---- How thick the air is at a world position, kg/m^3. Sea level everywhere unless another addon overrides this
---- @param _ vector The world position
-function Flight.GetAirDensity(_)
-	return Flight.AirDensity
+--- How thick the air is at a world position, kg/m^3. GMX maps know, everywhere else it's sea level.
+--- Not quite nothing up in space, a lot divides by it
+--- @param Pos vector The world position
+function Flight.GetAirDensity(Pos)
+	local Lookup = gmx and gmx.GetAirDensityAtPos
+	if not Lookup then return Flight.AirDensity end
+
+	return Flight.AirDensity * math.Clamp((Lookup(Pos) or 2) / 2, 0.001, 1.5) -- 2 is what physenv has by default
 end
 
 local sqrt, abs, min, max, log10 = math.sqrt, math.abs, math.min, math.max, math.log10
@@ -38,17 +42,28 @@ function Flight.SkinFriction(Speed, Length)
 	return 0.455 / log10(Re) ^ 2.58
 end
 
---- Drag force and torque about C for a body moving at V and spinning at W, all in the baseplate frame.
---- C in meters, V in m/s, W in rad/s. Returns newtons and newton meters.
---- Transonic drag rise: shock waves past about Mach 0.75, worst just over Mach 1, easing off a little beyond
+--- What blunt faces and sharp edges drag near Mach 1 against slow. The air piles up more in front and sucks harder behind.
+--- What the shock waves off the whole body cost is in BodyWave
 function Flight.WaveDrag(Mach)
 	if Mach <= 0.75 then return 1 end
 
 	local Rise = math.min((Mach - 0.75) / 0.3, 1)
 
-	return 1 + 1.6 * Rise * Rise * (3 - 2 * Rise) - 0.5 * math.Clamp((Mach - 1.05) / 0.45, 0, 1)
+	return 1 + 0.6 * Rise * Rise * (3 - 2 * Rise) - 0.2 * math.Clamp((Mach - 1.05) / 0.45, 0, 1)
 end
 
+--- Drag from the shock waves off a body, over the dynamic pressure, in m^2. Aero.Shock is what a perfectly smooth one this long and thick
+--- has past Mach 1 (Sears-Haack), real aircraft have about twice that (Raymer). Long thin ones hardly feel it, short fat ones hit a wall
+function Flight.BodyWave(Aero, Mach)
+	if Mach <= 0.85 or not Aero.Shock then return 0 end
+
+	local Rise = min((Mach - 0.85) / 0.25, 1)
+
+	return 2 * Aero.Shock * Rise * Rise * (3 - 2 * Rise) * (1 - 0.2 * min(max(Mach - 1.1, 0) / 0.5, 1))
+end
+
+--- Drag force and torque about C for a body moving at V and spinning at W, all in the baseplate frame.
+--- C in meters, V in m/s, W in rad/s. Returns newtons and newton meters.
 function Flight.EvaluateDrag(Aero, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 	local Speed2 = Vx * Vx + Vy * Vy + Vz * Vz
 	local Spin2  = Wx * Wx + Wy * Wy + Wz * Wz
@@ -57,8 +72,9 @@ function Flight.EvaluateDrag(Aero, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 
 	local Speed   = sqrt(Speed2)
 	local Length  = Speed > 0.01 and (abs(Vx) * Aero.Lx + abs(Vy) * Aero.Ly + abs(Vz) * Aero.Lz) / Speed or Aero.Lx
-	local Cf      = Flight.SkinFriction(Speed, Length)
-	local HalfRho = 0.5 * Rho * Flight.WaveDrag(Speed / 340)
+	local Cf      = Flight.SkinFriction(Speed * Rho / Flight.AirDensity, Length) -- thinner air is stickier for its weight
+	local HalfRho = 0.5 * Rho
+	local Wave    = Flight.WaveDrag(Speed / 340)
 
 	local Fx, Fy, Fz, Tx, Ty, Tz = 0, 0, 0, 0, 0, 0
 	local Bins = Aero.Bins
@@ -79,17 +95,18 @@ function Flight.EvaluateDrag(Aero, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 				local V  = sqrt(V2)
 				local Ux, Uy, Uz = Px / V, Py / V, Pz / V
 				local Nx, Ny, Nz = Bins[I + 4], Bins[I + 5], Bins[I + 6]
-				local Q  = HalfRho * V2 * Area
 				local C  = Nx * Ux + Ny * Uy + Nz * Uz
+				local Kind = Bins[I + 7]
 
-				-- Friction along the surface, against the motion
+				local Q = HalfRho * V2 * Area
+
+				-- Friction along the surface, against the motion. Shock waves don't add to that
 				local Friction = -Cf * Q
 				local Gx = Friction * (Ux - C * Nx)
 				local Gy = Friction * (Uy - C * Ny)
 				local Gz = Friction * (Uz - C * Nz)
 
-				local Cp   = 0
-				local Kind = Bins[I + 7]
+				local Cp = 0
 
 				-- Kind 2 is the top or bottom of a wing, the lift code owns its pressure
 				if Kind == 1 then
@@ -107,7 +124,7 @@ function Flight.EvaluateDrag(Aero, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 				end
 
 				if Cp ~= 0 then
-					local P = -Cp * Q
+					local P = -Cp * Q * Wave
 					Gx, Gy, Gz = Gx + P * Nx, Gy + P * Ny, Gz + P * Nz
 				end
 
@@ -117,6 +134,18 @@ function Flight.EvaluateDrag(Aero, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 				Tz = Tz + Rx * Gy - Ry * Gx
 			end
 		end
+	end
+
+	-- The shock waves off the whole body, wings have their own in the lift code. Only going forward, it's nothing like slender sideways
+	local Shock = Vx > 0 and Flight.BodyWave(Aero, Speed / 340) or 0
+
+	if Shock > 0 then
+		local Push = -HalfRho * Speed * Shock * (Vx / Speed) ^ 2
+		local Gx, Gy, Gz = Push * Vx, Push * Vy, Push * Vz
+		local Ry, Rz = Aero.ShockY - Cy, Aero.ShockZ - Cz
+
+		Fx, Fy, Fz = Fx + Gx, Fy + Gy, Fz + Gz
+		Tx, Ty, Tz = Tx + Ry * Gz - Rz * Gy, Ty + Rz * Gx, Tz - Ry * Gx
 	end
 
 	return Fx, Fy, Fz, Tx, Ty, Tz
@@ -131,7 +160,7 @@ function Flight.GetDrag(State, Aero, Real, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 	local Cache  = State.DragCache
 	local Speed2 = Vx * Vx + Vy * Vy + Vz * Vz
 
-	if Cache and Cache.Ticks > 0 and Cache.Aero == Aero and Cache.Version == Aero.Version and Cache.Real == Real and Cache.Rho == Rho and Speed2 > 1e-4 then
+	if Cache and Cache.Ticks > 0 and Cache.Aero == Aero and Cache.Version == Aero.Version and Cache.Real == Real and abs(Rho / Cache.Rho - 1) < 0.02 and Speed2 > 1e-4 then
 		local Ratio = Speed2 / Cache.Speed2
 
 		if Ratio > 0.9025 and Ratio < 1.1025 then
@@ -140,6 +169,7 @@ function Flight.GetDrag(State, Aero, Real, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 
 			if Dot > ReuseCos and DWx * DWx + DWy * DWy + DWz * DWz < ReuseSpin then
 				Cache.Ticks = Cache.Ticks - 1
+				Ratio = Ratio * Rho / Cache.Rho -- climbing, the air changes every tick
 
 				return Cache.Fx * Ratio, Cache.Fy * Ratio, Cache.Fz * Ratio, Cache.Tx * Ratio, Cache.Ty * Ratio, Cache.Tz * Ratio
 			end
@@ -162,4 +192,23 @@ function Flight.GetDrag(State, Aero, Real, Vx, Vy, Vz, Wx, Wy, Wz, Rho)
 	State.DragEvaluations = (State.DragEvaluations or 0) + 1
 
 	return Fx, Fy, Fz, Tx, Ty, Tz
+end
+
+local FadeCache = setmetatable({}, { __mode = "k" })
+
+--- GetDrag, part way from the last bake's to this one's while it fades in
+function Flight.GetFadedDrag(State, Aero, ...)
+	local Fx, Fy, Fz, Tx, Ty, Tz = Flight.GetDrag(State, Aero, ...)
+	local Share, From = Flight.GetAeroFade(State)
+
+	if not From then
+		FadeCache[State] = nil
+		return Fx, Fy, Fz, Tx, Ty, Tz
+	end
+
+	FadeCache[State] = FadeCache[State] or {}
+
+	local Ox, Oy, Oz, Px, Py, Pz = Flight.GetDrag(FadeCache[State], From, ...)
+
+	return Ox + (Fx - Ox) * Share, Oy + (Fy - Oy) * Share, Oz + (Fz - Oz) * Share, Px + (Tx - Px) * Share, Py + (Ty - Py) * Share, Pz + (Tz - Pz) * Share
 end
