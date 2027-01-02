@@ -51,6 +51,24 @@ do -- Clientside settings
 		Base:AddHelp("#acf.menu.settings.max_rounds_desc")
 	end)
 
+	ACF.AddClientSettings(50, "#acf.menu.settings.units", function(Base)
+		local Current = GetConVar("acf_airspeed_unit")
+		local Picked  = ACF.GetAirspeedUnit()
+
+		Base:AddLabel("#acf.menu.settings.units.airspeed")
+
+		local Unit = Base:AddComboBox()
+		Unit:SetSortItems(false)
+
+		for _, ID in ipairs({ "kph", "mph", "kts" }) do
+			Unit:AddChoice("#acf.menu.settings.units." .. ID, ID, Picked == ACF.GetAirspeedUnit(ID))
+		end
+
+		function Unit:OnSelect(_, _, ID) Current:SetString(ID) end
+
+		Base:AddHelp("#acf.menu.settings.units.airspeed_desc")
+	end)
+
 	ACF.AddClientSettings(100, "#acf.menu.settings.sound_volume", function(Base)
 		local Volume = Base:AddSlider("#acf.menu.settings.sound_volume_client", 0, 1, 2)
 		Volume:SetClientData("Volume", "OnValueChanged")

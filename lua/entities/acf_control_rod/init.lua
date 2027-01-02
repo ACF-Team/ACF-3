@@ -310,7 +310,7 @@ function ENT:ACF_UpdateOverlayState(State)
 	State:AddNumber("Deflection", math.Round(self.Cur or 0, 1), " deg")
 
 	if self.IsSweep then
-		for I, Step in ipairs(self.SweepSteps or {}) do State:AddKeyValue("Step " .. I, I == 1 and ("%s deg"):format(Step.Angle) or ("%s deg from %s kt"):format(Step.Angle, Step.Speed)) end
+		for I, Step in ipairs(self.SweepSteps or {}) do State:AddSweepStep("Step " .. I, Step.Angle, Step.Speed) end
 	else
 		State:AddKeyValue("Limits", ("%s up, %s down"):format(self:ACF_GetUserVar("MaxUp"), self:ACF_GetUserVar("MaxDown")))
 	end

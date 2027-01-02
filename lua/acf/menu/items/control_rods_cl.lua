@@ -79,6 +79,7 @@ local function AddSteps(Card, Rod, Field, Limits, GetName)
 
 	local function Build()
 		local Steps = ACF.ReadRodSteps(Rod:Get(Field), Limits)
+		local Unit  = ACF.GetAirspeedUnit()
 
 		Box:ClearAll()
 
@@ -94,8 +95,12 @@ local function AddSteps(Card, Rod, Field, Limits, GetName)
 
 			if Limits.Speed and I > 1 then
 				AddText(Line, Phrase("from"), 30)
-				AddWang(Line, Step.Speed, 1, Limits.Speed, 0, function(Value) Step.Speed = Value Save(Steps) end)
-				AddText(Line, Phrase("knots"), 18)
+				AddWang(Line, math.Round(Step.Speed * Unit.Scale), 1, math.floor(Limits.Speed * Unit.Scale), 0, function(Value)
+					-- Close enough to come back as the same number
+					Step.Speed = math.Round(Value / Unit.Scale, 1)
+					Save(Steps)
+				end)
+				AddText(Line, Unit.Name, 30)
 			end
 
 			if #Steps > 1 and not (Limits.Speed and I == 1) then
@@ -118,7 +123,9 @@ local function AddSteps(Card, Rod, Field, Limits, GetName)
 				local Last = Steps[#Steps]
 
 				-- Carries on from the last one
-				Steps[#Steps + 1] = { Angle = math.min(Last.Angle + 10, Limits.Max), Speed = Limits.Speed and math.min(Last.Speed + 100, Limits.Speed) or nil }
+				local Speed = Limits.Speed and math.min(Last.Speed + math.Round(Unit.Step / Unit.Scale, 1), Limits.Speed) or nil
+
+				Steps[#Steps + 1] = { Angle = math.min(Last.Angle + 10, Limits.Max), Speed = Speed }
 				Save(Steps)
 			end)
 		end
@@ -127,11 +134,15 @@ local function AddSteps(Card, Rod, Field, Limits, GetName)
 	end
 
 	-- Next frame, the rows that are changing would go away under their own feet
-	Rod:OnChange(Box, Field, function()
+	local function Rebuild()
 		timer.Create("ACF_RodSteps" .. Field, 0, 1, function()
 			if IsValid(Box) then Build() end
 		end)
-	end)
+	end
+
+	Rod:OnChange(Box, Field, Rebuild)
+
+	if Limits.Speed then cvars.AddChangeCallback("acf_airspeed_unit", Rebuild, "ACF_RodSteps") end
 
 	Build()
 end
