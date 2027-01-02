@@ -10,5 +10,5 @@ ACF.Entities.AutoRegister(2026091001, function()
 	LINKED_ENTITY_ARRAY_FIELD("LinkedAmmoCrates", { AcceptableClasses = { acf_ammo = true } })
 end)
 
-local LoadingRadius, ReceivingRadius = 256, 128
+local LoadingRadius, ReceivingRadius = 512, 128
 return LoadingRadius, ReceivingRadius
