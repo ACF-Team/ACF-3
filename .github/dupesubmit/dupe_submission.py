@@ -374,16 +374,17 @@ def scan_chips(path, rev, body, dump):
 		print(f"    chip {number}: {language} {name!r}, {total} lines in {len(files)} file(s)")
 		found = {}
 		for index, (file, code) in enumerate(files.items(), 1):
-			lines = code.split("\n")
 			print(f"      {file!r}: {len(code.splitlines())} lines")
 			hits = set()
 			for label, pattern in FLAGS[language]:
 				for match in pattern.finditer(code):
 					start = match.start() + len(match.group()) - len(match.group().lstrip())
-					hits.add((code.count("\n", 0, start) + 1, label))
-			for line, label in sorted(hits):
+					line_start = code.rfind("\n", 0, start) + 1
+					shown = start - 40 if start - line_start > 80 else line_start  # So a call far into a long line still shows
+					hits.add((code.count("\n", 0, start) + 1, label, code[shown:shown + 200].lstrip(" \t")[:120].split("\n")[0].rstrip()))
+			for line, label, text in sorted(hits):
 				found[label] = found.get(label, 0) + 1
-				print(f"        ! line {line}, {label}: {lines[line - 1].strip()[:120]!r}")
+				print(f"        ! line {line}, {label}: {text!r}")
 			if dump:  # Names come from us, never from the chip
 				write_bytes(Path(dump) / f"{path}_chip{number}_{index}.txt", f"{language} {file!r}\n\n{code}".encode("utf-8"), False)
 		if found:

@@ -61,17 +61,21 @@ local function IsLibraryUse( Code, Start, Stop )
     return string.find( Before, "[=%(,{%[]%s*$" ) and not string.find( After, "^%s*=[^=]" )
 end
 
--- The code around a hit for the report, on one line and in plain ASCII so that nothing in it can hide or break the report
+local ExcerptSize = 120
+
+-- The code around a hit in plain ASCII, so nothing in it can hide or break the report, and where it stops showing hits
 local function Excerpt( Code, Position )
     local LineStart = string.match( string.sub( Code, 1, Position ), "^.*\n()" ) or 1
-    local Text      = string.match( Code, "[^\n]*", Position - LineStart > 80 and Position - 40 or LineStart )
+    local Start     = string.match( Code, "^[ \t]*()", Position - LineStart > 80 and Position - 40 or LineStart )
+    local Text      = string.match( string.sub( Code, Start, Start + ExcerptSize - 1 ), "^[^\n]*" )
+    local Stop      = Start + #Text - ( #Text == ExcerptSize and 20 or 0 ) -- A hit at the very end could be cut off
 
-    return ( string.gsub( string.gsub( string.sub( string.Trim( Text ), 1, 120 ), "%s", " " ), "[^ -~]", "?" ) )
+    return string.gsub( string.gsub( Text, "%s", " " ), "[^ -~]", "?" ), Stop
 end
 
-local MaxLines = 3 -- Shown per label, as the report has to fit in a pull request
+local MaxLines = 100 -- Per label and file. More than this fails the check, so a flood of hits can't hide one
 
--- Returns { [Label] = { lines = the first lines with a hit, count = hits } }
+-- Returns { [Label] = { lines = every line with a hit, count = hits, flood = whether there were too many to list } }
 local function ScanCode( Language, Code )
     local Found = {}
 
@@ -80,16 +84,21 @@ local function ScanCode( Language, Code )
         local Hit  = Found[Label]
 
         if not Hit then
-            Hit = { lines = {}, count = 0 }
+            Hit = { lines = {}, count = 0, stop = 0 }
             Found[Label] = Hit
         end
 
-        local Last = Hit.lines[#Hit.lines]
         Hit.count = Hit.count + 1
+        if Hit.flood or Position < Hit.stop then return end
 
-        if #Hit.lines < MaxLines and not ( Last and Last.line == Line ) then
-            Hit.lines[#Hit.lines + 1] = { line = Line, code = Excerpt( Code, Position ) }
+        if #Hit.lines == MaxLines then
+            Hit.flood = true
+            return
         end
+
+        local Text, Stop = Excerpt( Code, Position )
+        Hit.lines[#Hit.lines + 1] = { line = Line, code = Text }
+        Hit.stop = Stop
     end
 
     for Start, Word, Stop in string.gmatch( Code, "()([%a_][%w_]*)()" ) do
@@ -152,7 +161,7 @@ local function ScanChips( Saved )
             for Label, Hit in pairs( ScanCode( Language, Code ) ) do
                 Faults[#Faults + 1] = {
                     id       = "Chip: " .. Label,
-                    optional = WarnOnly[Label] or false,
+                    optional = WarnOnly[Label] and not Hit.flood or false,
                     count    = Hit.count,
                     lines    = Hit.lines,
                     entity   = Language .. " " .. File
@@ -179,6 +188,14 @@ local function ScanChips( Saved )
     end
 
     return Faults
+end
+
+-- The console cuts long lines off, so the report puts the result together again from pieces
+local function PrintResult( Result )
+    local JSON = util.TableToJSON( Result )
+
+    for Start = 1, #JSON, 1000 do print( "ACFDUPE |" .. string.sub( JSON, Start, Start + 999 ) .. "|" ) end
+    print( "ACFDUPE END" )
 end
 
 -- The workflow lists the dupes to check, or "all"
@@ -338,11 +355,11 @@ for _, Name in ipairs( GetDupes() ) do
             local Faults, Baseplates = Autotest( Ents )
             table.Add( Faults, Chips )
 
-            print( "ACFDUPE " .. util.TableToJSON( {
+            PrintResult( {
                 dupe = Name, cost = Cost, weight = Weight, settled = Settled,
                 firepower = Parts.firepower, mobility = Parts.mobility, armor = Parts.armor,
                 missing = Missing, baseplates = Baseplates, faults = Faults
-            } ) )
+            } )
 
             done() -- The report job judges the results, so a failing dupe doesn't stop the server run
         end,

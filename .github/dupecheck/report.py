@@ -15,14 +15,18 @@ VALUES = ("cost", "weight", "firepower", "mobility", "armor")
 
 
 def read_log(path):
-    log = re.sub(r"\x1b\[[0-9;]*m", "", path.read_text(encoding="utf-8", errors="replace"))
-    rows = {}
-    for line in re.findall(r"ACFDUPE (\{.*\})", log):
+    log = re.sub(rb"\x1b\[[0-9;]*m", b"", path.read_bytes())
+    rows, result = {}, b""
+    for piece, end in re.findall(rb"ACFDUPE (?:\|(.*)\||(END))", log):  # Results are printed in pieces
+        result += piece
+        if not end:
+            continue
         try:
-            row = json.loads(line)
+            row = json.loads(result.decode("utf-8", "replace"))
             rows[row["dupe"]] = row
         except (ValueError, KeyError, TypeError):
-            print(f"Ignoring a broken result line: {line[:100]}", file=sys.stderr)
+            print(f"Ignoring a broken result: {result[:100]}", file=sys.stderr)
+        result = b""
     return rows
 
 
@@ -106,7 +110,7 @@ def check(rows, write, only=None, pending=None):
             total += 1
 
             if row is None:
-                incomplete.append((name, "no result, see the server log"))
+                failures.append((name, "No result", 1, "The dupe was not checked, see the server log", ""))
                 continue
 
             missing = as_list(row.get("missing"))
@@ -171,6 +175,9 @@ def main():
 
     only = None if args.only == "all" else set(args.only.split())
     report, complete, failing = check(read_log(args.log), args.write, only, args.pending)
+
+    if args.write:  # It becomes a pull request's description, which has a size limit
+        report = report[:60000]
 
     if args.report:
         with args.report.open("a", encoding="utf-8") as out:
