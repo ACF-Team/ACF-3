@@ -336,7 +336,10 @@ function Ballistics.GetImpactType(Trace, Entity)
 	if Trace.HitWorld then return "World" end
 	if Entity:IsPlayer() or Entity:IsNPC() or Entity:IsNextBot() then return "Prop" end
 
-	return IsValid(Entity:CPPIGetOwner()) and "Prop" or "World"
+	-- A disconnected player's props have no owner either, but aren't part of the map
+	if not IsValid(Entity:CPPIGetOwner()) and Entity:CreatedByMap() then return "World" end
+
+	return "Prop"
 end
 
 function Ballistics.OnImpact(Bullet, Trace, Ammo, Type)

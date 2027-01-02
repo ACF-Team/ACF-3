@@ -76,7 +76,7 @@ return {
         },
 
         {
-            name = "Returns World if impacting a world-owned Entity",
+            name = "Returns World if impacting an unowned map Entity",
             func = function()
                 local Trace = {}
                 local Entity = {
@@ -85,11 +85,31 @@ return {
                     IsNextBot = stub().returns( false ),
                     CPPIGetOwner = function()
                         return { IsValid = stub().returns( false ) }
-                    end
+                    end,
+                    CreatedByMap = stub().returns( true )
                 }
 
                 local Type = ACF.Ballistics.GetImpactType( Trace, Entity )
                 expect( Type ).to.equal( "World" )
+            end
+        },
+
+        {
+            name = "Returns Prop if impacting an unowned Entity that isn't from the map",
+            func = function()
+                local Trace = {}
+                local Entity = {
+                    IsPlayer = stub().returns( false ),
+                    IsNPC = stub().returns( false ),
+                    IsNextBot = stub().returns( false ),
+                    CPPIGetOwner = function()
+                        return { IsValid = stub().returns( false ) }
+                    end,
+                    CreatedByMap = stub().returns( false )
+                }
+
+                local Type = ACF.Ballistics.GetImpactType( Trace, Entity )
+                expect( Type ).to.equal( "Prop" )
             end
         }
     }
