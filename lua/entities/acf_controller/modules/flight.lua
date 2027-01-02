@@ -16,8 +16,10 @@ local ThrottleRate = 50          -- percent per second while the key is held
 local TurnPull     = 4           -- g, how hard the target pulls the lift round against gravity at most
 local TurnRoll     = 12           -- and per radian it's off the nose
 local DragFrom     = rad(3)      -- a second. Dragging the target along faster than this, it turns along with it instead of catching up
-local DragFull     = rad(8)      -- and from here it's all that, with the rudder only keeping it straight
-local DragEase     = 0.5         -- seconds it has to be dragged, a flick doesn't count
+local DragFull     = rad(6)      -- and from here it's all that, with the rudder only keeping it straight
+local DragSweep    = rad(12)     -- but only once it's been dragged this far one way. Less is just a correction
+local DragSwept    = rad(25)     -- and it's sure about it from here
+local DragEase     = 0.3         -- seconds, smooths out the mouse
 local DragMost     = rad(40)     -- a second, faster than it could ever follow
 local DragCatch    = 0.6        -- how hard it goes after what it's behind meanwhile, against the usual
 local AimLead      = 0.3         -- seconds, the instructor aims from where the nose is swinging to
@@ -36,6 +38,7 @@ local NoseShare  = 1.5     -- for small corrections it puts the nose on with the
 local MaxNoseAim = rad(8)
 local NosePull   = 1.4     -- same for pulling it up onto the target
 local KeepBank   = 0.5     -- with the target this much above the wings (as a sine) it pulls with the bank it has, and levels out after
+local NoseError  = rad(6)  -- and how far off it plans for, instead of the 20 degrees further down
 local NoseNear   = rad(5)  -- this close to the target it's all rudder
 local NoseFar    = rad(12) -- and from here it's only helping again
 local NoseFin    = 1       -- and it holds against all of the fin's push back into the wind meanwhile
@@ -738,9 +741,16 @@ local function TrackDrag(SelfTbl, Aim)
 	local Drag = SelfTbl.FlightDrag or Vector()
 
 	Drag = Drag + (Turn - Drag) * min(Dt / DragEase, 1)
-	SelfTbl.FlightDrag, SelfTbl.FlightDragDir = Drag, Dir
+	Rate = Drag:Length()
 
-	return Drag, Clamp((Drag:Length() - DragFrom) / (DragFull - DragFrom), 0, 1)
+	-- How far it went without stopping or turning back
+	local Swept = SelfTbl.FlightSwept or 0
+
+	Swept = Rate > DragFrom and Turn:Dot(Drag) >= 0 and min(Swept + Rate * Dt, DragSwept) or Swept * (1 - min(Dt / DragEase, 1))
+
+	SelfTbl.FlightDrag, SelfTbl.FlightDragDir, SelfTbl.FlightSwept = Drag, Dir, Swept
+
+	return Drag, Clamp((Rate - DragFrom) / (DragFull - DragFrom), 0, 1) * Clamp((Swept - DragSweep) / (DragSwept - DragSweep), 0, 1)
 end
 
 -- Roll, pitch and yaw towards a target T in the base frame, flown like a dogfight.
@@ -1160,7 +1170,10 @@ function ENT:ProcessFlight(SelfTbl)
 			local Most = Authority * Own[I].Most * (Agility < 1 and max(Q, 1) or Q) * K / Inertia[I]
 
 			-- As quick as the travel allows, and as the surfaces can move that travel
-			N = max(min(N, sqrt(Most / FullError), (Most / FullError * SlewShare * Own[I].Pace) ^ (1 / 3)), 0.3)
+			-- Putting the nose on with the rudder is only ever a few degrees, so it can be a lot keener about those
+			local Full = I == 3 and FullError + (NoseError - FullError) * Near or FullError
+
+			N = max(min(N, sqrt(Most / Full), (Most / Full * SlewShare * Own[I].Pace) ^ (1 / 3)), 0.3)
 
 			if I == 3 then
 				-- A strong fin does this by itself and more rudder on top only swings it, one that pulls it round needs more
