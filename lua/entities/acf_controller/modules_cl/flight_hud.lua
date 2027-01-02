@@ -230,6 +230,9 @@ return function(State)
 
 		if Controller:GetNWBool("AHS_Airbrake") then DrawText("AIRBRAKE", Font, Right, y + 174 * Scale, Col, TEXT_ALIGN_LEFT) end
 
+		local Sweep = Controller:GetNWInt("AHS_Sweep", -99)
+		if Sweep ~= -99 then DrawText(("SWEEP %d%s"):format(Sweep, Controller:GetNWBool("AHS_SweepHeld") and " HELD" or ""), Font, Left, y + 174 * Scale, Col, TEXT_ALIGN_RIGHT) end
+
 		-- Where the instructor flies to
 		if Controller:GetNWBool("AHS_MouseAim", true) then
 			DrawCircle(x, y, 8 * Scale, Col)

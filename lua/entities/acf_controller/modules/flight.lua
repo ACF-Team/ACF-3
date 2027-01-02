@@ -386,7 +386,7 @@ end
 -- Engines and gearboxes of the whole aircraft, its propellers can be on any of them
 local function FindPowerplant(Controller, Base)
 	local Con = Base:CFW_GetContraption()
-	local Engines, Gearboxes, Rockets, Burners, Gears, Airbrakes = {}, {}, {}, {}, {}, {}
+	local Engines, Gearboxes, Rockets, Burners, Gears, Airbrakes, Sweeps = {}, {}, {}, {}, {}, {}, {}
 
 	for Ent in pairs(Con and Con.ents or {}) do
 		if IsValid(Ent) then
@@ -397,13 +397,15 @@ local function FindPowerplant(Controller, Base)
 			elseif Class == "acf_rocket_engine" then Rockets[Ent] = true
 			elseif Class == "acf_burner" then Burners[Ent] = true
 			elseif Class == "acf_landing_gear" then Gears[Ent] = true
-			elseif Class == "acf_control_rod" and Ent.IsAirbrake then Airbrakes[Ent] = true end
+			elseif Class == "acf_control_rod" and Ent.IsAirbrake then Airbrakes[Ent] = true
+			elseif Class == "acf_control_rod" and Ent.IsSweep then Sweeps[Ent] = true end
 		end
 	end
 
 	Controller.FlightEngines, Controller.FlightGearboxes, Controller.FlightRockets = Engines, Gearboxes, Rockets
 	Controller.FlightBurners, Controller.FlightGears = Burners, Gears
 	Controller.FlightAirbrakes = Airbrakes
+	Controller.FlightSweeps = Sweeps
 	Controller:FindRotors(Base)
 end
 
@@ -1197,6 +1199,12 @@ function ENT:ProcessFlightReadouts(SelfTbl)
 	RecacheBindNW(self, SelfTbl, "AHS_Flaps", SelfTbl.FlightHasFlaps and not SelfTbl.FlightHeli and SelfTbl.FlightFlaps or -1, self.SetNWInt)
 	RecacheBindNW(self, SelfTbl, "AHS_FlapSteps", SelfTbl.FlightFlapSteps or 2, self.SetNWInt)
 
+	-- Both wings do the same, so one of them is enough to show
+	local Sweep = SelfTbl.FlightSweeps and next(SelfTbl.FlightSweeps)
+	if not IsValid(Sweep) then Sweep = nil end
+
+	RecacheBindNW(self, SelfTbl, "AHS_Sweep", Sweep and math.Round(Sweep.Cur) or -99, self.SetNWInt)
+	RecacheBindNW(self, SelfTbl, "AHS_SweepHeld", Sweep and Sweep.HeldStep and true or false, self.SetNWBool)
 	RecacheBindNW(self, SelfTbl, "AHS_Airbrake", SelfTbl.FlightAirbrake and next(SelfTbl.FlightAirbrakes or {}) and true or false, self.SetNWBool)
 
 	-- Blackout follows the hardest pushed living pilot, drones have none
@@ -1227,6 +1235,29 @@ ENT.AddBindHandler("Airbrake", function(_, SelfTbl)
 
 	SelfTbl.FlightAirbrake = not SelfTbl.FlightAirbrake
 end)
+
+do -- Swing wings sweep with the airspeed until they're stepped by hand
+	local function StepSweep(Change)
+		return function(_, SelfTbl)
+			if not SelfTbl.Flying then return end
+
+			local Step
+
+			for Rod in pairs(SelfTbl.FlightSweeps or {}) do
+				if IsValid(Rod) and Rod.IsSweep then
+					-- All of them from the same step, so they can't get out of line
+					Step = Step or Change and (Rod.HeldStep or Rod.SweepStep or 1) + Change
+
+					Rod:HoldSweepStep(Step)
+				end
+			end
+		end
+	end
+
+	ENT.AddBindHandler("SweepBack", StepSweep(1))
+	ENT.AddBindHandler("SweepForward", StepSweep(-1))
+	ENT.AddBindHandler("SweepAuto", StepSweep())
+end
 
 -- Raises it if it's down, lowers it otherwise. Won't raise with weight on the wheels
 ENT.AddBindHandler("LandingGear", function(_, SelfTbl)

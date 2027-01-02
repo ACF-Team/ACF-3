@@ -213,13 +213,22 @@ function ENT:UpdateSweep(State)
 	local Speed = State.Phys:GetVelocity():Length() * InchToMeter * Knots
 	local At    = math.min(self.SweepStep or 1, #Steps)
 
-	while Steps[At + 1] and Speed > Steps[At + 1].Speed do At = At + 1 end
-	while At > 1 and Speed < Steps[At].Speed * SweepBack do At = At - 1 end
+	if self.HeldStep then
+		At = Clamp(self.HeldStep, 1, #Steps)
+	else
+		while Steps[At + 1] and Speed > Steps[At + 1].Speed do At = At + 1 end
+		while At > 1 and Speed < Steps[At].Speed * SweepBack do At = At - 1 end
+	end
 
 	if At ~= self.SweepStep or self.Wanted ~= Steps[At].Angle then
 		self.SweepStep = At
 		self:SetTargetDeflection(Steps[At].Angle)
 	end
+end
+
+--- Holds a swing wing at a step picked by hand, nil goes back to sweeping it by the airspeed
+function ENT:HoldSweepStep(Step)
+	self.HeldStep = Step and Clamp(Step, 1, #self.SweepSteps) or nil
 end
 
 --- Called by the flight core every tick
