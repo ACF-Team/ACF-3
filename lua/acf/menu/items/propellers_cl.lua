@@ -94,6 +94,7 @@ ACF.Menu.RegisterPage({
 		Shape:AddField(Prop, "Diameter")
 		Shape:AddField(Prop, "Blades")
 		Shape:AddField(Prop, "BladeWidth")
+		Shape:AddNote("#acf.menu.propellers.width_desc")
 		Shape:AddField(Prop, "Reverse")
 		ACF.Menu.AddTitledField(Shape, Prop, "Design")
 

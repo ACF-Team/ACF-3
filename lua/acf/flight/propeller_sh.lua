@@ -9,7 +9,7 @@ local Flight = ACF.Flight
 local pi, sin, cos, atan, atan2, exp, acos = math.pi, math.sin, math.cos, math.atan, math.atan2, math.exp, math.acos
 local abs, min, max, sqrt, rad, floor = math.abs, math.min, math.max, math.sqrt, math.rad, math.floor
 
-local Version   = 2
+local Version   = 3
 local Folder    = "acf/propellers"
 local Elements  = 12
 local RootX     = 0.2
@@ -26,9 +26,10 @@ local Bearing   = 60    -- RPM a loose propeller loses to friction per second
 -- Clark Y blade section
 local Alpha0    = rad(-3)
 local Slope     = 2 * pi * 0.9
-local ClMax     = 1.3
+local ClMax     = 1.4
 local ClMin     = -0.7
-local StallFade = rad(8)
+local StallFade = rad(15)
+local SpinLift  = 1.7 -- lift left past the stall. Spinning holds the air on, a wing only keeps about 1.1
 
 local Tables = Flight.PropTables or {}
 local Jobs   = Flight.PropJobs or {}
@@ -41,7 +42,7 @@ end
 
 -- Drag climbs steeply near the stall
 local function SectionDrag(Cl)
-	return 0.01 + 0.012 * (Cl - 0.4) ^ 2 + 0.15 * max(abs(Cl - 0.4) - 0.6, 0) ^ 2
+	return 0.01 + 0.012 * (Cl - 0.4) ^ 2 + 0.3 * max(abs(Cl - 0.4) - 0.6, 0) ^ 2
 end
 
 local function Section(Alpha)
@@ -52,12 +53,14 @@ local function Section(Alpha)
 	local Over = 0
 	if Cl > ClMax then Over = A - ClMax / Slope elseif Cl < ClMin then Over = ClMin / Slope - A end
 
-	-- Past the stall it turns into a flat plate
+	-- Past the stall it turns into a flat plate. Lift fitted to full size 4 blade propellers on a test stand, NASA CR-2017-219485
 	if Over > 0 then
 		local T        = min(Over / StallFade, 1)
 		local Attached = math.Clamp(Cl, ClMin, ClMax)
 
-		Cl = Attached + (1.1 * sin(2 * A) - Attached) * T
+		local Plate    = Cl > 0 and SpinLift or 1.1
+
+		Cl = Attached + (Plate * sin(2 * A) - Attached) * T
 		Cd = SectionDrag(Attached) * (1 - T) + (0.02 + 1.8 * sin(A) ^ 2) * T
 	end
 
