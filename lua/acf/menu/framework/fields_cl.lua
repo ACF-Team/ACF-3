@@ -443,3 +443,20 @@ function ACF.Menu.AddField(Menu, Context, FieldName, Overrides)
 	ErrorNoHaltWithStack("ACF.Menu.AddField: unsupported field type '" .. tostring(FieldDef.Type) ..
 		"' for '" .. tostring(FieldName) .. "'\n")
 end
+
+--- AddField for lists of choices, with the field's title over it. The list itself only ever shows what's picked
+--- Returns the combo box. Its SetShown hides or shows the title along with it
+function ACF.Menu.AddTitledField(Menu, Context, FieldName, Overrides)
+	local FieldDef = Context:FieldDef(FieldName)
+	local Title    = Menu:AddLabel(Overrides and Overrides.Title or FieldDef and FieldDef.Options and FieldDef.Options.Title or FieldName)
+	local Panel    = ACF.Menu.AddField(Menu, Context, FieldName, Overrides)
+
+	Title:DockMargin(0, 0, 0, 2)
+
+	function Panel:SetShown(Shown)
+		Title:SetVisible(Shown)
+		self:SetVisible(Shown)
+	end
+
+	return Panel
+end

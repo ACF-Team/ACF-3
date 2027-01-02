@@ -44,12 +44,10 @@ function ENT:ACF_PostUpdateEntityData()
 	self:SetNW2Int("ACF_PropStyle", Mode == "Fixed" and 0 or Blades >= 5 and 2 or Look.Blade)
 	self.In = Pusher and ACF.LocalPlane(Vector(0, 0, Length * 0.5), Vector(0, 0, -1)) or ACF.LocalPlane(Vector(0, 0, -Length * 0.5), Vector(0, 0, 1))
 
-	-- Wooden fixed pitch props are light, metal ones with a pitch change hub are not
-	-- Piper Cub 72 in wood about 11 kg, Spitfire's 4 blade Rotol about 180 kg
 	local Dm    = D * InchToMeter
 	local Fixed = Mode == "Fixed"
 	local Ducted = self:ACF_GetUserVar("Ducted")
-	local Mass  = (Fixed and 1.2 or 2.2) * Blades * Width * Dm ^ 2.5 + (Fixed and 1 or 15) + (Ducted and 6 * Dm * Dm or 0)
+	local Mass  = Flight.PropellerMass(Dm, Blades, Width, Fixed, Ducted)
 
 	self.PropDucted = Ducted
 

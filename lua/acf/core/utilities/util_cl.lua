@@ -21,6 +21,20 @@ do -- Custom fonts
 		weight = 550,
 		antialias = true,
 	})
+
+	surface.CreateFont("ACF_Bold", {
+		font = "Roboto",
+		size = 15,
+		weight = 900,
+		antialias = true,
+	})
+
+	surface.CreateFont("ACF_Note", {
+		font = "Roboto",
+		size = 13,
+		weight = 500,
+		antialias = true,
+	})
 end
 
 -- Wiki renderer

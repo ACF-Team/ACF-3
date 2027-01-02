@@ -4,6 +4,7 @@ local Flight = ACF.Flight
 -- Propeller thrust and power from blade element momentum theory, worked out once per blade count and blade width
 -- Coefficients over blade angle at 3/4 radius and advance ratio J = V / (n D), so any diameter and RPM reads the same table
 -- T = CT rho n^2 D^4, P = CP rho n^3 D^5
+-- Shared, the menu works propellers out the same way
 
 local pi, sin, cos, atan, atan2, exp, acos = math.pi, math.sin, math.cos, math.atan, math.atan2, math.exp, math.acos
 local abs, min, max, sqrt, rad, floor = math.abs, math.min, math.max, math.sqrt, math.rad, math.floor
@@ -289,4 +290,46 @@ function Flight.Windmill(Tab, D, Beta, RPM, V, Rho, Inertia, Dt)
 	if RPM < MinSpin and Step <= Bearing * Dt then RPM = 0 end
 
 	return RPM, min(Thrust, 0)
+end
+
+--- What a propeller weighs, kg. D in meters
+--- Wooden fixed pitch ones are light, metal ones with a pitch change hub are not. Piper Cub 72 in wood about 11 kg, Spitfire's 4 blade Rotol about 180 kg
+function Flight.PropellerMass(D, Blades, Width, Fixed, Ducted)
+	return (Fixed and 1.2 or 2.2) * Blades * Width * D ^ 2.5 + (Fixed and 1 or 15) + (Ducted and 6 * D * D or 0)
+end
+
+-- Where Func(X) gets up to Goal, for one that climbs from Low to High
+local function Seek(Low, High, Goal, Func)
+	for _ = 1, 14 do
+		local X = (Low + High) * 0.5
+
+		if Func(X) < Goal then Low = X else High = X end
+	end
+
+	return (Low + High) * 0.5
+end
+
+--- How a propeller and an engine get along at an airspeed (m/s) with the throttle open. Power in watts is what the engine has at RPM, with the same
+--- torque below it. Low and High are how far the blades move, the same for a fixed pitch one
+--- Returns thrust (N), the power it takes (W), RPM and blade angle
+function Flight.MatchPropeller(Tab, D, Low, High, Power, RPM, V, Rho)
+	local Torque = Power / (RPM * pi / 30)
+	local Beta   = Low
+
+	local function Load(Angle, Speed)
+		local _, Took = Flight.PropellerForces(Tab, D, Angle, Speed, V, Rho)
+
+		return Took
+	end
+
+	if Load(Low, RPM) > Torque then
+		-- Too much for the engine even with the blades as fine as they go, it can't get up to speed
+		RPM = Seek(0, RPM, Torque, function(Speed) return Load(Low, Speed) end)
+	elseif High > Low then
+		Beta = Load(High, RPM) < Torque and High or Seek(Low, High, Torque, function(Angle) return Load(Angle, RPM) end)
+	end
+
+	local Thrust, Took = Flight.PropellerForces(Tab, D, Beta, RPM, V, Rho)
+
+	return Thrust, Took * RPM * pi / 30, RPM, Beta
 end
