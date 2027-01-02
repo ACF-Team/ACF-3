@@ -26,6 +26,11 @@ local Natural  = { 5, 3.5, 2.5 }
 local Damping  = 0.8
 local YawShare = 0.3 -- the instructor banks to turn, the rudder only helps
 local MaxYawAim  = rad(4) -- and never holds the nose further into a sideslip than this to get there
+local NoseShare  = 1.5     -- for small corrections it puts the nose on with the rudder, before the bank has turned it
+local MaxNoseAim = rad(8)
+local NoseNear   = rad(5)  -- this close to the target it's all rudder
+local NoseFar    = rad(12) -- and from here it's only helping again
+local NoseFin    = 1       -- and it holds against all of the fin's push back into the wind meanwhile
 local Coordinate = 1 -- rudder against sideslip, as much as the fin doesn't do on its own
 local Authority  = 0.7 -- of what the surfaces can do, the instructor plans with. The rest is for gusts and trim
 local FullError  = rad(20) -- an axis can be this far off before its surfaces run out of travel
@@ -705,8 +710,8 @@ end
 local function Wrap(Angle) return atan2(math.sin(Angle), math.cos(Angle)) end
 
 -- Roll, pitch and yaw towards a target T in the base frame, flown like a dogfight.
--- Level is which way is up and Limit how much angle the wing has to turn with
-local function AimErrors(SelfTbl, State, T, Off, Side, Level, Alpha, Limit, Speed)
+-- Real is where the target is right now, T where it's going to be. Level is which way is up and Limit how much angle the wing has to turn with
+local function AimErrors(SelfTbl, State, T, Real, Off, Side, Level, Alpha, Limit, Speed)
 	-- Roll the lift towards the target plus one g of up: wings level for small corrections, banked hard for big turns,
 	-- and over the top for a target below. No steeper than the wing can hold up
 	local Flat = sqrt(Level.y * Level.y + Level.z * Level.z)
@@ -761,7 +766,12 @@ local function AimErrors(SelfTbl, State, T, Off, Side, Level, Alpha, Limit, Spee
 		Roll = Clamp(Roll, -Most, Most)
 	end
 
-	return Roll, Pitch, Clamp(T.y / Side * Off * YawShare, -MaxYawAim, MaxYawAim)
+	-- Small corrections are the rudder's, straight at where the target is now
+	local Near = 1 - Clamp((Off - NoseNear) / (NoseFar - NoseNear), 0, 1)
+	local Yaw  = Clamp(T.y / Side * Off * YawShare, -MaxYawAim, MaxYawAim)
+	local Nose = Clamp(atan2(Real.y, max(Real.x, 0.1)) * NoseShare, -MaxNoseAim, MaxNoseAim)
+
+	return Roll, Pitch, Yaw + (Nose - Yaw) * Near, Near
 end
 
 -- Starts out holding what it's doing right now, or wings level if it's close
@@ -915,6 +925,7 @@ function ENT:ProcessFlight(SelfTbl)
 
 	-- Where the target will be against the nose a moment from now, so it eases off before it gets there
 	local T  = Base:WorldToLocal(Base:GetPos() + Aim:GetNormalized())
+	local Target = T
 	T = (T - W:Cross(T) * AimLead):GetNormalized()
 
 	local Ax = Clamp(T.x, -1, 1)
@@ -932,7 +943,7 @@ function ENT:ProcessFlight(SelfTbl)
 	local Aiming = SelfTbl.FlightMouseAim and not Manual[2]
 
 	-- Errors as a rotation, base frame: +x rolls right, +y pitches down, +z yaws left
-	local Errors = { 0, 0, 0 }
+	local Errors, Near = { 0, 0, 0 }, 0
 
 	-- How much the wing may still pull, as an angle of attack. The keys stay out of a stall, the mouse goes a bit into one,
 	-- and neither gets close to tearing off the weakest joint
@@ -994,7 +1005,7 @@ function ENT:ProcessFlight(SelfTbl)
 		-- On its side the target is off to the side too, pushing at that doesn't get the wing flying again
 		if Aiming and (Stalled or abs(LevelRoll) > RecoverBank) then Errors[2] = max(Errors[2], min(Alpha, RecoverPush)) end
 	elseif Aiming and Side > 1e-6 then
-		Errors[1], Errors[2], Errors[3] = AimErrors(SelfTbl, State, T, Off, Side, Level, Alpha, min(Limit, Safe), Speed)
+		Errors[1], Errors[2], Errors[3], Near = AimErrors(SelfTbl, State, T, Target, Off, Side, Level, Alpha, min(Limit, Safe), Speed)
 	end
 
 	-- Or hands on the keys, holding the bank and nose angle they leave it at
@@ -1062,7 +1073,10 @@ function ENT:ProcessFlight(SelfTbl)
 
 			if I == 3 then
 				-- A strong fin does this by itself and more rudder on top only swings it, one that pulls it round needs more
-				Error = Error + Beta * Clamp(Coordinate - Own.Slip[3] * Q * K / (Inertia[3] * N * N), 0, 3)
+				-- Getting the nose on with the rudder takes a bit of sideslip, and then it holds against the fin instead
+				local Fin = Own.Slip[3] * Q * K / (Inertia[3] * N * N)
+
+				Error = Error + Beta * (Clamp(Coordinate - Fin, 0, 3) * (1 - Near) - max(Fin, 0) * NoseFin * Near)
 			end
 
 			-- Far off it turns no faster than it can stop again
