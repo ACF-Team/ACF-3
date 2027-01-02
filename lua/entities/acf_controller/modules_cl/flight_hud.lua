@@ -237,7 +237,17 @@ return function(State)
 		if Controller:GetNWBool("AHS_MouseAim", true) then
 			DrawCircle(x, y, 8 * Scale, Col)
 		else
-			DrawText("MANUAL", Font, x, y + 135 * Scale, Col, TEXT_ALIGN_CENTER)
+			local Text = "CRUISE"
+
+			-- What it holds with the keys let go
+			if Controller:GetNWBool("AHS_Holding") then
+				local Bank, Nose, Keep = Controller:GetNWInt("AHS_HoldBank"), Controller:GetNWInt("AHS_HoldNose"), Controller:GetNWInt("AHS_HoldAltitude", -99999)
+				local Side = Bank == 0 and "LEVEL" or ("BANK %d %s"):format(math.abs(Bank), Bank > 0 and "R" or "L")
+
+				Text = Text .. "  " .. Side .. "  " .. (Keep > -99999 and ("ALT HOLD %d"):format(Keep) or ("NOSE %+d"):format(Nose))
+			end
+
+			DrawText(Text, Font, x, y + 135 * Scale, Col, TEXT_ALIGN_CENTER)
 		end
 
 		local Warn = Warnings[Controller:GetNWInt("AHS_Warn", 0)]
