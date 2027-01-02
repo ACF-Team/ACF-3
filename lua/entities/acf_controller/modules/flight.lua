@@ -4,7 +4,7 @@ local GetBindState      = ENT.GetBindState
 local RecacheBindOutput = ENT.RecacheBindOutput
 local RecacheBindNW     = ENT.RecacheBindNW
 
-local abs, min, max, sqrt, atan2, acos, rad, deg, Clamp = math.abs, math.min, math.max, math.sqrt, math.atan2, math.acos, math.rad, math.deg, math.Clamp
+local abs, min, max, sqrt, atan2, acos, asin, rad, deg, Clamp = math.abs, math.min, math.max, math.sqrt, math.atan2, math.acos, math.asin, math.rad, math.deg, math.Clamp
 
 local InchToMeter  = 0.0254
 local MeterToFoot  = 3.28084
@@ -16,8 +16,8 @@ local ThrottleRate = 50          -- percent per second while the key is held
 local TurnPull     = 4           -- how hard the target pulls the lift round against gravity, per radian off the nose
 local AimLead      = 0.6         -- seconds, the instructor aims from where the nose is swinging to
 local PushLoad     = 3           -- g the instructor pushes off for a target below, so about two negative from level flight
-local RollOverFrom = rad(30)     -- and further below than this it rolls over and pulls instead
-local RollOverTo   = rad(12)     -- until it's this close
+local RollOverFrom = rad(10)     -- and further below than this it rolls over and pulls instead
+local RollOverTo   = rad(4)      -- until it's this close
 local DiveNarrow   = 0.35        -- a target below counts as straight below from this far to the side, as a share of how far off it is
 local DiveWide     = 0.7         -- and until it's this far
 
@@ -37,13 +37,27 @@ local GroundTurn  = 7       -- m/s^2 sideways, turning harder than this on the w
 local AimSteerFrom = 15     -- m/s, mouse aim steers on the wheels from here up, half as hard as the keys. Slower, it's only looking around
 local AimSteerMost = rad(45) -- and not to a target further off the nose than this
 local RotateRate  = rad(5) -- lifting the nose faster than this for takeoff it stops working against the wheels, they let go all at once
+local LevelSlow    = rad(6)      -- on target it levels the wings like it's only this far off, so slowly
+local LevelNear    = rad(3)      -- on target is this close
+local LevelFar     = rad(8)      -- and further off than this it rolls as quick as it can
+local LevelBank    = rad(45)     -- banked steeper than this the wing isn't holding it up, so down to here it's quick too
 local StallMargin = 0.9 -- of the main wing's stall angle
+local StallPull   = 1.15 -- the mouse may pull this far into a stall
+local StallDeep   = 1.3  -- and past this it's dropped out of hand, so it gets it flying again first
 local RecoverTime = 1       -- seconds after a stall it keeps levelling the wings while the nose goes down
 local RecoverBank = rad(30) -- longer if it's banked more than this
 local RecoverMost = 4       -- but not longer than that, seconds
 local RecoverPush = rad(20) -- how far to a target below it pushes meanwhile, instead of rolling over to pull
-local MaxBankHold = rad(33) -- hands off in manual holds the flight path in banks up to this
-local LevelOff    = 1       -- and eases it back towards level
+
+-- Flying on the keys, for cruising. They move a bank and a nose angle that it holds on to once they're let go
+local KeyBankRate  = rad(45) -- a second
+local KeyBankLead  = rad(25) -- the bank it holds never runs further ahead of the aircraft than this
+local KeyPitchRate = rad(25) -- a second
+local KeyDetent    = rad(4)  -- coming from further than this, a key stops at level until it's pressed again
+local KeySteep     = rad(70) -- with the nose further up or down than this there's no bank to speak of
+local KeyEase      = 0.25    -- seconds, letting go of pitch holds where the nose is about to stop
+local ClimbGain    = 0.12    -- m/s of climb for each meter off the altitude it holds
+local ClimbMost    = rad(8)  -- but no steeper than this
 local LoadMargin  = 0.8 -- of the weakest wing joint's limit
 local FlapStages  = { [0] = 0, 0.5, 1 } -- up, takeoff and landing, as a share of a flap's travel
 local FlapShare   = 0.5 -- of that on a surface that steers too, or it couldn't go any further down
@@ -688,6 +702,152 @@ local function RemeasureSurfaces(self, SelfTbl, Base, State)
 end
 
 --- Flies the aircraft: mouse aim instructor, keyboard and Wire, throttle. Runs every tick while someone's in the seat
+local function Wrap(Angle) return atan2(math.sin(Angle), math.cos(Angle)) end
+
+-- Roll, pitch and yaw towards a target T in the base frame, flown like a dogfight.
+-- Level is which way is up and Limit how much angle the wing has to turn with
+local function AimErrors(SelfTbl, State, T, Off, Side, Level, Alpha, Limit, Speed)
+	-- Roll the lift towards the target plus one g of up: wings level for small corrections, banked hard for big turns,
+	-- and over the top for a target below. No steeper than the wing can hold up
+	local Flat = sqrt(Level.y * Level.y + Level.z * Level.z)
+	local UpY, UpZ = 0, 1
+
+	if Flat > 0.05 then UpY, UpZ = Level.y / Flat, Level.z / Flat end
+
+	local Above  = (T.y * UpY + T.z * UpZ) / Side
+	local Beside = (T.y * UpZ - T.z * UpY) / Side
+	local Pull = min(Off * TurnPull, TurnPull)
+	local G    = (State.LiftZ or 0) / (State.MassProperties.Real.Mass * 9.81)
+
+	if Alpha > 0.01 and G > 0.2 then
+		local Most = G * max(Limit / Alpha, 1)
+
+		Pull = min(Pull, sqrt(max(Most * Most - 1, 0.04)))
+	end
+
+	-- Somewhere below, the pull down cancels the one g of up and the least bit to the side would throw it from wing to wing.
+	-- So for a target about straight below it makes up its mind: wings level and push if it's close, or over the top
+	local Dive = SelfTbl.FlightDive
+
+	if Above > 0 or abs(Beside) > DiveWide or Dive == "Over" and Off < RollOverTo then
+		Dive = nil
+	elseif not Dive and abs(Beside) < DiveNarrow or Dive == "Push" then
+		Dive = -Above * Off > RollOverFrom and "Over" or "Push"
+	end
+
+	SelfTbl.FlightDive = Dive
+
+	local Lift, Turn = Above * Pull + Flat, Beside * Pull
+
+	if Dive == "Push" then
+		-- There's less lift to turn with while it pushes, and past zero g a bank turns it the other way
+		Lift, Turn = max(Flat, 0.05), Turn * Clamp(G, 0, 1)
+	elseif Dive == "Over" then
+		-- All the way over, the g of up only helps from there
+		Lift = Above * Pull
+	end
+
+	local Tilt, Want = atan2(UpY, UpZ), atan2(-Turn, Lift)
+	local Roll  = Wrap(Want - Tilt)
+	local Pitch = min(-T.z / Side * Off, PushLoad * 9.81 / max(Speed, 30) * 2 * Damping / Natural[2])
+
+	-- It doesn't push while it's still rolling over to pull
+	if Dive == "Over" then Pitch = min(Pitch, 0) end
+
+	-- Once it's on target there's no hurry to get the wings level
+	if abs(Want) < abs(Tilt) then
+		local Most = LevelSlow + math.pi * Clamp((Off - LevelNear) / (LevelFar - LevelNear), 0, 1) + max(abs(Tilt) - LevelBank, 0)
+
+		Roll = Clamp(Roll, -Most, Most)
+	end
+
+	return Roll, Pitch, Clamp(T.y / Side * Off * YawShare, -MaxYawAim, MaxYawAim)
+end
+
+-- Starts out holding what it's doing right now, or wings level if it's close
+local function NewHold(Base)
+	local Level = Base:WorldToLocal(Base:GetPos() + vector_up)
+	local Bank  = atan2(Level.y, Level.z)
+
+	return { Bank = abs(Bank) > KeyDetent and Bank or 0, Nose = asin(Clamp(Base:GetForward().z, -1, 1)) }
+end
+
+-- Flying on the keys. They move the bank and nose angle it holds, and stop at level on the way past.
+-- Gives the errors, the pitch rate while that key's held, and the rates that only come from going round in a turn
+local function HoldAttitude(SelfTbl, Base, Phys, Level, W, Roll, Pitch)
+	local Hold = SelfTbl.FlightHold
+	local Bank = atan2(Level.y, Level.z)
+	local Nose = asin(Clamp(Base:GetForward().z, -1, 1))
+	local Cos  = math.cos(Bank)
+	local Dt   = engine.TickInterval()
+
+	if not Hold then
+		Hold = NewHold(Base)
+		SelfTbl.FlightHold = Hold
+	end
+
+	-- Wire and the ground move it around by themselves, so it picks up from wherever that leaves it
+	if SelfTbl.FlightOnGround then
+		Hold.Bank, Hold.Nose, Hold.Altitude = 0, Nose, nil
+
+		return 0, 0, Pitch, 0, 0
+	end
+
+	-- Bank
+	if Roll and (SelfTbl.FlightWire.Roll or 0) ~= 0 or abs(Nose) > KeySteep then
+		Hold.Bank = Bank
+	elseif not Roll then
+		Hold.BankStop, Hold.BankFrom = nil, nil
+	elseif not Hold.BankStop then
+		Hold.BankFrom = Hold.BankFrom or Hold.Bank
+
+		local Old = Hold.Bank
+		local New = Old + Roll * KeyBankRate * Dt
+
+		if Old * New < 0 and abs(Old) < 1 and abs(Hold.BankFrom) > KeyDetent then
+			New, Hold.BankStop = 0, true
+		else
+			New = Bank + Clamp(Wrap(New - Bank), -KeyBankLead, KeyBankLead)
+		end
+
+		Hold.Bank = Wrap(New)
+	end
+
+	-- Nose
+	local Wired = (SelfTbl.FlightWire.Pitch or 0) ~= 0
+
+	if Pitch then
+		Hold.Altitude = nil
+		Hold.NoseFrom = Hold.NoseFrom or Nose
+
+		Hold.Nose = Nose - W.y * Cos * KeyEase
+
+		if not Wired and abs(Hold.NoseFrom) > KeyDetent and Hold.NoseFrom * Hold.Nose <= 0 and Cos > 0.5 then Hold.NoseStop = true end
+		if Hold.NoseStop then Hold.Nose, Pitch = 0, nil end
+	else
+		Hold.NoseFrom, Hold.NoseStop = nil, nil
+	end
+
+	-- The altitude it was told to keep decides where the nose goes
+	local Vel   = Phys:GetVelocity() * InchToMeter
+	local Speed = max(Vel:Length(), 1)
+	local Path  = asin(Clamp(Vel.z / Speed, -1, 1))
+
+	Hold.Lift = (Hold.Lift or Nose - Path) + (Nose - Path - (Hold.Lift or Nose - Path)) * Dt
+
+	if Hold.Altitude then
+		local Climb = (Hold.Altitude - Base:GetPos().z) * InchToMeter * ClimbGain
+
+		Hold.Nose = Clamp(asin(Clamp(Climb / Speed, -1, 1)), -ClimbMost, ClimbMost) + Hold.Lift
+	end
+
+	-- Going round in a turn rolls and pitches it a little by itself, that's not something to damp
+	local Round = W:Dot(Level)
+	local RollError = abs(Nose) > KeySteep and 0 or Wrap(Hold.Bank - Bank)
+
+	return RollError, -(Hold.Nose - Nose) * Cos / max(Cos * Cos, 0.15), Pitch, Round * Level.x, Round * Level.y
+end
+
 function ENT:ProcessFlight(SelfTbl)
 	local Base  = self:ACF_GetUserVar("Baseplate")
 	local State = IsValid(Base) and Flight.GetState(Base)
@@ -774,11 +934,13 @@ function ENT:ProcessFlight(SelfTbl)
 	-- Errors as a rotation, base frame: +x rolls right, +y pitches down, +z yaws left
 	local Errors = { 0, 0, 0 }
 
-	-- How much the wing may still pull before it stalls or the weakest joint gets close to tearing, as an angle of attack
+	-- How much the wing may still pull, as an angle of attack. The keys stay out of a stall, the mouse goes a bit into one,
+	-- and neither gets close to tearing off the weakest joint
 	local Wing  = SelfTbl.MainWing
 	local Alpha = Wing and Wing.Alpha or 0
 	-- Flaps move it, and only on one side
-	local Limit = Wing and (Wing.StallUp or Wing.StallAngle) * StallMargin or 0
+	local Safe  = Wing and (Wing.StallUp or Wing.StallAngle) * StallMargin or 0
+	local Limit = SelfTbl.FlightMouseAim and Safe / StallMargin * StallPull or Safe
 	local Push  = Wing and (Wing.StallDown or Wing.StallAngle) * StallMargin or 0
 	local Load  = Wing and StructureLoad(SelfTbl.MainWings or State.Aero.Wings) or 0
 
@@ -794,13 +956,19 @@ function ENT:ProcessFlight(SelfTbl)
 
 	SelfTbl.FlightLastAlpha, SelfTbl.FlightAlphaRate = Alpha, AlphaRate
 
-	-- A stall on either side spins it
-	local Stalled = false
+	-- A stall on either side spins it. The mouse goes into one on purpose, so there it has to be a deep one
+	local Stalled, Lost = false, false
+	local Deep = SelfTbl.FlightMouseAim and StallDeep or 1
 
 	for _, Main in ipairs(SelfTbl.MainWings or {}) do
 		local Angle = Main.Alpha
 
-		if Angle and (Angle > (Main.StallUp or Main.StallAngle) or -Angle > (Main.StallDown or Main.StallAngle)) then Stalled = true end
+		if Angle then
+			local Up, Down = Main.StallUp or Main.StallAngle, Main.StallDown or Main.StallAngle
+
+			if Angle > Up or -Angle > Down then Stalled = true end
+			if Angle > Up * Deep or -Angle > Down then Lost = true end
+		end
 	end
 
 	-- 1 stall, 2 overload, for the HUD
@@ -812,7 +980,7 @@ function ENT:ProcessFlight(SelfTbl)
 	local LevelRoll = -atan2(Level.y, Level.z)
 	local Now       = CurTime()
 
-	if Stalled then SelfTbl.FlightStalledAt = Now end
+	if Lost then SelfTbl.FlightStalledAt = Now end
 
 	local Since      = Now - (SelfTbl.FlightStalledAt or -RecoverMost)
 	local Diving     = Manual[2] and Manual[2] > 0 or not Manual[2] and Aim:GetNormalized().z < Base:GetForward().z
@@ -826,46 +994,19 @@ function ENT:ProcessFlight(SelfTbl)
 		-- On its side the target is off to the side too, pushing at that doesn't get the wing flying again
 		if Aiming and (Stalled or abs(LevelRoll) > RecoverBank) then Errors[2] = max(Errors[2], min(Alpha, RecoverPush)) end
 	elseif Aiming and Side > 1e-6 then
-		-- Roll the lift towards the target plus one g of up: wings level for small corrections, banked hard for big turns,
-		-- and over the top for a target far below. No steeper than the wing can hold up
-		local Flat = sqrt(Level.y * Level.y + Level.z * Level.z)
-		local UpY, UpZ = 0, 1
+		Errors[1], Errors[2], Errors[3] = AimErrors(SelfTbl, State, T, Off, Side, Level, Alpha, min(Limit, Safe), Speed)
+	end
 
-		if Flat > 0.05 then UpY, UpZ = Level.y / Flat, Level.z / Flat end
+	-- Or hands on the keys, holding the bank and nose angle they leave it at
+	local Feed, Held = { 0, 0, 0 }, not SelfTbl.FlightMouseAim
 
-		local Above  = (T.y * UpY + T.z * UpZ) / Side
-		local Beside = (T.y * UpZ - T.z * UpY) / Side
-		local Pull = min(Off * TurnPull, TurnPull)
-		local G    = (State.LiftZ or 0) / (Real.Mass * 9.81)
+	if Held then
+		Errors[1], Errors[2], Manual[2], Feed[1], Feed[2] = HoldAttitude(SelfTbl, Base, Phys, Level, W, Manual[1], Manual[2])
 
-		if Wing and Alpha > 0.01 and G > 0.2 then
-			local Most = G * Limit / Alpha
-
-			Pull = min(Pull, sqrt(max(Most * Most - 1, 0.04)))
-		end
-
-		-- Somewhere below, the pull down cancels the one g of up and the least bit to the side would throw it from wing to wing.
-		-- So for a target about straight below it makes up its mind: wings level and push, or over the top if it's far
-		local Dive = SelfTbl.FlightDive
-
-		if Above > 0 or abs(Beside) > DiveWide or Dive == "Over" and Off < RollOverTo then
-			Dive = nil
-		elseif not Dive and abs(Beside) < DiveNarrow or Dive == "Push" then
-			Dive = -Above * Off > RollOverFrom and "Over" or "Push"
-		end
-
-		SelfTbl.FlightDive = Dive
-
-		local Lift, Turn = Above * Pull + Flat, Beside * Pull
-
-		-- There's less lift to turn with while it pushes, and past zero g a bank turns it the other way
-		if Dive == "Push" then Lift, Turn = max(Flat, 0.05), Turn * Clamp(G, 0, 1) end
-
-		local Bank = atan2(UpY, UpZ) + atan2(Turn, Lift)
-
-		Errors[1] = -atan2(math.sin(Bank), math.cos(Bank))
-		Errors[2] = min(-T.z / Side * Off, PushLoad * 9.81 / max(Speed, 30) * 2 * Damping / Natural[2])
-		Errors[3] = Clamp(T.y / Side * Off * YawShare, -MaxYawAim, MaxYawAim)
+		-- Rolling on the wheels is up to the keys themselves
+		if not SelfTbl.FlightOnGround and (SelfTbl.FlightWire.Roll or 0) == 0 then Manual[1] = nil end
+	else
+		SelfTbl.FlightHold = nil
 	end
 
 	-- On the wheels the rudder and the gear turn it together, and the wings stay level
@@ -939,36 +1080,19 @@ function ENT:ProcessFlight(SelfTbl)
 			local Rate = Manual[I] * MaxRate[I]
 
 			-- But the nose comes up gently for takeoff, or it's past the stall before the tail can catch it
-			if I == 2 and SelfTbl.FlightOnGround then Rate = max(Rate, -RotateRate * 2) end
+			if I == 2 and SelfTbl.FlightOnGround then Rate = max(Rate, -RotateRate * 2)
+			elseif I == 2 and Held then Rate = Manual[I] * KeyPitchRate end
 
 			Wanted[I] = (Rate - Rates[I]) * 2 * N
 		else
-			Wanted[I] = N * N * Error - 2 * Damping * N * Rates[I]
+			Wanted[I] = N * N * Error - 2 * Damping * N * (Rates[I] - Feed[I])
 		end
 	end
 
-	-- Hands off the pitch in manual holds the flight path, easing back to level: one g against the climb, and the bank up to a point.
-	-- Lift goes with the wing's angle, so that's the angle it flies to. Let go in a stall and it unstalls
-	if not SelfTbl.FlightMouseAim and not Manual[2] and Wing then
-		local G    = (State.LiftZ or 0) / (Real.Mass * 9.81)
-		local Hold = Alpha
-
-		if G > 0.1 and Alpha > 0.005 then
-			local Climb = Phys:GetVelocity():GetNormalized().z
-			local Bank  = min(abs(rad(Base:GetAngles().r)), MaxBankHold)
-
-			Hold = Alpha * (sqrt(1 - Climb * Climb) - Climb * LevelOff) / math.cos(Bank) / G
-		end
-
-		local N = Pace[2]
-
-		Wanted[2] = N * N * (Alpha - Clamp(Hold, -Push, Limit)) + 2 * Damping * N * AlphaRate
-	end
-
-	-- The instructor won't pull the wings off or stall them, the keys and Wire can.
+	-- Nothing pulls the wings off, other than Wire and the keys taking over from the mouse.
 	-- Lift goes with the wing's angle, so it flies the angle up to the limit and no further. Nose up is negative
 	-- Except pushing out of a stall, that shouldn't end in one on the other side
-	if (not Manual[2] or Recovering) and Wing then
+	if (not Manual[2] or Recovering or Held and not SelfTbl.FlightOnGround and (SelfTbl.FlightWire.Pitch or 0) == 0) and Wing then
 		local N = Pace[2]
 		local Lead = 2 * Damping * N * AlphaRate
 
@@ -1047,7 +1171,7 @@ function ENT:ProcessFlight(SelfTbl)
 	end
 
 	-- Ailerons only dig a stalled wing in deeper, leave them be until it flies again
-	if Stalled and not Manual[1] then Mx = 0 end
+	if Lost and not Manual[1] then Mx = 0 end
 
 	-- A surface's bite grows with the speed, a rotor head tilts its thrust, which was measured as the aircraft's weight,
 	-- and a puffer has as much as its engines can spare right now
@@ -1145,6 +1269,17 @@ function ENT:ProcessFlightReadouts(SelfTbl)
 	RecacheBindNW(self, SelfTbl, "AHS_AoA", math.Round(Alpha), self.SetNWInt)
 	RecacheBindNW(self, SelfTbl, "AHS_Throttle", math.Round(SelfTbl.FlightThrottle), self.SetNWInt)
 	RecacheBindNW(self, SelfTbl, "AHS_MouseAim", SelfTbl.FlightMouseAim, self.SetNWBool)
+
+	local Hold = not SelfTbl.FlightHeli and not SelfTbl.FlightOnGround and SelfTbl.FlightHold or nil
+	local Keep = Hold and Hold.Altitude and (Hold.Altitude - (Base.SpawnHeight or 0)) * InchToMeter
+
+	if Keep and self:GetAltitudeUnit() == 1 then Keep = Keep * MeterToFoot end
+
+	RecacheBindNW(self, SelfTbl, "AHS_Holding", Hold and true or false, self.SetNWBool)
+	RecacheBindNW(self, SelfTbl, "AHS_HoldBank", Hold and math.Round(deg(Hold.Bank)) or 0, self.SetNWInt)
+	RecacheBindNW(self, SelfTbl, "AHS_HoldNose", Hold and math.Round(deg(Hold.Nose)) or 0, self.SetNWInt)
+	RecacheBindNW(self, SelfTbl, "AHS_HoldAltitude", Keep and math.Round(Keep) or -99999, self.SetNWInt)
+
 	RecacheBindNW(self, SelfTbl, "AHS_Warn", SelfTbl.FlightWarn or 0, self.SetNWInt)
 	RecacheBindNW(self, SelfTbl, "AHS_LandingGear", SelfTbl.FlightGearState or -1, self.SetNWInt)
 	RecacheBindNW(self, SelfTbl, "AHS_Flaps", SelfTbl.FlightHasFlaps and not SelfTbl.FlightHeli and SelfTbl.FlightFlaps or -1, self.SetNWInt)
@@ -1164,6 +1299,25 @@ ENT.AddBindHandler("FlightMode", function(_, SelfTbl)
 	if not SelfTbl.Flying then return end
 
 	SelfTbl.FlightMouseAim = not SelfTbl.FlightMouseAim
+end)
+
+-- Keeps the altitude it's at until the nose gets moved by hand. That's flying on the keys, so the mouse lets go
+ENT.AddBindHandler("AltitudeHold", function(Entity, SelfTbl)
+	if not SelfTbl.Flying or SelfTbl.FlightHeli or SelfTbl.FlightOnGround then return end
+
+	local Hold = SelfTbl.FlightHold
+
+	if Hold and Hold.Altitude then
+		Hold.Altitude = nil
+		return
+	end
+
+	local Base = Entity:ACF_GetUserVar("Baseplate")
+	if not IsValid(Base) then return end
+
+	SelfTbl.FlightMouseAim = false
+	SelfTbl.FlightHold = Hold or NewHold(Base)
+	SelfTbl.FlightHold.Altitude = Base:GetPos().z
 end)
 
 ENT.AddBindHandler("Flaps", function(_, SelfTbl)

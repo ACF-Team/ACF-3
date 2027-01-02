@@ -37,7 +37,8 @@ ACF.ControllerBinds = {
 	{ ID = "PitchUp",          Label = "Pitch Up (aircraft)",      Default = { KEY_S } },
 	{ ID = "PitchDown",        Label = "Pitch Down (aircraft)",    Default = { KEY_W } },
 	{ ID = "FreeLook",         Label = "Free Look (aircraft)",     Default = { KEY_LALT } },
-	{ ID = "FlightMode",       Label = "Toggle Mouse Aim (aircraft)", Default = { KEY_V } },
+	{ ID = "FlightMode",       Label = "Mouse Combat / Key Cruise (aircraft)", Default = { KEY_V } },
+	{ ID = "AltitudeHold",     Label = "Altitude Hold (aircraft)", Default = { KEY_LALT, KEY_B }, Networked = true },
 	{ ID = "LandingGear",      Label = "Raise / Lower Gear (aircraft)", Default = { KEY_G } },
 	{ ID = "Flaps",            Label = "Flaps Up / Takeoff / Landing (aircraft)", Default = { KEY_LALT, KEY_F } },
 	{ ID = "NextWeapon",       Label = "Next Weapon (aircraft)",   Default = { KEY_B }, Clientside = true },
@@ -51,6 +52,7 @@ ACF.ControllerBinds = {
 ACF.CONTROLLER_BIND_INDEX_BITS = 6
 assert(#ACF.ControllerBinds <= 2 ^ ACF.CONTROLLER_BIND_INDEX_BITS - 1, "ACF.ControllerBinds has outgrown its networked index bit width")
 
+-- Networked ones are only toggles and get sent by themselves, there are more actions than the usercmd has room for.
 -- Held actions ride in the usercmd's MouseX, then MouseY once those 13 bits are full, tagged to tell them apart from real mouse movement
 local CMD_TAG         = 0x4000
 local CMD_TAG_MASK    = 0xE000
@@ -62,7 +64,7 @@ local CmdBinds = {}
 for Index, Bind in ipairs(ACF.ControllerBinds) do
 	Bind.Index = Index
 
-	if not Bind.Clientside then
+	if not Bind.Clientside and not Bind.Networked then
 		local Slot = #CmdBinds
 
 		Bind.Channel = Slot < CMD_CHANNEL_BITS and 1 or 2
@@ -129,10 +131,8 @@ if SERVER then
 		end
 	end)
 
-	-- Singleplayer only
+	-- Every action in singleplayer, only the networked ones otherwise
 	net.Receive("ACF_Controller_Action", function(_, ply)
-		if not game.SinglePlayer() then return end
-
 		local EntIndex = net.ReadUInt(MAX_EDICT_BITS)
 		local Index = net.ReadUInt(ACF.CONTROLLER_BIND_INDEX_BITS)
 		local Down = net.ReadBool()
@@ -142,7 +142,7 @@ if SERVER then
 		if Entity.Driver ~= ply then return end
 
 		local Bind = ACF.ControllerBinds[Index]
-		if not Bind then return end
+		if not Bind or not game.SinglePlayer() and not Bind.Networked then return end
 
 		SetAction(Entity, Entity:GetTable(), Bind, Down)
 	end)
@@ -243,8 +243,8 @@ if CLIENT then
 
 					if Bind.Clientside then
 						hook.Run("ACF_ControllerBindChanged", Bind.ID, Down)
-					elseif game.SinglePlayer() then
-						net.Start("ACF_Controller_Action", true)
+					elseif game.SinglePlayer() or Bind.Networked then
+						net.Start("ACF_Controller_Action", game.SinglePlayer())
 						net.WriteUInt(State.MyController:EntIndex(), MAX_EDICT_BITS)
 						net.WriteUInt(Bind.Index, ACF.CONTROLLER_BIND_INDEX_BITS)
 						net.WriteBool(Down)
