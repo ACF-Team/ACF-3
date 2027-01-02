@@ -1137,7 +1137,8 @@ function ENT:ProcessFlightReadouts(SelfTbl)
 	RecacheBindOutput(self, SelfTbl, "AoA", Alpha)
 	RecacheBindOutput(self, SelfTbl, "Throttle", SelfTbl.FlightThrottle)
 
-	RecacheBindNW(self, SelfTbl, "AHS_IAS", math.Round(Speed * Unit), self.SetNWInt)
+	-- In the map's own scale, for navigating. Mach and the Wire output stay what the aircraft flies at
+	RecacheBindNW(self, SelfTbl, "AHS_IAS", math.Round(Speed * Unit * Flight.GetMapScale()), self.SetNWInt)
 	RecacheBindNW(self, SelfTbl, "AHS_Alt", math.Round(Altitude), self.SetNWInt)
 	RecacheBindNW(self, SelfTbl, "AHS_Mach", math.Round(Speed / SoundSpeed, 2), self.SetNWFloat)
 	RecacheBindNW(self, SelfTbl, "AHS_VS", math.Round(Climb, 1), self.SetNWFloat)

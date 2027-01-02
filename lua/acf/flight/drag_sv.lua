@@ -33,6 +33,11 @@ function Flight.GetAirDensity(Pos)
 	return Flight.AirDensity * math.Clamp((Lookup(Pos) or 2) / 2, 0.001, 1.5) -- 2 is what physenv has by default
 end
 
+--- How fast something really gets across the map, against its speed at ACF's 12 units to a foot. GMX maps have 16
+function Flight.GetMapScale()
+	return gmx and gmx.GetAirDensityAtPos and 12 / 16 or 1
+end
+
 local sqrt, abs, min, max, log10 = math.sqrt, math.abs, math.min, math.max, math.log10
 
 --- Turbulent flat plate skin friction for a speed (m/s) and length (m).
