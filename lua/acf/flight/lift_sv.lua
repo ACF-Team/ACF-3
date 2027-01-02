@@ -251,11 +251,23 @@ end
 function Flight.BreakJoint(State, Wing, Joint)
 	local Base = State.Base
 	local Ents = {}
+	local Whole = {}
+
+	-- A control rod goes along if all that's on it does
+	for _, P in ipairs(Wing.Panels) do
+		if P.Rod then Whole[P.Rod] = (Whole[P.Rod] or 0) + 1 end
+	end
+
+	for _, PI in ipairs(Joint.Outboard) do
+		local P = Wing.Panels[PI]
+		if P.Rod then Whole[P.Rod] = Whole[P.Rod] - 1 end
+	end
 
 	for _, PI in ipairs(Joint.Outboard) do
 		local P = Wing.Panels[PI]
 		P.Broken = true
-		Ents[P.Ent] = true
+
+		if P.Rod and Whole[P.Rod] == 0 and IsValid(P.Rod) then Flight.SnapRod(State, P.Rod) else Ents[P.Ent] = true end
 	end
 
 	Joint.Broken = true
@@ -333,6 +345,22 @@ local function NoteSurfaces(Surfaces, Wing, Flaps, Lifting, Alpha, Mach, Boost, 
 			local Push    = Q * (CL - Without)
 
 			Surfaces[F.Ent] = (Surfaces[F.Ent] or Vector()) + Vector(Wing.Nx * Push, Wing.Ny * Push, Wing.Nz * Push)
+		end
+	end
+end
+
+-- Adds what a strip's surfaces bend and twist their control rods by, for the next time those look
+local function LoadRods(Flaps, Lifting, Normal, Press, CL, Aft)
+	for _, F in ipairs(Flaps) do
+		local Rod = F.IsRod and F.Ent
+		local L   = Lifting[F.PI]
+
+		if Rod and L > 0 and IsValid(Rod) then
+			local Push, Bend, Twist = Flight.RodStripLoad(F, Normal, Press * L, CL, (DeflectionOf(Rod) or 0) * F.Sign, Aft)
+
+			Rod.Bend[F.Side] = Rod.Bend[F.Side] + Bend
+			Rod.Push  = Rod.Push + Push * F.Sign
+			Rod.Twist = Rod.Twist + Twist * F.Sign
 		end
 	end
 end
@@ -431,6 +459,9 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 						local M = Flat[K + 6] * (Q * FlapCm + FN * Aft)
 						Tx, Ty, Tz = Tx + M * W.Sx, Ty + M * W.Sy, Tz + M * W.Sz
 					end
+
+					-- What its control rods have to hold
+					if Flaps and W.HasRods and not Measuring then LoadRods(Flaps, Lifting, FN, HalfRho * V2, CL, Aft) end
 
 					if Near then
 						local Push = abs(FN)

@@ -7,12 +7,14 @@ local Flight = ACF.Flight
 
 local InchToMeter = 0.0254
 local MaxThinness = 0.25 -- thickness against chord and span
+local RodThinness = 0.7  -- against the chord, for what hangs on a control rod
 local MinArea     = 31   -- in^2, about 0.02 m^2
 local FacingFlow  = 0.8  -- normals closer than this to the flight direction are bulkheads, not wings
 local Parallel    = math.cos(math.rad(5))
 local Touching    = 1    -- inches
 local EndReach    = 2    -- inches, panels ending this close to a wing's end count as being at it
 local CenterReach = 6   -- inches, a wing crossing the middle by less than this is on one side
+local LeastTurn   = 0.5  -- how well a control rod has to line up with the span to steer a wing
 local StripLength = 0.5  -- meters
 local MaxStrips   = 8
 local Slender     = 2    -- a baseplate this many times longer than it's wide is a fuselage floor, not part of a wing
@@ -233,7 +235,8 @@ local function MakePanel(C)
 	local N0, N1 = Project(T, NT, Nx, Ny, Nz)
 	local Chord, Span, Thick = C1 - C0, S1 - S0, N1 - N0
 
-	if Chord <= 0 or Span <= 0 or Thick > MaxThinness * Chord or Thick > MaxThinness * Span then return end
+	-- The back of a wing cut off for a control rod is thick for how short it is
+	if Chord <= 0 or Span <= 0 or Thick > (C.Rod and RodThinness or MaxThinness) * Chord or Thick > MaxThinness * Span then return end
 
 	-- How much of the broad faces the air reaches, and whether the span ends are buried in something
 	local Face, FaceExp, EndLo, EndLoExp, EndHi, EndHiExp = 0, 0, 0, 0, 0, 0
@@ -376,7 +379,8 @@ local function MakePanel(C)
 		BuriedLo = EndLo > 0 and EndLoExp / EndLo < 0.5,
 		BuriedHi = EndHi > 0 and EndHiExp / EndHi < 0.5,
 		Yield = YieldStrength * 1e6, HollowDepth = HollowDepth,
-		IsControl = IsValid(C.Ent) and C.Ent.ACF_ControlSurface or false,
+		IsControl = C.Rod and true or IsValid(C.Ent) and C.Ent.ACF_ControlSurface or false,
+		Rod = C.Rod,
 		Camber = Camber,
 		-- Thin airfoil theory, a NACA 4412 comes out near its real -4 degrees
 		ZeroLift = Tilt + 2 * Camber,
@@ -470,6 +474,26 @@ local function ControlSign(Ent, Base, Nx, Ny, Nz, Cx, Cy, Cz)
 	return SignN * SignC
 end
 
+-- How a control rod sits in a wing: +1 when turning it up in its own count moves the trailing edge down, and how well it lines up with the span.
+-- Then where it crosses the wing in inches, how far the hinge moves forward along the span, and how far it reaches
+local function RodAxes(Rod, Base, Nx, Ny, Nz, Cx, Cy, Cz, Sx, Sy, Sz)
+	if not IsValid(Rod) or not IsValid(Base) then return {} end
+
+	local Pos, Axis = Flight.GetRodAxis(Rod, Base)
+	local Ax, Ay, Az = Axis.x, Axis.y, Axis.z
+	local Turn  = Dot(Ay * Cz - Az * Cy, Az * Cx - Ax * Cz, Ax * Cy - Ay * Cx, Nx, Ny, Nz)
+	local Along = Dot(Ax, Ay, Az, Sx, Sy, Sz)
+
+	if abs(Turn) < LeastTurn then return {} end
+
+	return {
+		Sign  = Turn > 0 and 1 or -1, Bite = abs(Turn),
+		S     = Dot(Pos.x, Pos.y, Pos.z, Sx, Sy, Sz), C = Dot(Pos.x, Pos.y, Pos.z, Cx, Cy, Cz),
+		Slope = abs(Along) > 0.1 and Dot(Ax, Ay, Az, Cx, Cy, Cz) / Along or 0,
+		Half  = Rod:ACF_GetUserVar("Length") * 0.5 * abs(Along),
+	}
+end
+
 local function BuildWing(Panels, Real, Base, Index, HalfSpan)
 	-- Area weighted normal, then axes from it
 	local Nx, Ny, Nz, Area = 0, 0, 0, 0
@@ -486,11 +510,20 @@ local function BuildWing(Panels, Real, Base, Index, HalfSpan)
 	local S0, S1 = math.huge, -math.huge
 	local Lo, Hi = nil, nil
 	local AllControls = true
+	local Axes = {}
 
 	for _, P in ipairs(Panels) do
 		local Ent = P.Ent
 
-		if IsValid(Ent) and Ent.ACF_ControlSurface then
+		-- Turning about something else than the span does nothing for the lift, like a swing wing on a rod
+		local Rod = P.Rod
+		if Rod and not Axes[Rod] then Axes[Rod] = RodAxes(Rod, Base, Nx, Ny, Nz, Cx, Cy, Cz, Sx, Sy, Sz) end
+
+		if Rod then
+			P.Control = Axes[Rod].Sign
+
+			if not P.Control then AllControls = false end
+		elseif IsValid(Ent) and Ent.ACF_ControlSurface then
 			P.Control = ControlSign(Ent, Base, Nx, Ny, Nz, Cx, Cy, Cz)
 		else
 			AllControls = false
@@ -550,6 +583,7 @@ local function BuildWing(Panels, Real, Base, Index, HalfSpan)
 	local Width  = (S1 - S0) / Count
 	local Strips = {}
 	local RatioSum, RatioArea = 0, 0
+	local HasRods = nil
 
 	-- Where a panel crosses a strip: how much of the strip, and the panel's trailing and leading edge in the middle of that
 	local function Cross(P, A, B)
@@ -578,7 +612,7 @@ local function BuildWing(Panels, Real, Base, Index, HalfSpan)
 		local SArea, SN, SZero = 0, 0, 0
 		local Low, High = math.huge, -math.huge
 		local Front, Rear = -math.huge, math.huge
-		local Shares, Controls = {}, {}
+		local Shares, Controls, OnRods = {}, {}, {}
 
 		Pause()
 
@@ -600,7 +634,23 @@ local function BuildWing(Panels, Real, Base, Index, HalfSpan)
 				Front, Rear = max(Front, Box + Lead), min(Rear, Box + Back)
 				Low, High   = min(Low, P.WN - P.Thick * 0.5), max(High, P.WN + P.Thick * 0.5)
 
-				if P.Control then Controls[#Controls + 1] = { PI, Overlap / (B - A), Lead - Back } end
+				if P.Control and P.Rod then
+					-- All of a rod's props in a strip are one surface, a top and bottom skin don't steer twice
+					local R = OnRods[P.Rod]
+
+					if not R then
+						R = { PI = PI, Most = 0, Area = 0, From = B, To = A, Front = -math.huge, Rear = math.huge }
+						OnRods[P.Rod] = R
+					end
+
+					if Share > R.Most then R.PI, R.Most = PI, Share end
+
+					R.Area = R.Area + Share
+					R.From, R.To = min(R.From, max(A, P.WS0)), max(R.To, min(B, P.WS1))
+					R.Front, R.Rear = max(R.Front, Box + Lead), min(R.Rear, Box + Back)
+				elseif P.Control then
+					Controls[#Controls + 1] = { PI, Overlap / (B - A), Lead - Back }
+				end
 			end
 		end
 
@@ -624,6 +674,29 @@ local function BuildWing(Panels, Real, Base, Index, HalfSpan)
 					PI = Control[1], Ent = P.Ent, Sign = P.Control, Frac = Control[2],
 					Tau = Tau, CmK = CmK, CDK = CDK, Moving = E > 0.9,
 				}
+			end
+
+			for Rod, R in pairs(OnRods) do
+				local At    = Axes[Rod]
+				local Width = R.Front - R.Rear
+				local E     = min(Width / Chord, 1)
+				local Moves = E > 0.9
+
+				-- One along the front or the middle of the wing doesn't steer it
+				if Moves or R.Rear - Rear < 0.1 * Chord then
+					local Tau, CmK, CDK = FlapFactors(E)
+					local Hinge = At.C + (SS - At.S) * At.Slope
+					local Out   = SS - At.S
+
+					HasRods = true
+					Flaps   = Flaps or {}
+					Flaps[#Flaps + 1] = {
+						PI = R.PI, Ent = Rod, Sign = At.Sign, Frac = min((R.To - R.From) / (B - A), 1),
+						Tau = Tau * At.Bite, CmK = CmK * At.Bite, CDK = CDK, Moving = Moves, IsRod = true,
+						Area = R.Area * InchToMeter * InchToMeter, RodChord = Width * InchToMeter, StripChord = Chord * InchToMeter,
+						Arm  = (CC - Hinge) * InchToMeter, Hang = max(abs(Out) - At.Half, 0) * InchToMeter, Side = Out > 0 and 1 or 2,
+					}
+				end
 			end
 
 			Strips[#Strips + 1] = {
@@ -764,6 +837,7 @@ local function BuildWing(Panels, Real, Base, Index, HalfSpan)
 		Slope = Slope, MaxCL = MaxCL, StallAngle = MaxCL / Slope,
 		Carry = Carry, WingShare = WingShare,
 		CenterX = 0,
+		HasRods = HasRods,
 		Upstream = {},
 	}
 end
@@ -779,7 +853,8 @@ function Flight.BakeLifting(Convexes, Real, Base, OverBudget, Yield)
 		if OverBudget() then Yield() end
 
 		-- Most parts can't lift, and one kept from the last bake still won't
-		local P = not C.NoPanel and not (IsValid(C.Ent) and C.Ent.ACF_NoLift) and MakePanel(C)
+		-- and airbrakes work theirs out themselves
+		local P = not C.NoPanel and not (IsValid(C.Ent) and C.Ent.ACF_NoLift) and not (IsValid(C.Rod) and C.Rod.IsAirbrake) and MakePanel(C)
 
 		if not P then
 			C.NoPanel = true

@@ -97,7 +97,7 @@ function Flight.Watch(State)
 end
 
 -- Parts that only hold it back. Everything else that pushes counts as thrust
-local DragParts = { acf_landing_gear = true, acf_control_surface = true }
+local DragParts = { acf_landing_gear = true, acf_control_surface = true, acf_control_rod = true }
 
 -- What has pushed it so far this tick, without the ground
 local function GetPushes(State)

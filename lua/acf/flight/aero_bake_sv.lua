@@ -436,11 +436,20 @@ local function Bake(State, Last)
 	-- Bodies can change while this is yielding, so walk a copy
 	-- Where they all are gets read in one go, or a wing that's sweeping would be further round on one side than the other
 	local Ents, Poses = {}, {}
+	local Rods = {}
 
 	for Ent, Entry in pairs(State.Bodies) do
 		if IsValid(Ent) and IsValid(Base) then
 			Ents[#Ents + 1] = Ent
-			Poses[Ent] = { Base:WorldToLocal(Ent:GetPos()), Ent == Base and angle_zero or Base:WorldToLocalAngles(Ent:GetAngles()) }
+
+			if Ent == Base then
+				Poses[Ent] = { vector_origin, angle_zero }
+			else
+				-- Control rods at neutral
+				local Pos, Ang = Flight.GetNeutralPose(Ent)
+
+				Poses[Ent] = { Base:WorldToLocal(Pos), Base:WorldToLocalAngles(Ang) }
+			end
 
 			-- The mass side compares against this before asking for another bake
 			Entry.AeroX, Entry.AeroY, Entry.AeroZ = Entry.X / InchToMeter, Entry.Y / InchToMeter, Entry.Z / InchToMeter
@@ -463,6 +472,9 @@ local function Bake(State, Last)
 
 			local Pos, Ang = Poses[Ent][1], Poses[Ent][2]
 			local F, R, U = Ang:Forward(), Ang:Right(), Ang:Up()
+			local Rod = Flight.GetRod(Ent)
+
+			if Rod then Rods[Rod] = true end
 
 			for _, Convex in ipairs(Mesh.Convexes) do
 				if OverBudget() then Yield() end
@@ -479,7 +491,7 @@ local function Bake(State, Last)
 					TotalArea = TotalArea + Old.Area
 				elseif Convex.Tris and #Convex.Tris > 0 then
 					local C = BuildConvex(Convex, Pos.x, Pos.y, Pos.z, F.x, F.y, F.z, -R.x, -R.y, -R.z, U.x, U.y, U.z)
-					C.Source, C.Ent = Convex, Ent
+					C.Source, C.Ent, C.Rod = Convex, Ent, Rod
 					Convexes[#Convexes + 1], Built[Convex] = C, C
 
 					MinX, MinY, MinZ = min(MinX, C.MinX), min(MinY, C.MinY), min(MinZ, C.MinZ)
@@ -577,9 +589,24 @@ local function Bake(State, Last)
 
 	-- Wings need exposure too, and decide which faces the drag leaves alone
 	local MP    = State.MassProperties
+
+	for Rod in pairs(Rods) do
+		if IsValid(Rod) and IsValid(Base) then Flight.FaceRod(Rod, Base) end
+	end
+
 	local Wings = Flight.BakeLifting(Convexes, MP and MP.Real, Base, OverBudget, Yield)
 
 	Flight.BakeWash(State, Wings)
+
+	for Rod in pairs(Rods) do
+		if MP and IsValid(Rod) then
+			if Rod.IsAirbrake then
+				Flight.MeasureAirbrake(Rod, Base, MP.Real, function() if OverBudget() then Yield() end end)
+			else
+				Rod.Plate = nil
+			end
+		end
+	end
 
 	-- Bin it, remembering what each convex put where
 	local Aero = { Sums = {}, Bins = {}, ByConvex = {}, Wetted = 0, Wings = Wings, Lifters = {}, Built = Built, Poses = Poses }

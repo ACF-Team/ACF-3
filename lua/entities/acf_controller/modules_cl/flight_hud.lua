@@ -227,6 +227,8 @@ return function(State)
 		local Flaps = FlapStates[Controller:GetNWInt("AHS_Flaps", -1)]
 		if Flaps then DrawText("FLAPS " .. Flaps, Font, Right, y + 156 * Scale, Col, TEXT_ALIGN_LEFT) end
 
+		if Controller:GetNWBool("AHS_Airbrake") then DrawText("AIRBRAKE", Font, Right, y + 174 * Scale, Col, TEXT_ALIGN_LEFT) end
+
 		-- Where the instructor flies to
 		if Controller:GetNWBool("AHS_MouseAim", true) then
 			DrawCircle(x, y, 8 * Scale, Col)

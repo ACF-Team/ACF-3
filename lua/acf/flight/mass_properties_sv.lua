@@ -34,10 +34,12 @@ local function Classify(Ent)
 end
 
 local function ReadPose(Base, Ent, Entry)
-	local Pos = Base:WorldToLocal(Ent:LocalToWorld(Entry.MC))
-	local Ang = Ent == Base and angle_zero or Base:WorldToLocalAngles(Ent:GetAngles())
+	if Ent == Base then return Base:WorldToLocal(Ent:LocalToWorld(Entry.MC)), angle_zero end
 
-	return Pos, Ang
+	-- What's on a control rod counts as if it never turned
+	local Pos, Ang = Flight.GetNeutralPose(Ent)
+
+	return Base:WorldToLocal(LocalToWorld(Entry.MC, angle_zero, Pos, Ang)), Base:WorldToLocalAngles(Ang)
 end
 
 -- Position and own inertia in the baseplate frame (meters, kg m^2)

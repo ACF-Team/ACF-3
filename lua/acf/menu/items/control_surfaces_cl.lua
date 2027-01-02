@@ -2,10 +2,10 @@ local ACF = ACF
 
 ACF.Menu.RegisterPage({
 	ID       = "acf_control_surface",
-	Category = "#acf.menu.aviation",
+	Category = "#acf.menu.fun",
 	Name     = "#acf.menu.control_surfaces",
 	Icon     = "shape_rotate_clockwise",
-	Order    = 1,
+	Order    = 2,
 
 	Contexts = { Surface = "acf_control_surface" },
 
@@ -17,6 +17,7 @@ ACF.Menu.RegisterPage({
 		local Surface = Contexts.Surface
 
 		Menu:AddTitle("#acf.menu.control_surfaces.settings")
+		Menu:AddLabel("#acf.menu.control_surfaces.old")
 		Menu:AddLabel("#acf.menu.control_surfaces.desc")
 		Menu:AddPresets(Surface)
 

@@ -352,7 +352,7 @@ end
 -- Engines and gearboxes of the whole aircraft, its propellers can be on any of them
 local function FindPowerplant(Controller, Base)
 	local Con = Base:CFW_GetContraption()
-	local Engines, Gearboxes, Rockets, Burners, Gears = {}, {}, {}, {}, {}
+	local Engines, Gearboxes, Rockets, Burners, Gears, Airbrakes = {}, {}, {}, {}, {}, {}
 
 	for Ent in pairs(Con and Con.ents or {}) do
 		if IsValid(Ent) then
@@ -362,12 +362,14 @@ local function FindPowerplant(Controller, Base)
 			elseif Class == "acf_gearbox" then Gearboxes[Ent] = true
 			elseif Class == "acf_rocket_engine" then Rockets[Ent] = true
 			elseif Class == "acf_burner" then Burners[Ent] = true
-			elseif Class == "acf_landing_gear" then Gears[Ent] = true end
+			elseif Class == "acf_landing_gear" then Gears[Ent] = true
+			elseif Class == "acf_control_rod" and Ent.IsAirbrake then Airbrakes[Ent] = true end
 		end
 	end
 
 	Controller.FlightEngines, Controller.FlightGearboxes, Controller.FlightRockets = Engines, Gearboxes, Rockets
 	Controller.FlightBurners, Controller.FlightGears = Burners, Gears
+	Controller.FlightAirbrakes = Airbrakes
 	Controller:FindRotors(Base)
 end
 
@@ -392,7 +394,18 @@ local function ManualAxis(SelfTbl, Neg, Pos, WireName, WireSign)
 	if Key ~= 0 then return Key end
 end
 
+-- Ones on their Deflection input are left to that
+local function UpdateAirbrakes(SelfTbl)
+	local Open = SelfTbl.FlightAirbrake or false
+
+	for Rod in pairs(SelfTbl.FlightAirbrakes or {}) do
+		if IsValid(Rod) and Rod.IsAirbrake and not Rod:IsDeflectionHeld() then Rod:SetAirbrake(Open) end
+	end
+end
+
 local function UpdateThrottle(SelfTbl)
+	UpdateAirbrakes(SelfTbl)
+
 	local Wired = SelfTbl.FlightWire.Throttle
 	local Throttle = SelfTbl.FlightThrottle
 
@@ -1149,6 +1162,8 @@ function ENT:ProcessFlightReadouts(SelfTbl)
 	RecacheBindNW(self, SelfTbl, "AHS_LandingGear", SelfTbl.FlightGearState or -1, self.SetNWInt)
 	RecacheBindNW(self, SelfTbl, "AHS_Flaps", SelfTbl.FlightHasFlaps and not SelfTbl.FlightHeli and SelfTbl.FlightFlaps or -1, self.SetNWInt)
 
+	RecacheBindNW(self, SelfTbl, "AHS_Airbrake", SelfTbl.FlightAirbrake and next(SelfTbl.FlightAirbrakes or {}) and true or false, self.SetNWBool)
+
 	-- Blackout follows the hardest pushed living pilot, drones have none
 	local Con, PilotG = Base:CFW_GetContraption(), 0
 
@@ -1170,6 +1185,12 @@ ENT.AddBindHandler("Flaps", function(_, SelfTbl)
 	if not SelfTbl.Flying or SelfTbl.FlightHeli or not SelfTbl.FlightHasFlaps then return end
 
 	SelfTbl.FlightFlaps = (SelfTbl.FlightFlaps + 1) % 3
+end)
+
+ENT.AddBindHandler("Airbrake", function(_, SelfTbl)
+	if not SelfTbl.Flying or not next(SelfTbl.FlightAirbrakes or {}) then return end
+
+	SelfTbl.FlightAirbrake = not SelfTbl.FlightAirbrake
 end)
 
 -- Raises it if it's down, lowers it otherwise. Won't raise with weight on the wheels
