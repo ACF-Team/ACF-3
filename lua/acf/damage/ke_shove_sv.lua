@@ -15,6 +15,9 @@ function ACF.KEShove(Target, Pos, Vec, KE)
 		Ancestor = Target
 	end
 
+	-- Only a light baseplate is there for the physics on an aircraft, pushing that would throw all of it around
+	if ACF.Flight.Shove(Ancestor, Pos, Vec, KE) then return end
+
 	local Phys = Ancestor:GetPhysicsObject()
 
 	if IsValid(Phys) then
