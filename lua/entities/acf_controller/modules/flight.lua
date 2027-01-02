@@ -14,17 +14,16 @@ local TestAngle    = rad(5)
 local TestRate     = 0.3         -- rad/s
 local ThrottleRate = 50          -- percent per second while the key is held
 
-
 -- Mouse aim. The elevator and rudder always take the nose straight at the target, and the wings bank with how far off it is,
 -- all of it in one go without anything switching over. So the same move of the mouse always does the same
 local AimPitch   = 1.8      -- how hard the elevator goes after the target
-local AimYaw     = 2      -- and the rudder
+local AimYaw     = 2        -- and the rudder
 local AimYawMost = rad(10)  -- the rudder doesn't ask for more than this
 local AimYawNear = rad(3)   -- it does all of it this close
 local AimYawFar  = rad(18)  -- and fades out to here, that's for the wing to turn
-local BankLoad   = 30        -- g the lift leans over with, per radian off the target
+local BankLoad   = 30       -- g the lift leans over with, per radian off the target
 local BankDown   = rad(36)  -- less than all of that downwards until the target's this far off. So from 10 degrees straight below it goes over the top, and pushes for less
-local BankSoft   = rad(1.5)   -- much less of it close to the target, so those stay with the wings about level
+local BankSoft   = rad(1.5) -- much less of it close to the target, so those stay with the wings about level
 local BankMost   = 5        -- g, never leans over with more than this
 local BankSlip   = 5        -- g per radian of sideslip, so it ends up flying where the nose got put by the rudder
 local BankEase   = 0.4      -- with less lift than this to go by, there's no up to roll to and it takes it easy
@@ -32,7 +31,7 @@ local LevelMost  = rad(22)  -- it rolls level like it's only this far off, rolli
 local PushLoad   = 3        -- g it pushes off at most, so about two negative from level flight
 local PullFrom   = 0.3      -- far off it rolls in before it pulls: nothing with the lift this far off the way it's going, as a cosine
 local PullFull   = 0.9      -- and all of it from here
-local HoldSlip   = 0.7        -- how much of the roll from that the ailerons hold against
+local HoldSlip   = 0.7      -- how much of the roll from that the ailerons hold against
 local NoseError  = rad(6)   -- how far off the rudder plans for, instead of the 20 degrees further down
 
 -- How hard each axis is pulled onto the target (rad/s) and how damped, roll pitch yaw
