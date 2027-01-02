@@ -42,13 +42,16 @@ local GroundTurn  = 7       -- m/s^2 sideways, turning harder than this on the w
 local AimSteerFrom = 15     -- m/s, mouse aim steers on the wheels from here up, half as hard as the keys. Slower, it's only looking around
 local AimSteerMost = rad(45) -- and not to a target further off the nose than this
 local RotateRate  = rad(5) -- lifting the nose faster than this for takeoff it stops working against the wheels, they let go all at once
+local PullFrom     = 0.7        -- it rolls into a turn before it pulls: nothing with the lift this far off the way it's going, as a cosine
+local PullFull     = 0.95         -- and all of it from here
 local LevelSlow    = rad(6)      -- on target it levels the wings like it's only this far off, so slowly
 local LevelNear    = rad(3)      -- on target is this close
 local LevelFar     = rad(8)      -- and further off than this it rolls as quick as it can
 local LevelBank    = rad(45)     -- banked steeper than this the wing isn't holding it up, so down to here it's quick too
 local StallMargin = 0.9 -- of the main wing's stall angle
-local StallPull   = 1.15 -- the mouse may pull this far into a stall
+local StallPull   = 0.97 -- the mouse pulls right up to it. Any further and one wing lets go first, which throws it into a roll
 local StallDeep   = 1.3  -- and past this it's dropped out of hand, so it gets it flying again first
+local StallHeld   = 0.25 -- if it's there for this long, seconds. A hard pull goes past it for a moment
 local RecoverTime = 1       -- seconds after a stall it keeps levelling the wings while the nose goes down
 local RecoverBank = rad(30) -- longer if it's banked more than this
 local RecoverMost = 4       -- but not longer than that, seconds
@@ -57,8 +60,10 @@ local RecoverPush = rad(20) -- how far to a target below it pushes meanwhile, in
 -- Flying on the keys, for cruising. They move a bank and a nose angle that it holds on to once they're let go
 local KeyBankRate  = rad(45) -- a second
 local KeyBankLead  = rad(25) -- the bank it holds never runs further ahead of the aircraft than this
-local KeyPitchRate = rad(25) -- a second
-local KeyDetent    = rad(4)  -- coming from further than this, a key stops at level until it's pressed again
+local KeyPitchRate = rad(12) -- a second
+local KeyPitchLoad = 1.5     -- or as quick as this many g more or less gets it round, if that's slower
+local KeyPitchRamp = 0.3     -- seconds it takes to get to that
+local KeyDetent    = rad(2)  -- coming from further than this, a key stops at level until it's pressed again
 local KeySteep     = rad(70) -- with the nose further up or down than this there's no bank to speak of
 local KeyEase      = 0.25    -- seconds, letting go of pitch holds where the nose is about to stop
 local ClimbGain    = 0.12    -- m/s of climb for each meter off the altitude it holds
@@ -748,8 +753,8 @@ local function AimErrors(SelfTbl, State, T, Real, Off, Side, Level, Alpha, Limit
 		-- There's less lift to turn with while it pushes, and past zero g a bank turns it the other way
 		Lift, Turn = max(Flat, 0.05), Turn * Clamp(G, 0, 1)
 	elseif Dive == "Over" then
-		-- All the way over, the g of up only helps from there
-		Lift = Above * Pull
+		-- All the way over if it's straight below, the g of up only helps from there
+		Lift = Above * Pull + Flat * Clamp((abs(Beside) - DiveNarrow) / (DiveWide - DiveNarrow), 0, 1)
 	end
 
 	local Tilt, Want = atan2(UpY, UpZ), atan2(-Turn, Lift)
@@ -758,6 +763,13 @@ local function AimErrors(SelfTbl, State, T, Real, Off, Side, Level, Alpha, Limit
 
 	-- It doesn't push while it's still rolling over to pull
 	if Dive == "Over" then Pitch = min(Pitch, 0) end
+
+	-- Nor does it pull before it's rolled most of the way in, that only takes the nose up and then it has to come back down
+	if Pitch < 0 and Off > LevelNear then
+		local Ready = Clamp((math.cos(Roll) - PullFrom) / (PullFull - PullFrom), 0, 1)
+
+		Pitch = max(Pitch, -LevelNear - (-Pitch - LevelNear) * Ready)
+	end
 
 	-- Once it's on target there's no hurry to get the wings level
 	if abs(Want) < abs(Tilt) then
@@ -779,7 +791,7 @@ local function NewHold(Base)
 	local Level = Base:WorldToLocal(Base:GetPos() + vector_up)
 	local Bank  = atan2(Level.y, Level.z)
 
-	return { Bank = abs(Bank) > KeyDetent and Bank or 0, Nose = asin(Clamp(Base:GetForward().z, -1, 1)) }
+	return { Bank = abs(Bank) > KeyDetent and Bank or 0, Nose = asin(Clamp(Base:GetForward().z, -1, 1)), Stick = 0 }
 end
 
 -- Flying on the keys. They move the bank and nose angle it holds, and stop at level on the way past.
@@ -830,12 +842,19 @@ local function HoldAttitude(SelfTbl, Base, Phys, Level, W, Roll, Pitch)
 		Hold.Altitude = nil
 		Hold.NoseFrom = Hold.NoseFrom or Nose
 
-		Hold.Nose = Nose - W.y * Cos * KeyEase
+		-- Gently, and the faster it goes the more so
+		local Most = min(KeyPitchLoad * 9.81 * Flight.GetGravityScale() / max(Phys:GetVelocity():Length() * InchToMeter, 1) / KeyPitchRate, 1)
+		local Step = Dt / KeyPitchRamp
+
+		Hold.Stick = Clamp(Wired and Pitch or Hold.Stick + Clamp(Pitch * Most - Hold.Stick, -Step, Step), -1, 1)
+		Hold.Nose  = Nose - W.y * Cos * KeyEase
+
+		Pitch = Hold.Stick
 
 		if not Wired and abs(Hold.NoseFrom) > KeyDetent and Hold.NoseFrom * Hold.Nose <= 0 and Cos > 0.5 then Hold.NoseStop = true end
 		if Hold.NoseStop then Hold.Nose, Pitch = 0, nil end
 	else
-		Hold.NoseFrom, Hold.NoseStop = nil, nil
+		Hold.Stick, Hold.NoseFrom, Hold.NoseStop = 0, nil, nil
 	end
 
 	-- The altitude it was told to keep decides where the nose goes
@@ -990,6 +1009,10 @@ function ENT:ProcessFlight(SelfTbl)
 	local Level     = Base:WorldToLocal(Base:GetPos() + vector_up)
 	local LevelRoll = -atan2(Level.y, Level.z)
 	local Now       = CurTime()
+
+	-- The mouse only once it stays there
+	SelfTbl.FlightLostAt = Lost and (SelfTbl.FlightLostAt or Now) or nil
+	Lost = Lost and (not SelfTbl.FlightMouseAim or Now - SelfTbl.FlightLostAt > StallHeld)
 
 	if Lost then SelfTbl.FlightStalledAt = Now end
 
