@@ -88,7 +88,7 @@ local function PlotThrust(Graph, Specs)
 	if Most > 1 then Graph:PlotLimitLine("Mach 1", false, 1, SoundColor) end
 end
 
-local Heights = { { "0 ft", 1 }, { "10,000 ft", 0.75 }, { "20,000 ft", 0.55 }, { "30,000 ft", 0.38 }, { "40,000 ft", 0.25 } } -- And how thick the air is there on GMX maps
+local Heights = { { "0 ft", 1 }, { "10,000 ft", 0.8 }, { "20,000 ft", 0.64 }, { "30,000 ft", 0.5 }, { "40,000 ft", 0.38 } } -- And how thick the air is there on GMX maps
 
 ACF.Menu.RegisterPage({
 	ID       = "acf_jet",

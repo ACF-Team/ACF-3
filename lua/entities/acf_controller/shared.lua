@@ -20,12 +20,6 @@ function ENT:GetWeapon(Slot)
 	return IsValid(Gun) and Gun.IsACFWeapon and Gun or NULL
 end
 
---- What everything on the HUD with a distance in it gets multiplied with. ACF goes by 12 units to a foot, GMX maps are built at 16
---- Only for showing, how aircraft fly and shells fall has nothing to do with it
-function ENT:GetMapScale()
-	return gmx and gmx.GetAirDensityAtPos and 12 / 16 or 1
-end
-
 -- Indexed by the SpeedUnit setting, Scale is from m/s
 ENT.SpeedUnits = { [0] = { Name = "KPH", Scale = 3.6 }, { Name = "MPH", Scale = 2.23694 }, { Name = "KTS", Scale = 1.94384 } }
 
@@ -44,7 +38,7 @@ ENT.DistanceUnits = {
 function ENT:FormatDistance(Meters)
 	local Unit = self.DistanceUnits[self:GetDistanceUnit()] or self.DistanceUnits[0]
 
-	return Unit.Format:format(Meters * Unit.Scale * self:GetMapScale())
+	return Unit.Format:format(Meters * Unit.Scale)
 end
 
 -- The controller's live settings are NetworkVars (see below). AIOUseDefaults is a request for the default

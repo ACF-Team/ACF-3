@@ -134,7 +134,7 @@ return function(State)
 
 		local Left = At.x + Radius * (Mark.IsGun and 2.1 or 1.7)
 
-		DrawText(("%d m"):format(math.Round(Range * 0.0254 * Controller:GetMapScale(), -1)), Font, Left, At.y - 14 * Scale, Col, TEXT_ALIGN_LEFT)
+		DrawText(("%d m"):format(math.Round(Range * 0.0254, -1)), Font, Left, At.y - 14 * Scale, Col, TEXT_ALIGN_LEFT)
 		DrawText(Weapon.Loaded == 0 and "EMPTY" or ("%.1f S"):format(Mark.Time), Font, Left, At.y, Col, TEXT_ALIGN_LEFT)
 	end
 
