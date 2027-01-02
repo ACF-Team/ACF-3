@@ -219,14 +219,14 @@ return function(State)
 		DrawText("FUEL " .. Controller:GetNWFloat("AHS_Fuel") .. FuelUnit, Font, Left, y + 156 * Scale, Col, TEXT_ALIGN_RIGHT)
 
 		local Climb = Controller:GetNWFloat("AHS_VS")
-		DrawText(Feet and ("VS %+d FPM"):format(math.Round(Climb * 196.85, -1)) or ("VS %+.1f M/S"):format(Climb), Font, Right, y + 120 * Scale, Col, TEXT_ALIGN_LEFT)
+		DrawText(Feet and ("VS %+d FPM"):format(math.Round(Climb * 196.85, -1)) or ("VS %+.1f M/S"):format(Climb), Font, Right + 70 * Scale, y - 7 * Scale, Col, TEXT_ALIGN_LEFT)
 
 		local Gear = GearStates[Controller:GetNWInt("AHS_LandingGear", -1)]
-		if Gear then DrawText("GEAR " .. Gear, Font, Right, y + 138 * Scale, Col, TEXT_ALIGN_LEFT) end
+		if Gear then DrawText("GEAR " .. Gear, Font, Right, y + 120 * Scale, Col, TEXT_ALIGN_LEFT) end
 
 		local Step, Steps = Controller:GetNWInt("AHS_Flaps", -1), Controller:GetNWInt("AHS_FlapSteps", 2)
 		local Flaps = Step > 0 and (Steps > 2 and ("%d / %d"):format(Step, Steps) or FlapStates[Step]) or FlapStates[Step]
-		if Flaps then DrawText("FLAPS " .. Flaps, Font, Right, y + 156 * Scale, Col, TEXT_ALIGN_LEFT) end
+		if Flaps then DrawText("FLAPS " .. Flaps, Font, Right, y + 138 * Scale, Col, TEXT_ALIGN_LEFT) end
 
 		if Controller:GetNWBool("AHS_Airbrake") then DrawText("AIRBRAKE", Font, Right, y + 174 * Scale, Col, TEXT_ALIGN_LEFT) end
 

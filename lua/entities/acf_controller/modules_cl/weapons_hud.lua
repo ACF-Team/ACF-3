@@ -108,23 +108,29 @@ return function(State)
 		end
 
 		local Right  = x + 260 * Scale
+		local Line   = y + 156 * Scale -- the airbrakes go under it
 		local Weapon = List[List.Picked]
 
 		if not Weapon then
-			DrawText(List[1] and "SAFE" or "NO WEAPONS", Font, Right, y + 174 * Scale, Col, TEXT_ALIGN_LEFT)
+			DrawText(List[1] and "SAFE" or "NO WEAPONS", Font, Right, Line, Col, TEXT_ALIGN_LEFT)
 
 			return
 		end
 
 		local Reserve = Weapon.Total > Weapon.Loaded and " / " .. Weapon.Total or ""
 
-		DrawText(Weapon.Label .. "  " .. Weapon.Loaded .. Reserve, Font, Right, y + 174 * Scale, Col, TEXT_ALIGN_LEFT)
+		local Name    = Weapon.Label .. "  " .. Weapon.Loaded .. Reserve
+
+		DrawText(Name, Font, Right, Line, Col, TEXT_ALIGN_LEFT)
 
 		local Mode = Modes[Weapon.Mode]
 
+		surface.SetFont(Font)
+		Right = Right + surface.GetTextSize(Name) + 12 * Scale
+
 		-- Guns only say which ammo they're kept to
 		if not Mode then
-			if Weapon.Round ~= "" then DrawText(Weapon.Round, Font, Right, y + 192 * Scale, Col, TEXT_ALIGN_LEFT) end
+			if Weapon.Round ~= "" then DrawText(Weapon.Round, Font, Right, Line, Col, TEXT_ALIGN_LEFT) end
 
 			return
 		end
@@ -137,6 +143,6 @@ return function(State)
 			Status = Weapon.ReloadTime > 0 and Left > 0 and ("LOAD %d%%"):format(100 - math.min(Left / Weapon.ReloadTime, 1) * 100) or "EMPTY"
 		end
 
-		DrawText(Mode .. "  " .. Status, Font, Right, y + 192 * Scale, Weapon.Ready and Col or WarnColor, TEXT_ALIGN_LEFT)
+		DrawText(Mode .. "  " .. Status, Font, Right, Line, Weapon.Ready and Col or WarnColor, TEXT_ALIGN_LEFT)
 	end
 end
