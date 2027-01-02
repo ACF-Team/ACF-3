@@ -472,7 +472,7 @@ local function Grip(self, SelfTbl, State, Force, Static, Up, Contact, Foot, K, D
 	local Most  = Grip
 
 	if not SelfTbl.Planted then
-		Most = min(Grip, Force * Lerp(abs(VF) / BrakeSlow, Ground.Grip, State.BrakeHold))
+		Most = min(Grip, Force * Lerp(abs(VF) / BrakeSlow, Ground.Grip, State.BrakeHold or Ground.Grip))
 	end
 
 	local Hold  = Ground.Roll * Force + Most * Brake
