@@ -153,6 +153,20 @@ function Flight.AddGroundForceRaw(Base, Fx, Fy, Fz, PosX, PosY, PosZ)
 	State.GTx, State.GTy, State.GTz = State.GTx + Tx, State.GTy + Ty, State.GTz + Tz
 end
 
+--- A kick from a gun or a hit, Push in kg in/s along Dir at a world position. It moves and turns the whole aircraft by what it really weighs.
+--- The AIO doesn't trim against it, it's over before that would do anything. False if it isn't an aircraft
+function Flight.Shove(Base, Pos, Dir, Push)
+	local State = Aircraft[Base]
+	if not State or not State.MassProperties or Push ~= Push then return false end
+
+	-- As a force that lasts until the next flush, which scales it to game gravity
+	local Force = Dir:GetNormalized() * (Push * InchToMeter / (TickInterval() * Flight.GetGravityScale()))
+
+	Flight.AddGroundForceRaw(Base, Force.x, Force.y, Force.z, Pos.x, Pos.y, Pos.z)
+
+	return true
+end
+
 --- Adds a torque in newton meters (world frame), for the next flush.
 function Flight.AddTorque(Base, Torque)
 	Flight.AddTorqueRaw(Base, Torque.x, Torque.y, Torque.z)
