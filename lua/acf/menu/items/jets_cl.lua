@@ -86,7 +86,15 @@ local function PlotThrust(Graph, Specs)
 	if Most > 1 then Graph:PlotLimitLine("Mach 1", false, 1, SoundColor) end
 end
 
-local Heights = { { "0 ft", 1 }, { "10,000 ft", 0.8 }, { "20,000 ft", 0.64 }, { "30,000 ft", 0.5 }, { "40,000 ft", 0.38 } } -- And how thick the air is there on GMX maps
+local Air  = { 1, 0.8, 0.64, 0.5, 0.38 } -- How thick it is on GMX maps, every 10,000 ft from sea level
+local Rows = 5
+
+local function GetAir(Feet)
+	local Step = math.min(Feet / 10000, #Air - 1)
+	local Low  = math.floor(Step)
+
+	return Lerp(Step - Low, Air[Low + 1], Air[Low + 2] or Air[#Air])
+end
 
 ACF.Menu.RegisterPage({
 	ID       = "acf_jet",
@@ -140,13 +148,13 @@ ACF.Menu.RegisterPage({
 		Graph:SetFidelity(8)
 
 		local High  = Menu:AddCard("#acf.menu.jets.height", "#acf.menu.jets.height_desc")
-		local Table = High:AddTable(4, #Heights + 1)
+		local Table = High:AddTable(4, Rows + 1)
 
 		Table.SetCellsSize(math.floor(Width / 4) - 6, 22)
 		Table:DockMargin(12, 8, 0, 0)
-		Table:GetParent():SetTall((#Heights + 1) * 22 + 16)
+		Table:GetParent():SetTall((Rows + 1) * 22 + 16)
 
-		for X, Name in ipairs({ "height_ft", "height_air", "dry", "burner" }) do Table.SetCellValue(X, 1, Phrase(Name), "ACF_Bold") end
+		for X, Name in ipairs({ "height_title", "height_air", "dry", "burner" }) do Table.SetCellValue(X, 1, Phrase(Name), "ACF_Bold") end
 
 		local function Update()
 			if not IsValid(Stats) then return end
@@ -165,11 +173,15 @@ ACF.Menu.RegisterPage({
 
 			PlotThrust(Graph, Specs)
 
-			for Y, Height in ipairs(Heights) do
-				local Left = Specs.Static * ACF.JetAltitude(Specs.Turbine, Height[2]) * NToLbf
+			local Unit = ACF.GetAltitudeUnit()
 
-				Table.SetCellValue(1, Y + 1, Height[1])
-				Table.SetCellValue(2, Y + 1, math.Round(Height[2] * 100) .. "%")
+			for Y = 1, Rows do
+				local Height = (Y - 1) * Unit.Step
+				local Share  = GetAir(Height / Unit.Scale)
+				local Left   = Specs.Static * ACF.JetAltitude(Specs.Turbine, Share) * NToLbf
+
+				Table.SetCellValue(1, Y + 1, ("%s %s"):format(string.Comma(Height), Unit.Name))
+				Table.SetCellValue(2, Y + 1, math.Round(Share * 100) .. "%")
 				Table.SetCellValue(3, Y + 1, string.Comma(math.Round(Left)))
 				Table.SetCellValue(4, Y + 1, Specs.Afterburner and string.Comma(math.Round(Left * Specs.Boost)) or "-")
 			end
@@ -200,6 +212,7 @@ ACF.Menu.RegisterPage({
 		Jet:OnChange("JetType", "Type", SetRange)
 		SetRange()
 
+		cvars.AddChangeCallback("acf_altitude_unit", Update, "ACF_JetStats")
 		Jet:OnChange("JetStats", nil, Update)
 		Update()
 	end,

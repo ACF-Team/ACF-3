@@ -52,21 +52,23 @@ do -- Clientside settings
 	end)
 
 	ACF.AddClientSettings(50, "#acf.menu.settings.units", function(Base)
-		local Current = GetConVar("acf_airspeed_unit")
-		local Picked  = ACF.GetAirspeedUnit()
+		local function AddUnit(Name, GetUnit, Choices)
+			Base:AddLabel("#acf.menu.settings.units." .. Name)
 
-		Base:AddLabel("#acf.menu.settings.units.airspeed")
+			local Unit = Base:AddComboBox()
+			Unit:SetSortItems(false)
 
-		local Unit = Base:AddComboBox()
-		Unit:SetSortItems(false)
+			for _, ID in ipairs(Choices) do
+				Unit:AddChoice("#acf.menu.settings.units." .. ID, ID, GetUnit() == GetUnit(ID))
+			end
 
-		for _, ID in ipairs({ "kph", "mph", "kts" }) do
-			Unit:AddChoice("#acf.menu.settings.units." .. ID, ID, Picked == ACF.GetAirspeedUnit(ID))
+			function Unit:OnSelect(_, _, ID) GetConVar("acf_" .. Name .. "_unit"):SetString(ID) end
 		end
 
-		function Unit:OnSelect(_, _, ID) Current:SetString(ID) end
+		AddUnit("airspeed", ACF.GetAirspeedUnit, { "kph", "mph", "kts" })
+		AddUnit("altitude", ACF.GetAltitudeUnit, { "m", "ft" })
 
-		Base:AddHelp("#acf.menu.settings.units.airspeed_desc")
+		Base:AddHelp("#acf.menu.settings.units.desc")
 	end)
 
 	ACF.AddClientSettings(100, "#acf.menu.settings.sound_volume", function(Base)

@@ -1449,16 +1449,27 @@ do -- Default turret menus
 	end
 end
 
-do -- Airspeed unit
-	-- What a knot is in each of them, and how much faster every new step of a swing wing starts
-	local Units = {
-		kph = { Name = "km/h", Scale = 1.852, Step = 200 },
-		mph = { Name = "mph", Scale = 1.15078, Step = 100 },
-		kts = { Name = "kt", Scale = 1, Step = 100 },
+do -- Units aircraft are shown in
+	-- Scale is from knots. Step is how much faster every new step of a swing wing starts, Grid the lines of a graph
+	local Airspeeds = {
+		kph = { Name = "km/h", Scale = 1.852, Step = 200, Grid = 100 },
+		mph = { Name = "mph", Scale = 1.15078, Step = 100, Grid = 50 },
+		kts = { Name = "kt", Scale = 1, Step = 100, Grid = 50 },
 	}
 
-	--- The unit picked in the client settings, or the one with that ID. Airspeeds are kept in knots, times Scale is what gets shown
+	-- Scale is from feet. Step is between the rows of a table going by altitude
+	local Altitudes = {
+		m  = { Name = "m", Scale = 0.3048, Step = 3000 },
+		ft = { Name = "ft", Scale = 1, Step = 10000 },
+	}
+
+	--- The airspeed unit picked in the client settings, or the one with that ID. Airspeeds are kept in knots, times Scale is what gets shown
 	function ACF.GetAirspeedUnit(ID)
-		return Units[ID or GetConVar("acf_airspeed_unit"):GetString()] or Units.kph
+		return Airspeeds[ID or GetConVar("acf_airspeed_unit"):GetString()] or Airspeeds.kph
+	end
+
+	--- The same for altitudes, kept in feet
+	function ACF.GetAltitudeUnit(ID)
+		return Altitudes[ID or GetConVar("acf_altitude_unit"):GetString()] or Altitudes.m
 	end
 end

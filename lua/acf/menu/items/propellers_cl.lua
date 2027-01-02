@@ -119,9 +119,6 @@ ACF.Menu.RegisterPage({
 		local Speed = Menu:AddCard("#acf.menu.propellers.graph", "#acf.menu.propellers.graph_desc")
 		local Graph = Speed:AddPaddedGraph(Width * 0.58)
 
-		Graph:SetXLabel("#acf.menu.propellers.airspeed")
-		Graph:SetXSpacing(50)
-
 		Menu:AddCard("#acf.menu.propellers.info", "#acf.menu.propellers.info_desc")
 
 		local Wanted -- blade count and width the table is still being worked out for
@@ -134,6 +131,7 @@ ACF.Menu.RegisterPage({
 			local TipMach   = math.pi * D * Turning / 60 / SoundSpeed
 			local Thrusts, Powers = {}, {}
 			local Standing, Best, Peak = nil, 0, 1
+			local Unit = ACF.GetAirspeedUnit()
 
 			for Knots = 0, 600, 5 do
 				local Thrust, Took, Speed, Beta = Flight.MatchPropeller(Tab, D, Low, High, Most * HpToW, Turning, Knots * KnotsToMs, AirDensity)
@@ -143,8 +141,8 @@ ACF.Menu.RegisterPage({
 
 				if Thrust <= 0 then break end -- As fast as it can push
 
-				Thrusts[#Thrusts + 1] = { x = Knots, y = Thrust }
-				Powers[#Powers + 1]   = { x = Knots, y = Took }
+				Thrusts[#Thrusts + 1] = { x = Knots * Unit.Scale, y = Thrust }
+				Powers[#Powers + 1]   = { x = Knots * Unit.Scale, y = Took }
 				Best = math.max(Best, Took)
 				Peak = math.max(Peak, Thrust, Took)
 			end
@@ -152,7 +150,9 @@ ACF.Menu.RegisterPage({
 			Shown = Standing.Beta
 
 			Graph:Clear()
-			Graph:SetXRange(0, math.max(#Thrusts * 5, 50))
+			Graph:SetXLabel(Phrase("airspeed"):format(Unit.Name))
+			Graph:SetXSpacing(Unit.Grid)
+			Graph:SetXRange(0, math.max(#Thrusts * 5, 50) * Unit.Scale)
 			Graph:SetYRange(0, math.max(Peak, Most) * 1.15)
 			Graph:SetYSpacing(10 ^ math.floor(math.log10(math.max(Peak, Most) * 0.7)))
 			Graph:PlotLimitLine("Engine", true, Most, EngineColor)
@@ -163,7 +163,7 @@ ACF.Menu.RegisterPage({
 			local function PlotMark(Name, Line, Share, Tint)
 				local Mark = Line[math.max(math.Round(#Line * Share), 1)]
 
-				if Mark then Graph:PlotPoint(Phrase(Name):format(string.Comma(math.Round(Mark.y)), Mark.x), Mark.x, Mark.y, Tint) end
+				if Mark then Graph:PlotPoint(Phrase(Name):format(string.Comma(math.Round(Mark.y)), math.Round(Mark.x), Unit.Name), Mark.x, Mark.y, Tint) end
 			end
 
 			PlotMark("mark_thrust", Thrusts, 0.25, ThrustColor)
@@ -225,6 +225,7 @@ ACF.Menu.RegisterPage({
 		function Power:OnValueChanged(Value) TryPower:SetFloat(math.Round(Value)) Update() end
 		function RPM:OnValueChanged(Value) TryRPM:SetFloat(math.Round(Value)) Update() end
 
+		cvars.AddChangeCallback("acf_airspeed_unit", Update, "ACF_PropellerStats")
 		Prop:OnChange("PropellerStats", nil, Update)
 		Update()
 	end,
