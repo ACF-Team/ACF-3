@@ -11,6 +11,8 @@ local MinArea     = 31   -- in^2, about 0.02 m^2
 local FacingFlow  = 0.8  -- normals closer than this to the flight direction are bulkheads, not wings
 local Parallel    = math.cos(math.rad(5))
 local Touching    = 1    -- inches
+local EndReach    = 2    -- inches, panels ending this close to a wing's end count as being at it
+local CenterReach = 6   -- inches, a wing crossing the middle by less than this is on one side
 local StripLength = 0.5  -- meters
 local MaxStrips   = 8
 local Slender     = 2    -- a baseplate this many times longer than it's wide is a fuselage floor, not part of a wing
@@ -468,7 +470,7 @@ local function ControlSign(Ent, Base, Nx, Ny, Nz, Cx, Cy, Cz)
 	return SignN * SignC
 end
 
-local function BuildWing(Panels, Real, Base, Index)
+local function BuildWing(Panels, Real, Base, Index, HalfSpan)
 	-- Area weighted normal, then axes from it
 	local Nx, Ny, Nz, Area = 0, 0, 0, 0
 
@@ -504,12 +506,32 @@ local function BuildWing(Panels, Real, Base, Index)
 		if P.WS1 > S1 then S1, Hi = P.WS1, P end
 	end
 
+	-- Stacked skins and spars all end at about the same place, the one with the longest chord there says whether that end is fixed
+	for _, P in ipairs(Panels) do
+		if not P.Control then
+			if P.WS0 < S0 + EndReach and (Lo.Control or P.Chord0 > Lo.Chord0) then Lo = P end
+			if P.WS1 > S1 - EndReach and (Hi.Control or P.Chord1 > Hi.Chord1) then Hi = P end
+		end
+	end
+
 	local Span = (S1 - S0) * InchToMeter
 	local AreaM = Area * InchToMeter * InchToMeter
 	if Span <= 0 or AreaM <= 0 then return end
 
 	-- Which end is fixed to the airframe. A half wing on a fuselage or a fin flies like a whole wing twice its span
 	local FixedLo, FixedHi = Lo.BuriedLo, Hi.BuriedHi
+
+	-- A missile rail or tank on the tip buries that end too, the outer end of the outermost wing on a side is still a tip
+	if FixedLo and FixedHi and abs(Sy) > 0.7 then
+		local Center = Real.Cy / InchToMeter
+		local Y0, Y1 = S0 * Sy - Center, S1 * Sy - Center
+
+		if min(Y0, Y1) > -CenterReach and max(Y0, Y1) > 0.75 * HalfSpan or max(Y0, Y1) < CenterReach and min(Y0, Y1) < -0.75 * HalfSpan then
+			FixedLo = abs(Y0) < abs(Y1)
+			FixedHi = not FixedLo
+		end
+	end
+
 	local Root
 	local AspectRatio = Span * Span / AreaM
 
@@ -737,7 +759,7 @@ local function BuildWing(Panels, Real, Base, Index)
 	return {
 		Index = Index, Panels = Panels, Strips = Strips, Joints = Joints,
 		Nx = Nx, Ny = Ny, Nz = Nz, Cx = Cx, Cy = Cy, Cz = Cz, Sx = Sx, Sy = Sy, Sz = Sz,
-		Span = Span, Area = AreaM, AspectRatio = AspectRatio, ThickRatio = ThickRatio, StripWidth = Width * InchToMeter,
+		Span = Span, FullSpan = FixedLo ~= FixedHi and Span * 2 or Span, Area = AreaM, AspectRatio = AspectRatio, ThickRatio = ThickRatio, StripWidth = Width * InchToMeter,
 		SweepCos = Edges > 0 and Square / Edges or 1, IsGrid = IsValid(Panels[1].Ent) and Panels[1].Ent.ACF_GridArea and true or nil,
 		Slope = Slope, MaxCL = MaxCL, StallAngle = MaxCL / Slope,
 		Carry = Carry, WingShare = WingShare,
@@ -791,6 +813,12 @@ function Flight.BakeLifting(Convexes, Real, Base, OverBudget, Yield)
 		end
 	end
 
+	-- How far out the widest wing goes, in inches from the middle
+	local HalfSpan = 0
+	for _, P in ipairs(Panels) do
+		HalfSpan = max(HalfSpan, abs(P.My - Real.Cy / InchToMeter) + P.Span * 0.5 * abs(P.Sy))
+	end
+
 	local Groups = {}
 	for I = 1, #Panels do
 		local R = Find(Parent, I)
@@ -801,7 +829,7 @@ function Flight.BakeLifting(Convexes, Real, Base, OverBudget, Yield)
 	for _, Group in pairs(Groups) do
 		if OverBudget() then Yield() end
 
-		local Wing = BuildWing(Group, Real, Base, #Wings + 1)
+		local Wing = BuildWing(Group, Real, Base, #Wings + 1, HalfSpan)
 
 		if Wing and #Wing.Strips > 0 then
 			local X, Y, Z, A = 0, 0, 0, 0

@@ -5,6 +5,7 @@ local Flight = ACF.Flight
 -- Below the stall it's a finite wing lift slope, past it the wing turns into a flat plate
 -- A joint bent past what its panels can take for a few ticks in a row (or way past it once) tears off
 
+local InchToMeter  = 0.0254
 local SpeedOfSound = 343  -- m/s
 local Oswald       = 0.8
 local StallDrop    = math.rad(4)
@@ -132,75 +133,65 @@ local function Blown(Wash, Px, Py, Pz)
 end
 
 local GroundMask = bit.bor(MASK_SOLID_BRUSHONLY, MASK_WATER)
-local GroundRay  = { mask = GroundMask, output = {} }
-local Down       = Vector(0, 0, -1)
+local GroundRay  = { start = Vector(), endpos = Vector(), mask = GroundMask, output = {} }
 
-local function ClearGround(Wings)
-	for _, W in ipairs(Wings) do W.Ground, W.GroundSlope = nil, nil end
-end
-
---- Ground effect for one wing every few ticks, round robin. Close to the ground the wing loses less to its own downwash
---- (16h/b)^2 / (1 + (16h/b)^2) on the induced drag (McCormick), and lifts like a longer wing
+--- Ground effect, close to the ground a wing loses less to its own downwash: (16h/b)^2 / (1 + (16h/b)^2) of the induced drag
+--- is left (McCormick). It lifts like a longer wing, and what's behind it gets less of that downwash too
+--- One ray for the whole aircraft every few ticks, every wing's height comes from the flat ground it finds
 function Flight.UpdateGround(State, Wings)
-	local Count = #Wings
-	if Count == 0 then return end
-
 	local Wait = (State.GroundWait or 0) - 1
+
 	State.GroundWait = Wait
 	if Wait > 0 then return end
 
-	-- Higher than the widest wing is long, none of them feel the ground. One ray to check that
-	if (State.HighCheck or 0) <= 0 then
-		local Span = 0
-		for _, W in ipairs(Wings) do Span = math.max(Span, W.Span) end
+	-- Further up than the widest wing is long, none of them feel it
+	local Reach = 0
+	for _, W in ipairs(Wings) do Reach = max(Reach, W.FullSpan) end
 
-		local Start = State.Base:LocalToWorld(State.MassProperties.Real.COM)
+	local Base   = State.Base
+	local Cx, Cy, Cz = Base:LocalToWorld(State.MassProperties.Real.COM):Unpack()
+	local Length = (Reach + 5) / InchToMeter
 
-		GroundRay.start  = Start
-		GroundRay.endpos = Start + Down * (Span / 0.0254 + 200)
+	GroundRay.start:SetUnpacked(Cx, Cy, Cz)
+	GroundRay.endpos:SetUnpacked(Cx, Cy, Cz - Length)
 
-		State.High      = not util.TraceLine(GroundRay).Hit
-		State.HighCheck = 15
+	local Trace = util.TraceLine(GroundRay)
+	local Hit   = Trace.Hit and not Trace.StartSolid
 
-		if State.High then ClearGround(Wings) end
-	end
+	State.GroundWait = Hit and 6 or 30
 
-	State.HighCheck = State.HighCheck - 1
+	if not Hit then
+		if State.NearGround then
+			State.NearGround = nil
+			for _, W in ipairs(Wings) do W.Ground, W.GroundSlope = nil, nil end
+		end
 
-	if State.High then
-		State.GroundWait = 15
 		return
 	end
 
-	State.GroundWait = 3
+	State.NearGround = true
 
-	local I = (State.GroundCursor or 0) % Count + 1
-	State.GroundCursor = I
+	-- The ground's way up in the baseplate frame, and how high the baseplate is over it
+	local Normal = Trace.HitNormal
+	local Up     = Base:WorldToLocal(Base:GetPos() + Normal)
+	local Ux, Uy, Uz = Up:Unpack()
+	local Height = (Base:GetPos() - Trace.HitPos):Dot(Normal) * InchToMeter
 
-	local W    = Wings[I]
-	local Base = State.Base
-	local Up   = Base:LocalToWorld(Vector(W.Nx, W.Ny, W.Nz)) - Base:GetPos()
-	local Phi  = 1
+	for _, W in ipairs(Wings) do
+		local Phi = 1
 
-	-- Fins and other upright surfaces don't feel it
-	if math.abs(Up.z) > 0.7 then
-		local Start = Base:LocalToWorld(Vector(W.MidX, W.MidY, W.MidZ) / 0.0254)
-		local Reach = W.Span / 0.0254
+		-- Fins and other upright surfaces don't feel it
+		if abs(W.Nx * Ux + W.Ny * Uy + W.Nz * Uz) > 0.7 then
+			local X = (16 * max(Height + W.MidX * Ux + W.MidY * Uy + W.MidZ * Uz, 0) / W.FullSpan) ^ 2
 
-		GroundRay.start  = Start
-		GroundRay.endpos = Start + Down * Reach
-
-		local Trace = util.TraceLine(GroundRay)
-
-		if Trace.Hit and not Trace.StartSolid then
-			local X = (16 * Trace.Fraction) ^ 2
-
-			Phi = X / (1 + X)
+			Phi = max(X / (1 + X), 0.05)
 		end
-	end
 
-	W.Ground      = Phi < 0.999 and Phi or nil
-	W.GroundSlope = Phi < 0.999 and Flight.LiftSlope(W.AspectRatio / math.max(Phi, 0.05)) or nil
+		local Near = Phi < 0.99
+
+		W.Ground      = Near and Phi or nil
+		W.GroundSlope = Near and Flight.LiftSlope(W.AspectRatio / Phi) or nil
+	end
 end
 
 -- What a strip's control surfaces add: angle of attack, max lift, drag and pitching moment
@@ -373,7 +364,7 @@ function Flight.EvaluateLift(State, Wings, Cx, Cy, Cz, Vx, Vy, Vz, Wx, Wy, Wz, R
 		local Eps = 0
 		for _, U in ipairs(W.Upstream) do
 			local Up = Wings[U[1]]
-			Eps = Eps + U[2] * 2 * (Up.CL or 0) / (pi * Up.AspectRatio)
+			Eps = Eps + U[2] * 2 * (Up.CL or 0) * (Up.Ground or 1) / (pi * Up.AspectRatio)
 		end
 
 		local Nx, Ny, Nz, Ux, Uy, Uz = W.Nx, W.Ny, W.Nz, W.Cx, W.Cy, W.Cz
