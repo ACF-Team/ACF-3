@@ -12,31 +12,66 @@ ACF.Entities.AutoRegister(2027010101, function()
 	MENU_FIELD("Number", "MaxUp",    {Title = "#acf.menu.fields.acf_control_rod.max_up", Min = 0, Max = 90, Default = 25, Decimals = 1})
 	MENU_FIELD("Number", "Rate",     {Title = "#acf.menu.fields.acf_control_rod.rate", Min = 1, Max = 120, Default = 60, Decimals = 0})
 
-	-- What the AIO uses it for. None of them leaves it to the AIO to work out
-	MENU_FIELD("Boolean", "Pitch",    {Title = "#acf.menu.fields.acf_control_rod.pitch", Default = false})
-	MENU_FIELD("Boolean", "Roll",     {Title = "#acf.menu.fields.acf_control_rod.roll", Default = false})
-	MENU_FIELD("Boolean", "Yaw",      {Title = "#acf.menu.fields.acf_control_rod.yaw", Default = false})
-	MENU_FIELD("Boolean", "Flaps",    {Title = "#acf.menu.fields.acf_control_rod.flaps", Default = false})
-	MENU_FIELD("Boolean", "Airbrake", {Title = "#acf.menu.fields.acf_control_rod.airbrake", Default = false})
-	MENU_FIELD("Boolean", "Sweep",    {Title = "#acf.menu.fields.acf_control_rod.sweep", Default = false})
+	MENU_FIELD("String", "Kind", {Title = "#acf.menu.fields.acf_control_rod.kind", Default = "Steering", Choices = {
+		{ Value = "Steering", Label = "#acf.menu.control_rods.steering" },
+		{ Value = "Airbrake", Label = "#acf.menu.control_rods.airbrake" },
+		{ Value = "Sweep", Label = "#acf.menu.control_rods.sweep" },
+	}})
+
+	-- What the AIO steers with it. None of them leaves it to the AIO to work out
+	MENU_FIELD("Boolean", "Pitch", {Title = "#acf.menu.fields.acf_control_rod.pitch", Default = false})
+	MENU_FIELD("Boolean", "Roll",  {Title = "#acf.menu.fields.acf_control_rod.roll", Default = false})
+	MENU_FIELD("Boolean", "Yaw",   {Title = "#acf.menu.fields.acf_control_rod.yaw", Default = false})
+	MENU_FIELD("Boolean", "Flaps", {Title = "#acf.menu.fields.acf_control_rod.flaps", Default = false})
 
 	-- How far each of those may turn it
-	MENU_FIELD("Number", "PitchTravel",  {Title = "#acf.menu.fields.acf_control_rod.pitch_travel", Min = 1, Max = 90, Default = 20, Decimals = 1})
-	MENU_FIELD("Number", "RollTravel",   {Title = "#acf.menu.fields.acf_control_rod.roll_travel", Min = 1, Max = 90, Default = 20, Decimals = 1})
-	MENU_FIELD("Number", "YawTravel",    {Title = "#acf.menu.fields.acf_control_rod.yaw_travel", Min = 1, Max = 90, Default = 20, Decimals = 1})
-	MENU_FIELD("Number", "TakeoffAngle", {Title = "#acf.menu.fields.acf_control_rod.takeoff_angle", Min = -60, Max = 60, Default = 15, Decimals = 1})
-	MENU_FIELD("Number", "LandingAngle", {Title = "#acf.menu.fields.acf_control_rod.landing_angle", Min = -60, Max = 60, Default = 35, Decimals = 1})
+	MENU_FIELD("Number", "PitchTravel", {Title = "#acf.menu.fields.acf_control_rod.pitch_travel", Min = 1, Max = 90, Default = 20, Decimals = 1})
+	MENU_FIELD("Number", "RollTravel",  {Title = "#acf.menu.fields.acf_control_rod.roll_travel", Min = 1, Max = 90, Default = 20, Decimals = 1})
+	MENU_FIELD("Number", "YawTravel",   {Title = "#acf.menu.fields.acf_control_rod.yaw_travel", Min = 1, Max = 90, Default = 20, Decimals = 1})
 
-	-- A swing wing goes through these as it gets faster, degrees back from how it was built and knots
-	MENU_FIELD("Number", "SweepSteps", {Title = "#acf.menu.fields.acf_control_rod.sweep_steps", Min = 2, Max = 4, Default = 3, Decimals = 0})
-	MENU_FIELD("Number", "Sweep1",     {Title = "#acf.menu.fields.acf_control_rod.sweep1", Min = -45, Max = 75, Default = 0, Decimals = 1})
-	MENU_FIELD("Number", "Sweep2",     {Title = "#acf.menu.fields.acf_control_rod.sweep2", Min = -45, Max = 75, Default = 25, Decimals = 1})
-	MENU_FIELD("Number", "Speed2",     {Title = "#acf.menu.fields.acf_control_rod.speed2", Min = 50, Max = 1500, Default = 350, Decimals = 0})
-	MENU_FIELD("Number", "Sweep3",     {Title = "#acf.menu.fields.acf_control_rod.sweep3", Min = -45, Max = 75, Default = 50, Decimals = 1})
-	MENU_FIELD("Number", "Speed3",     {Title = "#acf.menu.fields.acf_control_rod.speed3", Min = 50, Max = 1500, Default = 550, Decimals = 0})
-	MENU_FIELD("Number", "Sweep4",     {Title = "#acf.menu.fields.acf_control_rod.sweep4", Min = -45, Max = 75, Default = 50, Decimals = 1})
-	MENU_FIELD("Number", "Speed4",     {Title = "#acf.menu.fields.acf_control_rod.speed4", Min = 50, Max = 1500, Default = 700, Decimals = 0})
+	-- Lists of steps, see ACF.ReadRodSteps
+	MENU_FIELD("String", "FlapSteps",  {Title = "#acf.menu.control_rods.flap_steps", Default = "15;35"})
+	MENU_FIELD("String", "SweepSteps", {Title = "#acf.menu.control_rods.sweep_steps", Default = "0@0;25@350;50@550"})
 end, "Control Rod")
+
+-- Limits of the lists of steps. Angles in degrees, speeds in knots
+ACF.RodFlapSteps  = { Min = -60, Max = 60, Most = 8 }
+ACF.RodSweepSteps = { Min = -45, Max = 75, Most = 12, Speed = 2000 }
+
+--- Reads a list of steps: angles with a ; between them, a swing wing's each with @ and the speed it starts at.
+--- Those come back slowest first, and the first one always starts at 0
+function ACF.ReadRodSteps(Text, Limits)
+	local Steps = {}
+
+	for Part in tostring(Text or ""):gmatch("[^;]+") do
+		local Angle, Speed = Part:match("^%s*(%-?[%d%.]+)%s*@?%s*([%d%.]*)%s*$")
+
+		Angle = tonumber(Angle)
+
+		if Angle and #Steps < Limits.Most then
+			Steps[#Steps + 1] = { Angle = math.Clamp(Angle, Limits.Min, Limits.Max), Speed = Limits.Speed and math.Clamp(tonumber(Speed) or 0, 0, Limits.Speed) or nil }
+		end
+	end
+
+	if not Steps[1] then Steps[1] = { Angle = 0, Speed = Limits.Speed and 0 or nil } end
+
+	if Limits.Speed then
+		table.sort(Steps, function(A, B) return A.Speed < B.Speed end)
+
+		Steps[1].Speed = 0
+	end
+
+	return Steps
+end
+
+--- The other way round
+function ACF.WriteRodSteps(Steps)
+	local Parts = {}
+
+	for I, Step in ipairs(Steps) do Parts[I] = Step.Speed and ("%s@%s"):format(Step.Angle, Step.Speed) or tostring(Step.Angle) end
+
+	return table.concat(Parts, ";")
+end
 
 ACF.ControlRodModel = "models/holograms/cylinder.mdl"
 

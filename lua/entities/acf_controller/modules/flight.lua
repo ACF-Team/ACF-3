@@ -326,11 +326,11 @@ end
 local function FlapGoal(S, Stage)
 	local Axes = S.Axes
 	if not Axes or not Axes.Flaps then return 0 end
-	if Axes.Stages then return S.Sign * Axes.Stages[Stage] end
+	if Axes.Stages then return S.Sign * (Axes.Stages[Stage] or Axes.Stages[#Axes.Stages]) end
 
 	local Travel = S.Sign > 0 and S.Max or -S.Min
 
-	return S.Sign * Travel * FlapStages[Stage] * (Axes.Steers and FlapShare or 1)
+	return S.Sign * Travel * (FlapStages[Stage] or 1) * (Axes.Steers and FlapShare or 1)
 end
 
 -- The surfaces the instructor can steer with. Plain flaps and ones held by their Deflection input don't answer to it:
@@ -352,6 +352,7 @@ local function UpdateMixer(SelfTbl)
 
 	local Free, Flaps, Own = {}, {}, SelfTbl.MixerNatural
 	local HasFlaps = false
+	local Steps = 2 -- rods can have as many as they like, the ones with fewer stay at their last
 
 	for _, S in ipairs(SelfTbl.MixerAll) do
 		local Axes = S.Axes
@@ -361,7 +362,10 @@ local function UpdateMixer(SelfTbl)
 		S.Goal = FlapGoal(S, SelfTbl.FlightFlaps)
 		S.Rest = S.Rest or not S.Kind and IsValid(S.Ent) and Axes and Axes.Flaps and Clamp(rad(S.Ent:GetDeflection()), min(S.Goal, 0), max(S.Goal, 0)) or 0
 
-		if Axes and Axes.Flaps then HasFlaps = true end
+		if Axes and Axes.Flaps then
+			HasFlaps = true
+			Steps = max(Steps, Axes.Stages and #Axes.Stages or 0)
+		end
 
 		if not S.Held then
 			if not Axes or Axes.Steers then Free[#Free + 1] = S else Flaps[#Flaps + 1] = S end
@@ -370,6 +374,7 @@ local function UpdateMixer(SelfTbl)
 
 	SelfTbl.Mixer, SelfTbl.MixerFlapsOnly = Free, Flaps
 	SelfTbl.MixerFlaps, SelfTbl.FlightHasFlaps = SelfTbl.FlightFlaps, HasFlaps
+	SelfTbl.FlightFlapSteps = Steps
 
 	if not Free[1] then return end
 
@@ -1190,6 +1195,7 @@ function ENT:ProcessFlightReadouts(SelfTbl)
 	RecacheBindNW(self, SelfTbl, "AHS_Warn", SelfTbl.FlightWarn or 0, self.SetNWInt)
 	RecacheBindNW(self, SelfTbl, "AHS_LandingGear", SelfTbl.FlightGearState or -1, self.SetNWInt)
 	RecacheBindNW(self, SelfTbl, "AHS_Flaps", SelfTbl.FlightHasFlaps and not SelfTbl.FlightHeli and SelfTbl.FlightFlaps or -1, self.SetNWInt)
+	RecacheBindNW(self, SelfTbl, "AHS_FlapSteps", SelfTbl.FlightFlapSteps or 2, self.SetNWInt)
 
 	RecacheBindNW(self, SelfTbl, "AHS_Airbrake", SelfTbl.FlightAirbrake and next(SelfTbl.FlightAirbrakes or {}) and true or false, self.SetNWBool)
 
@@ -1213,7 +1219,7 @@ end)
 ENT.AddBindHandler("Flaps", function(_, SelfTbl)
 	if not SelfTbl.Flying or SelfTbl.FlightHeli or not SelfTbl.FlightHasFlaps then return end
 
-	SelfTbl.FlightFlaps = (SelfTbl.FlightFlaps + 1) % 3
+	SelfTbl.FlightFlaps = (SelfTbl.FlightFlaps + 1) % ((SelfTbl.FlightFlapSteps or 2) + 1)
 end)
 
 ENT.AddBindHandler("Airbrake", function(_, SelfTbl)

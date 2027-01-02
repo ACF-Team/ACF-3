@@ -224,7 +224,8 @@ return function(State)
 		local Gear = GearStates[Controller:GetNWInt("AHS_LandingGear", -1)]
 		if Gear then DrawText("GEAR " .. Gear, Font, Right, y + 138 * Scale, Col, TEXT_ALIGN_LEFT) end
 
-		local Flaps = FlapStates[Controller:GetNWInt("AHS_Flaps", -1)]
+		local Step, Steps = Controller:GetNWInt("AHS_Flaps", -1), Controller:GetNWInt("AHS_FlapSteps", 2)
+		local Flaps = Step > 0 and (Steps > 2 and ("%d / %d"):format(Step, Steps) or FlapStates[Step]) or FlapStates[Step]
 		if Flaps then DrawText("FLAPS " .. Flaps, Font, Right, y + 156 * Scale, Col, TEXT_ALIGN_LEFT) end
 
 		if Controller:GetNWBool("AHS_Airbrake") then DrawText("AIRBRAKE", Font, Right, y + 174 * Scale, Col, TEXT_ALIGN_LEFT) end

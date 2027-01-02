@@ -91,7 +91,7 @@ local function GetRodTris(Rod, Wait)
 	while Queue[1] do
 		local Parent = table.remove(Queue)
 
-		for _, Child in ipairs(Parent:GetChildren()) do
+		for _, Child in pairs(Parent:GetChildren()) do -- keyed by the children themselves
 			local Mesh = not Child.ACF_ControlRod and Child.ACF_Volumetric_Mesh
 
 			if not Child.ACF_ControlRod then Queue[#Queue + 1] = Child end
@@ -249,7 +249,7 @@ end
 local function GetBranch(Ent, List)
 	List[#List + 1] = Ent
 
-	for _, Child in ipairs(Ent:GetChildren()) do GetBranch(Child, List) end
+	for _, Child in pairs(Ent:GetChildren()) do GetBranch(Child, List) end
 
 	return List
 end

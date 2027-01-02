@@ -1,7 +1,9 @@
 local ACF = ACF
 
 local function Phrase(Name, ...)
-	return language.GetPhrase("acf.menu.control_rods." .. Name):format(...)
+	local Text = language.GetPhrase("acf.menu.control_rods." .. Name)
+
+	return select("#", ...) > 0 and Text:format(...) or Text
 end
 
 -- Where the settings get in each other's way, and what the rod does about it
@@ -17,23 +19,121 @@ local function GetNotes(Get)
 	end
 
 	if Get("Pitch") and Get("Roll") then
-		local Both = Get("PitchTravel") + Get("RollTravel")
+		local Both, Least = Get("PitchTravel") + Get("RollTravel"), math.min(MaxUp, MaxDown)
 
-		if Both > math.min(MaxUp, MaxDown) then Notes[#Notes + 1] = Phrase("shared", Both, math.min(MaxUp, MaxDown)) end
+		if Both > Least then Notes[#Notes + 1] = Phrase("shared", Both, Least) end
 	end
 
 	if Get("Flaps") then
 		local Steering = ACF.ControlRodSteering(Get)
 
-		for _, Name in ipairs({ "Takeoff", "Landing" }) do
-			local Angle = Get(Name .. "Angle")
-			local Real  = ACF.ControlRodFlap(Angle, Steering, MaxUp, MaxDown)
+		for I, Step in ipairs(ACF.ReadRodSteps(Get("FlapSteps"), ACF.RodFlapSteps)) do
+			local Real = ACF.ControlRodFlap(Step.Angle, Steering, MaxUp, MaxDown)
 
-			if Real ~= Angle then Notes[#Notes + 1] = Phrase("flap_short", Name, Real, math.abs(Angle) + Steering) end
+			if Real ~= Step.Angle then Notes[#Notes + 1] = Phrase("flap_short", I, Real, math.abs(Step.Angle) + Steering) end
 		end
 	end
 
 	return Notes
+end
+
+local function AddWang(Line, Value, Min, Max, Decimals, OnSet)
+	local Wang = Line:Add("DNumberWang")
+
+	Wang:SetWide(56)
+	Wang:SetDecimals(Decimals)
+	Wang:SetMinMax(Min, Max)
+	Wang:SetValue(Value)
+	Wang:Dock(LEFT)
+
+	-- Only once it's typed in, or every digit of it would count
+	local function Done()
+		local New = math.Clamp(math.Round(tonumber(Wang:GetValue()) or Value, Decimals), Min, Max)
+
+		if New ~= Value then OnSet(New) end
+	end
+
+	Wang.OnEnter     = Done
+	Wang.OnLoseFocus = Done
+	Wang.Up.OnReleased, Wang.Down.OnReleased = Done, Done
+
+	return Wang
+end
+
+local function AddText(Line, Text, Width)
+	local Label = Line:Add("DLabel")
+
+	Label:SetFont("ACF_Control")
+	Label:SetDark(true)
+	Label:SetText(Text)
+	Label:SetWide(Width)
+	Label:DockMargin(6, 0, 0, 0)
+	Label:Dock(LEFT)
+end
+
+-- A row for every step of a list kept in a text field, with a button to add more and one on each to take it out
+local function AddSteps(Card, Rod, Field, Limits, GetName)
+	local Box = Card:AddPanel("ACF_Panel")
+
+	local function Save(Steps) Rod:Set(Field, ACF.WriteRodSteps(Steps)) end
+
+	local function Build()
+		local Steps = ACF.ReadRodSteps(Rod:Get(Field), Limits)
+
+		Box:ClearAll()
+
+		for I, Step in ipairs(Steps) do
+			local Line = Box:AddPanel("Panel")
+
+			Line:SetTall(22)
+			Line:DockMargin(0, 0, 0, 4)
+
+			AddText(Line, GetName(I, Steps), 66)
+			AddWang(Line, Step.Angle, Limits.Min, Limits.Max, 1, function(Value) Step.Angle = Value Save(Steps) end)
+			AddText(Line, Phrase("deg"), 26)
+
+			if Limits.Speed and I > 1 then
+				AddText(Line, Phrase("from"), 30)
+				AddWang(Line, Step.Speed, 1, Limits.Speed, 0, function(Value) Step.Speed = Value Save(Steps) end)
+				AddText(Line, Phrase("knots"), 40)
+			end
+
+			if #Steps > 1 and not (Limits.Speed and I == 1) then
+				local Remove = Line:Add("DImageButton")
+
+				Remove:SetImage("icon16/delete.png")
+				Remove:SetStretchToFit(false)
+				Remove:SetWide(22)
+				Remove:Dock(RIGHT)
+
+				function Remove:DoClick()
+					table.remove(Steps, I)
+					Save(Steps)
+				end
+			end
+		end
+
+		if #Steps < Limits.Most then
+			Box:AddButton(Phrase("add_step"), function()
+				local Last = Steps[#Steps]
+
+				-- Carries on from the last one
+				Steps[#Steps + 1] = { Angle = math.min(Last.Angle + 10, Limits.Max), Speed = Limits.Speed and math.min(Last.Speed + 100, Limits.Speed) or nil }
+				Save(Steps)
+			end)
+		end
+
+		Box:InvalidateLayout()
+	end
+
+	-- Next frame, the rows that are changing would go away under their own feet
+	Rod:OnChange(Box, Field, function()
+		timer.Create("ACF_RodSteps" .. Field, 0, 1, function()
+			if IsValid(Box) then Build() end
+		end)
+	end)
+
+	Build()
 end
 
 ACF.Menu.RegisterPage({
@@ -54,75 +154,84 @@ ACF.Menu.RegisterPage({
 
 		local function Get(Name) return Rod:Get(Name) end
 
-		-- Panels that only show up when something they belong to is ticked
+		-- Panels that only show up when what they belong to is picked
 		local Parts = {}
 
-		local function Only(When, ...)
-			for _, Panel in ipairs({ ... }) do Parts[#Parts + 1] = { Panel = Panel, When = When } end
+		local function Only(When, Panel)
+			Parts[#Parts + 1] = { Panel = Panel, When = When }
+
+			return Panel
 		end
 
-		local function Steers() return not Get("Airbrake") and not Get("Sweep") end
-		local function Turns() return not Get("Sweep") end
+		local function IsKind(Kind) return function() return Get("Kind") == Kind end end
 
-		Menu:AddTitle("#acf.menu.control_rods.settings")
-		Menu:AddLabel("#acf.menu.control_rods.desc")
-		Menu:AddPresets(Rod)
+		local Intro = Menu:AddCard("#acf.menu.control_rods.settings", "#acf.menu.control_rods.desc")
+		Intro:AddPresets(Rod)
 		ACF.GhostAircraftPart(Rod)
 
-		Menu:AddTitle("#acf.menu.control_rods.axes")
-		Menu:AddLabel("#acf.menu.control_rods.axes_desc")
+		local Type = Menu:AddCard("#acf.menu.control_rods.type")
+		Type:AddField(Rod, "Kind")
+
+		local TypeNote = Type:AddNote("")
+
+		-- Steering
+		local Axes = Only(IsKind("Steering"), Menu:AddCard("#acf.menu.control_rods.axes", "#acf.menu.control_rods.axes_desc"))
 
 		for _, Axis in ipairs({ "Pitch", "Roll", "Yaw" }) do
-			Only(Steers, Menu:AddField(Rod, Axis))
-			Only(function() return Steers() and Get(Axis) end, Menu:AddField(Rod, Axis .. "Travel"))
+			Axes:AddField(Rod, Axis)
+			Only(function() return Get(Axis) end, Axes:AddField(Rod, Axis .. "Travel"))
 		end
 
-		Only(function() return Steers() and ACF.ControlRodSteering(Get) > 0 end, Menu:AddLabel("#acf.menu.control_rods.travel_desc"))
+		Axes:AddField(Rod, "Flaps")
+		Axes:AddNote("#acf.menu.control_rods.travel_desc")
 
-		Only(Steers, Menu:AddField(Rod, "Flaps"))
-		Only(function() return Steers() and Get("Flaps") end, Menu:AddField(Rod, "TakeoffAngle"), Menu:AddField(Rod, "LandingAngle"), Menu:AddLabel("#acf.menu.control_rods.flaps_desc"))
+		local Flaps = Only(function() return Get("Kind") == "Steering" and Get("Flaps") end, Menu:AddCard("#acf.menu.control_rods.flap_steps", "#acf.menu.control_rods.flap_steps_desc"))
 
-		Only(Turns, Menu:AddField(Rod, "Airbrake"))
-		Only(function() return Turns() and Get("Airbrake") end, Menu:AddLabel("#acf.menu.control_rods.airbrake_desc"))
+		AddSteps(Flaps, Rod, "FlapSteps", ACF.RodFlapSteps, function(I, Steps)
+			return #Steps == 2 and Phrase(I == 1 and "takeoff" or "landing") or Phrase("step", I)
+		end)
 
-		Menu:AddField(Rod, "Sweep")
-		Only(function() return Get("Sweep") end, Menu:AddLabel("#acf.menu.control_rods.sweep_desc"), Menu:AddField(Rod, "SweepSteps"), Menu:AddField(Rod, "Sweep1"))
+		-- Swing wing
+		local Sweep = Only(IsKind("Sweep"), Menu:AddCard("#acf.menu.control_rods.sweep_steps", "#acf.menu.control_rods.sweep_steps_desc"))
 
-		for I = 2, 4 do
-			Only(function() return Get("Sweep") and Get("SweepSteps") >= I end, Menu:AddField(Rod, "Speed" .. I), Menu:AddField(Rod, "Sweep" .. I))
-		end
+		AddSteps(Sweep, Rod, "SweepSteps", ACF.RodSweepSteps, function(I) return I == 1 and Phrase("slow") or Phrase("step", I) end)
 
-		Menu:AddTitle("#acf.menu.control_rods.limits")
-		Only(Turns, Menu:AddField(Rod, "MaxDown"), Menu:AddField(Rod, "MaxUp"))
-		Menu:AddField(Rod, "Rate")
+		-- All of them
+		local Limits = Menu:AddCard("#acf.menu.control_rods.limits")
 
-		local Notes = Menu:AddLabel()
+		local function Turns() return Get("Kind") ~= "Sweep" end
 
-		Only(Steers, Notes)
+		Only(Turns, Limits:AddField(Rod, "MaxDown"))
+		Only(Turns, Limits:AddField(Rod, "MaxUp"))
+		Limits:AddField(Rod, "Rate")
 
-		Menu:AddTitle("#acf.menu.control_rods.strength")
-		Menu:AddField(Rod, "Diameter")
-		Menu:AddField(Rod, "Length")
+		local Notes = Only(IsKind("Steering"), Limits:AddCallout())
 
-		local Stats = Menu:AddLabel()
+		local Strength = Menu:AddCard("#acf.menu.control_rods.strength", "#acf.menu.control_rods.strength_desc")
+		Strength:AddField(Rod, "Diameter")
+		Strength:AddField(Rod, "Length")
 
-		Menu:AddLabel("#acf.menu.control_rods.strength_desc")
+		local Mass, Bend, Twist = Strength:AddRow(Phrase("weight")), Strength:AddRow(Phrase("bending")), Strength:AddRow(Phrase("twisting"))
 
-		local Info = Menu:AddCollapsible("#acf.menu.control_rods.info", nil, "icon16/shape_rotate_clockwise.png")
-
-		Info:AddLabel("#acf.menu.control_rods.info_desc")
+		Menu:AddCard("#acf.menu.control_rods.info", "#acf.menu.control_rods.info_desc")
 
 		local function Update()
-			if IsValid(Stats) then
-				local Mass, Bend, Twist = ACF.ControlRodSpecs(Get("Diameter"), Get("Length"))
+			if not IsValid(Notes) then return end
 
-				Stats:SetText(Phrase("stats", ACF.FormatMass(Mass), math.Round(Bend / 1000, 1), math.Round(Twist / 1000, 1)))
-			end
+			local Kind = Get("Kind")
+			local Kg, MaxBend, MaxTwist = ACF.ControlRodSpecs(Get("Diameter"), Get("Length"))
+			local List = GetNotes(Get)
 
-			if IsValid(Notes) then
-				local List = GetNotes(Get)
+			TypeNote:SetText(Phrase(Kind == "Sweep" and "sweep_desc" or Kind == "Airbrake" and "airbrake_desc" or "steering_desc"))
 
-				Notes:SetText(List[1] and table.concat(List, "\n\n") or Phrase("fits"))
+			Mass:SetValue(ACF.FormatMass(Kg))
+			Bend:SetValue(("%s ft-lb"):format(string.Comma(math.Round(MaxBend * 0.737562, -1))))
+			Twist:SetValue(("%s ft-lb"):format(string.Comma(math.Round(MaxTwist * 0.737562, -1))))
+
+			if List[1] then
+				Notes:SetMessage(Color(230, 160, 60), Phrase("clash"), table.concat(List, "\n\n"))
+			else
+				Notes:SetMessage(Color(90, 180, 110), Phrase("fits"), Phrase("fits_desc"))
 			end
 
 			for _, Part in ipairs(Parts) do
@@ -130,9 +239,10 @@ ACF.Menu.RegisterPage({
 			end
 
 			Menu:InvalidateLayout()
+			Menu:InvalidateChildren(true)
 		end
 
-		Rod:OnChange("ControlRodStats", nil, Update)
+		Rod:OnChange("ControlRodPage", nil, Update)
 		Update()
 	end,
 })

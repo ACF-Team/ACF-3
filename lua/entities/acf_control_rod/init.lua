@@ -16,50 +16,51 @@ local LeastTurn   = 0.05 -- degrees, smaller steps than this aren't worth moving
 
 local abs, rad, Clamp = math.abs, math.rad, math.Clamp
 
-local function FlapAngle(Entity, Name)
+-- Each step of the flaps in rad, 0 is up
+local function ReadFlaps(Entity)
 	local function Get(Field) return Entity:ACF_GetUserVar(Field) end
 
-	return rad(ACF.ControlRodFlap(Get(Name), ACF.ControlRodSteering(Get), Get("MaxUp"), Get("MaxDown")))
-end
+	local Stages, Steering = { [0] = 0 }, ACF.ControlRodSteering(Get)
 
--- Angle and speed in knots of each step of a swing wing, slowest first
-local function ReadSweep(Entity)
-	local Steps = {}
-
-	for I = 1, Entity:ACF_GetUserVar("SweepSteps") do
-		Steps[I] = { Angle = Entity:ACF_GetUserVar("Sweep" .. I), Speed = I > 1 and Entity:ACF_GetUserVar("Speed" .. I) or 0 }
+	for I, Step in ipairs(ACF.ReadRodSteps(Get("FlapSteps"), ACF.RodFlapSteps)) do
+		Stages[I] = rad(ACF.ControlRodFlap(Step.Angle, Steering, Get("MaxUp"), Get("MaxDown")))
 	end
 
-	table.sort(Steps, function(A, B) return A.Speed < B.Speed end)
-
-	Entity.SweepSteps = Steps
+	return Stages
 end
 
 -- What the AIO may use it for. A new table every time, so the AIO sees it changed
 local function UpdateAxes(Entity)
+	local Kind  = Entity:ACF_GetUserVar("Kind")
 	local Names = {}
 	local Has   = {}
 
-	for _, Name in ipairs({ "Pitch", "Roll", "Yaw", "Flaps", "Airbrake", "Sweep" }) do
+	Entity.IsSweep    = Kind == "Sweep"
+	Entity.IsAirbrake = Kind == "Airbrake"
+	Entity.SweepSteps = ACF.ReadRodSteps(Entity:ACF_GetUserVar("SweepSteps"), ACF.RodSweepSteps)
+	Entity.ACF_Axes   = nil
+
+	if Kind ~= "Steering" then
+		Entity.ACF_AxesText = Kind == "Sweep" and "Swing wing" or Kind
+		return
+	end
+
+	for _, Name in ipairs({ "Pitch", "Roll", "Yaw", "Flaps" }) do
 		Has[Name] = Entity:ACF_GetUserVar(Name) or false
 
 		if Has[Name] then Names[#Names + 1] = Name end
 	end
 
-	-- A swing wing or an airbrake is nothing else, those don't steer
-	local Only = Has.Sweep and "Sweep" or Has.Airbrake and "Airbrake"
-	if Only then Names = { Only } end
+	Entity.ACF_AxesText = Names[1] and table.concat(Names, ", ") or "Automatic"
 
-	Entity.IsSweep    = Only == "Sweep"
-	Entity.IsAirbrake = Only == "Airbrake"
+	if not Names[1] then return end
 
-	-- In the flight core's order, nil when it's left to the AIO
-	Entity.ACF_Axes = Names[1] and not Only and {
+	-- In the flight core's order, nil leaves it to the AIO
+	Entity.ACF_Axes = {
 		Has.Roll, Has.Pitch, Has.Yaw, Flaps = Has.Flaps, Steers = Has.Roll or Has.Pitch or Has.Yaw,
 		Travel = { rad(Entity:ACF_GetUserVar("RollTravel")), rad(Entity:ACF_GetUserVar("PitchTravel")), rad(Entity:ACF_GetUserVar("YawTravel")) },
-		Stages = { [0] = 0, FlapAngle(Entity, "TakeoffAngle"), FlapAngle(Entity, "LandingAngle") },
-	} or nil
-	Entity.ACF_AxesText = Names[1] and table.concat(Names, ", ") or "Automatic"
+		Stages = ReadFlaps(Entity),
+	}
 end
 
 function ENT:ACF_PreSpawn()
@@ -81,7 +82,6 @@ end
 function ENT:ACF_PostUpdateEntityData()
 	ACF.DressAircraftPart(self)
 	UpdateAxes(self)
-	ReadSweep(self)
 
 	local Mass, MaxBend, MaxTwist = ACF.ControlRodSpecs(self:ACF_GetUserVar("Diameter"), self:ACF_GetUserVar("Length"))
 
